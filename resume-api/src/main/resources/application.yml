@@ -1,3 +1,6 @@
+server:
+  port: ${PORT:${SPRING_BOOT_PORT:8080}}
+
 resume:
   latex:
     command: pdflatex
@@ -6,10 +9,28 @@ resume:
     base-path: classpath:templates/
   validation:
     schema-location: classpath:resume-schema.json
+  rate-limit:
+    capacity: 10
+    refill-minutes: 1
 
 spring:
   application:
     name: resume-api
+  config:
+    import: optional:file:.env[.properties]
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:${SUPABASE_DB_URL:jdbc:postgresql://localhost:5432/resume}}
+    username: ${SPRING_DATASOURCE_USERNAME:${SUPABASE_DB_USERNAME:postgres}}
+    password: ${SPRING_DATASOURCE_PASSWORD:${SUPABASE_DB_PASSWORD:password}}
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+        format_sql: true
   servlet:
     multipart:
       max-file-size: 1MB
@@ -19,15 +40,6 @@ spring:
         core-size: 4
         max-size: 8
         queue-capacity: 100
-
-bucket4j:
-  enabled: true
-  filters:
-    - cache-name: rate-limit-buckets
-      url: /api/v1/resumes
-      rate: 20
-      rate-interval: 1
-      rate-interval-unit: minutes
 
 logging:
   level:

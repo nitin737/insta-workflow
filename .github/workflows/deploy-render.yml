@@ -3,6 +3,9 @@ name: Deploy to Render
 on:
   push:
     branches: [ "main", "master" ]
+    paths:
+      - "resume-api/**"
+      - ".github/workflows/deploy-render.yml"
   workflow_dispatch:
 
 env:
