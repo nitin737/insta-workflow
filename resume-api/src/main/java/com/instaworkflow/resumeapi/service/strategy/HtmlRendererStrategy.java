@@ -37,18 +37,20 @@ public class HtmlRendererStrategy implements ResumeRendererStrategy {
     }
 
     @Override
-    public byte[] render(String templateId, JsonNode data, java.util.Map<String, String> theme) {
-        // Flatten JSON into a Thymeleaf context
+    public byte[] render(String templateId, JsonNode data, Map<String, String> theme) {
+        String xhtml = renderHtml(templateId, data, theme);
+        return pdfRenderer.render(xhtml);
+    }
+
+    @Override
+    public String renderHtml(String templateId, JsonNode data, Map<String, String> theme) {
         Map<String, Object> variables = objectMapper.convertValue(data, new TypeReference<>() {});
         Context ctx = new Context();
         ctx.setVariables(variables);
         ctx.setVariable("theme", theme != null ? theme : java.util.Collections.emptyMap());
 
-        // Thymeleaf resolves: classpath:templates/<templateId>/template.html
         String templatePath = templateId + "/template";
         log.debug("Rendering HTML template '{}'", templatePath);
-        String xhtml = templateEngine.process(templatePath, ctx);
-
-        return pdfRenderer.render(xhtml);
+        return templateEngine.process(templatePath, ctx);
     }
 }
