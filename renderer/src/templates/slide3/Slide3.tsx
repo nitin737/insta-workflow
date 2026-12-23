@@ -1,30 +1,37 @@
 import React from 'react';
 import SlideWrapper from '../slide1/components/SlideWrapper';
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
-import { vscDarkPlus } from 'react-syntax-highlighter/dist/esm/styles/prism';
+import vscDarkPlus from 'react-syntax-highlighter/dist/esm/styles/prism/vsc-dark-plus.js';
 
 export interface Slide3Props {
+  slideNumber?: number;
+  totalSlides?: number;
   headline?: string;
   beforeCode?: string;
   afterCode?: string;
   takeaway?: string;
+  language?: string;
   backgroundImage?: string;
   handle?: string;
   isTemplate?: boolean;
 }
 
 export default function Slide3({
+  slideNumber = 3,
+  totalSlides = 5,
   headline = "",
   beforeCode = "",
   afterCode = "",
   takeaway = "",
+  language = "go",
   backgroundImage = "../assets/other-slide-bg.jpg",
   handle = "@golang_verse",
   isTemplate = false,
 }: Slide3Props) {
   return (
     <SlideWrapper
-      slideNumber={3}
+      slideNumber={slideNumber}
+      totalSlides={totalSlides}
       backgroundImage={backgroundImage}
       badgeText="BEFORE & AFTER"
       badgeClass="badge-go"
@@ -44,7 +51,7 @@ export default function Slide3({
             <div className="code-block-header">
               <div className="code-tab" style={{ color: '#ef4444' }}>BEFORE (Manual)</div>
             </div>
-            <SyntaxHighlighter language="go" style={vscDarkPlus} customStyle={{ margin: 0, background: 'transparent', padding: '16px', fontSize: '0.9rem' }}>
+            <SyntaxHighlighter language={language} style={vscDarkPlus} customStyle={{ margin: 0, background: 'transparent', padding: '16px', fontSize: 'var(--code-font-size, 0.9rem)' }}>
               {isTemplate ? "[[${slide.beforeCode}]]" : beforeCode}
             </SyntaxHighlighter>
           </div>
@@ -55,7 +62,7 @@ export default function Slide3({
             <div className="code-block-header">
               <div className="code-tab" style={{ color: '#00ADD8' }}>AFTER (With Library)</div>
             </div>
-            <SyntaxHighlighter language="go" style={vscDarkPlus} customStyle={{ margin: 0, background: 'transparent', padding: '16px', fontSize: '0.9rem' }}>
+            <SyntaxHighlighter language={language} style={vscDarkPlus} customStyle={{ margin: 0, background: 'transparent', padding: '16px', fontSize: 'var(--code-font-size, 0.9rem)' }}>
               {isTemplate ? "[[${slide.afterCode}]]" : afterCode}
             </SyntaxHighlighter>
           </div>

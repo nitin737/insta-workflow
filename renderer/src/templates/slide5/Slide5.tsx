@@ -1,13 +1,16 @@
 import React from 'react';
 import SlideWrapper from '../slide1/components/SlideWrapper';
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
-import { vscDarkPlus } from 'react-syntax-highlighter/dist/esm/styles/prism';
+import vscDarkPlus from 'react-syntax-highlighter/dist/esm/styles/prism/vsc-dark-plus.js';
 import { TemplateArray } from '../../components/TemplateArray';
 
 export interface Slide5Props {
+  slideNumber?: number;
+  totalSlides?: number;
   headline?: string;
   quickstart?: string;
   minimalSetup?: string;
+  language?: string;
   resources?: any[];
   ctas?: any[];
   backgroundImage?: string;
@@ -16,9 +19,12 @@ export interface Slide5Props {
 }
 
 export default function Slide5({
+  slideNumber = 5,
+  totalSlides = 5,
   headline = "Add This to Your Go.mod Today.",
   quickstart = "",
   minimalSetup = "",
+  language = "go",
   resources = [],
   ctas = [],
   backgroundImage = "../assets/other-slide-bg.jpg",
@@ -27,7 +33,8 @@ export default function Slide5({
 }: Slide5Props) {
   return (
     <SlideWrapper
-      slideNumber={5}
+      slideNumber={slideNumber}
+      totalSlides={totalSlides}
       backgroundImage={backgroundImage}
       badgeText="GET STARTED"
       badgeClass="badge-ai"
@@ -53,9 +60,9 @@ export default function Slide5({
         {(isTemplate || minimalSetup) && (
           <div className="code-block" style={{ marginTop: '10px' }}>
             <div className="code-block-header">
-              <div className="code-tab">main.go</div>
+              <div className="code-tab">main.{language === 'python' ? 'py' : language === 'rust' ? 'rs' : language === 'java' ? 'java' : 'go'}</div>
             </div>
-            <SyntaxHighlighter language="go" style={vscDarkPlus} customStyle={{ margin: 0, background: 'transparent', padding: '16px', fontSize: '0.9rem' }}>
+            <SyntaxHighlighter language={language} style={vscDarkPlus} customStyle={{ margin: 0, background: 'transparent', padding: '16px', fontSize: 'var(--code-font-size, 0.9rem)' }}>
               {isTemplate ? "[[${slide.minimalSetup}]]" : minimalSetup}
             </SyntaxHighlighter>
           </div>

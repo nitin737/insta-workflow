@@ -47,55 +47,40 @@ Each content piece moves through 5 states:
 
 ## 3. Low-Level Design (LLD) – Deep Dive into Modules
 
-### A. Content Generation Module (Java/Spring Boot recommended)
+### A. Content Generation Module (Java/Spring Boot)
 
-Since your `GEMINI_PROMPT.md` is already perfect, we just wrap it in an API.
+Implemented in `insta-api` using Spring AI (`ChatModel`) and `GitHubMetadataService`.
 
-- **Endpoint**: `POST /api/v1/generate`
+- **Endpoints**:
+  - `POST /api/v1/carousels` (`202 Accepted` async by default, or `?sync=true`)
+  - `GET /api/v1/carousels/{jobId}` (job status, `imageUrls`, `caption`, `hashtags`)
+  - `GET /api/v1/carousels/{jobId}/events` (SSE real-time status stream)
+  - `POST /api/v1/carousels/{jobId}/approve` (approval gate + optional `scheduledAt`)
+  - `GET /api/v1/carousels/json` (preview generated JSON)
 - **Request Body**:
   ```json
   {
-    "topic": "Why context.Context matters in Go",
+    "topic": "spf13/cobra",
     "pillar": "Go Bites",
     "tone": "educational",
-    "target_date": "2026-07-01T09:00:00Z"
+    "targetDate": "2026-07-01T09:00:00Z",
+    "templateName": "v1"
   }
   ```
 - **Internal Logic**:
-  1. Fetch the system prompt from `GEMINI_PROMPT.md`.
-  2. Inject the user's `topic` and `pillar`.
-  3. Call `gemini-1.5-pro-latest` or `gemini-2.0-flash` with JSON response enabled.
-  4. Validate the response against a **Java Record/DTO with Bean Validation (Jackson)** (ensuring a 5-slide schema matching `gemini-carousel-prompt-1.md`).
-  5. **Enrichment**: Use a Java syntax highlighter (e.g., Jygments or custom parsing) to add ANSI or HTML color tokens to the code blocks (your HTML renderer can consume these).
-  6. Generate a **Caption** and **Hashtag set** dynamically (e.g., 5 niche tags + 3 broad tags based on the pillar).
-- **Output**: Save the enriched JSON to a database with status `generated`.
+  1. Ground `owner/repo` topics against the GitHub REST API (`GitHubMetadataService`) for verified stars, forks, watchers, license, latest release, and language breakdown.
+  2. Inject `topic`, `pillar`, `tone`, and `githubContext` into `prompts/carousel-generation-prompt.st`.
+  3. Call Gemini via Spring AI `ChatModel` and convert to `CarouselData` (5-slide schema + polymorphic `SlideBlock` support + `caption` and `hashtags`).
+  4. Persist the job and enriched JSON to PostgreSQL (`Job` entity).
 
 ---
 
-### B. Carousel Rendering Module (The bridge to your HTML)
+### B. Carousel Rendering Module (`renderer` SSR Sidecar + Playwright)
 
-**Current Approach: Server-Side HTML Templating (Recommended)**
-- The HTML template (e.g., `carousel-template.html`) is stored in the Spring Boot `src/main/resources` directory.
-- The Java insta-api takes the Gemini JSON output and injects it directly into the HTML template (using a template engine like Thymeleaf, Mustache, or simple string replacement).
-- The insta-api passes the pre-populated HTML to a headless browser (Puppeteer/Playwright or a Java wrapper like Playwright-Java).
-- The headless browser renders the page, loops through the 7 slides, uses `page.screenshot()`, and generates `slide_1.png` to `slide_7.png`.
-
-**Previous Approaches (Archived for Record):**
-
-*Path 1: Headless Browser with page.evaluate()*
-- You write a Node.js or Python script that launches a headless Chromium instance.
-- It opens your `carousel-builder.html` locally.
-- It uses `page.evaluate()` to inject the JSON directly into the HTML's JavaScript context (mocking the "Load JSON" button).
-- It uses `page.screenshot()` in a loop, sliding through each of the 7 slides.
-- It saves the screenshots as `slide_1.png` to `slide_7.png`.
-
-*Path 2: Native Node-Canvas (Long-term scaling)*
-- Rewrite the layout logic of your HTML into a Node.js library using `node-canvas` or `sharp`.
-- Translate your CSS flexbox/grid rules into imperative drawing commands.
-- This removes browser overhead, making it 10x faster and Docker-friendly.
-
-**The Rendering Queue**:
-To avoid blocking the API, push render jobs to a Redis Queue (BullMQ). A worker picks it up, renders the PNGs, and uploads them to **Cloudinary S3**. The final output is an array of public image URLs.
+**Current Approach: Live React SSR Sidecar + Warm Playwright Pool**
+- `renderer` runs as a Node.js SSR HTTP service (`POST /render` on port `3001`) using `ReactDOMServer.renderToStaticMarkup` with live Prism syntax highlighting (`Slide3`, `Slide5`), pillar/tone CSS theme tokens, SVG architecture diagrams (`DiagramSlide`), and inlined base64 background assets.
+- `RenderingService` in `insta-api` requests the single-pass multi-slide HTML from `renderer` (falling back to Thymeleaf templates in `src/main/resources/templates/v1` if the sidecar is unreachable).
+- A warm, persistent headless Chromium `Browser` instance loads the HTML, runs a DOM overflow QA check (`scrollHeight > clientHeight`) that auto-scales `--code-font-size` / `--body-font-scale` if needed, screenshots each `#slide-i` locator at `1080x1080`, and uploads PNGs in parallel on Java 21 virtual threads via `StorageService` (Cloudinary or local disk).
 
 ---
 

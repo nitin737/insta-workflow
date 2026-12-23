@@ -5,6 +5,7 @@ public enum JobStatus {
     GENERATING,
     RENDERING,
     COMPLETED,
+    APPROVED,
     FAILED,
     PUBLISHING,
     PUBLISHED,

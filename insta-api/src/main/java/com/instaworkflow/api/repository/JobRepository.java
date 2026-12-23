@@ -1,14 +1,20 @@
 package com.instaworkflow.api.repository;
 
 import com.instaworkflow.api.entity.Job;
+import com.instaworkflow.api.entity.JobStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
-import com.instaworkflow.api.entity.JobStatus;
 
 @Repository
 public interface JobRepository extends JpaRepository<Job, UUID> {
     List<Job> findByStatus(JobStatus status);
+
+    @Query("SELECT j FROM Job j WHERE j.status = :status AND (j.scheduledAt IS NULL OR j.scheduledAt <= :now)")
+    List<Job> findReadyToPublish(@Param("status") JobStatus status, @Param("now") LocalDateTime now);
 }

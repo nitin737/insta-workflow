@@ -2,35 +2,85 @@ package com.instaworkflow.api.controller;
 
 import com.instaworkflow.api.dto.CarouselData;
 import com.instaworkflow.api.dto.GenerationRequest;
-import com.instaworkflow.api.service.GenerationService;
 import com.instaworkflow.api.entity.Job;
+import com.instaworkflow.api.service.GenerationService;
+import com.instaworkflow.api.service.JobEventService;
 import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
+import java.time.LocalDateTime;
 import java.util.List;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/v1")
 public class GenerationController {
 
-    private static final Logger logger = LoggerFactory.getLogger(GenerationController.class);
-
     private final GenerationService generationService;
+    private final JobEventService jobEventService;
 
-    public GenerationController(GenerationService generationService) {
+    public GenerationController(GenerationService generationService, JobEventService jobEventService) {
         this.generationService = generationService;
+        this.jobEventService = jobEventService;
     }
 
     @PostMapping("/carousels")
-    public ResponseEntity<CarouselResponse> generate(@Valid @RequestBody GenerationRequest request) {
-        Job job = generationService.processGeneration(request);
-        return ResponseEntity.ok(new CarouselResponse("rendered", job.getImageUrls(), job.getId().toString()));
+    public ResponseEntity<CarouselResponse> generate(
+            @Valid @RequestBody GenerationRequest request,
+            @RequestParam(defaultValue = "false") boolean sync) {
+        if (sync) {
+            Job job = generationService.processGeneration(request);
+            return ResponseEntity.ok(CarouselResponse.from(job));
+        }
+        Job job = generationService.submitGenerationAsync(request);
+        return ResponseEntity.status(HttpStatus.ACCEPTED).body(CarouselResponse.from(job));
     }
 
-    public record CarouselResponse(String status, List<String> imageUrls, String jobId) {
+    @GetMapping("/carousels/{jobId}")
+    public ResponseEntity<CarouselResponse> getJobStatus(@PathVariable UUID jobId) {
+        return ResponseEntity.ok(CarouselResponse.from(generationService.getJob(jobId)));
+    }
+
+    @PostMapping("/carousels/{jobId}/approve")
+    public ResponseEntity<CarouselResponse> approveJob(
+            @PathVariable UUID jobId,
+            @RequestBody(required = false) ApprovalRequest request) {
+        LocalDateTime scheduledAt = request != null ? request.scheduledAt() : null;
+        return ResponseEntity.ok(CarouselResponse.from(generationService.approveJob(jobId, scheduledAt)));
+    }
+
+    @GetMapping(value = "/carousels/{jobId}/events", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public SseEmitter streamJobEvents(@PathVariable UUID jobId) {
+        Job job = generationService.getJob(jobId);
+        return jobEventService.subscribe(jobId, job.getStatus());
+    }
+
+    public record ApprovalRequest(LocalDateTime scheduledAt) {
+    }
+
+    public record CarouselResponse(
+            String status,
+            List<String> imageUrls,
+            String jobId,
+            String caption,
+            String hashtags,
+            LocalDateTime scheduledAt,
+            String errorMessage) {
+
+        public static CarouselResponse from(Job job) {
+            return new CarouselResponse(
+                    job.getStatus().name(),
+                    job.getImageUrls(),
+                    job.getId().toString(),
+                    job.getCaption(),
+                    job.getHashtags(),
+                    job.getScheduledAt(),
+                    job.getErrorMessage());
+        }
     }
 
     @GetMapping("/carousels/json")
