@@ -1,8 +1,10 @@
 package com.instaworkflow.resumeapi.controller;
 
+import com.instaworkflow.resumeapi.exception.LatexCompilationException;
 import com.instaworkflow.resumeapi.exception.PdfRenderException;
 import com.instaworkflow.resumeapi.exception.ResourceNotFoundException;
 import com.instaworkflow.resumeapi.exception.TemplateNotFoundException;
+import com.instaworkflow.resumeapi.exception.TypstCompilationException;
 import com.instaworkflow.resumeapi.exception.ValidationException;
 import com.instaworkflow.resumeapi.model.ErrorResponse;
 import jakarta.servlet.http.HttpServletRequest;
@@ -74,10 +76,10 @@ public class GlobalExceptionHandler {
         );
     }
 
-    @ExceptionHandler(PdfRenderException.class)
+    @ExceptionHandler({PdfRenderException.class, LatexCompilationException.class, TypstCompilationException.class})
     @ResponseStatus(HttpStatus.UNPROCESSABLE_ENTITY)
-    public ErrorResponse handlePdfRenderException(PdfRenderException ex, HttpServletRequest request) {
-        log.error("PDF rendering failed: {}", ex.getMessage(), ex);
+    public ErrorResponse handlePdfRenderException(RuntimeException ex, HttpServletRequest request) {
+        log.error("PDF rendering/compilation failed: {}", ex.getMessage(), ex);
         return new ErrorResponse(
                 Instant.now().toString(),
                 HttpStatus.UNPROCESSABLE_ENTITY.value(),

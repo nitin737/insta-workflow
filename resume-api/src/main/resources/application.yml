@@ -3,9 +3,17 @@ server:
   shutdown: graceful
 
 resume:
+  default-engine: ${RESUME_DEFAULT_ENGINE:HTML}
   latex:
     command: pdflatex
     timeout: 15s
+  typst:
+    command: ${TYPST_COMMAND:typst}
+    timeout: ${TYPST_TIMEOUT:15s}
+  gotenberg:
+    enabled: ${GOTENBERG_ENABLED:false}
+    url: ${GOTENBERG_URL:http://localhost:3000}
+    timeout: ${GOTENBERG_TIMEOUT:30s}
   template:
     base-path: classpath:templates/
   validation:

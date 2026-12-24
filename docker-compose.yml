@@ -74,11 +74,30 @@ services:
       - AUTH_SERVICE_URL=${AUTH_SERVICE_URL:-http://auth-service:8083}
       - AUTH_LEGACY_API_KEY_ENABLED=${AUTH_LEGACY_API_KEY_ENABLED:-true}
       - AUTH_INTERNAL_SERVICE_KEY=${AUTH_INTERNAL_SERVICE_KEY:-}
+      - GOTENBERG_URL=${GOTENBERG_URL:-http://gotenberg:3000}
+      - GOTENBERG_ENABLED=${GOTENBERG_ENABLED:-true}
     depends_on:
       postgres:
         condition: service_healthy
       auth-service:
         condition: service_started
+      gotenberg:
+        condition: service_healthy
+
+  gotenberg:
+    image: gotenberg/gotenberg:8
+    command:
+      - "gotenberg"
+      - "--api-timeout=30s"
+      - "--chromium-disable-javascript=true"
+      - "--chromium-deny-list=^file://.*|^http://127\\..*|^http://localhost.*|^http://169\\.254\\..*|^http://10\\..*|^http://172\\.(1[6-9]|2[0-9]|3[0-1])\\..*|^http://192\\.168\\..*"
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
 
   postgres:
     image: postgres:16-alpine

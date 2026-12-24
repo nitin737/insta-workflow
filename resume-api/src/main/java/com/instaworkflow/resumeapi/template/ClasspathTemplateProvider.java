@@ -1,6 +1,7 @@
 package com.instaworkflow.resumeapi.template;
 
 import com.instaworkflow.resumeapi.exception.TemplateNotFoundException;
+import com.instaworkflow.resumeapi.model.EngineType;
 import com.instaworkflow.resumeapi.model.TemplateInfo;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
@@ -32,15 +33,26 @@ public class ClasspathTemplateProvider implements TemplateProvider {
 
     @Override
     public String getTemplateContent(String templateId) {
+        return getTemplateContent(templateId, EngineType.LATEX);
+    }
+
+    @Override
+    public String getTemplateContent(String templateId, EngineType engineType) {
+        String filename = switch (engineType != null ? engineType : EngineType.LATEX) {
+            case HTML -> "template.html";
+            case CHROMIUM -> "template-html5.html";
+            case LATEX -> "template.tex";
+            case TYPST -> "template.typ";
+        };
         try {
             PathMatchingResourcePatternResolver resolver = new PathMatchingResourcePatternResolver();
-            Resource resource = resolver.getResource(basePath + templateId + "/template.tex");
+            Resource resource = resolver.getResource(basePath + templateId + "/" + filename);
             if (!resource.exists()) {
-                throw new TemplateNotFoundException("Template not found: " + templateId);
+                throw new TemplateNotFoundException("Template not found: " + templateId + " (" + filename + ")");
             }
             return new String(resource.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
         } catch (IOException e) {
-            throw new TemplateNotFoundException("Error reading template: " + templateId);
+            throw new TemplateNotFoundException("Error reading template: " + templateId + " (" + filename + ")");
         }
     }
 

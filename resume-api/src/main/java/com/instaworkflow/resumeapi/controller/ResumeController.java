@@ -59,8 +59,11 @@ public class ResumeController {
 
     @PostMapping(value = "/preview", produces = MediaType.TEXT_HTML_VALUE)
     @Operation(summary = "Render HTML preview", description = "Renders fast HTML preview without PDF compilation")
-    public ResponseEntity<String> preview(@Valid @RequestBody GenerateRequest request) {
-        String html = resumeService.renderHtmlPreview(request.templateId(), request.data(), request.theme());
+    public ResponseEntity<String> preview(
+            @Valid @RequestBody GenerateRequest request,
+            @RequestParam(required = false) EngineType engine) {
+        EngineType resolvedEngine = engine != null ? engine : request.engine();
+        String html = resumeService.renderHtmlPreview(request.templateId(), request.data(), request.theme(), resolvedEngine);
         return ResponseEntity.ok()
                 .contentType(MediaType.TEXT_HTML)
                 .body(html);
