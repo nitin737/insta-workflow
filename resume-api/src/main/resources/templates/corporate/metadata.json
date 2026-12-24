@@ -1,5 +1,9 @@
 {
   "id": "corporate",
   "name": "Black & White Corporate",
-  "description": "A modern 2-column corporate resume design with a clean layout."
+  "description": "A modern 2-column corporate resume design with a clean layout.",
+  "thumbnailUrl": "/api/v1/templates/corporate/thumbnail.png",
+  "category": "corporate",
+  "supportedEngines": ["HTML", "LATEX"],
+  "supportedThemeKeys": ["primaryColor", "accentColor", "fontFamily", "fontSize", "pageSize"]
 }

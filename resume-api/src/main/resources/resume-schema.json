@@ -10,6 +10,8 @@
         "title": { "type": "string" },
         "phone": { "type": "string" },
         "email": { "type": "string", "format": "email" },
+        "location": { "type": "string" },
+        "website": { "type": "string" },
         "linkedin": { "type": "string" },
         "github": { "type": "string" },
         "summary": { "type": "string" }
@@ -66,6 +68,98 @@
           "date": { "type": "string" }
         },
         "required": ["name"]
+      }
+    },
+    "projects": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string" },
+          "description": { "type": "string" },
+          "url": { "type": "string" },
+          "technologies": {
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "date": { "type": "string" },
+          "highlights": {
+            "type": "array",
+            "items": { "type": "string" }
+          }
+        },
+        "required": ["name"]
+      }
+    },
+    "languages": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "language": { "type": "string" },
+          "fluency": { "type": "string" }
+        },
+        "required": ["language"]
+      }
+    },
+    "awards": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "title": { "type": "string" },
+          "awarder": { "type": "string" },
+          "date": { "type": "string" },
+          "summary": { "type": "string" }
+        },
+        "required": ["title"]
+      }
+    },
+    "publications": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string" },
+          "publisher": { "type": "string" },
+          "releaseDate": { "type": "string" },
+          "url": { "type": "string" },
+          "summary": { "type": "string" }
+        },
+        "required": ["name"]
+      }
+    },
+    "volunteer": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "organization": { "type": "string" },
+          "position": { "type": "string" },
+          "date": { "type": "string" },
+          "summary": { "type": "string" },
+          "highlights": {
+            "type": "array",
+            "items": { "type": "string" }
+          }
+        },
+        "required": ["organization", "position"]
+      }
+    },
+    "layout": {
+      "type": "object",
+      "properties": {
+        "pageSize": { "type": "string", "enum": ["A4", "LETTER"] },
+        "density": { "type": "string", "enum": ["compact", "normal", "comfortable"] },
+        "margins": { "type": "string" },
+        "sectionOrder": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "hiddenSections": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
       }
     }
   },

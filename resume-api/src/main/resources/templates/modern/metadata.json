@@ -1,5 +1,9 @@
 {
   "id": "modern",
   "name": "Modern ATS Resume",
-  "description": "A clean, ATS-optimized, classic LaTeX template"
+  "description": "A clean, ATS-optimized, classic LaTeX template",
+  "thumbnailUrl": "/api/v1/templates/modern/thumbnail.png",
+  "category": "ats",
+  "supportedEngines": ["HTML", "LATEX"],
+  "supportedThemeKeys": ["primaryColor", "accentColor", "fontFamily", "fontSize", "pageSize"]
 }

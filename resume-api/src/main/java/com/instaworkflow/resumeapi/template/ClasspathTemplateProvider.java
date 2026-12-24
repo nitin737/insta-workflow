@@ -3,6 +3,8 @@ package com.instaworkflow.resumeapi.template;
 import com.instaworkflow.resumeapi.exception.TemplateNotFoundException;
 import com.instaworkflow.resumeapi.model.TemplateInfo;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
@@ -12,9 +14,12 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 @Service
 public class ClasspathTemplateProvider implements TemplateProvider {
+
+    private static final Logger log = LoggerFactory.getLogger(ClasspathTemplateProvider.class);
 
     @Value("${resume.template.base-path:classpath:templates/}")
     private String basePath;
@@ -50,8 +55,29 @@ public class ClasspathTemplateProvider implements TemplateProvider {
                 templates.add(info);
             }
         } catch (IOException e) {
-            // Log warning
+            log.warn("Failed to read template metadata resources", e);
         }
         return templates;
+    }
+
+    @Override
+    public Optional<TemplateInfo> getTemplate(String templateId) {
+        try {
+            PathMatchingResourcePatternResolver resolver = new PathMatchingResourcePatternResolver();
+            Resource resource = resolver.getResource(basePath + templateId + "/metadata.json");
+            if (!resource.exists()) {
+                return Optional.empty();
+            }
+            return Optional.of(objectMapper.readValue(resource.getInputStream(), TemplateInfo.class));
+        } catch (IOException e) {
+            log.warn("Failed to read metadata for template '{}'", templateId, e);
+            return Optional.empty();
+        }
+    }
+
+    @Override
+    public boolean exists(String templateId) {
+        PathMatchingResourcePatternResolver resolver = new PathMatchingResourcePatternResolver();
+        return resolver.getResource(basePath + templateId + "/metadata.json").exists();
     }
 }

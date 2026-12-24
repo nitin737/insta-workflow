@@ -10,8 +10,15 @@ resume:
   validation:
     schema-location: classpath:resume-schema.json
   rate-limit:
-    capacity: 10
-    refill-minutes: 1
+    free: 10
+    pro: 60
+    enterprise: 300
+  cache:
+    max-entries: 100
+  webhook:
+    secret: ${WEBHOOK_SECRET:}
+    max-retries: 3
+    allow-private-addresses: false
 
 spring:
   application:

@@ -1,6 +1,7 @@
 package com.instaworkflow.resumeapi.controller;
 
 import com.instaworkflow.resumeapi.exception.PdfRenderException;
+import com.instaworkflow.resumeapi.exception.ResourceNotFoundException;
 import com.instaworkflow.resumeapi.exception.TemplateNotFoundException;
 import com.instaworkflow.resumeapi.exception.ValidationException;
 import com.instaworkflow.resumeapi.model.ErrorResponse;
@@ -34,6 +35,19 @@ public class GlobalExceptionHandler {
         );
     }
 
+    @ExceptionHandler({IllegalArgumentException.class, UnsupportedOperationException.class})
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public ErrorResponse handleBadRequest(RuntimeException ex, HttpServletRequest request) {
+        log.warn("Bad request: {}", ex.getMessage());
+        return new ErrorResponse(
+                Instant.now().toString(),
+                HttpStatus.BAD_REQUEST.value(),
+                HttpStatus.BAD_REQUEST.getReasonPhrase(),
+                ex.getMessage(),
+                request.getRequestURI()
+        );
+    }
+
     @ExceptionHandler(MethodArgumentNotValidException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public ErrorResponse handleMethodArgumentNotValid(MethodArgumentNotValidException ex, HttpServletRequest request) {
@@ -47,10 +61,10 @@ public class GlobalExceptionHandler {
         );
     }
 
-    @ExceptionHandler(TemplateNotFoundException.class)
+    @ExceptionHandler({TemplateNotFoundException.class, ResourceNotFoundException.class})
     @ResponseStatus(HttpStatus.NOT_FOUND)
-    public ErrorResponse handleTemplateNotFound(TemplateNotFoundException ex, HttpServletRequest request) {
-        log.warn("Template not found: {}", ex.getMessage());
+    public ErrorResponse handleNotFound(RuntimeException ex, HttpServletRequest request) {
+        log.warn("Resource not found: {}", ex.getMessage());
         return new ErrorResponse(
                 Instant.now().toString(),
                 HttpStatus.NOT_FOUND.value(),
