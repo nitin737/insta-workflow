@@ -27,7 +27,7 @@ public class LatexCompilerImpl implements LatexCompiler {
         try {
             tempDir = Files.createTempDirectory("resume-");
             Path texFile = tempDir.resolve("resume.tex");
-            Files.writeString(texFile, latexSource); System.out.println("GEN_LATEX:\n" + latexSource);
+            Files.writeString(texFile, latexSource);
 
             ProcessBuilder pb = new ProcessBuilder(
                 latexCommand,
@@ -38,13 +38,18 @@ public class LatexCompilerImpl implements LatexCompiler {
                 texFile.toString()
             );
             pb.directory(tempDir.toFile());
+            pb.redirectErrorStream(true);
+            pb.redirectOutput(ProcessBuilder.Redirect.DISCARD);
             pb.environment().put("openout_any", "p");  // restrict output
+            pb.environment().put("openin_any", "p");   // restrict input reads
             pb.environment().put("TEXMFOUTPUT", tempDir.toString());
 
             Process process = pb.start();
-            boolean finished = process.waitFor(timeout.toSeconds(), TimeUnit.SECONDS);
+            long timeoutMillis = Math.max(timeout.toMillis(), 1L);
+            boolean finished = process.waitFor(timeoutMillis, TimeUnit.MILLISECONDS);
             if (!finished) {
                 process.destroyForcibly();
+                process.waitFor(2, TimeUnit.SECONDS);
                 throw new LatexCompilationException("Compilation timed out");
             }
             if (process.exitValue() != 0) {
@@ -55,8 +60,14 @@ public class LatexCompilerImpl implements LatexCompiler {
             }
 
             Path pdf = tempDir.resolve("resume.pdf");
+            if (!Files.exists(pdf)) {
+                throw new LatexCompilationException("LaTeX produced no PDF output");
+            }
             return Files.readAllBytes(pdf);
-        } catch (IOException | InterruptedException e) {
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new LatexCompilationException("Compilation interrupted", e);
+        } catch (IOException e) {
             throw new LatexCompilationException("Compilation failed: " + e.getMessage(), e);
         } finally {
             if (tempDir != null) {

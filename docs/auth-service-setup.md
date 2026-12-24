@@ -15,7 +15,7 @@ This document summarizes the high-level changes made to separate authentication 
      - `GET /.well-known/jwks.json` — public RSA JWK Set for stateless token verification.
      - `GET /.well-known/openid-configuration` — minimal discovery metadata.
      - `POST /api/v1/auth/token` — exchanges `X-API-KEY` header (or JSON `{ "apiKey": "..." }`) for a short-lived RS256 JWT.
-     - `POST /api/v1/auth/introspect` — validates a JWT or legacy `X-API-KEY` (optionally guarded by `X-INTERNAL-SERVICE-KEY`).
+     - `POST /api/v1/auth/introspect` — validates a JWT or legacy `X-API-KEY` (fails closed unless `AUTH_INTERNAL_SERVICE_KEY` is configured and matched via `X-INTERNAL-SERVICE-KEY`).
      - `GET /api/v1/tenants/me` — authenticated tenant profile and API key metadata.
      - `POST /api/v1/tenants/api-key/rotate` — revokes active keys and returns a new API key once.
      - `POST/GET/PATCH /api/v1/admin/tenants/**` & `POST/DELETE /api/v1/admin/tenants/{id}/keys/**` — RBAC-protected (`ROLE_ADMIN` / `SCOPE_admin`) tenant and key lifecycle management.

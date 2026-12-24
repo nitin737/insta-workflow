@@ -43,10 +43,17 @@ public class JwtKeyService {
         RSAPublicKey publicKey;
         RSAPrivateKey privateKey;
 
-        if (isPresent(privatePem) && isPresent(publicPem)) {
+        boolean hasPrivate = isPresent(privatePem);
+        boolean hasPublic = isPresent(publicPem);
+        if (hasPrivate != hasPublic) {
+            throw new IllegalStateException("Both AUTH_JWT_PRIVATE_KEY_PEM and AUTH_JWT_PUBLIC_KEY_PEM must be set together");
+        } else if (hasPrivate) {
             log.info("Loading configured RSA keypair for JWT signing (kid={})", keyId);
             publicKey = parsePublicKey(publicPem);
             privateKey = parsePrivateKey(privatePem);
+            if (!publicKey.getModulus().equals(privateKey.getModulus())) {
+                throw new IllegalStateException("Configured RSA public and private keys do not match");
+            }
         } else {
             log.warn("No RSA keypair configured (AUTH_JWT_PRIVATE_KEY_PEM / AUTH_JWT_PUBLIC_KEY_PEM). " +
                     "Generating ephemeral 2048-bit RSA keypair (kid={}). Do NOT use ephemeral keys in production.", keyId);
@@ -64,7 +71,11 @@ public class JwtKeyService {
         this.publicJwkSet = new JWKSet(this.rsaKey.toPublicJWK());
         JWKSource<SecurityContext> jwkSource = new ImmutableJWKSet<>(new JWKSet(this.rsaKey));
         this.jwtEncoder = new NimbusJwtEncoder(jwkSource);
-        this.jwtDecoder = NimbusJwtDecoder.withPublicKey(publicKey).build();
+        NimbusJwtDecoder decoder = NimbusJwtDecoder.withPublicKey(publicKey).build();
+        if (isPresent(authProperties.issuer())) {
+            decoder.setJwtValidator(org.springframework.security.oauth2.jwt.JwtValidators.createDefaultWithIssuer(authProperties.issuer()));
+        }
+        this.jwtDecoder = decoder;
     }
 
     public Map<String, Object> getPublicJwkSetJson() {

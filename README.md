@@ -82,10 +82,12 @@ To get a local copy up and running, follow these simple steps.
 
 ## Project Structure
 
-The repository is logically divided into two primary workspaces:
+The repository is organized into four services:
 
-* **`insta-api/`**: A Spring Boot application providing the core logic. It integrates with the Gemini API to orchestrate content creation, handles database interactions via PostgreSQL, and injects data into rendering templates.
-* **`renderer/`**: A React-based templating engine. It builds self-contained HTML files populated with Tailwind CSS that serve as the visual layout for Instagram slides.
+* **`auth-service/`** (port `8083`): Centralized Spring Boot service managing tenants, hashed API keys, roles, scopes, and RS256 JWT / JWKS issuance.
+* **`insta-api/`** (port `8081`): Spring Boot API orchestrating GitHub grounding, Gemini content generation (Spring AI), Playwright rendering, Cloudinary/local storage, Instagram publishing, and analytics.
+* **`resume-api/`** (port `8082` in Docker / `8080` local): Spring Boot API for validated JSON → HTML (Flying Saucer) and LaTeX (`pdflatex`) resume PDF generation, versioning, async jobs, and signed webhooks.
+* **`renderer/`** (port `3001`): Node.js / React SSR sidecar rendering carousel slides, syntax-highlighted code, SVG diagrams, QR codes, PDF/Reel layouts, and the Studio review UI (`/studio`).
 
 ## Usage
 

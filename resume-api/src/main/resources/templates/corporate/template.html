@@ -236,7 +236,7 @@
                 </div>
             </div>
 
-            <div th:if="${skills != null and !#lists.isEmpty(skills)}">
+            <div th:if="${skills != null and !#maps.isEmpty(skills)}">
                 <div class="section-title">Skills</div>
                 <ul class="skills-list">
                     <li th:each="entry : ${skills}">

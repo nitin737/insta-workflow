@@ -88,3 +88,60 @@ test('renders polymorphic slides including DiagramSlide, Rust theme, PDF and Ree
   assert.ok(reelResult.html.includes('class="reel-stage"'));
   assert.ok(reelResult.html.includes('@keyframes slideInUp'));
 });
+
+test('sanitizes theme CSS injection, unsafe background URLs, and rejects prototype template keys', async () => {
+  const result = await renderCarouselHtml({
+    topic: 'CI/CD pipelines',
+    pillar: 'Go Bites',
+    theme: {
+      primary: '#000; }</style><script>alert(1)</script><style>',
+      accent: 'url(http://evil.local/x)',
+    },
+    slide1: {
+      bigTitle: 'Safe',
+      backgroundImage: 'http://169.254.169.254/latest/meta-data/',
+    },
+    slide5: {
+      headline: 'Done',
+    },
+  });
+
+  assert.ok(!result.html.includes('<script>'));
+  assert.ok(!result.html.includes('169.254.169.254'));
+  assert.ok(!result.html.includes('evil.local'));
+  assert.ok(!result.html.includes('SCAN REPO')); // "CI/CD pipelines" should not become a GitHub QR
+
+  await assert.rejects(
+    () => renderCarouselHtml({ slides: [{ type: 'toString' }] }),
+    /Unknown slide template: toString/
+  );
+});
+
+test('HTTP server handles query strings, unknown templates, and security headers', async () => {
+  const { createRendererServer } = await import('./server');
+  const server = createRendererServer();
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const address = server.address();
+  const port = typeof address === 'object' && address ? address.port : 0;
+
+  try {
+    const health = await fetch(`http://127.0.0.1:${port}/health?check=1`);
+    assert.equal(health.status, 200);
+    assert.equal(health.headers.get('x-content-type-options'), 'nosniff');
+
+    const badTemplate = await fetch(`http://127.0.0.1:${port}/render`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ slides: [{ type: 'constructor' }] }),
+    });
+    assert.equal(badTemplate.status, 400);
+
+    const studio = await fetch(`http://127.0.0.1:${port}/studio`);
+    assert.equal(studio.status, 200);
+    const studioHtml = await studio.text();
+    assert.ok(studioHtml.includes('sandbox=""'));
+    assert.ok(studio.headers.get('content-security-policy'));
+  } finally {
+    await new Promise<void>((resolve, reject) => server.close((err) => (err ? reject(err) : resolve())));
+  }
+});

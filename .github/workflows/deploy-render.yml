@@ -34,8 +34,8 @@ jobs:
         run: chmod +x gradlew
         working-directory: ./resume-api
 
-      - name: Build with Gradle
-        run: ./gradlew build -x test
+      - name: Build and test with Gradle
+        run: ./gradlew build
         working-directory: ./resume-api
 
       - name: Set up Docker Buildx

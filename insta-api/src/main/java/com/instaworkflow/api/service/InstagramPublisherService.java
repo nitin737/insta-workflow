@@ -23,8 +23,13 @@ public class InstagramPublisherService {
 
     public InstagramPublisherService(InstagramProperties properties) {
         this.properties = properties;
+        org.springframework.http.client.SimpleClientHttpRequestFactory requestFactory =
+                new org.springframework.http.client.SimpleClientHttpRequestFactory();
+        requestFactory.setConnectTimeout(java.time.Duration.ofSeconds(5));
+        requestFactory.setReadTimeout(java.time.Duration.ofSeconds(15));
         this.restClient = RestClient.builder()
                 .baseUrl(properties.getApiUrl() != null ? properties.getApiUrl() : "https://graph.facebook.com/v19.0")
+                .requestFactory(requestFactory)
                 .build();
     }
 
@@ -38,6 +43,11 @@ public class InstagramPublisherService {
 
         if (job.getImageUrls() == null || job.getImageUrls().isEmpty()) {
             throw new IllegalArgumentException("No image URLs found for job " + job.getId());
+        }
+        for (String url : job.getImageUrls()) {
+            if (url == null || (!url.startsWith("https://") && !url.startsWith("http://"))) {
+                throw new IllegalArgumentException("Instagram requires public HTTP(S) image URLs; got local or invalid URL for job " + job.getId());
+            }
         }
 
         String accountId = properties.getAccount().getId();
@@ -96,14 +106,14 @@ public class InstagramPublisherService {
                         .uri(uriBuilder -> uriBuilder
                                 .path("/{containerId}")
                                 .queryParam("fields", "status_code")
-                                .queryParam("access_token", accessToken)
                                 .build(containerId))
+                        .header("Authorization", "Bearer " + accessToken)
                         .retrieve()
                         .body(Map.class);
 
                 String code = status != null && status.get("status_code") != null
                         ? status.get("status_code").toString()
-                        : "FINISHED";
+                        : null;
 
                 if ("FINISHED".equalsIgnoreCase(code) || "PUBLISHED".equalsIgnoreCase(code)) {
                     return;
@@ -114,25 +124,27 @@ public class InstagramPublisherService {
                 Thread.sleep(1500L);
             } catch (InterruptedException ie) {
                 Thread.currentThread().interrupt();
-                return;
+                throw new IllegalStateException("Interrupted while waiting for Instagram container readiness", ie);
             } catch (RuntimeException re) {
                 throw re;
             } catch (Exception e) {
                 log.debug("Container status check attempt {} skipped: {}", attempt, e.getMessage());
-                return;
             }
         }
+        throw new IllegalStateException("Instagram container did not reach FINISHED status in time");
     }
 
     private String createItemContainer(String accountId, String accessToken, String imageUrl) {
         log.debug("Creating item container for URL: {}", imageUrl);
+        var form = new org.springframework.util.LinkedMultiValueMap<String, String>();
+        form.add("image_url", imageUrl);
+        form.add("is_carousel_item", "true");
+
         var response = restClient.post()
-                .uri(uriBuilder -> uriBuilder
-                        .path("/{accountId}/media")
-                        .queryParam("image_url", imageUrl)
-                        .queryParam("is_carousel_item", "true")
-                        .queryParam("access_token", accessToken)
-                        .build(accountId))
+                .uri("/{accountId}/media", accountId)
+                .header("Authorization", "Bearer " + accessToken)
+                .contentType(org.springframework.http.MediaType.APPLICATION_FORM_URLENCODED)
+                .body(form)
                 .retrieve()
                 .body(Map.class);
 
@@ -145,15 +157,16 @@ public class InstagramPublisherService {
     private String createCarouselContainer(String accountId, String accessToken, List<String> childrenIds, String caption) {
         log.debug("Creating carousel container with {} children", childrenIds.size());
         String childrenStr = String.join(",", childrenIds);
+        var form = new org.springframework.util.LinkedMultiValueMap<String, String>();
+        form.add("media_type", "CAROUSEL");
+        form.add("children", childrenStr);
+        form.add("caption", caption);
 
         var response = restClient.post()
-                .uri(uriBuilder -> uriBuilder
-                        .path("/{accountId}/media")
-                        .queryParam("media_type", "CAROUSEL")
-                        .queryParam("children", childrenStr)
-                        .queryParam("caption", caption)
-                        .queryParam("access_token", accessToken)
-                        .build(accountId))
+                .uri("/{accountId}/media", accountId)
+                .header("Authorization", "Bearer " + accessToken)
+                .contentType(org.springframework.http.MediaType.APPLICATION_FORM_URLENCODED)
+                .body(form)
                 .retrieve()
                 .body(Map.class);
 
@@ -165,12 +178,14 @@ public class InstagramPublisherService {
 
     private String publishContainer(String accountId, String accessToken, String creationId) {
         log.debug("Publishing container ID: {}", creationId);
+        var form = new org.springframework.util.LinkedMultiValueMap<String, String>();
+        form.add("creation_id", creationId);
+
         var response = restClient.post()
-                .uri(uriBuilder -> uriBuilder
-                        .path("/{accountId}/media_publish")
-                        .queryParam("creation_id", creationId)
-                        .queryParam("access_token", accessToken)
-                        .build(accountId))
+                .uri("/{accountId}/media_publish", accountId)
+                .header("Authorization", "Bearer " + accessToken)
+                .contentType(org.springframework.http.MediaType.APPLICATION_FORM_URLENCODED)
+                .body(form)
                 .retrieve()
                 .body(Map.class);
 

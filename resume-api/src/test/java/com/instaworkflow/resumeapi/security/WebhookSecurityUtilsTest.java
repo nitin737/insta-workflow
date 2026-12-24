@@ -24,6 +24,10 @@ class WebhookSecurityUtilsTest {
                 () -> WebhookSecurityUtils.validateWebhookUrl("http://192.168.1.10/hook", false));
         assertThrows(IllegalArgumentException.class,
                 () -> WebhookSecurityUtils.validateWebhookUrl("http://10.0.0.1/hook", false));
+        assertThrows(IllegalArgumentException.class,
+                () -> WebhookSecurityUtils.validateWebhookUrl("http://100.64.0.1/hook", false));
+        assertThrows(IllegalArgumentException.class,
+                () -> WebhookSecurityUtils.validateWebhookUrl("http://[fd00:ec2::254]/latest/meta-data/", false));
     }
 
     @Test

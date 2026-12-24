@@ -106,6 +106,7 @@ class AuthServiceIntegrationTests {
         String tenantToken = exchangeApiKeyForToken(tenantApiKey);
 
         mockMvc.perform(post("/api/v1/auth/introspect")
+                        .header("X-INTERNAL-SERVICE-KEY", "test-internal-key-secret")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"token\":\"" + tenantToken + "\"}"))
                 .andExpect(status().isOk())
@@ -145,15 +146,50 @@ class AuthServiceIntegrationTests {
 
         // 6. Introspect legacy API key works for new key and inactive for old key
         mockMvc.perform(post("/api/v1/auth/introspect")
+                        .header("X-INTERNAL-SERVICE-KEY", "test-internal-key-secret")
                         .header("X-API-KEY", rotatedKey))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.active").value(true))
                 .andExpect(jsonPath("$.tenant_name").value("acme-org"));
 
         mockMvc.perform(post("/api/v1/auth/introspect")
+                        .header("X-INTERNAL-SERVICE-KEY", "test-internal-key-secret")
                         .header("X-API-KEY", tenantApiKey))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.active").value(false));
+
+        // 7. Introspect rejects missing or invalid internal service key
+        mockMvc.perform(post("/api/v1/auth/introspect")
+                        .header("X-API-KEY", rotatedKey))
+                .andExpect(status().isUnauthorized());
+
+        mockMvc.perform(post("/api/v1/auth/introspect")
+                        .header("X-INTERNAL-SERVICE-KEY", "wrong-key")
+                        .header("X-API-KEY", rotatedKey))
+                .andExpect(status().isUnauthorized());
+
+        // 8. Duplicate name with surrounding whitespace returns 400
+        mockMvc.perform(post("/api/v1/admin/tenants")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\" acme-org \"}"))
+                .andExpect(status().isBadRequest());
+
+        // 9. Deactivated tenant cannot access /me or rotate keys with unexpired JWT
+        long tenantId = created.get("id").asLong();
+        mockMvc.perform(patch("/api/v1/admin/tenants/" + tenantId)
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"active\":false}"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/v1/tenants/me")
+                        .header("Authorization", "Bearer " + tenantToken))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(post("/api/v1/tenants/api-key/rotate")
+                        .header("Authorization", "Bearer " + tenantToken))
+                .andExpect(status().isForbidden());
     }
 
     @Test

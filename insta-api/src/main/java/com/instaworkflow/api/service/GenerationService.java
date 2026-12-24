@@ -33,6 +33,9 @@ public class GenerationService {
     @Value("classpath:prompts/carousel-generation-prompt.st")
     private Resource promptResource;
 
+    @Value("${app.render.export-pdf:true}")
+    private boolean exportPdf;
+
     private final ChatModel chatModel;
     private final RenderingService renderingService;
     private final JobRepository jobRepository;
@@ -41,6 +44,12 @@ public class GenerationService {
     private final CodeValidationService codeValidationService;
     private final NotificationService notificationService;
     private final ObjectMapper objectMapper = new ObjectMapper();
+    private final java.util.concurrent.ExecutorService asyncExecutor = Executors.newVirtualThreadPerTaskExecutor();
+
+    @jakarta.annotation.PreDestroy
+    public void shutdownExecutor() {
+        asyncExecutor.close();
+    }
 
     @Autowired
     public GenerationService(
@@ -67,7 +76,7 @@ public class GenerationService {
     public Job submitGenerationAsync(final GenerationRequest request, final Long tenantId) {
         Job job = createInitialJob(request, tenantId);
         UUID jobId = job.getId();
-        CompletableFuture.runAsync(() -> executeJobPipeline(jobId, request), Executors.newVirtualThreadPerTaskExecutor());
+        CompletableFuture.runAsync(() -> executeJobPipeline(jobId, request), asyncExecutor);
         return job;
     }
 
@@ -113,8 +122,7 @@ public class GenerationService {
         if (scheduledAt != null) {
             job.setScheduledAt(scheduledAt);
         }
-        updateJobStatus(job, JobStatus.APPROVED, "Job approved for publishing");
-        return jobRepository.save(job);
+        return updateJobStatus(job, JobStatus.APPROVED, "Job approved for publishing");
     }
 
     private Job createInitialJob(GenerationRequest request, Long tenantId) {
@@ -135,6 +143,9 @@ public class GenerationService {
         try {
             updateJobStatus(job, JobStatus.GENERATING, "Generating carousel content with AI + GitHub grounding");
             var rawData = generateCarouselJSON(request);
+            if (rawData == null) {
+                throw new IllegalStateException("AI model returned empty carousel content");
+            }
             var validation = codeValidationService.sanitizeAndValidate(rawData, request.pillar());
             var data = validation.data();
 
@@ -150,14 +161,13 @@ public class GenerationService {
 
             updateJobStatus(job, JobStatus.RENDERING, "Rendering slides and running visual QA");
             var artifacts = renderingService.renderCarouselWithArtifacts(
-                    data, request.templateName(), request.pillar(), request.tone(), true);
+                    data, request.templateName(), request.pillar(), request.tone(), exportPdf);
 
             job.setImageUrls(artifacts.imageUrls());
             job.setPdfUrl(artifacts.pdfUrl());
             job.setQaScore(artifacts.qaScore());
             job.setQaNotes(artifacts.qaNotes());
-            updateJobStatus(job, JobStatus.COMPLETED, "Carousel rendered successfully");
-            Job saved = jobRepository.save(job);
+            Job saved = updateJobStatus(job, JobStatus.COMPLETED, "Carousel rendered successfully");
             notificationService.notifyJobReady(saved);
             return saved;
 
@@ -191,7 +201,14 @@ public class GenerationService {
                 "format", format));
 
         log.debug("Calling chat model for topic");
-        var response = chatModel.call(prompt).getResult().getOutput().getText();
+        var chatResponse = chatModel.call(prompt);
+        if (chatResponse == null || chatResponse.getResult() == null || chatResponse.getResult().getOutput() == null) {
+            throw new IllegalStateException("Chat model returned no result");
+        }
+        var response = chatResponse.getResult().getOutput().getText();
+        if (response == null || response.isBlank()) {
+            throw new IllegalStateException("Chat model returned empty text");
+        }
 
         log.debug("Successfully received response from chat model, converting to CarouselData");
         CarouselData data = outputConverter.convert(response);
@@ -203,11 +220,12 @@ public class GenerationService {
         return data;
     }
 
-    private void updateJobStatus(Job job, JobStatus status, String message) {
+    private Job updateJobStatus(Job job, JobStatus status, String message) {
         job.setStatus(status);
-        jobRepository.save(job);
-        jobEventService.publish(job.getId(), status, message);
-        log.debug("Updated job {} status to {}", job.getId(), status);
+        Job saved = jobRepository.save(job);
+        jobEventService.publish(saved.getId(), status, message);
+        log.debug("Updated job {} status to {}", saved.getId(), status);
+        return saved;
     }
 
     private LocalDateTime parseTargetDate(String targetDate) {

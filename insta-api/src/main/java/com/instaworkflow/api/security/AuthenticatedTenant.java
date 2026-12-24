@@ -71,7 +71,7 @@ public record AuthenticatedTenant(
     }
 
     public boolean isAdmin() {
-        return roles.contains("ROLE_ADMIN") || scopes.contains("admin");
+        return roles.contains("ROLE_ADMIN") || roles.contains("ADMIN") || scopes.contains("admin");
     }
 
     public Collection<GrantedAuthority> toAuthorities() {

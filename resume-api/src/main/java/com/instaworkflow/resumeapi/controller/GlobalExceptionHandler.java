@@ -74,15 +74,47 @@ public class GlobalExceptionHandler {
         );
     }
 
-    @ExceptionHandler(PdfRenderException.class)
+    @ExceptionHandler({
+            PdfRenderException.class,
+            com.instaworkflow.resumeapi.exception.LatexCompilationException.class
+    })
     @ResponseStatus(HttpStatus.UNPROCESSABLE_ENTITY)
-    public ErrorResponse handlePdfRenderException(PdfRenderException ex, HttpServletRequest request) {
+    public ErrorResponse handlePdfRenderException(RuntimeException ex, HttpServletRequest request) {
         log.error("PDF rendering failed: {}", ex.getMessage(), ex);
         return new ErrorResponse(
                 Instant.now().toString(),
                 HttpStatus.UNPROCESSABLE_ENTITY.value(),
                 HttpStatus.UNPROCESSABLE_ENTITY.getReasonPhrase(),
                 ex.getMessage(),
+                request.getRequestURI()
+        );
+    }
+
+    @ExceptionHandler({
+            org.springframework.http.converter.HttpMessageNotReadableException.class,
+            org.springframework.web.method.annotation.MethodArgumentTypeMismatchException.class,
+            org.springframework.web.bind.MissingServletRequestParameterException.class
+    })
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public ErrorResponse handleMalformedRequest(Exception ex, HttpServletRequest request) {
+        log.warn("Malformed request: {}", ex.getMessage());
+        return new ErrorResponse(
+                Instant.now().toString(),
+                HttpStatus.BAD_REQUEST.value(),
+                HttpStatus.BAD_REQUEST.getReasonPhrase(),
+                "Malformed request",
+                request.getRequestURI()
+        );
+    }
+
+    @ExceptionHandler(org.springframework.security.access.AccessDeniedException.class)
+    @ResponseStatus(HttpStatus.FORBIDDEN)
+    public ErrorResponse handleAccessDenied(org.springframework.security.access.AccessDeniedException ex, HttpServletRequest request) {
+        return new ErrorResponse(
+                Instant.now().toString(),
+                HttpStatus.FORBIDDEN.value(),
+                HttpStatus.FORBIDDEN.getReasonPhrase(),
+                "Access denied",
                 request.getRequestURI()
         );
     }

@@ -19,6 +19,8 @@ import java.util.concurrent.ConcurrentHashMap;
 @Component
 public class AuthServiceIntrospectionClient {
 
+    private static final int MAX_CACHE_ENTRIES = 1000;
+
     private final RestClient restClient;
     private final String internalKey;
     private final long cacheTtlSeconds;
@@ -28,8 +30,13 @@ public class AuthServiceIntrospectionClient {
             @Value("${auth.service-url:http://localhost:8083}") String authServiceUrl,
             @Value("${auth.internal-key:}") String internalKey,
             @Value("${auth.legacy-api-key.cache-ttl-seconds:30}") long cacheTtlSeconds) {
+        org.springframework.http.client.SimpleClientHttpRequestFactory requestFactory =
+                new org.springframework.http.client.SimpleClientHttpRequestFactory();
+        requestFactory.setConnectTimeout(java.time.Duration.ofSeconds(3));
+        requestFactory.setReadTimeout(java.time.Duration.ofSeconds(5));
         this.restClient = RestClient.builder()
                 .baseUrl(authServiceUrl)
+                .requestFactory(requestFactory)
                 .build();
         this.internalKey = internalKey;
         this.cacheTtlSeconds = Math.max(cacheTtlSeconds, 0L);
@@ -45,8 +52,11 @@ public class AuthServiceIntrospectionClient {
 
         if (cacheTtlSeconds > 0) {
             CacheEntry cached = cache.get(cacheKey);
-            if (cached != null && cached.expiresAt().isAfter(now)) {
-                return cached.tenant();
+            if (cached != null) {
+                if (cached.expiresAt().isAfter(now)) {
+                    return cached.tenant();
+                }
+                cache.remove(cacheKey, cached);
             }
         }
 
@@ -65,17 +75,26 @@ public class AuthServiceIntrospectionClient {
 
         Optional<AuthenticatedTenant> result = Optional.empty();
         if (response != null && response.active() && response.sub() != null) {
-            result = Optional.of(new AuthenticatedTenant(
-                    Long.parseLong(response.sub()),
-                    response.tenant_name(),
-                    response.tier(),
-                    response.roles() != null ? new LinkedHashSet<>(response.roles()) : Set.of("ROLE_TENANT"),
-                    response.scopes() != null ? new LinkedHashSet<>(response.scopes()) : Set.of()
-            ));
+            try {
+                result = Optional.of(new AuthenticatedTenant(
+                        Long.parseLong(response.sub().trim()),
+                        response.tenant_name(),
+                        response.tier(),
+                        response.roles() != null ? new LinkedHashSet<>(response.roles()) : Set.of("ROLE_TENANT"),
+                        response.scopes() != null ? new LinkedHashSet<>(response.scopes()) : Set.of()
+                ));
+            } catch (NumberFormatException ignored) {
+                return Optional.empty();
+            }
         }
 
-        if (cacheTtlSeconds > 0) {
-            cache.put(cacheKey, new CacheEntry(result, now.plusSeconds(cacheTtlSeconds)));
+        if (cacheTtlSeconds > 0 && result.isPresent()) {
+            if (cache.size() >= MAX_CACHE_ENTRIES) {
+                cache.entrySet().removeIf(e -> !e.getValue().expiresAt().isAfter(now));
+            }
+            if (cache.size() < MAX_CACHE_ENTRIES) {
+                cache.put(cacheKey, new CacheEntry(result, now.plusSeconds(cacheTtlSeconds)));
+            }
         }
 
         return result;

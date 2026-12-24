@@ -14,7 +14,6 @@ import jakarta.annotation.PostConstruct;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.List;
-import java.util.stream.Collectors;
 
 @Service
 public class ValidationService {
@@ -33,6 +32,9 @@ public class ValidationService {
     }
 
     public void validate(JsonNode data) {
+        if (data == null || !data.isObject()) {
+            throw new ValidationException("Invalid resume data: payload must be a JSON object");
+        }
         try {
             JSONObject subject = new JSONObject(data.toString());
             schema.validate(subject);
