@@ -1,10 +1,11 @@
 package com.instaworkflow.resumeapi.config;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.instaworkflow.resumeapi.repository.TenantRepository;
 import com.instaworkflow.resumeapi.security.ApiKeyAuthenticationFilter;
 import com.instaworkflow.resumeapi.security.RateLimitFilter;
 import jakarta.servlet.DispatcherType;
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -20,22 +21,26 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 public class SecurityConfig {
 
     private final TenantRepository tenantRepository;
-    private final long rateLimitCapacity;
-    private final long rateLimitRefillMinutes;
 
-    public SecurityConfig(
-            TenantRepository tenantRepository,
-            @Value("${resume.rate-limit.capacity:10}") long rateLimitCapacity,
-            @Value("${resume.rate-limit.refill-minutes:1}") long rateLimitRefillMinutes) {
+    public SecurityConfig(TenantRepository tenantRepository) {
         this.tenantRepository = tenantRepository;
-        this.rateLimitCapacity = rateLimitCapacity;
-        this.rateLimitRefillMinutes = rateLimitRefillMinutes;
     }
 
     @Bean
-    public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
+    public RateLimitFilter rateLimitFilter(ObjectMapper objectMapper) {
+        return new RateLimitFilter(objectMapper);
+    }
+
+    @Bean
+    public FilterRegistrationBean<RateLimitFilter> rateLimitFilterRegistration(RateLimitFilter rateLimitFilter) {
+        FilterRegistrationBean<RateLimitFilter> registration = new FilterRegistrationBean<>(rateLimitFilter);
+        registration.setEnabled(false);
+        return registration;
+    }
+
+    @Bean
+    public SecurityFilterChain filterChain(HttpSecurity http, RateLimitFilter rateLimitFilter) throws Exception {
         ApiKeyAuthenticationFilter apiKeyAuthenticationFilter = new ApiKeyAuthenticationFilter(tenantRepository);
-        RateLimitFilter rateLimitFilter = new RateLimitFilter(rateLimitCapacity, rateLimitRefillMinutes);
 
         http
             .csrf(AbstractHttpConfigurer::disable)
