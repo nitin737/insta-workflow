@@ -90,7 +90,7 @@ services:
       - "gotenberg"
       - "--api-timeout=30s"
       - "--chromium-disable-javascript=true"
-      - "--chromium-deny-list=^file://.*|^http://127\\..*|^http://localhost.*|^http://169\\.254\\..*|^http://10\\..*|^http://172\\.(1[6-9]|2[0-9]|3[0-1])\\..*|^http://192\\.168\\..*"
+      - "--chromium-deny-list=^file:(?!///tmp/).*|^https?://(localhost|127\\.|0\\.0\\.0\\.0|\\[::1\\]|169\\.254\\.|10\\.|172\\.(1[6-9]|2[0-9]|3[0-1])\\.|192\\.168\\.).*"
     mem_limit: 512m
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:3000/health"]
