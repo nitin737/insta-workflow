@@ -27,10 +27,6 @@ export default function Slide1({
     bigTitle = "Repository",
     highlightedText: highlight = "Go (golang)",
     description = "",
-    about = "",
-    tags = [],
-    license = "MIT",
-    activity = "Activity",
     // --- Stats ---
     watchers = 0,
     forks = 0,
@@ -41,7 +37,7 @@ export default function Slide1({
     langGoPct = 90.0,
     langOtherPct = 10.0,
     // --- Appearance ---
-    backgroundImage = "src/assets/slide1-bg.jpg",
+    backgroundImage = "/slide1-bg.jpg",
   } = slideData ?? {};
 
   // Github header depending on styling theme
@@ -103,13 +99,17 @@ export default function Slide1({
 
   // Highlights specific word in slide description
   const renderSlide1Description = () => {
-    if (description.toLowerCase().includes(highlight.toLowerCase())) {
-      const regex = new RegExp(`(${highlight.replace(/[-/\\^$*+?.()|[\]{}]/g, '\\$&')})`, 'gi');
+    const trimmedHighlight = highlight.trim();
+    if (!trimmedHighlight) {
+      return description;
+    }
+    if (description.toLowerCase().includes(trimmedHighlight.toLowerCase())) {
+      const regex = new RegExp(`(${trimmedHighlight.replace(/[-/\\^$*+?.()|[\]{}]/g, '\\$&')})`, 'gi');
       const parts = description.split(regex);
       return (
         <>
           {parts.map((part: string, i: number) =>
-            part.toLowerCase() === highlight.toLowerCase() ? (
+            part.toLowerCase() === trimmedHighlight.toLowerCase() ? (
               <span key={i} className="github-description-highlight">{part}</span>
             ) : part
           )}
@@ -118,16 +118,9 @@ export default function Slide1({
     }
     return (
       <>
-        <span className="github-description-highlight">{highlight}</span> {description}
+        <span className="github-description-highlight">{trimmedHighlight}</span> {description}
       </>
     );
-  };
-
-  // Renders the tags
-  const renderTags = () => {
-    return tags.slice(0, 12).map((tag: string, i: number) => (
-      <span key={i} className="github-tag">{tag}</span>
-    ));
   };
 
   // Generates contributor avatar stack

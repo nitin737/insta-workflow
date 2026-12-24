@@ -35,7 +35,7 @@ ${topic ? topic : '[INSERT YOUR TOPIC OR LIBRARY HERE, e.g., "github.com/spf13/c
     "contributorsCount": 280,
     "langGoPct": 98.7,
     "langOtherPct": 1.3,
-    "backgroundImage": "slide1-bg.jpg"
+    "backgroundImage": "/slide1-bg.jpg"
   },
   "slide2": {
     "headline": "Solve CLI Boilerplate with Zero Friction.",
@@ -46,14 +46,14 @@ ${topic ? topic : '[INSERT YOUR TOPIC OR LIBRARY HERE, e.g., "github.com/spf13/c
       "Standardized: Uses only standard Go patterns.",
       "High Performance: Optimized to avoid allocations."
     ],
-    "backgroundImage": "background.png"
+    "backgroundImage": "/background.png"
   },
   "slide3": {
     "headline": "Standard Library—But Smarter.",
     "beforeCode": "// 15+ lines of manual handling\\nflag.Parse()\\n...",
     "afterCode": "// 3 lines to handle parsing\\nrootCmd.Execute()",
     "takeaway": "Integrates seamlessly with your existing Go codebase.",
-    "backgroundImage": "background.png"
+    "backgroundImage": "/background.png"
   },
   "slide4": {
     "headline": "Designed for Real-World Go Projects.",
@@ -75,7 +75,7 @@ ${topic ? topic : '[INSERT YOUR TOPIC OR LIBRARY HERE, e.g., "github.com/spf13/c
         "desc": "Built-in support for config management."
       }
     ],
-    "backgroundImage": "background.png"
+    "backgroundImage": "/background.png"
   },
   "slide5": {
     "headline": "Add This to Your Go.mod Today.",
@@ -91,6 +91,6 @@ ${topic ? topic : '[INSERT YOUR TOPIC OR LIBRARY HERE, e.g., "github.com/spf13/c
       { "icon": "⭐", "text": "Star us on GitHub if you find it useful." },
       { "icon": "➡️", "text": "Share with your engineering team!" }
     ],
-    "backgroundImage": "background.png"
+    "backgroundImage": "/background.png"
   }
 }`;

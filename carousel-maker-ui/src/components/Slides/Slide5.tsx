@@ -1,7 +1,10 @@
 import React from 'react';
 import SlideWrapper from './SlideWrapper';
-import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
+import { PrismLight as SyntaxHighlighter } from 'react-syntax-highlighter';
+import go from 'react-syntax-highlighter/dist/esm/languages/prism/go';
 import { vscDarkPlus } from 'react-syntax-highlighter/dist/esm/styles/prism';
+
+SyntaxHighlighter.registerLanguage('go', go);
 
 export interface Slide5Props {
   slideData?: any;
@@ -24,7 +27,7 @@ export default function Slide5({
   const minimalSetup = slideData?.minimalSetup || "";
   const resources = Array.isArray(slideData?.resources) ? slideData.resources : [];
   const ctas = Array.isArray(slideData?.ctas) ? slideData.ctas : [];
-  const backgroundImage = slideData?.backgroundImage || "src/assets/background.png";
+  const backgroundImage = slideData?.backgroundImage || "/background.png";
 
   return (
     <SlideWrapper
@@ -64,8 +67,8 @@ export default function Slide5({
           </div>
         )}
 
-        {/* Resources */}
-        <div style={{ display: 'flex', gap: '24px', marginTop: '20px' }}>
+        {/* Resources & CTAs */}
+        <div style={{ display: 'flex', gap: '20px', marginTop: '12px' }}>
           {resources.length > 0 && (
             <div className="s5-resources" style={{ flex: 1, padding: '20px', background: 'rgba(255,255,255,0.03)', borderRadius: '12px' }}>
               <div style={{ marginBottom: '12px', color: '#cbd5e1', fontWeight: 600, fontSize: '1.2rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Resources</div>
@@ -74,6 +77,17 @@ export default function Slide5({
                   <span className="s5-resource-icon">📖</span>
                   <span className="s5-resource-label" style={{ color: '#f8fafc', fontWeight: 500, marginRight: '8px' }}>{res.label}:</span>
                   <span className="s5-resource-url" style={{ color: '#00ADD8' }}>{res.url}</span>
+                </div>
+              ))}
+            </div>
+          )}
+          {ctas.length > 0 && (
+            <div className="s5-resources" style={{ flex: 1, padding: '20px', background: 'rgba(255,255,255,0.03)', borderRadius: '12px' }}>
+              <div style={{ marginBottom: '12px', color: '#cbd5e1', fontWeight: 600, fontSize: '1.2rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Next Steps</div>
+              {ctas.map((cta: any, i: number) => (
+                <div key={i} className="s5-resource-item" style={{ marginBottom: '8px' }}>
+                  <span className="s5-resource-icon">{cta.icon}</span>
+                  <span style={{ color: '#cbd5e1', fontSize: '1.05rem' }}>{cta.text}</span>
                 </div>
               ))}
             </div>

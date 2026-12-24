@@ -21,7 +21,7 @@ export default function Slide2({
   const pain = slideData?.pain || "";
   const cure = slideData?.cure || "";
   const features = Array.isArray(slideData?.features) ? slideData.features : [];
-  const backgroundImage = slideData?.backgroundImage || "src/assets/background.png";
+  const backgroundImage = slideData?.backgroundImage || "/background.png";
 
   return (
     <SlideWrapper

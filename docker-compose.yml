@@ -33,6 +33,14 @@ services:
     ports:
       - "${RENDERER_PORT:-3001}:3001"
 
+  carousel-maker-ui:
+    build:
+      context: ./carousel-maker-ui
+      dockerfile: Dockerfile
+    pull_policy: build
+    ports:
+      - "${CAROUSEL_UI_PORT:-3000}:80"
+
   insta-api:
     build:
       context: ./insta-api

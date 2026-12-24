@@ -1,7 +1,10 @@
 import React from 'react';
 import SlideWrapper from './SlideWrapper';
-import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
+import { PrismLight as SyntaxHighlighter } from 'react-syntax-highlighter';
+import go from 'react-syntax-highlighter/dist/esm/languages/prism/go';
 import { vscDarkPlus } from 'react-syntax-highlighter/dist/esm/styles/prism';
+
+SyntaxHighlighter.registerLanguage('go', go);
 
 export interface Slide3Props {
   slideData?: any;
@@ -23,7 +26,7 @@ export default function Slide3({
   const beforeCode = slideData?.beforeCode || "";
   const afterCode = slideData?.afterCode || "";
   const takeaway = slideData?.takeaway || "";
-  const backgroundImage = slideData?.backgroundImage || "src/assets/background.png";
+  const backgroundImage = slideData?.backgroundImage || "/background.png";
 
   return (
     <SlideWrapper

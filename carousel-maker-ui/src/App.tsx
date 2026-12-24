@@ -48,6 +48,9 @@ export default function App() {
       // like unescaped newlines, missing quotes, or trailing commas
       const repaired = jsonrepair(value);
       const parsed = JSON.parse(repaired);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        throw new Error('Root JSON value must be an object.');
+      }
       setData(parsed);
       setJsonError(null);
     } catch (err: any) {
@@ -75,7 +78,7 @@ export default function App() {
     const textToCopy = generateSystemPrompt(repoLink);
     navigator.clipboard.writeText(textToCopy).then(() => {
       setIsPromptCopied(true);
-      setTimeout(() => setIsPromptCopied(false), 500);
+      setTimeout(() => setIsPromptCopied(false), 2000);
     }).catch(err => {
       console.error("Failed to copy text: ", err);
     });
@@ -130,19 +133,21 @@ export default function App() {
     });
   };
 
-  const exportAllSlides = () => {
+  const exportAllSlides = async () => {
     const slideIds = ['slide-1', 'slide-2', 'slide-3', 'slide-4', 'slide-5'];
     let completedCount = 0;
 
-    slideIds.forEach((id, index) => {
+    for (let index = 0; index < slideIds.length; index++) {
+      const id = slideIds[index];
       const el = document.getElementById(id);
-      const wrapper = el?.parentElement;
-      if (wrapper) {
-        wrapper.classList.remove('focused');
-      }
+      if (!el) continue;
 
-      if (el) {
-        html2canvas(el, {
+      const wrapper = el.parentElement;
+      const hadFocused = wrapper?.classList.contains('focused') ?? false;
+      wrapper?.classList.remove('focused');
+
+      try {
+        const canvas = await html2canvas(el, {
           scale: 1,
           useCORS: true,
           backgroundColor: '#0B0F19',
@@ -154,7 +159,7 @@ export default function App() {
               clonedEl.parentElement.classList.add('actual-size');
             }
           }
-        }).then(canvas => {
+        });
         const url = canvas.toDataURL('image/png');
         const a = document.createElement('a');
         a.href = url;
@@ -168,17 +173,23 @@ export default function App() {
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
-
         completedCount++;
-        if (completedCount === slideIds.length) {
-          setIsExported(true);
-          setTimeout(() => setIsExported(false), 2000);
-        }
-      }).catch(err => {
+
+        // Brief pause between downloads to reduce browser throttling
+        await new Promise((resolve) => setTimeout(resolve, 150));
+      } catch (err) {
         console.error("Error exporting slide " + (index + 1), err);
-      });
+      } finally {
+        if (hadFocused && wrapper) {
+          wrapper.classList.add('focused');
+        }
       }
-    });
+    }
+
+    if (completedCount === slideIds.length) {
+      setIsExported(true);
+      setTimeout(() => setIsExported(false), 2000);
+    }
   };
 
   if (!data) {
@@ -259,10 +270,10 @@ export default function App() {
               >
                 <option value="">📥 Download Single Slide (JPEG)…</option>
                 <option value="1">Slide 1 (GitHub Repo Card)</option>
-                <option value="2">Slide 2 (What & Why)</option>
-                <option value="3">Slide 3 (Trust & Ecosystem)</option>
-                <option value="4">Slide 4 (Code in Action)</option>
-                <option value="5">Slide 5 (CTA Summary)</option>
+                <option value="2">Slide 2 (Problem &amp; Solution)</option>
+                <option value="3">Slide 3 (Simplicity: Before / After)</option>
+                <option value="4">Slide 4 (Integration Highlights)</option>
+                <option value="5">Slide 5 (Get Started &amp; CTAs)</option>
               </select>
               <button className="btn btn-sm" id="btn-scale-toggle" onClick={toggleScaling}>
                 {isScalingActive ? (

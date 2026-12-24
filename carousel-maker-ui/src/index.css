@@ -1303,7 +1303,7 @@ h1.app-title {
 
 /* Slide 1 Custom Background Image */
 #slide-1 {
-  background-image: url('slide1-bg.jpg');
+  background-image: url('/slide1-bg.jpg');
   background-size: cover;
   background-position: center;
 }
@@ -1315,7 +1315,7 @@ h1.app-title {
 #slide-5,
 #slide-6,
 #slide-7 {
-  background-image: url('background.png');
+  background-image: url('/background.png');
   background-size: cover;
   background-position: center;
 }

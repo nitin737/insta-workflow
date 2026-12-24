@@ -25,7 +25,8 @@ out/
 ### NetBeans ###
 /nbproject/private/
 /nbbuild/
-/dist/
+# Build outputs
+dist/
 /nbdist/
 /.nb-gradle/
 

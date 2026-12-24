@@ -8,7 +8,7 @@ Your project is an excellent MVP. Here’s what you’ve already solved:
 | :--- | :--- | :--- |
 | `DESIGN.md` | Defines the Go-AI Tech Neon design tokens (colors, fonts, spacing). | **High** – Fully programmatic. |
 | `GEMINI_PROMPT.md` | A structured prompt that forces Gemini to output a strict 5-slide JSON schema (with optional polymorphic `slides` blocks). | **Critical** – This is your core API contract. |
-| `carousel-builder.html` | A visual rendering engine that takes the JSON and draws 1080x1080 slides in the browser. | **Core Asset** – Replaced by the `renderer` React SSR sidecar + Playwright. |
+| `carousel-builder.html` | A visual rendering engine that takes the JSON and draws 1080x1080 slides in the browser. | **Core Asset** – Replaced by the `renderer` React SSR sidecar + Playwright; interactive editing/preview UI now lives in `carousel-maker-ui/` (port `3000` in Docker Compose). |
 
 **The Gap**: You manually copy JSON from Gemini, paste it into the HTML, and take screenshots.  
 **The Goal**: Automate `JSON Generation → Rendering → Publishing → Analytics`.

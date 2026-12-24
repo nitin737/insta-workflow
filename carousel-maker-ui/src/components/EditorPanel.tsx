@@ -137,7 +137,7 @@ export default function EditorPanel({
       <div className="help-banner">
         <strong>💡 Pro-Tip Workflow:</strong>
         <ol style={{ marginLeft: '20px', marginTop: '4px' }}>
-          <li>Click <code>Copy Gemini Prompt</code>.</li>
+          <li>Click <code>Copy</code> next to the target repo input.</li>
           <li>Paste it into Gemini and ask it to write about your library.</li>
           <li>Paste Gemini's JSON output above.</li>
           <li>Preview, customize, and click <code>Export Slides (PNG)</code>!</li>

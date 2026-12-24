@@ -19,7 +19,7 @@ export default function Slide4({
 }: Slide4Props) {
   const headline = slideData?.headline || "";
   const points = Array.isArray(slideData?.points) ? slideData.points : [];
-  const backgroundImage = slideData?.backgroundImage || "src/assets/background.png";
+  const backgroundImage = slideData?.backgroundImage || "/background.png";
 
   return (
     <SlideWrapper

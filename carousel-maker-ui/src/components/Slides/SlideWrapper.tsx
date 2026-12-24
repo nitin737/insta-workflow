@@ -35,6 +35,11 @@ export default function SlideWrapper({
   totalSlides = 5,
   children
 }: SlideWrapperProps) {
+  const resolvedBackground =
+    backgroundImage && !/^(https?:|data:|\/)/.test(backgroundImage)
+      ? `/${backgroundImage.replace(/^(src\/assets\/|public\/)/, '')}`
+      : backgroundImage;
+
   return (
     <div 
       className={`slide-wrapper ${!isScalingActive ? 'actual-size' : ''}`} 
@@ -64,7 +69,7 @@ export default function SlideWrapper({
       <div 
         className="slide-inner" 
         id={`slide-${slideNumber}`} 
-        style={{ backgroundImage: `url('${backgroundImage}')` }}
+        style={{ backgroundImage: `url('${resolvedBackground}')` }}
       >
         {showHeader && (
           <div className="slide-header">
