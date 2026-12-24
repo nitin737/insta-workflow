@@ -18,6 +18,7 @@ import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -37,6 +38,8 @@ public class GenerationService {
     private final JobRepository jobRepository;
     private final GitHubMetadataService gitHubMetadataService;
     private final JobEventService jobEventService;
+    private final CodeValidationService codeValidationService;
+    private final NotificationService notificationService;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     @Autowired
@@ -45,12 +48,16 @@ public class GenerationService {
             RenderingService renderingService,
             JobRepository jobRepository,
             GitHubMetadataService gitHubMetadataService,
-            JobEventService jobEventService) {
+            JobEventService jobEventService,
+            CodeValidationService codeValidationService,
+            NotificationService notificationService) {
         this.chatModel = chatModel;
         this.renderingService = renderingService;
         this.jobRepository = jobRepository;
         this.gitHubMetadataService = gitHubMetadataService;
         this.jobEventService = jobEventService;
+        this.codeValidationService = codeValidationService;
+        this.notificationService = notificationService;
     }
 
     public Job submitGenerationAsync(final GenerationRequest request) {
@@ -68,6 +75,10 @@ public class GenerationService {
     public Job getJob(UUID jobId) {
         return jobRepository.findById(jobId)
                 .orElseThrow(() -> new IllegalArgumentException("Job not found: " + jobId));
+    }
+
+    public List<Job> listRecentJobs() {
+        return jobRepository.findTop20ByOrderByCreatedAtDesc();
     }
 
     public Job approveJob(UUID jobId, LocalDateTime scheduledAt) {
@@ -98,7 +109,9 @@ public class GenerationService {
         Job job = getJob(jobId);
         try {
             updateJobStatus(job, JobStatus.GENERATING, "Generating carousel content with AI + GitHub grounding");
-            var data = generateCarouselJSON(request);
+            var rawData = generateCarouselJSON(request);
+            var validation = codeValidationService.sanitizeAndValidate(rawData, request.pillar());
+            var data = validation.data();
 
             job.setCaption(data.caption());
             if (data.hashtags() != null && !data.hashtags().isEmpty()) {
@@ -111,11 +124,17 @@ public class GenerationService {
             }
 
             updateJobStatus(job, JobStatus.RENDERING, "Rendering slides and running visual QA");
-            var imageUrls = renderingService.renderCarousel(data, request.templateName(), request.pillar(), request.tone());
+            var artifacts = renderingService.renderCarouselWithArtifacts(
+                    data, request.templateName(), request.pillar(), request.tone(), true);
 
-            job.setImageUrls(imageUrls);
+            job.setImageUrls(artifacts.imageUrls());
+            job.setPdfUrl(artifacts.pdfUrl());
+            job.setQaScore(artifacts.qaScore());
+            job.setQaNotes(artifacts.qaNotes());
             updateJobStatus(job, JobStatus.COMPLETED, "Carousel rendered successfully");
-            return jobRepository.save(job);
+            Job saved = jobRepository.save(job);
+            notificationService.notifyJobReady(saved);
+            return saved;
 
         } catch (Exception e) {
             log.error("Error processing generation request for job ID: {}", job.getId(), e);

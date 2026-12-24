@@ -15,6 +15,12 @@ import java.util.UUID;
 public interface JobRepository extends JpaRepository<Job, UUID> {
     List<Job> findByStatus(JobStatus status);
 
+    List<Job> findByStatusIn(List<JobStatus> statuses);
+
+    boolean existsByTopicIgnoreCase(String topic);
+
+    List<Job> findTop20ByOrderByCreatedAtDesc();
+
     @Query("SELECT j FROM Job j WHERE j.status = :status AND (j.scheduledAt IS NULL OR j.scheduledAt <= :now)")
     List<Job> findReadyToPublish(@Param("status") JobStatus status, @Param("now") LocalDateTime now);
 }

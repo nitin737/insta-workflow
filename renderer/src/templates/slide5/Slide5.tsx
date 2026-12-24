@@ -13,6 +13,7 @@ export interface Slide5Props {
   language?: string;
   resources?: any[];
   ctas?: any[];
+  qrCodeDataUri?: string;
   backgroundImage?: string;
   handle?: string;
   isTemplate?: boolean;
@@ -27,6 +28,7 @@ export default function Slide5({
   language = "go",
   resources = [],
   ctas = [],
+  qrCodeDataUri = "",
   backgroundImage = "../assets/other-slide-bg.jpg",
   handle = "@golang_verse",
   isTemplate = false,
@@ -68,8 +70,8 @@ export default function Slide5({
           </div>
         )}
 
-        {/* Resources */}
-        <div style={{ display: 'flex', gap: '24px', marginTop: '20px' }}>
+        {/* Resources + QR */}
+        <div style={{ display: 'flex', gap: '24px', marginTop: '20px', alignItems: 'stretch' }}>
           {(isTemplate || resources.length > 0) && (
             <div className="s5-resources" style={{ flex: 1, padding: '20px', background: 'rgba(255,255,255,0.03)', borderRadius: '12px' }}>
               <div style={{ marginBottom: '12px', color: '#cbd5e1', fontWeight: 600, fontSize: '1.2rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Resources</div>
@@ -86,6 +88,12 @@ export default function Slide5({
                   </div>
                 )}
               </TemplateArray>
+            </div>
+          )}
+          {qrCodeDataUri && (
+            <div className="s5-qr-card" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '14px', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(0, 173, 216, 0.3)', borderRadius: '12px', minWidth: '132px' }}>
+              <img src={qrCodeDataUri} alt="Repository QR Code" style={{ width: '92px', height: '92px', borderRadius: '6px' }} />
+              <span style={{ marginTop: '8px', fontSize: '0.75rem', color: '#94a3b8', fontFamily: 'var(--font-mono)' }}>SCAN REPO</span>
             </div>
           )}
         </div>

@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.UUID;
 
 @RestController
+@CrossOrigin(origins = "*")
 @RequestMapping("/api/v1")
 public class GenerationController {
 
@@ -26,6 +27,13 @@ public class GenerationController {
     public GenerationController(GenerationService generationService, JobEventService jobEventService) {
         this.generationService = generationService;
         this.jobEventService = jobEventService;
+    }
+
+    @GetMapping("/carousels")
+    public ResponseEntity<List<CarouselResponse>> listJobs() {
+        return ResponseEntity.ok(generationService.listRecentJobs().stream()
+                .map(CarouselResponse::from)
+                .toList());
     }
 
     @PostMapping("/carousels")
@@ -65,9 +73,14 @@ public class GenerationController {
     public record CarouselResponse(
             String status,
             List<String> imageUrls,
+            String pdfUrl,
             String jobId,
+            String topic,
             String caption,
             String hashtags,
+            String carouselJson,
+            Integer qaScore,
+            String qaNotes,
             LocalDateTime scheduledAt,
             String errorMessage) {
 
@@ -75,9 +88,14 @@ public class GenerationController {
             return new CarouselResponse(
                     job.getStatus().name(),
                     job.getImageUrls(),
+                    job.getPdfUrl(),
                     job.getId().toString(),
+                    job.getTopic(),
                     job.getCaption(),
                     job.getHashtags(),
+                    job.getCarouselJson(),
+                    job.getQaScore(),
+                    job.getQaNotes(),
                     job.getScheduledAt(),
                     job.getErrorMessage());
         }

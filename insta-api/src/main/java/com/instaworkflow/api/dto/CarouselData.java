@@ -34,7 +34,8 @@ public record CarouselData(
             @JsonPropertyDescription("e.g. 280") int contributorsCount,
             @JsonPropertyDescription("e.g. 98.7") double langGoPct,
             @JsonPropertyDescription("e.g. 1.3") double langOtherPct,
-            @JsonPropertyDescription("e.g. slide1-bg.jpg") String backgroundImage) {
+            @JsonPropertyDescription("e.g. slide1-bg.jpg") String backgroundImage,
+            @JsonPropertyDescription("Optional top contributor avatar URLs") List<String> contributorAvatars) {
     }
 
     public record Slide2(

@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>InstaWorkflow Studio</title>
+  <style>
+    :root { --bg: #0b0f19; --card: #111827; --border: #1e293b; --accent: #00add8; --text: #f8fafc; --muted: #94a3b8; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); padding: 24px; }
+    header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; border-bottom: 1px solid var(--border); padding-bottom: 16px; }
+    h1 { font-size: 1.4rem; color: var(--accent); }
+    .controls { display: flex; gap: 10px; align-items: center; }
+    input, select, button, textarea { background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; font-size: 0.9rem; }
+    button { background: var(--accent); color: #05101a; font-weight: 600; cursor: pointer; border: none; }
+    button.secondary { background: var(--border); color: var(--text); }
+    .grid { display: grid; grid-template-columns: 320px 1fr; gap: 20px; }
+    .panel { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+    .job-item { padding: 10px; border-radius: 8px; border: 1px solid var(--border); margin-bottom: 8px; cursor: pointer; }
+    .job-item:hover { border-color: var(--accent); }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.72rem; background: #1e293b; color: var(--accent); }
+    .slides-preview { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 12px; }
+    .slides-preview img { width: 220px; height: 220px; object-fit: cover; border-radius: 8px; border: 1px solid var(--border); }
+    iframe { width: 100%; height: 620px; border: 1px solid var(--border); border-radius: 10px; background: #000; margin-top: 12px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>InstaWorkflow Review &amp; Live-Edit Studio</h1>
+    <div class="controls">
+      <input id="apiBase" value="http://localhost:8081" style="width: 220px" />
+      <button onclick="loadJobs()">Refresh Jobs</button>
+    </div>
+  </header>
+  <div class="grid">
+    <div class="panel">
+      <h3 style="margin-bottom: 12px">Recent Jobs</h3>
+      <div id="jobsList">Click "Refresh Jobs" to load from insta-api.</div>
+    </div>
+    <div class="panel">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <h3 id="selectedTitle">Select a job</h3>
+        <div style="display:flex; gap:8px;">
+          <button class="secondary" onclick="previewLive()">Live Render Preview</button>
+          <button onclick="approveJob()">Approve &amp; Schedule</button>
+        </div>
+      </div>
+      <div style="margin-top: 12px; display:flex; gap:12px;">
+        <textarea id="captionBox" rows="3" style="flex:1" placeholder="Caption..."></textarea>
+        <input id="scheduleBox" type="datetime-local" />
+      </div>
+      <div id="slidesPreview" class="slides-preview"></div>
+      <iframe id="liveFrame"></iframe>
+    </div>
+  </div>
+  <script>
+    let selectedJob = null;
+    async function loadJobs() {
+      const base = document.getElementById('apiBase').value.replace(/\/$/, '');
+      const res = await fetch(`${base}/api/v1/carousels`);
+      const jobs = await res.json();
+      const el = document.getElementById('jobsList');
+      el.innerHTML = '';
+      jobs.forEach(j => {
+        const div = document.createElement('div');
+        div.className = 'job-item';
+        div.innerHTML = `<div><strong>${j.topic || j.jobId}</strong></div><div style="margin-top:4px"><span class="badge">${j.status}</span></div>`;
+        div.onclick = () => selectJob(j);
+        el.appendChild(div);
+      });
+    }
+    function selectJob(j) {
+      selectedJob = j;
+      document.getElementById('selectedTitle').textContent = `${j.topic || j.jobId} (${j.status})`;
+      document.getElementById('captionBox').value = j.caption || '';
+      const preview = document.getElementById('slidesPreview');
+      preview.innerHTML = (j.imageUrls || []).map(u => `<img src="${u}" />`).join('');
+    }
+    async function previewLive() {
+      if (!selectedJob) return;
+      const base = document.getElementById('apiBase').value.replace(/\/$/, '');
+      const dataRes = await fetch(`${base}/api/v1/carousels/${selectedJob.jobId}`);
+      const job = await dataRes.json();
+      if (!job.carouselJson) return;
+      const payload = JSON.parse(job.carouselJson);
+      const renderRes = await fetch('/render', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload) });
+      const rendered = await renderRes.json();
+      document.getElementById('liveFrame').srcdoc = rendered.html;
+    }
+    async function approveJob() {
+      if (!selectedJob) return;
+      const base = document.getElementById('apiBase').value.replace(/\/$/, '');
+      const scheduledAt = document.getElementById('scheduleBox').value || null;
+      await fetch(`${base}/api/v1/carousels/${selectedJob.jobId}/approve`, {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ scheduledAt })
+      });
+      await loadJobs();
+    }
+  </script>
+</body>
+</html>

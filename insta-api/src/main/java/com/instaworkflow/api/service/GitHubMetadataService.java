@@ -8,6 +8,7 @@ import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -88,6 +89,8 @@ public class GitHubMetadataService {
 
             String latestRelease = fetchLatestRelease(owner, repo).orElse("Latest");
             double[] langPcts = fetchLanguagePercentages(owner, repo, primaryLang);
+            List<String> contributorAvatars = fetchContributorAvatars(owner, repo);
+            String readmeExcerpt = fetchReadmeExcerpt(owner, repo).orElse("");
 
             return Optional.of(new GitHubRepoStats(
                     owner,
@@ -101,11 +104,47 @@ public class GitHubMetadataService {
                     primaryLang,
                     langPcts[0],
                     langPcts[1],
-                    topics));
+                    topics,
+                    contributorAvatars,
+                    readmeExcerpt));
         } catch (Exception e) {
             log.warn("GitHub grounding skipped for {}: {}", topic, e.getMessage());
             return Optional.empty();
         }
+    }
+
+    public List<String> searchTrendingRepos(String language, int minStars, int limit) {
+        if (!enabled) {
+            return List.of();
+        }
+        try {
+            String since = LocalDate.now().minusDays(14).toString();
+            String q = "language:" + language + " stars:>" + minStars + " pushed:>=" + since;
+            @SuppressWarnings("unchecked")
+            Map<String, Object> result = restClient.get()
+                    .uri(uriBuilder -> uriBuilder
+                            .path("/search/repositories")
+                            .queryParam("q", q)
+                            .queryParam("sort", "stars")
+                            .queryParam("order", "desc")
+                            .queryParam("per_page", Math.min(limit, 10))
+                            .build())
+                    .retrieve()
+                    .body(Map.class);
+
+            if (result != null && result.get("items") instanceof List<?> items) {
+                return items.stream()
+                        .filter(Map.class::isInstance)
+                        .map(item -> ((Map<?, ?>) item).get("full_name"))
+                        .filter(java.util.Objects::nonNull)
+                        .map(Object::toString)
+                        .limit(limit)
+                        .toList();
+            }
+        } catch (Exception e) {
+            log.warn("GitHub discovery search failed for language={}: {}", language, e.getMessage());
+        }
+        return List.of();
     }
 
     private Optional<String> fetchLatestRelease(String owner, String repo) {
@@ -120,6 +159,44 @@ public class GitHubMetadataService {
             }
         } catch (Exception e) {
             log.debug("No latest release found for {}/{}: {}", owner, repo, e.getMessage());
+        }
+        return Optional.empty();
+    }
+
+    private List<String> fetchContributorAvatars(String owner, String repo) {
+        try {
+            @SuppressWarnings("unchecked")
+            List<Map<String, Object>> contributors = restClient.get()
+                    .uri("/repos/{owner}/{repo}/contributors?per_page=4", owner, repo)
+                    .retrieve()
+                    .body(List.class);
+            if (contributors != null) {
+                return contributors.stream()
+                        .map(c -> c.get("avatar_url"))
+                        .filter(java.util.Objects::nonNull)
+                        .map(Object::toString)
+                        .limit(4)
+                        .toList();
+            }
+        } catch (Exception e) {
+            log.debug("Contributors unavailable for {}/{}: {}", owner, repo, e.getMessage());
+        }
+        return List.of();
+    }
+
+    private Optional<String> fetchReadmeExcerpt(String owner, String repo) {
+        try {
+            String raw = restClient.get()
+                    .uri("/repos/{owner}/{repo}/readme", owner, repo)
+                    .header("Accept", "application/vnd.github.raw+json")
+                    .retrieve()
+                    .body(String.class);
+            if (raw != null && !raw.isBlank()) {
+                String trimmed = raw.length() > 1800 ? raw.substring(0, 1800) + "\n..." : raw;
+                return Optional.of(trimmed);
+            }
+        } catch (Exception e) {
+            log.debug("README unavailable for {}/{}: {}", owner, repo, e.getMessage());
         }
         return Optional.empty();
     }
@@ -176,10 +253,12 @@ public class GitHubMetadataService {
             String primaryLanguage,
             double primaryLangPct,
             double otherLangPct,
-            List<String> topics) {
+            List<String> topics,
+            List<String> contributorAvatars,
+            String readmeExcerpt) {
 
         public String toPromptContext() {
-            return """
+            String base = """
                     Verified GitHub Metadata (DO NOT fabricate different numbers):
                     - Repository: %s/%s
                     - Stars: %s
@@ -194,6 +273,11 @@ public class GitHubMetadataService {
                     owner, repo, starsFormatted, forks, watchers,
                     latestRelease, license, primaryLanguage,
                     primaryLangPct, otherLangPct, description, topics);
+
+            if (readmeExcerpt != null && !readmeExcerpt.isBlank()) {
+                return base + "\nREADME Excerpt (use real APIs/examples from here):\n" + readmeExcerpt + "\n";
+            }
+            return base;
         }
 
         public CarouselData.Slide1 applyToSlide1(CarouselData.Slide1 slide1) {
@@ -211,6 +295,9 @@ public class GitHubMetadataService {
                     .langGoPct(primaryLangPct)
                     .langOtherPct(otherLangPct)
                     .tags(topics != null && !topics.isEmpty() ? topics : slide1.tags())
+                    .contributorAvatars(contributorAvatars != null && !contributorAvatars.isEmpty()
+                            ? contributorAvatars
+                            : slide1.contributorAvatars())
                     .build();
         }
     }

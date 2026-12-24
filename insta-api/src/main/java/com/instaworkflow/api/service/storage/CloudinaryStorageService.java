@@ -22,4 +22,12 @@ public class CloudinaryStorageService implements StorageService {
         Map<?, ?> uploadResult = cloudinary.uploader().upload(imageBytes, ObjectUtils.asMap("public_id", fileName));
         return (String) uploadResult.get("secure_url");
     }
+
+    @Override
+    public String savePdf(byte[] pdfBytes, String fileName) throws Exception {
+        Map<?, ?> uploadResult = cloudinary.uploader().upload(
+                pdfBytes,
+                ObjectUtils.asMap("public_id", fileName + ".pdf", "resource_type", "raw"));
+        return (String) uploadResult.get("secure_url");
+    }
 }
