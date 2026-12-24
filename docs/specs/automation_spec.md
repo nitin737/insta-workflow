@@ -17,10 +17,16 @@ Your project is an excellent MVP. Here’s what you’ve already solved:
 
 ## 2. High-Level Design (HLD) – The End-to-End System
 
-The system is divided into **4 Core Services** and **1 Orchestrator**.
+The system is divided into **4 Core Services**, a centralized **Auth Service**, and **1 Orchestrator**.
 
 ```text
-┌──────────────────────────────────────────────────────────────────────────────────┐
+                        ┌────────────────────────────────────┐
+                        │  auth-service (JWT / JWKS / RBAC)  │
+                        │  - Tenants, API keys, roles/scopes │
+                        │  - /.well-known/jwks.json          │
+                        └─────────────────┬──────────────────┘
+                                          │ Bearer JWT (RS256)
+┌─────────────────────────────────────────▼────────────────────────────────────────┐
 │                        ORCHESTRATOR (Scheduler + State Machine)                │
 │                (Triggers at 9:00 AM Mon/Wed/Fri | Manages Retries & Alerts)    │
 └───────────────┬──────────────────┬──────────────────┬──────────────────────────┘
@@ -34,6 +40,12 @@ The system is divided into **4 Core Services** and **1 Orchestrator**.
 │  Output: JSON Slides │  Output: 7 PNGs   │  Output: Live Post + Insights    │
 └───────────────────────┘ └─────────────────┘ └─────────────────────────────────┘
 ```
+
+### Authentication & Authorization (`auth-service`)
+- Dedicated Spring Boot service (`auth-service/`, port `8083`) owns tenants, hashed API keys (`api_keys`), roles, and scopes.
+- Issues short-lived **RS256 JWTs** at `POST /api/v1/auth/token` and exposes public keys at `GET /.well-known/jwks.json`.
+- Both `insta-api` and `resume-api` act as stateless OAuth2 JWT resource servers validating tokens locally with zero per-request database coupling to `tenants`.
+- See `docs/auth-service-setup.md` for full setup, claims contract, and legacy `X-API-KEY` migration details.
 
 ### The Orchestrator (State Machine)
 Each content piece moves through 5 states:
@@ -49,9 +61,9 @@ Each content piece moves through 5 states:
 
 ### A. Content Generation Module (Java/Spring Boot)
 
-Implemented in `insta-api` using Spring AI (`ChatModel`) and `GitHubMetadataService`.
+Implemented in `insta-api` using Spring AI (`ChatModel`), `GitHubMetadataService`, and stateless JWT authentication (`SecurityConfig` validating against `auth-service` JWKS URI).
 
-- **Endpoints**:
+- **Endpoints** (protected by Bearer JWT scopes `carousel:read` / `carousel:generate` and scoped by `tenant_id`):
   - `POST /api/v1/carousels` (`202 Accepted` async by default, or `?sync=true`)
   - `GET /api/v1/carousels/{jobId}` (job status, `imageUrls`, `caption`, `hashtags`)
   - `GET /api/v1/carousels/{jobId}/events` (SSE real-time status stream)

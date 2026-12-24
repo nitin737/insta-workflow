@@ -1,0 +1,46 @@
+server:
+  port: ${AUTH_SERVICE_PORT:${PORT:8083}}
+
+spring:
+  application:
+    name: auth-service
+  config:
+    import: optional:file:.env[.properties]
+  datasource:
+    url: ${AUTH_DB_URL:${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/instaworkflow}}
+    username: ${AUTH_DB_USERNAME:${SPRING_DATASOURCE_USERNAME:postgres}}
+    password: ${AUTH_DB_PASSWORD:${SPRING_DATASOURCE_PASSWORD:postgres}}
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+        format_sql: true
+
+auth:
+  issuer: ${AUTH_ISSUER:http://localhost:8083}
+  jwt:
+    key-id: ${AUTH_JWT_KEY_ID:instaworkflow-auth-key-1}
+    private-key-pem: ${AUTH_JWT_PRIVATE_KEY_PEM:}
+    public-key-pem: ${AUTH_JWT_PUBLIC_KEY_PEM:}
+    token-ttl-seconds: ${AUTH_TOKEN_TTL_SECONDS:3600}
+  bootstrap:
+    admin-name: ${AUTH_BOOTSTRAP_ADMIN_NAME:admin}
+    admin-api-key: ${AUTH_BOOTSTRAP_ADMIN_KEY:}
+  introspection:
+    internal-key: ${AUTH_INTERNAL_SERVICE_KEY:}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+logging:
+  level:
+    root: WARN
+    com.instaworkflow.authservice: INFO
+    org.springframework.web: WARN

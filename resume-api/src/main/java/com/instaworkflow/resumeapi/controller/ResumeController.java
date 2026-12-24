@@ -3,6 +3,7 @@ package com.instaworkflow.resumeapi.controller;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.instaworkflow.resumeapi.exception.ResourceNotFoundException;
 import com.instaworkflow.resumeapi.model.*;
+import com.instaworkflow.resumeapi.security.AuthenticatedTenant;
 import com.instaworkflow.resumeapi.service.AsyncGenerationService;
 import com.instaworkflow.resumeapi.service.ResumeAnalysisService;
 import com.instaworkflow.resumeapi.service.ResumeExportService;
@@ -71,9 +72,9 @@ public class ResumeController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
             Authentication authentication) {
-        Tenant tenant = (Tenant) authentication.getPrincipal();
+        AuthenticatedTenant tenant = AuthenticatedTenant.fromAuthentication(authentication);
         int safeSize = Math.min(Math.max(size, 1), 100);
-        return resumeService.listResumes(tenant.getId(), PageRequest.of(Math.max(page, 0), safeSize));
+        return resumeService.listResumes(tenant.tenantId(), PageRequest.of(Math.max(page, 0), safeSize));
     }
 
     @PostMapping("/data")
@@ -83,16 +84,16 @@ public class ResumeController {
             @RequestParam(required = false) String title,
             @RequestParam(required = false) String defaultTemplateId,
             Authentication authentication) {
-        Tenant tenant = (Tenant) authentication.getPrincipal();
-        UUID id = resumeService.saveResumeData(tenant.getId(), payload, title, defaultTemplateId, null);
+        AuthenticatedTenant tenant = AuthenticatedTenant.fromAuthentication(authentication);
+        UUID id = resumeService.saveResumeData(tenant.tenantId(), payload, title, defaultTemplateId, null);
         return ResponseEntity.ok(Map.of("id", id));
     }
 
     @GetMapping("/{id}")
     @Operation(summary = "Get resume data", description = "Retrieves previously saved resume data by ID")
     public ResponseEntity<JsonNode> getResumeData(@PathVariable UUID id, Authentication authentication) {
-        Tenant tenant = (Tenant) authentication.getPrincipal();
-        return resumeService.getResumeData(id, tenant.getId())
+        AuthenticatedTenant tenant = AuthenticatedTenant.fromAuthentication(authentication);
+        return resumeService.getResumeData(id, tenant.tenantId())
                 .map(resumeData -> ResponseEntity.ok(resumeData.getJsonPayload()))
                 .orElse(ResponseEntity.notFound().build());
     }
@@ -103,16 +104,16 @@ public class ResumeController {
             @PathVariable UUID id,
             @RequestBody JsonNode payload,
             Authentication authentication) {
-        Tenant tenant = (Tenant) authentication.getPrincipal();
-        resumeService.updateResumeData(id, tenant.getId(), payload);
+        AuthenticatedTenant tenant = AuthenticatedTenant.fromAuthentication(authentication);
+        resumeService.updateResumeData(id, tenant.tenantId(), payload);
         return ResponseEntity.ok().build();
     }
 
     @DeleteMapping("/{id}")
     @Operation(summary = "Delete resume data", description = "Deletes a saved resume and its version history")
     public ResponseEntity<Void> deleteResumeData(@PathVariable UUID id, Authentication authentication) {
-        Tenant tenant = (Tenant) authentication.getPrincipal();
-        resumeService.deleteResumeData(id, tenant.getId());
+        AuthenticatedTenant tenant = AuthenticatedTenant.fromAuthentication(authentication);
+        resumeService.deleteResumeData(id, tenant.tenantId());
         return ResponseEntity.noContent().build();
     }
 
@@ -122,16 +123,16 @@ public class ResumeController {
             @PathVariable UUID id,
             @RequestParam(required = false) String title,
             Authentication authentication) {
-        Tenant tenant = (Tenant) authentication.getPrincipal();
-        UUID cloneId = resumeService.cloneResume(id, tenant.getId(), title);
+        AuthenticatedTenant tenant = AuthenticatedTenant.fromAuthentication(authentication);
+        UUID cloneId = resumeService.cloneResume(id, tenant.tenantId(), title);
         return ResponseEntity.ok(Map.of("id", cloneId));
     }
 
     @GetMapping("/{id}/versions")
     @Operation(summary = "List resume versions", description = "Lists previous snapshots for a saved resume")
     public List<ResumeVersionInfo> listVersions(@PathVariable UUID id, Authentication authentication) {
-        Tenant tenant = (Tenant) authentication.getPrincipal();
-        return resumeService.listVersions(id, tenant.getId());
+        AuthenticatedTenant tenant = AuthenticatedTenant.fromAuthentication(authentication);
+        return resumeService.listVersions(id, tenant.tenantId());
     }
 
     @PostMapping("/{id}/versions/{version}/restore")
@@ -140,8 +141,8 @@ public class ResumeController {
             @PathVariable UUID id,
             @PathVariable Integer version,
             Authentication authentication) {
-        Tenant tenant = (Tenant) authentication.getPrincipal();
-        ResumeData restored = resumeService.restoreVersion(id, tenant.getId(), version);
+        AuthenticatedTenant tenant = AuthenticatedTenant.fromAuthentication(authentication);
+        ResumeData restored = resumeService.restoreVersion(id, tenant.tenantId(), version);
         return ResponseEntity.ok(restored.getJsonPayload());
     }
 
@@ -153,8 +154,8 @@ public class ResumeController {
             @RequestParam(required = false) EngineType engine,
             @RequestBody(required = false) GenerateFromSavedRequest overrides,
             Authentication authentication) {
-        Tenant tenant = (Tenant) authentication.getPrincipal();
-        ResumeData resumeData = resumeService.getResumeData(id, tenant.getId())
+        AuthenticatedTenant tenant = AuthenticatedTenant.fromAuthentication(authentication);
+        ResumeData resumeData = resumeService.getResumeData(id, tenant.tenantId())
                 .orElseThrow(() -> new ResourceNotFoundException("Resume not found: " + id));
 
         String resolvedTemplate = firstNonBlank(
@@ -186,8 +187,8 @@ public class ResumeController {
     public ResponseEntity<AsyncJobResponse> generateAsync(
             @Valid @RequestBody AsyncGenerateRequest request,
             Authentication authentication) {
-        Tenant tenant = (Tenant) authentication.getPrincipal();
-        GenerationJob job = asyncGenerationService.createJob(tenant.getId(), request);
+        AuthenticatedTenant tenant = AuthenticatedTenant.fromAuthentication(authentication);
+        GenerationJob job = asyncGenerationService.createJob(tenant.tenantId(), request);
         asyncGenerationService.processJob(job.getId(), request);
         return ResponseEntity.accepted().body(new AsyncJobResponse(job.getId(), job.getStatus()));
     }
@@ -210,8 +211,8 @@ public class ResumeController {
             @PathVariable UUID id,
             @RequestParam(defaultValue = "markdown") String format,
             Authentication authentication) {
-        Tenant tenant = (Tenant) authentication.getPrincipal();
-        ResumeData resumeData = resumeService.getResumeData(id, tenant.getId())
+        AuthenticatedTenant tenant = AuthenticatedTenant.fromAuthentication(authentication);
+        ResumeData resumeData = resumeService.getResumeData(id, tenant.tenantId())
                 .orElseThrow(() -> new ResourceNotFoundException("Resume not found: " + id));
         ResumeExportService.ExportResult result = resumeExportService.export(resumeData.getJsonPayload(), format);
         return ResponseEntity.ok()
@@ -229,8 +230,8 @@ public class ResumeController {
     @GetMapping("/{id}/analyze/ats")
     @Operation(summary = "Analyze saved resume ATS readiness", description = "Computes ATS readiness for a saved resume")
     public ResumeAnalysisService.AtsReport analyzeAtsSaved(@PathVariable UUID id, Authentication authentication) {
-        Tenant tenant = (Tenant) authentication.getPrincipal();
-        ResumeData resumeData = resumeService.getResumeData(id, tenant.getId())
+        AuthenticatedTenant tenant = AuthenticatedTenant.fromAuthentication(authentication);
+        ResumeData resumeData = resumeService.getResumeData(id, tenant.tenantId())
                 .orElseThrow(() -> new ResourceNotFoundException("Resume not found: " + id));
         return resumeAnalysisService.analyzeAts(resumeData.getJsonPayload());
     }
@@ -247,8 +248,8 @@ public class ResumeController {
             @PathVariable UUID id,
             @RequestBody JobDescriptionRequest request,
             Authentication authentication) {
-        Tenant tenant = (Tenant) authentication.getPrincipal();
-        ResumeData resumeData = resumeService.getResumeData(id, tenant.getId())
+        AuthenticatedTenant tenant = AuthenticatedTenant.fromAuthentication(authentication);
+        ResumeData resumeData = resumeService.getResumeData(id, tenant.tenantId())
                 .orElseThrow(() -> new ResourceNotFoundException("Resume not found: " + id));
         return resumeAnalysisService.matchJobDescription(resumeData.getJsonPayload(), request.jobDescription());
     }

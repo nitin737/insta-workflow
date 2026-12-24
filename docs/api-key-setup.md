@@ -1,71 +1,67 @@
-# Resume API Authentication & API Key Setup
+# Authentication & API Key Setup
 
-This document explains how API key authentication works in `resume-api` and how to provision an API key for local or production use.
-
----
-
-## How Authentication Works
-
-- **Security Configuration** (`resume-api/src/main/java/com/instaworkflow/resumeapi/config/SecurityConfig.java`):
-  - Public endpoints (`.permitAll()`):
-    - `GET /actuator/health`
-    - `GET /api/v1/resumes/schema`
-    - `GET /api/v1/templates`
-  - All other endpoints require authentication (`.anyRequest().authenticated()`).
-- **Filter Behavior** (`resume-api/src/main/java/com/instaworkflow/resumeapi/security/ApiKeyAuthenticationFilter.java`):
-  - Reads the `X-API-KEY` request header.
-  - **Missing or blank `X-API-KEY`**: The filter passes the request along without setting an `Authentication` in `SecurityContextHolder`, so Spring Security rejects protected endpoints with **`403 Forbidden`**.
-  - **Invalid `X-API-KEY`**: The filter immediately returns **`401 Unauthorized`** (`Invalid API Key`).
-  - **Valid `X-API-KEY`**: The filter computes the lowercase hexadecimal **SHA-256** hash of the header value and looks up a matching `Tenant` via `TenantRepository.findByApiKeyHash(apiKeyHash)` (`tenants.api_key_hash`).
+> [!IMPORTANT]
+> Authentication and API key management have been extracted from `resume-api` into the dedicated **`auth-service`**. See [`docs/auth-service-setup.md`](auth-service-setup.md) for the full architecture, environment variables, and migration guide.
 
 ---
 
-## Provisioning an API Key
+## How Authentication Works Now
 
-There is currently no self-service registration endpoint or default seed tenant. To create a tenant and API key, insert a row directly into the `tenants` table in PostgreSQL (configured in `resume-api/src/main/resources/application.yml`).
+- **`auth-service` (port `8083`)** owns tenants, hashed API keys (`api_keys`), roles, and scopes, and issues short-lived **RS256 JWTs**.
+  - Public JWKS endpoint: `GET /.well-known/jwks.json`
+  - Token exchange endpoint: `POST /api/v1/auth/token` (accepts `X-API-KEY` header or `{ "apiKey": "..." }` body)
+  - Introspection endpoint: `POST /api/v1/auth/introspect`
+- **`resume-api` (port `8082` in Docker / `8080` local)** validates Bearer JWTs statelessly against `AUTH_JWKS_URI`.
+  - No longer queries the `tenants` table directly.
+  - Supports transitional `X-API-KEY` requests when `AUTH_LEGACY_API_KEY_ENABLED=true` by delegating to `auth-service`'s `/api/v1/auth/introspect` endpoint (cached 30s by SHA-256 hash).
+  - Enforces scopes: `resume:read`, `resume:write` (or `ROLE_ADMIN`).
+- **`insta-api` (port `8081`)** validates Bearer JWTs statelessly against `AUTH_JWKS_URI` and enforces scopes (`carousel:read`, `carousel:generate`, `analytics:read`, `analytics:write`, `discovery:write`, or `ROLE_ADMIN`) with `tenant_id` isolation on `Job` records.
 
-### 1. Generate a Raw API Key and SHA-256 Hash
+---
 
-Choose or generate a secret API key (for example, `dev-api-key-123`) and compute its lowercase SHA-256 hex digest:
+## Provisioning a Tenant & API Key
 
-**PowerShell (Windows):**
-```powershell
-$rawKey = "dev-api-key-123"
-$bytes = [System.Text.Encoding]::UTF8.GetBytes($rawKey)
-$hash = ([System.Security.Cryptography.SHA256]::Create().ComputeHash($bytes) | ForEach-Object { $_.ToString("x2") }) -join ""
-$hash
-```
+Manual SQL inserts into `tenants` are no longer required.
 
-**Bash (Linux / macOS):**
+1. Set `AUTH_BOOTSTRAP_ADMIN_KEY` in `.env` and start `auth-service`.
+2. Exchange the admin key for a JWT:
+   ```bash
+   ADMIN_JWT=$(curl -s -X POST "http://localhost:8083/api/v1/auth/token" \
+     -H "X-API-KEY: $AUTH_BOOTSTRAP_ADMIN_KEY" | jq -r '.accessToken')
+   ```
+3. Create a tenant:
+   ```bash
+   curl -X POST "http://localhost:8083/api/v1/admin/tenants" \
+     -H "Authorization: Bearer $ADMIN_JWT" \
+     -H "Content-Type: application/json" \
+     -d '{"name":"local-dev","tier":"free","scopes":["resume:read","resume:write","carousel:read","carousel:generate"]}'
+   ```
+4. Exchange the returned tenant `apiKey` for a Bearer JWT:
+   ```bash
+   TENANT_JWT=$(curl -s -X POST "http://localhost:8083/api/v1/auth/token" \
+     -H "X-API-KEY: <tenant-api-key>" | jq -r '.accessToken')
+   ```
+5. Call protected endpoints:
+   ```bash
+   curl -X POST "http://localhost:8082/api/v1/resumes" \
+     -H "Content-Type: application/json" \
+     -H "Authorization: Bearer $TENANT_JWT" \
+     -d '{ ... }'
+   ```
+
+## Migrating Legacy `tenants` Rows
+
+If upgrading from the embedded `resume-api` auth model, run:
+
 ```bash
-echo -n "dev-api-key-123" | sha256sum
+psql "$SPRING_DATASOURCE_URL" -f auth-service/src/main/resources/db/migration/migrate_legacy_tenants.sql
 ```
 
-### 2. Insert the Tenant into PostgreSQL
+## Key Rotation
 
-Run the following SQL against your configured PostgreSQL database (`tenants` table defined in `resume-api/src/main/java/com/instaworkflow/resumeapi/model/Tenant.java`):
+`POST /api/v1/tenant/api-key/rotate` on `resume-api` is deprecated and returns `410 Gone`. Rotate keys via `auth-service`:
 
-```sql
-INSERT INTO tenants (name, api_key_hash, tier, created_at)
-VALUES ('local-dev', '<paste-sha256-hex-hash-here>', 'free', NOW());
-```
-
-### 3. Call Protected Endpoints
-
-Pass the **raw** (unhashed) API key in the `X-API-KEY` header:
-
-**Bash:**
 ```bash
-curl -X POST "http://localhost:8080/api/v1/resumes" \
-  -H "Content-Type: application/json" \
-  -H "X-API-KEY: dev-api-key-123" \
-  -d '{ ... }'
-```
-
-**PowerShell (Windows):**
-```powershell
-curl.exe -X POST "http://localhost:8080/api/v1/resumes" `
-  -H "Content-Type: application/json" `
-  -H "X-API-KEY: dev-api-key-123" `
-  -d "{ ... }"
+curl -X POST "http://localhost:8083/api/v1/tenants/api-key/rotate" \
+  -H "Authorization: Bearer $TENANT_JWT"
 ```

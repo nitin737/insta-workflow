@@ -1,4 +1,30 @@
 services:
+  auth-service:
+    build:
+      context: ./auth-service
+      dockerfile: Dockerfile
+    pull_policy: build
+    env_file:
+      - .env
+    ports:
+      - "${AUTH_SERVICE_PORT:-8083}:8083"
+    environment:
+      - AUTH_SERVICE_PORT=8083
+      - SPRING_DATASOURCE_URL=${AUTH_DB_URL:-${SPRING_DATASOURCE_URL}}
+      - SPRING_DATASOURCE_USERNAME=${AUTH_DB_USERNAME:-${SPRING_DATASOURCE_USERNAME}}
+      - SPRING_DATASOURCE_PASSWORD=${AUTH_DB_PASSWORD:-${SPRING_DATASOURCE_PASSWORD}}
+      - AUTH_ISSUER=${AUTH_ISSUER:-http://auth-service:8083}
+      - AUTH_JWT_KEY_ID=${AUTH_JWT_KEY_ID:-instaworkflow-auth-key-1}
+      - AUTH_JWT_PRIVATE_KEY_PEM=${AUTH_JWT_PRIVATE_KEY_PEM:-}
+      - AUTH_JWT_PUBLIC_KEY_PEM=${AUTH_JWT_PUBLIC_KEY_PEM:-}
+      - AUTH_TOKEN_TTL_SECONDS=${AUTH_TOKEN_TTL_SECONDS:-3600}
+      - AUTH_BOOTSTRAP_ADMIN_NAME=${AUTH_BOOTSTRAP_ADMIN_NAME:-admin}
+      - AUTH_BOOTSTRAP_ADMIN_KEY=${AUTH_BOOTSTRAP_ADMIN_KEY:-}
+      - AUTH_INTERNAL_SERVICE_KEY=${AUTH_INTERNAL_SERVICE_KEY:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   renderer:
     build:
       context: ./renderer
@@ -22,10 +48,13 @@ services:
       - SPRING_DATASOURCE_PASSWORD=${SPRING_DATASOURCE_PASSWORD}
       - GEMINI_API_KEY=${GEMINI_API_KEY}
       - RENDERER_URL=${RENDERER_URL:-http://renderer:3001}
+      - AUTH_JWKS_URI=${AUTH_JWKS_URI:-http://auth-service:8083/.well-known/jwks.json}
     depends_on:
       postgres:
         condition: service_healthy
       renderer:
+        condition: service_started
+      auth-service:
         condition: service_started
 
   resume-api:
@@ -41,9 +70,15 @@ services:
       - SPRING_DATASOURCE_URL=${SPRING_DATASOURCE_URL}
       - SPRING_DATASOURCE_USERNAME=${SPRING_DATASOURCE_USERNAME}
       - SPRING_DATASOURCE_PASSWORD=${SPRING_DATASOURCE_PASSWORD}
+      - AUTH_JWKS_URI=${AUTH_JWKS_URI:-http://auth-service:8083/.well-known/jwks.json}
+      - AUTH_SERVICE_URL=${AUTH_SERVICE_URL:-http://auth-service:8083}
+      - AUTH_LEGACY_API_KEY_ENABLED=${AUTH_LEGACY_API_KEY_ENABLED:-true}
+      - AUTH_INTERNAL_SERVICE_KEY=${AUTH_INTERNAL_SERVICE_KEY:-}
     depends_on:
       postgres:
         condition: service_healthy
+      auth-service:
+        condition: service_started
 
   postgres:
     image: postgres:16-alpine

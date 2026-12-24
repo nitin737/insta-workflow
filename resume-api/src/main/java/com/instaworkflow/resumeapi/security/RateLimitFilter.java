@@ -2,7 +2,6 @@ package com.instaworkflow.resumeapi.security;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.instaworkflow.resumeapi.model.ErrorResponse;
-import com.instaworkflow.resumeapi.model.Tenant;
 import io.github.bucket4j.Bandwidth;
 import io.github.bucket4j.Bucket;
 import io.github.bucket4j.ConsumptionProbe;
@@ -16,6 +15,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
@@ -58,11 +58,12 @@ public class RateLimitFilter extends OncePerRequestFilter {
             throws ServletException, IOException {
 
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        AuthenticatedTenant tenant = extractTenant(authentication);
 
-        if (authentication != null && authentication.getPrincipal() instanceof Tenant tenant) {
-            String tier = tenant.getTier() != null ? tenant.getTier().trim().toLowerCase() : "free";
+        if (tenant != null) {
+            String tier = tenant.tier();
             int limit = resolveLimitForTier(tier);
-            String bucketKey = tenant.getId() + ":" + tier;
+            String bucketKey = tenant.tenantId() + ":" + tier;
             Bucket bucket = tenantBuckets.computeIfAbsent(bucketKey, k -> createBucket(limit));
 
             ConsumptionProbe probe = bucket.tryConsumeAndReturnRemaining(1);
@@ -87,6 +88,20 @@ public class RateLimitFilter extends OncePerRequestFilter {
         }
 
         filterChain.doFilter(request, response);
+    }
+
+    private AuthenticatedTenant extractTenant(Authentication authentication) {
+        if (authentication == null) {
+            return null;
+        }
+        Object principal = authentication.getPrincipal();
+        if (principal instanceof AuthenticatedTenant tenant) {
+            return tenant;
+        }
+        if (principal instanceof Jwt jwt) {
+            return AuthenticatedTenant.fromJwt(jwt);
+        }
+        return null;
     }
 
     private Bucket createBucket(int requestsPerMinute) {

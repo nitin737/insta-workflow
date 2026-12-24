@@ -1,14 +1,14 @@
 package com.instaworkflow.resumeapi.security;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.instaworkflow.resumeapi.model.Tenant;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockFilterChain;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 
-import java.util.List;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -18,13 +18,12 @@ class RateLimitFilterTest {
     void enforcesTierLimitsAndEmitsHeaders() throws Exception {
         RateLimitFilter filter = new RateLimitFilter(new ObjectMapper());
 
-        Tenant freeTenant = new Tenant();
-        freeTenant.setId(1L);
-        freeTenant.setName("Free Org");
-        freeTenant.setTier("free");
+        AuthenticatedTenant freeTenant = new AuthenticatedTenant(
+                1L, "Free Org", "free", Set.of("ROLE_TENANT"), Set.of("resume:read", "resume:write")
+        );
 
         SecurityContextHolder.getContext().setAuthentication(
-                new ApiKeyAuthenticationToken("key", freeTenant, List.of())
+                new UsernamePasswordAuthenticationToken(freeTenant, null, freeTenant.toAuthorities())
         );
 
         try {

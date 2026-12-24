@@ -3,10 +3,10 @@ package com.instaworkflow.resumeapi;
 import com.instaworkflow.resumeapi.repository.GenerationJobRepository;
 import com.instaworkflow.resumeapi.repository.ResumeDataRepository;
 import com.instaworkflow.resumeapi.repository.ResumeVersionRepository;
-import com.instaworkflow.resumeapi.repository.TenantRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.aot.DisabledInAotMode;
 
 @SpringBootTest
@@ -18,7 +18,7 @@ import org.springframework.test.context.aot.DisabledInAotMode;
 class ResumeApiApplicationTests {
 
     @MockBean
-    private TenantRepository tenantRepository;
+    private JwtDecoder jwtDecoder;
 
     @MockBean
     private ResumeDataRepository resumeDataRepository;
