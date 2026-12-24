@@ -8,7 +8,6 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
@@ -18,7 +17,6 @@ import java.security.NoSuchAlgorithmException;
 import java.util.Collections;
 import java.util.Optional;
 
-@Component
 public class ApiKeyAuthenticationFilter extends OncePerRequestFilter {
 
     private static final String API_KEY_HEADER = "X-API-KEY";
@@ -41,7 +39,7 @@ public class ApiKeyAuthenticationFilter extends OncePerRequestFilter {
             if (tenantOpt.isPresent()) {
                 Tenant tenant = tenantOpt.get();
                 ApiKeyAuthenticationToken authentication = new ApiKeyAuthenticationToken(
-                        apiKey,
+                        null,
                         tenant,
                         Collections.singletonList(new SimpleGrantedAuthority("ROLE_TENANT"))
                 );
