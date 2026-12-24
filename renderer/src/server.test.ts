@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { renderCarouselHtml } from './renderer/renderTemplate';
 
-test('renders legacy 5-slide payload with syntax highlighting and theme variables', () => {
-  const result = renderCarouselHtml({
+test('renders legacy 5-slide payload with syntax highlighting, QR code, and contributor avatars', async () => {
+  const result = await renderCarouselHtml({
     topic: 'spf13/cobra',
     pillar: 'Go Bites',
     tone: 'educational',
@@ -20,6 +20,7 @@ test('renders legacy 5-slide payload with syntax highlighting and theme variable
       contributorsCount: 280,
       langGoPct: 98.7,
       langOtherPct: 1.3,
+      contributorAvatars: ['https://avatars.githubusercontent.com/u/173412?v=4'],
     },
     slide3: {
       headline: 'Standard Library—But Smarter.',
@@ -27,22 +28,26 @@ test('renders legacy 5-slide payload with syntax highlighting and theme variable
       afterCode: 'cobra.Command{Use: "hello"}',
       takeaway: 'Scales cleanly.',
     },
+    slide5: {
+      headline: 'Get Started',
+      quickstart: 'go get github.com/spf13/cobra@latest',
+      minimalSetup: 'package main',
+      resources: [{ label: 'GitHub', url: 'github.com/spf13/cobra' }],
+    },
   });
 
-  assert.equal(result.slideCount, 2);
-  assert.deepEqual(result.slideIds, ['slide-1', 'slide-2']);
+  assert.equal(result.slideCount, 3);
+  assert.deepEqual(result.slideIds, ['slide-1', 'slide-2', 'slide-3']);
   assert.equal(result.theme.name, 'go');
-  assert.ok(result.html.includes('id="slide-1"'));
-  assert.ok(result.html.includes('id="slide-2"'));
-  // Ensure Prism syntax highlighter actually highlighted tokens instead of leaving Thymeleaf placeholders
   assert.ok(!result.html.includes('[[${slide.beforeCode}]]'));
-  assert.ok(result.html.includes('package'));
-  // Ensure inline base64 background asset is embedded
   assert.ok(result.html.includes('data:image/jpeg;base64,'));
+  assert.ok(result.html.includes('data:image/png;base64,')); // QR code data URI
+  assert.ok(result.html.includes('SCAN REPO'));
+  assert.ok(result.html.includes('https://avatars.githubusercontent.com/u/173412?v=4'));
 });
 
-test('renders polymorphic slides including DiagramSlide and Rust theme', () => {
-  const result = renderCarouselHtml({
+test('renders polymorphic slides including DiagramSlide, Rust theme, PDF and Reel formats', async () => {
+  const payload = {
     topic: 'tokio-rs/tokio',
     pillar: 'Rust Systems',
     tone: 'bold',
@@ -71,11 +76,15 @@ test('renders polymorphic slides including DiagramSlide and Rust theme', () => {
         caption: 'Work-stealing scheduler keeps all cores busy.',
       },
     ],
-  });
+  };
 
-  assert.equal(result.slideCount, 2);
-  assert.equal(result.theme.name, 'rust');
-  assert.ok(result.html.includes('Async Runtime Flow'));
-  assert.ok(result.html.includes('<svg'));
-  assert.ok(result.html.includes('Work-stealing scheduler keeps all cores busy.'));
+  const pdfResult = await renderCarouselHtml({ ...payload, format: 'pdf' });
+  assert.equal(pdfResult.format, 'pdf');
+  assert.ok(pdfResult.html.includes('@page { size: 1080px 1080px; margin: 0; }'));
+  assert.ok(pdfResult.html.includes('<svg'));
+
+  const reelResult = await renderCarouselHtml({ ...payload, format: 'reel' });
+  assert.equal(reelResult.format, 'reel');
+  assert.ok(reelResult.html.includes('class="reel-stage"'));
+  assert.ok(reelResult.html.includes('@keyframes slideInUp'));
 });

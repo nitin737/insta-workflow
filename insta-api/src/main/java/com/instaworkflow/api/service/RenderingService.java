@@ -41,9 +41,11 @@ public class RenderingService {
 
     private final TemplateEngine templateEngine;
     private final StorageService storageService;
+    private final VisionQaService visionQaService;
     private final RestClient rendererClient;
     private final String rendererUrl;
     private final String fallbackBaseUrl;
+    private final boolean exportPdfByDefault;
 
     private Playwright playwright;
     private Browser browser;
@@ -52,12 +54,16 @@ public class RenderingService {
     public RenderingService(
             TemplateEngine templateEngine,
             StorageService storageService,
+            VisionQaService visionQaService,
             @Value("${app.renderer.url:}") String rendererUrl,
-            @Value("${server.port:8081}") int serverPort) {
+            @Value("${server.port:8081}") int serverPort,
+            @Value("${app.render.export-pdf:false}") boolean exportPdfByDefault) {
         this.templateEngine = templateEngine;
         this.storageService = storageService;
+        this.visionQaService = visionQaService;
         this.rendererUrl = rendererUrl != null ? rendererUrl.trim() : "";
         this.fallbackBaseUrl = "http://localhost:" + serverPort + "/";
+        this.exportPdfByDefault = exportPdfByDefault;
 
         var factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(2000);
@@ -68,7 +74,7 @@ public class RenderingService {
     }
 
     public RenderingService(TemplateEngine templateEngine, StorageService storageService) {
-        this(templateEngine, storageService, "", 8081);
+        this(templateEngine, storageService, null, "", 8081, false);
     }
 
     public List<String> renderCarousel(CarouselData data, String templateName) {
@@ -76,6 +82,11 @@ public class RenderingService {
     }
 
     public List<String> renderCarousel(CarouselData data, String templateName, String pillar, String tone) {
+        return renderCarouselWithArtifacts(data, templateName, pillar, tone, exportPdfByDefault).imageUrls();
+    }
+
+    public RenderArtifacts renderCarouselWithArtifacts(
+            CarouselData data, String templateName, String pillar, String tone, boolean exportPdf) {
         var runId = UUID.randomUUID().toString().substring(0, 8);
         log.info("Starting carousel rendering with runId: {}", runId);
 
@@ -93,8 +104,9 @@ public class RenderingService {
                     .setViewportSize(VIEWPORT_WIDTH, VIEWPORT_HEIGHT));
                     var page = context.newPage()) {
 
-                SidecarRenderResponse sidecarHtml = tryRenderViaSidecar(data, baseTemplate, pillar, tone);
+                SidecarRenderResponse sidecarHtml = tryRenderViaSidecar(data, baseTemplate, pillar, tone, "carousel");
                 var uploadTasks = new ArrayList<Future<String>>();
+                byte[] firstSlideBytes = null;
 
                 if (sidecarHtml != null && sidecarHtml.html() != null && sidecarHtml.slideIds() != null) {
                     log.info("Rendering {} slides via SSR sidecar in single-pass mode", sidecarHtml.slideIds().size());
@@ -105,6 +117,9 @@ public class RenderingService {
                         int slideNumber = i + 1;
                         String slideId = sidecarHtml.slideIds().get(i);
                         byte[] screenshotBytes = captureSlideWithOverflowQa(page, "#" + slideId, slideNumber);
+                        if (i == 0) {
+                            firstSlideBytes = screenshotBytes;
+                        }
                         String fileName = "%s_slide_%d_%s".formatted(safeTopic, slideNumber, runId);
                         uploadTasks.add(executor.submit(() -> storageService.saveImage(screenshotBytes, fileName)));
                     }
@@ -124,15 +139,38 @@ public class RenderingService {
                             continue;
                         }
                         byte[] screenshotBytes = renderThymeleafSlideToBytes(page, data, slideData, slideNumber, baseTemplate);
+                        if (i == 0) {
+                            firstSlideBytes = screenshotBytes;
+                        }
                         String fileName = "%s_slide_%d_%s".formatted(safeTopic, slideNumber, runId);
                         uploadTasks.add(executor.submit(() -> storageService.saveImage(screenshotBytes, fileName)));
                     }
                 }
 
-                return uploadTasks.stream()
+                String pdfUrl = null;
+                if (exportPdf) {
+                    SidecarRenderResponse pdfHtml = tryRenderViaSidecar(data, baseTemplate, pillar, tone, "pdf");
+                    if (pdfHtml != null && pdfHtml.html() != null) {
+                        page.setContent(pdfHtml.html());
+                        page.waitForLoadState();
+                        byte[] pdfBytes = page.pdf(new Page.PdfOptions()
+                                .setWidth("1080px")
+                                .setHeight("1080px")
+                                .setPrintBackground(true));
+                        pdfUrl = storageService.savePdf(pdfBytes, "%s_carousel_%s".formatted(safeTopic, runId));
+                    }
+                }
+
+                VisionQaService.QaReport qaReport = (visionQaService != null && firstSlideBytes != null)
+                        ? visionQaService.inspectSlide(firstSlideBytes, 1)
+                        : new VisionQaService.QaReport(100, "Vision QA skipped");
+
+                List<String> urls = uploadTasks.stream()
                         .map(this::getFutureResult)
                         .filter(Objects::nonNull)
                         .collect(Collectors.toList());
+
+                return new RenderArtifacts(urls, pdfUrl, qaReport.score(), qaReport.notes());
             }
         } catch (Exception e) {
             log.error("Carousel rendering process failed for runId: {}", runId, e);
@@ -140,7 +178,8 @@ public class RenderingService {
         }
     }
 
-    private SidecarRenderResponse tryRenderViaSidecar(CarouselData data, String templateName, String pillar, String tone) {
+    private SidecarRenderResponse tryRenderViaSidecar(
+            CarouselData data, String templateName, String pillar, String tone, String format) {
         if (rendererClient == null) {
             return null;
         }
@@ -150,6 +189,7 @@ public class RenderingService {
             body.put("pillar", pillar);
             body.put("tone", tone);
             body.put("templateName", templateName);
+            body.put("format", format);
             if (data.slides() != null && !data.slides().isEmpty()) {
                 body.put("slides", data.slides());
             } else {
@@ -189,10 +229,6 @@ public class RenderingService {
         return captureSlideWithOverflowQa(page, "#slide-" + slideNumber, slideNumber);
     }
 
-    /**
-     * Checks for DOM overflow inside a slide container and steps down font-size CSS variables
-     * if needed before taking a screenshot.
-     */
     private byte[] captureSlideWithOverflowQa(Page page, String selector, int slideNumber) {
         String[][] scaleSteps = {
                 {"0.82rem", "0.94"},
@@ -279,5 +315,8 @@ public class RenderingService {
     }
 
     public record SidecarRenderResponse(String html, int slideCount, List<String> slideIds) {
+    }
+
+    public record RenderArtifacts(List<String> imageUrls, String pdfUrl, int qaScore, String qaNotes) {
     }
 }

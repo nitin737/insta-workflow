@@ -1,8 +1,13 @@
 import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { renderCarouselHtml, CarouselRenderRequest } from './renderer/renderTemplate';
 
 const PORT = Number(process.env.PORT || 3001);
 const HOST = process.env.HOST || '0.0.0.0';
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
 function sendJson(res: http.ServerResponse, status: number, body: unknown) {
   const payload = JSON.stringify(body);
@@ -16,6 +21,16 @@ function sendJson(res: http.ServerResponse, status: number, body: unknown) {
 export function createRendererServer() {
   return http.createServer(async (req, res) => {
     const url = req.url || '/';
+
+    if (req.method === 'GET' && (url === '/' || url === '/studio')) {
+      const studioPath = path.join(__dirname, 'studio.html');
+      if (fs.existsSync(studioPath)) {
+        const html = fs.readFileSync(studioPath, 'utf8');
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+        res.end(html);
+        return;
+      }
+    }
 
     if (req.method === 'GET' && url === '/health') {
       return sendJson(res, 200, {
@@ -33,7 +48,7 @@ export function createRendererServer() {
         }
         const raw = Buffer.concat(chunks).toString('utf8');
         const payload = JSON.parse(raw) as CarouselRenderRequest;
-        const result = renderCarouselHtml(payload);
+        const result = await renderCarouselHtml(payload);
         return sendJson(res, 200, result);
       } catch (err: any) {
         const message = err?.message || 'Failed to render carousel';
@@ -46,7 +61,6 @@ export function createRendererServer() {
   });
 }
 
-// Start server only when executed directly
 if (import.meta.url === `file://${process.argv[1]}`) {
   const server = createRendererServer();
   server.listen(PORT, HOST, () => {
