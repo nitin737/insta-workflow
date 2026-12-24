@@ -6,7 +6,6 @@ import com.instaworkflow.resumeapi.repository.ResumeVersionRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
-import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.aot.DisabledInAotMode;
 
 @SpringBootTest
@@ -16,9 +15,6 @@ import org.springframework.test.context.aot.DisabledInAotMode;
     org.springframework.boot.autoconfigure.orm.jpa.HibernateJpaAutoConfiguration.class
 })
 class ResumeApiApplicationTests {
-
-    @MockBean
-    private JwtDecoder jwtDecoder;
 
     @MockBean
     private ResumeDataRepository resumeDataRepository;
