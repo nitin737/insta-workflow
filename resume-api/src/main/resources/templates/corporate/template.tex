@@ -1,13 +1,15 @@
 %-------------------------
-% Black & White Corporate Resume in Latex
+% Executive Two-Column Corporate Resume in LaTeX
 %------------------------
 
-\documentclass[letterpaper,10pt]{article}
+\documentclass[[(${theme != null and theme['pageSize'] != null and #strings.equalsIgnoreCase(theme['pageSize'], 'A4') ? 'a4paper' : (layout != null and layout['pageSize'] != null and #strings.equalsIgnoreCase(layout['pageSize'], 'A4') ? 'a4paper' : 'letterpaper')})],10pt]{article}
 
 \usepackage{titlesec}
-\usepackage{marvosym}
 \usepackage[usenames,dvipsnames]{xcolor}
-\definecolor{primary}{HTML}{[(${theme.primaryColor != null ? theme.primaryColor : '000000'})]}
+\definecolor{primary}{HTML}{[(${theme != null and theme['primaryColor'] != null ? #strings.replace(theme['primaryColor'], '#', '') : '111827'})]}
+\definecolor{accent}{HTML}{[(${theme != null and theme['accentColor'] != null ? #strings.replace(theme['accentColor'], '#', '') : '334155'})]}
+\definecolor{muted}{HTML}{64748B}
+\definecolor{divider}{HTML}{CBD5E1}
 \usepackage{enumitem}
 \usepackage[hidelinks]{hyperref}
 \usepackage{fancyhdr}
@@ -15,96 +17,121 @@
 \usepackage{geometry}
 \usepackage{tabularx}
 
-\geometry{left=0.5in, right=0.5in, top=0.5in, bottom=0.5in}
+\geometry{left=0.48in, right=0.48in, top=0.45in, bottom=0.45in}
 
 \pagestyle{fancy}
 \fancyhf{}
 \renewcommand{\headrulewidth}{0pt}
 \renewcommand{\footrulewidth}{0pt}
 
+\raggedright
+\setlength{\parindent}{0pt}
+
 % Sections formatting
 \titleformat{\section}{
-  \vspace{-4pt}\raggedright\large\bfseries\color{primary}
-}{}{0em}{}[\color{primary}\titlerule \vspace{6pt}]
+  \vspace{-4pt}\raggedright\small\bfseries\color{primary}\uppercase
+}{}{0em}{}[\color{primary}\titlerule \vspace{4pt}]
 
 \begin{document}
 
+%----------HEADER----------
 \begin{flushleft}
-    {\Huge \textbf{\color{primary}\uppercase{[(${latexUtils.escape(basics['name'])})]}}} \\ \vspace{4pt}
-    {\Large \color{primary}\uppercase{[(${latexUtils.escape(basics['title'])})]}}
+    {\LARGE\textbf{\color{primary}\uppercase{[(${latexUtils.escape(basics['name'])})]}}} \\ \vspace{3pt}
+    [# th:if="${basics['title'] != null}"]{\normalsize\color{accent}\uppercase{[(${latexUtils.escape(basics['title'])})]}}[/]
 \end{flushleft}
+\vspace{2pt}
+{\color{primary}\hrule height 1.2pt}
 \vspace{10pt}
 
-\noindent\begin{minipage}[t]{0.32\textwidth}
+\noindent\begin{minipage}[t]{0.29\textwidth}
 \vspace{0pt}
 
-\section*{CONTACT}
-\vspace{4pt}
-\small
-[# th:if="${basics['phone']}"]
-\textbf{Phone:} [(${latexUtils.escape(basics['phone'])})] \\ \vspace{4pt}
+\section*{Contact}
+\footnotesize
+\begin{tabularx}{\textwidth}{@{}l X@{}}
+[# th:if="${basics['phone'] != null}"]\textbf{Tel:} & [(${latexUtils.escape(basics['phone'])})] \\[3pt][/]
+[# th:if="${basics['email'] != null}"]\textbf{Mail:} & \href{mailto:[(${basics['email']})]}{[(${latexUtils.escape(basics['email'])})]} \\[3pt][/]
+[# th:if="${basics['location'] != null}"]\textbf{Loc:} & [(${latexUtils.escape(basics['location'])})] \\[3pt][/]
+[# th:if="${basics['website'] != null}"]\textbf{Web:} & \href{[(${#strings.startsWith(basics['website'], 'http') ? basics['website'] : 'https://' + basics['website']})]}{[(${latexUtils.escape(#strings.replace(#strings.replace(basics['website'], 'https://', ''), 'http://', ''))})]} \\[3pt][/]
+[# th:if="${basics['linkedin'] != null}"]\textbf{in:} & \href{[(${#strings.startsWith(basics['linkedin'], 'http') ? basics['linkedin'] : 'https://' + basics['linkedin']})]}{[(${latexUtils.escape(#strings.replace(#strings.replace(basics['linkedin'], 'https://', ''), 'http://', ''))})]} \\[3pt][/]
+[# th:if="${basics['github'] != null}"]\textbf{gh:} & \href{[(${#strings.startsWith(basics['github'], 'http') ? basics['github'] : 'https://' + basics['github']})]}{[(${latexUtils.escape(#strings.replace(#strings.replace(basics['github'], 'https://', ''), 'http://', ''))})]} \\[3pt][/]
+\end{tabularx}
+
+[# th:if="${skills != null and !#maps.isEmpty(skills)}"]
+\vspace{10pt}
+\section*{Skills}
+\footnotesize
+[# th:each="entry : ${skills}"]
+\textbf{[(${latexUtils.escape(entry.key)})]:} [(${latexUtils.escape(entry.value)})] \par\vspace{3pt}
 [/]
-[# th:if="${basics['email']}"]
-\textbf{Email:} \href{mailto:[(${latexUtils.escape(basics['email'])})]}{[(${latexUtils.escape(basics['email'])})]} \\ \vspace{4pt}
-[/]
-[# th:if="${basics['linkedin']}"]
-\textbf{LinkedIn:} \href{https://[(${latexUtils.escape(basics['linkedin'])})]}{[(${latexUtils.escape(basics['linkedin'])})]} \\ \vspace{4pt}
-[/]
-[# th:if="${basics['github']}"]
-\textbf{GitHub:} \href{https://[(${latexUtils.escape(basics['github'])})]}{[(${latexUtils.escape(basics['github'])})]} \\ \vspace{4pt}
 [/]
 
-[# th:if="${education}"]
+[# th:if="${education != null and !#lists.isEmpty(education)}"]
 \vspace{10pt}
-\section*{EDUCATION}
+\section*{Education}
+\footnotesize
 [# th:each="edu : ${education}"]
-[# th:if="${edu['date']}"]\textbf{[(${latexUtils.escape(edu['date'])})]} \\[/]
-\textbf{\uppercase{[(${latexUtils.escape(edu['institution'])})]}} \\
+\textbf{\color{primary}[(${latexUtils.escape(edu['institution'])})]} \\
 [(${latexUtils.escape(edu['degree'])})] \\
-[# th:if="${edu['highlights']}"]
-\begin{itemize}[leftmargin=12pt, itemsep=0pt, parsep=0pt]
+[# th:if="${edu['date'] != null or edu['location'] != null}"]
+{\color{muted}[# th:if="${edu['date'] != null}"][(${latexUtils.escape(edu['date'])})][/][# th:if="${edu['date'] != null and edu['location'] != null}"] $|$ [/][# th:if="${edu['location'] != null}"][(${latexUtils.escape(edu['location'])})][/]} \\
+[/]
+[# th:if="${edu['highlights'] != null and !#lists.isEmpty(edu['highlights'])}"]
+\begin{itemize}[leftmargin=10pt, itemsep=0pt, parsep=0pt, topsep=1pt]
     [# th:each="hl : ${edu['highlights']}"]
     \item [(${latexUtils.escape(hl)})]
     [/]
 \end{itemize}
 [/]
-\vspace{6pt}
+\vspace{5pt}
 [/]
 [/]
 
-[# th:if="${skills}"]
+[# th:if="${certifications != null and !#lists.isEmpty(certifications)}"]
 \vspace{10pt}
-\section*{SKILLS}
-\begin{itemize}[leftmargin=12pt, itemsep=2pt, parsep=0pt]
-    [# th:each="entry : ${skills}"]
-    \item \textbf{[(${latexUtils.escape(entry.key)})]:} [(${latexUtils.escape(entry.value)})]
-    [/]
-\end{itemize}
+\section*{Certifications}
+\footnotesize
+[# th:each="cert : ${certifications}"]
+\textbf{\color{primary}[(${latexUtils.escape(cert['name'])})]} \\
+[# th:if="${cert['issuer'] != null or cert['date'] != null}"]
+{\color{muted}[# th:if="${cert['issuer'] != null}"][(${latexUtils.escape(cert['issuer'])})][/][# th:if="${cert['issuer'] != null and cert['date'] != null}"] $|$ [/][# th:if="${cert['date'] != null}"][(${latexUtils.escape(cert['date'])})][/]} \\
+[/]
+\vspace{4pt}
+[/]
+[/]
+
+[# th:if="${languages != null and !#lists.isEmpty(languages)}"]
+\vspace{10pt}
+\section*{Languages}
+\footnotesize
+[# th:each="lang : ${languages}"]
+\textbf{[(${latexUtils.escape(lang['language'])})]}[# th:if="${lang['fluency'] != null and !#strings.isEmpty(lang['fluency'])}"] -- [(${latexUtils.escape(lang['fluency'])})][/] \par\vspace{2pt}
+[/]
 [/]
 
 \end{minipage}%
-\hfill
-\begin{minipage}[t]{0.64\textwidth}
+\hspace{0.02\textwidth}%
+{\color{divider}\vrule width 0.6pt}%
+\hspace{0.02\textwidth}%
+\begin{minipage}[t]{0.66\textwidth}
 \vspace{0pt}
 
-[# th:if="${basics['summary']}"]
-\section*{PROFILE}
-\vspace{4pt}
-\small [(${latexUtils.escape(basics['summary'])})]
+[# th:if="${basics['summary'] != null and !#strings.isEmpty(basics['summary'])}"]
+\section*{Profile}
+\small\color{accent}[(${latexUtils.escape(basics['summary'])})]
 \vspace{10pt}
 [/]
 
-[# th:if="${experience}"]
-\section*{WORK EXPERIENCE}
-\vspace{4pt}
+[# th:if="${experience != null and !#lists.isEmpty(experience)}"]
+\section*{Work Experience}
 [# th:each="exp : ${experience}"]
 \begin{tabularx}{\textwidth}{@{}X r@{}}
-\textbf{[(${latexUtils.escape(exp['company'])})]} & \textbf{[(${latexUtils.escape(exp['date'])})]} \\
+\textbf{\color{primary}[(${latexUtils.escape(exp['company'])})]} & {\small\color{muted}[(${latexUtils.escape(exp['date'])})]} \\
 \end{tabularx}
 \vspace{-2pt}
-\textit{[(${latexUtils.escape(exp['title'])})]} \vspace{2pt}
-[# th:if="${exp['highlights']}"]
-\begin{itemize}[leftmargin=12pt, itemsep=1pt, parsep=0pt]
+{\small\textit{\color{accent}[(${latexUtils.escape(exp['title'])})]}[# th:if="${exp['location'] != null and !#strings.isEmpty(exp['location'])}"] {\color{muted}$|$ [(${latexUtils.escape(exp['location'])})]}[/]}
+[# th:if="${exp['highlights'] != null and !#lists.isEmpty(exp['highlights'])}"]
+\begin{itemize}[leftmargin=12pt, itemsep=1.5pt, parsep=0pt, topsep=2pt]
     [# th:each="hl : ${exp['highlights']}"]
     \item \small [(${latexUtils.escape(hl)})]
     [/]
@@ -114,16 +141,72 @@
 [/]
 [/]
 
-[# th:if="${certifications}"]
-\section*{CERTIFICATIONS}
-\vspace{4pt}
-[# th:each="cert : ${certifications}"]
+[# th:if="${projects != null and !#lists.isEmpty(projects)}"]
+\section*{Projects}
+[# th:each="proj : ${projects}"]
 \begin{tabularx}{\textwidth}{@{}X r@{}}
-\textbf{[(${latexUtils.escape(cert['name'])})]} & \textbf{[(${latexUtils.escape(cert['date'])})]} \\
+\textbf{\color{primary}[# th:if="${proj['url'] != null and !#strings.isEmpty(proj['url'])}"]\href{[(${#strings.startsWith(proj['url'], 'http') ? proj['url'] : 'https://' + proj['url']})]}{[(${latexUtils.escape(proj['name'])})]}[/][# th:if="${proj['url'] == null or #strings.isEmpty(proj['url'])}"] [(${latexUtils.escape(proj['name'])})][/]} & {\small\color{muted}[(${latexUtils.escape(proj['date'])})]} \\
 \end{tabularx}
-\vspace{-2pt}
-[# th:if="${cert['issuer']}"]\textit{[(${latexUtils.escape(cert['issuer'])})]}[/]
-\vspace{6pt}
+[# th:if="${proj['technologies'] != null and !#lists.isEmpty(proj['technologies'])}"]
+\vspace{-2pt}{\footnotesize\color{muted}[(${latexUtils.escape(#strings.listJoin(proj['technologies'], ', '))})]}
+[/]
+[# th:if="${proj['description'] != null and !#strings.isEmpty(proj['description'])}"]
+\par\small [(${latexUtils.escape(proj['description'])})]
+[/]
+[# th:if="${proj['highlights'] != null and !#lists.isEmpty(proj['highlights'])}"]
+\begin{itemize}[leftmargin=12pt, itemsep=1pt, parsep=0pt, topsep=2pt]
+    [# th:each="hl : ${proj['highlights']}"]
+    \item \small [(${latexUtils.escape(hl)})]
+    [/]
+\end{itemize}
+[/]
+\vspace{5pt}
+[/]
+[/]
+
+[# th:if="${awards != null and !#lists.isEmpty(awards)}"]
+\section*{Awards \& Honors}
+[# th:each="award : ${awards}"]
+\begin{tabularx}{\textwidth}{@{}X r@{}}
+\textbf{\color{primary}[(${latexUtils.escape(award['title'])})]}[# th:if="${award['awarder'] != null and !#strings.isEmpty(award['awarder'])}"] \textit{\small\color{accent}-- [(${latexUtils.escape(award['awarder'])})]}[/] & {\small\color{muted}[(${latexUtils.escape(award['date'])})]} \\
+\end{tabularx}
+[# th:if="${award['summary'] != null and !#strings.isEmpty(award['summary'])}"]
+{\small [(${latexUtils.escape(award['summary'])})]}
+[/]
+\vspace{4pt}
+[/]
+[/]
+
+[# th:if="${publications != null and !#lists.isEmpty(publications)}"]
+\section*{Publications}
+[# th:each="pub : ${publications}"]
+\begin{tabularx}{\textwidth}{@{}X r@{}}
+\textbf{\color{primary}[(${latexUtils.escape(pub['name'])})]}[# th:if="${pub['publisher'] != null and !#strings.isEmpty(pub['publisher'])}"] \textit{\small\color{accent}-- [(${latexUtils.escape(pub['publisher'])})]}[/] & {\small\color{muted}[(${latexUtils.escape(pub['releaseDate'])})]} \\
+\end{tabularx}
+[# th:if="${pub['summary'] != null and !#strings.isEmpty(pub['summary'])}"]
+{\small [(${latexUtils.escape(pub['summary'])})]}
+[/]
+\vspace{4pt}
+[/]
+[/]
+
+[# th:if="${volunteer != null and !#lists.isEmpty(volunteer)}"]
+\section*{Volunteer Experience}
+[# th:each="vol : ${volunteer}"]
+\begin{tabularx}{\textwidth}{@{}X r@{}}
+\textbf{\color{primary}[(${latexUtils.escape(vol['organization'])})]} \textit{\small\color{accent}-- [(${latexUtils.escape(vol['position'])})]} & {\small\color{muted}[(${latexUtils.escape(vol['date'])})]} \\
+\end{tabularx}
+[# th:if="${vol['summary'] != null and !#strings.isEmpty(vol['summary'])}"]
+{\small [(${latexUtils.escape(vol['summary'])})]}
+[/]
+[# th:if="${vol['highlights'] != null and !#lists.isEmpty(vol['highlights'])}"]
+\begin{itemize}[leftmargin=12pt, itemsep=1pt, parsep=0pt, topsep=2pt]
+    [# th:each="hl : ${vol['highlights']}"]
+    \item \small [(${latexUtils.escape(hl)})]
+    [/]
+\end{itemize}
+[/]
+\vspace{4pt}
 [/]
 [/]
 

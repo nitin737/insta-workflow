@@ -2,287 +2,465 @@
 <html xmlns="http://www.w3.org/1999/xhtml" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta http-equiv="Content-Type" content="text/html; charset=UTF-8"/>
-    <title th:text="${basics['name']}">Resume</title>
-    <style type="text/css">
+    <title th:text="${basics != null and basics['name'] != null ? basics['name'] : 'Resume'}">Resume</title>
+    <style type="text/css" th:inline="css">
+        /*<![CDATA[*/
         @page {
-            size: letter;
-            margin: 0.5in;
+            size: [(${theme != null and theme['pageSize'] != null and #strings.equalsIgnoreCase(theme['pageSize'], 'A4') ? 'A4' : (layout != null and layout['pageSize'] != null and #strings.equalsIgnoreCase(layout['pageSize'], 'A4') ? 'A4' : 'letter')})];
+            margin: [(${layout != null and layout['margins'] != null ? layout['margins'] : (layout != null and 'compact' == layout['density'] ? '0.38in 0.42in 0.38in 0.42in' : (layout != null and 'comfortable' == layout['density'] ? '0.55in 0.58in 0.55in 0.58in' : '0.45in 0.48in 0.45in 0.48in'))})];
         }
+
         body {
-            font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
-            color: #111;
+            font-family: [(${theme != null and theme['fontFamily'] != null ? theme['fontFamily'] : 'Helvetica, Arial, sans-serif'})];
+            font-size: [(${theme != null and theme['fontSize'] != null ? theme['fontSize'] : (layout != null and 'compact' == layout['density'] ? '8.8pt' : (layout != null and 'comfortable' == layout['density'] ? '9.8pt' : '9.2pt'))})];
+            color: #1f2937;
             margin: 0;
             padding: 0;
-            line-height: 1.4;
+            line-height: 1.38;
+            text-align: left;
         }
+
+        a {
+            color: [(${theme != null and theme['accentColor'] != null ? (#strings.startsWith(theme['accentColor'], '#') ? theme['accentColor'] : '#' + theme['accentColor']) : '#334155'})];
+            text-decoration: none;
+        }
+
+        /* ── Header ─────────────────────────────────────────────── */
         .header {
-            margin-bottom: 25px;
+            padding-bottom: 10pt;
+            margin-bottom: 12pt;
+            border-bottom: 1.5pt solid [(${theme != null and theme['primaryColor'] != null ? (#strings.startsWith(theme['primaryColor'], '#') ? theme['primaryColor'] : '#' + theme['primaryColor']) : '#111827'})];
         }
+
         .name {
-            font-size: 34pt;
-            font-weight: 800;
+            font-size: 22pt;
+            font-weight: bold;
             text-transform: uppercase;
-            letter-spacing: 2px;
-            margin: 0;
-            line-height: 1.1;
+            letter-spacing: 1.6pt;
+            color: [(${theme != null and theme['primaryColor'] != null ? (#strings.startsWith(theme['primaryColor'], '#') ? theme['primaryColor'] : '#' + theme['primaryColor']) : '#111827'})];
+            margin: 0 0 3pt 0;
+            line-height: 1.15;
         }
+
         .title {
-            font-size: 14pt;
+            font-size: 10.5pt;
             text-transform: uppercase;
-            letter-spacing: 2px;
-            margin-top: 6px;
-            font-weight: 300;
-            color: #333;
+            letter-spacing: 1.2pt;
+            font-weight: normal;
+            color: [(${theme != null and theme['accentColor'] != null ? (#strings.startsWith(theme['accentColor'], '#') ? theme['accentColor'] : '#' + theme['accentColor']) : '#475569'})];
+            margin: 0;
         }
+
+        /* ── Two-column table layout (Flying Saucer-safe) ───────── */
         .layout-table {
             width: 100%;
             border-collapse: collapse;
         }
+
         .layout-table td {
             vertical-align: top;
+            padding: 0;
         }
+
         .col-left {
-            width: 32%;
-            padding-right: 25px;
+            width: 29%;
+            padding-right: 16pt;
+            border-right: 0.75pt solid #cbd5e1;
         }
+
         .col-right {
-            width: 68%;
+            width: 71%;
+            padding-left: 16pt;
         }
-        .section-title {
-            font-size: 13pt;
-            font-weight: bold;
-            text-transform: uppercase;
-            letter-spacing: 2px;
-            margin-bottom: 12px;
-            border-bottom: 2px solid #111;
-            padding-bottom: 4px;
-            margin-top: 25px;
+
+        /* ── Section titles ─────────────────────────────────────── */
+        .section {
+            margin-top: 13pt;
         }
-        .section-title.first {
+
+        .section.first {
             margin-top: 0;
         }
-        /* Contact */
-        .contact-item {
-            font-size: 10pt;
-            margin-bottom: 8px;
-            line-height: 1.3;
-        }
-        .contact-icon {
-            display: inline-block;
-            width: 22px;
+
+        .section-title {
+            font-size: 9.2pt;
             font-weight: bold;
-            vertical-align: top;
-        }
-        .contact-text {
-            display: inline-block;
-            width: calc(100% - 25px);
-            word-wrap: break-word;
-            vertical-align: top;
-        }
-        /* Education */
-        .edu-date {
-            font-size: 10pt;
-            font-weight: normal;
-            margin-bottom: 2px;
-            color: #444;
-        }
-        .edu-inst {
-            font-size: 10pt;
             text-transform: uppercase;
-            font-weight: bold;
-            margin-bottom: 2px;
+            letter-spacing: 1.1pt;
+            color: [(${theme != null and theme['primaryColor'] != null ? (#strings.startsWith(theme['primaryColor'], '#') ? theme['primaryColor'] : '#' + theme['primaryColor']) : '#111827'})];
+            border-bottom: 1pt solid [(${theme != null and theme['primaryColor'] != null ? (#strings.startsWith(theme['primaryColor'], '#') ? theme['primaryColor'] : '#' + theme['primaryColor']) : '#111827'})];
+            padding-bottom: 2.5pt;
+            margin: 0 0 6pt 0;
+            page-break-after: avoid;
         }
-        .edu-deg {
-            font-size: 10pt;
-            margin-bottom: 4px;
-        }
-        .edu-hl {
-            font-size: 10pt;
-            margin: 0 0 12px 15px;
-            padding: 0;
-        }
-        /* Skills */
-        .skills-list {
-            list-style: none;
-            padding: 0;
-            margin: 0;
-        }
-        .skills-list li {
-            font-size: 10pt;
-            margin-bottom: 6px;
-        }
-        .skills-list li::before {
-            content: "•";
-            margin-right: 8px;
-            color: #555;
-        }
-        /* Profile */
-        .profile-text {
-            font-size: 10pt;
-            text-align: justify;
-            line-height: 1.5;
-            color: #333;
-        }
-        /* Experience Timeline */
-        .timeline {
-            border-left: 1px solid #777;
-            margin-left: 6px;
-            padding-left: 15px;
-        }
-        .timeline-item {
-            position: relative;
-            margin-bottom: 18px;
-        }
-        .timeline-item::before {
-            content: "";
-            position: absolute;
-            left: -19px;
-            top: 4px;
-            width: 7px;
-            height: 7px;
-            background: #777;
-            border-radius: 50%;
-        }
-        .exp-header {
-            display: table;
+
+        /* ── Contact table (replaces calc() & fragile glyphs) ───── */
+        .contact-table {
             width: 100%;
-            margin-bottom: 3px;
+            border-collapse: collapse;
         }
-        .exp-company {
-            display: table-cell;
+
+        .contact-table td {
+            padding: 0 0 4.5pt 0;
+            vertical-align: top;
+            font-size: 8.4pt;
+            line-height: 1.35;
+        }
+
+        .contact-label {
+            width: 26pt;
             font-weight: bold;
-            font-size: 11pt;
+            color: [(${theme != null and theme['primaryColor'] != null ? (#strings.startsWith(theme['primaryColor'], '#') ? theme['primaryColor'] : '#' + theme['primaryColor']) : '#111827'})];
+            padding-right: 4pt;
+            white-space: nowrap;
+        }
+
+        .contact-value {
+            color: #334155;
+            word-wrap: break-word;
+        }
+
+        /* ── Sidebar blocks (Education / Skills / Certs / Langs) ── */
+        .side-entry {
+            margin-bottom: 8pt;
+            page-break-inside: avoid;
+        }
+
+        .edu-inst {
+            font-size: 8.9pt;
+            font-weight: bold;
+            color: #111827;
+            margin: 0 0 1pt 0;
+        }
+
+        .edu-deg {
+            font-size: 8.6pt;
+            color: #334155;
+            margin: 0 0 1pt 0;
+        }
+
+        .edu-meta {
+            font-size: 8.1pt;
+            color: #64748b;
+            margin: 0 0 2pt 0;
+        }
+
+        .side-bullets {
+            font-size: 8.2pt;
+            margin: 2pt 0 0 11pt;
+            padding: 0;
+            color: #334155;
+        }
+
+        .side-bullets li {
+            margin-bottom: 1.5pt;
+            line-height: 1.32;
+        }
+
+        .skill-group {
+            margin-bottom: 5pt;
+            font-size: 8.4pt;
+            line-height: 1.35;
+        }
+
+        .skill-cat {
+            font-weight: bold;
+            color: #111827;
+        }
+
+        .skill-vals {
+            color: #334155;
+        }
+
+        /* ── Main column entries ────────────────────────────────── */
+        .profile-text {
+            color: #334155;
+            line-height: 1.44;
+            margin: 0;
             text-align: left;
         }
-        .exp-date {
-            display: table-cell;
-            font-size: 10pt;
-            text-align: right;
-            color: #555;
+
+        .entry {
+            margin-bottom: 9pt;
+            page-break-inside: avoid;
         }
-        .exp-title {
-            font-size: 10.5pt;
-            color: #333;
-            margin-bottom: 5px;
-        }
-        .exp-bullets {
-            font-size: 10pt;
-            margin: 0 0 0 15px;
-            padding: 0;
-            text-align: justify;
-            color: #444;
-        }
-        .exp-bullets li {
-            margin-bottom: 4px;
-        }
-        /* Certifications */
-        .cert-header {
-            display: table;
+
+        .entry-table {
             width: 100%;
-            margin-bottom: 2px;
+            border-collapse: collapse;
         }
-        .cert-name {
-            display: table-cell;
-            font-weight: bold;
-            font-size: 10pt;
+
+        .entry-table td {
+            padding: 0;
+            vertical-align: baseline;
         }
-        .cert-date {
-            display: table-cell;
-            font-size: 10pt;
-            color: #555;
+
+        .entry-main {
+            width: 72%;
+            text-align: left;
+        }
+
+        .entry-right {
+            width: 28%;
             text-align: right;
+            white-space: nowrap;
+            font-size: 8.4pt;
+            color: #475569;
         }
-        .cert-issuer {
-            font-size: 10pt;
+
+        .exp-company {
+            font-weight: bold;
+            font-size: 9.8pt;
+            color: #111827;
+        }
+
+        .exp-title {
+            font-size: 9pt;
             font-style: italic;
-            color: #444;
-            margin-bottom: 10px;
+            color: [(${theme != null and theme['accentColor'] != null ? (#strings.startsWith(theme['accentColor'], '#') ? theme['accentColor'] : '#' + theme['accentColor']) : '#334155'})];
         }
+
+        .exp-loc {
+            font-size: 8.4pt;
+            color: #64748b;
+        }
+
+        .entry-desc {
+            font-size: 8.9pt;
+            color: #334155;
+            margin: 2pt 0 2pt 0;
+        }
+
+        .entry-meta {
+            font-size: 8.3pt;
+            color: #475569;
+            margin: 1pt 0 2pt 0;
+        }
+
+        .exp-bullets {
+            margin: 2.5pt 0 0 13pt;
+            padding: 0;
+            color: #1f2937;
+        }
+
+        .exp-bullets li {
+            margin-bottom: 2pt;
+            line-height: 1.38;
+            text-align: left;
+            list-style-type: disc;
+        }
+        /*]]>*/
     </style>
 </head>
 <body>
 
-<div class="header">
-    <div class="name" th:text="${basics['name']}">RICHARD SANCHEZ</div>
-    <div class="title" th:text="${basics['title']}">MARKETING MANAGER</div>
+<div class="header" th:if="${basics != null}">
+    <p class="name" th:text="${basics['name']}">FULL NAME</p>
+    <p class="title" th:if="${basics['title'] != null}" th:text="${basics['title']}">PROFESSIONAL TITLE</p>
 </div>
 
 <table class="layout-table">
     <tr>
+        <!-- ══ LEFT SIDEBAR ══════════════════════════════════════ -->
         <td class="col-left">
-            <div class="section-title first">Contact</div>
-            <div th:if="${basics['phone'] != null}" class="contact-item">
-                <span class="contact-icon">☎</span><span class="contact-text" th:text="${basics['phone']}">+123-456-7890</span>
-            </div>
-            <div th:if="${basics['email'] != null}" class="contact-item">
-                <span class="contact-icon">✉</span><span class="contact-text" th:text="${basics['email']}">hello@reallygreatsite.com</span>
-            </div>
-            <div th:if="${basics['linkedin'] != null}" class="contact-item">
-                <span class="contact-icon">in</span><span class="contact-text" th:text="${basics['linkedin']}">linkedin.com/in/</span>
-            </div>
-            <div th:if="${basics['github'] != null}" class="contact-item">
-                <span class="contact-icon">gh</span><span class="contact-text" th:text="${basics['github']}">github.com/</span>
+            <div class="section first" th:if="${basics != null}">
+                <div class="section-title">Contact</div>
+                <table class="contact-table">
+                    <tr th:if="${basics['phone'] != null}">
+                        <td class="contact-label">Tel</td>
+                        <td class="contact-value" th:text="${basics['phone']}">+1 000-000-0000</td>
+                    </tr>
+                    <tr th:if="${basics['email'] != null}">
+                        <td class="contact-label">Mail</td>
+                        <td class="contact-value">
+                            <a th:href="'mailto:' + ${basics['email']}" th:text="${basics['email']}">email@example.com</a>
+                        </td>
+                    </tr>
+                    <tr th:if="${basics['location'] != null}">
+                        <td class="contact-label">Loc</td>
+                        <td class="contact-value" th:text="${basics['location']}">City, Country</td>
+                    </tr>
+                    <tr th:if="${basics['website'] != null}">
+                        <td class="contact-label">Web</td>
+                        <td class="contact-value">
+                            <a th:href="${#strings.startsWith(basics['website'], 'http') ? basics['website'] : 'https://' + basics['website']}"
+                               th:text="${#strings.replace(#strings.replace(basics['website'], 'https://', ''), 'http://', '')}">website</a>
+                        </td>
+                    </tr>
+                    <tr th:if="${basics['linkedin'] != null}">
+                        <td class="contact-label">in</td>
+                        <td class="contact-value">
+                            <a th:href="${#strings.startsWith(basics['linkedin'], 'http') ? basics['linkedin'] : 'https://' + basics['linkedin']}"
+                               th:text="${#strings.replace(#strings.replace(basics['linkedin'], 'https://', ''), 'http://', '')}">linkedin.com/in/</a>
+                        </td>
+                    </tr>
+                    <tr th:if="${basics['github'] != null}">
+                        <td class="contact-label">gh</td>
+                        <td class="contact-value">
+                            <a th:href="${#strings.startsWith(basics['github'], 'http') ? basics['github'] : 'https://' + basics['github']}"
+                               th:text="${#strings.replace(#strings.replace(basics['github'], 'https://', ''), 'http://', '')}">github.com/</a>
+                        </td>
+                    </tr>
+                </table>
             </div>
 
-            <div th:if="${education != null and !#lists.isEmpty(education)}">
+            <div class="section" th:if="${skills != null and !#maps.isEmpty(skills)}">
+                <div class="section-title">Skills</div>
+                <div class="skill-group" th:each="entry : ${skills}">
+                    <span class="skill-cat" th:text="${entry.key} + ': '">Category: </span>
+                    <span class="skill-vals" th:text="${entry.value != null ? entry.value : ''}">Skills</span>
+                </div>
+            </div>
+
+            <div class="section" th:if="${education != null and !#lists.isEmpty(education)}">
                 <div class="section-title">Education</div>
-                <div th:each="edu : ${education}" style="margin-bottom: 14px;">
-                    <div class="edu-date" th:if="${edu['date'] != null}" th:text="${edu['date']}">2025 - 2029</div>
-                    <div class="edu-inst" th:text="${edu['institution']}">UNIVERSITY</div>
-                    <div class="edu-deg" th:text="${edu['degree']}">Degree</div>
-                    <ul class="edu-hl" th:if="${edu['highlights'] != null and !#lists.isEmpty(edu['highlights'])}">
+                <div class="side-entry" th:each="edu : ${education}">
+                    <p class="edu-inst" th:text="${edu['institution']}">University</p>
+                    <p class="edu-deg" th:text="${edu['degree']}">Degree</p>
+                    <p class="edu-meta" th:if="${edu['date'] != null or edu['location'] != null}">
+                        <span th:if="${edu['date'] != null}" th:text="${edu['date']}">2020 - 2024</span>
+                        <span th:if="${edu['date'] != null and edu['location'] != null}"> | </span>
+                        <span th:if="${edu['location'] != null}" th:text="${edu['location']}">Location</span>
+                    </p>
+                    <ul class="side-bullets" th:if="${edu['highlights'] != null and !#lists.isEmpty(edu['highlights'])}">
                         <li th:each="hl : ${edu['highlights']}" th:text="${hl}">Detail</li>
                     </ul>
                 </div>
             </div>
 
-            <div th:if="${skills != null and !#lists.isEmpty(skills)}">
-                <div class="section-title">Skills</div>
-                <ul class="skills-list">
-                    <li th:each="entry : ${skills}">
-                        <strong th:text="${entry.key} + ':'">Category:</strong>
-                        <span th:text="${entry.value}">Skill</span>
-                    </li>
-                </ul>
+            <div class="section" th:if="${certifications != null and !#lists.isEmpty(certifications)}">
+                <div class="section-title">Certifications</div>
+                <div class="side-entry" th:each="cert : ${certifications}">
+                    <p class="edu-inst" th:text="${cert['name']}">Certification</p>
+                    <p class="edu-meta" th:if="${cert['issuer'] != null or cert['date'] != null}">
+                        <span th:if="${cert['issuer'] != null}" th:text="${cert['issuer']}">Issuer</span>
+                        <span th:if="${cert['issuer'] != null and cert['date'] != null}"> | </span>
+                        <span th:if="${cert['date'] != null}" th:text="${cert['date']}">Date</span>
+                    </p>
+                </div>
+            </div>
+
+            <div class="section" th:if="${languages != null and !#lists.isEmpty(languages)}">
+                <div class="section-title">Languages</div>
+                <div class="skill-group" th:each="lang : ${languages}">
+                    <span class="skill-cat" th:text="${lang['language']}">Language</span>
+                    <span class="skill-vals" th:if="${lang['fluency'] != null and !#strings.isEmpty(lang['fluency'])}"
+                          th:text="' — ' + ${lang['fluency']}"> — Fluent</span>
+                </div>
             </div>
         </td>
-        
+
+        <!-- ══ RIGHT MAIN COLUMN ═════════════════════════════════ -->
         <td class="col-right">
-            <div th:if="${basics['summary'] != null}">
-                <div class="section-title first">Profile</div>
-                <div class="profile-text" th:text="${basics['summary']}">
-                    Summary text...
-                </div>
+            <div class="section first" th:if="${basics != null and basics['summary'] != null and !#strings.isEmpty(basics['summary'])}">
+                <div class="section-title">Profile</div>
+                <p class="profile-text" th:text="${basics['summary']}">Summary text</p>
             </div>
 
-            <div th:if="${experience != null and !#lists.isEmpty(experience)}">
+            <div class="section" th:classappend="${basics == null or basics['summary'] == null or #strings.isEmpty(basics['summary']) ? ' first' : ''}"
+                 th:if="${experience != null and !#lists.isEmpty(experience)}">
                 <div class="section-title">Work Experience</div>
-                
-                <div class="timeline">
-                    <div class="timeline-item" th:each="exp : ${experience}">
-                        <div class="exp-header">
-                            <div class="exp-company" th:text="${exp['company']}">Company</div>
-                            <div class="exp-date" th:if="${exp['date'] != null}" th:text="${exp['date']}">Date</div>
-                        </div>
-                        <div class="exp-title" th:text="${exp['title']}">Title</div>
-                        <ul class="exp-bullets" th:if="${exp['highlights'] != null and !#lists.isEmpty(exp['highlights'])}">
-                            <li th:each="hl : ${exp['highlights']}" th:text="${hl}">Highlight</li>
-                        </ul>
-                    </div>
+                <div class="entry" th:each="exp : ${experience}">
+                    <table class="entry-table">
+                        <tr>
+                            <td class="entry-main">
+                                <span class="exp-company" th:text="${exp['company']}">Company</span>
+                            </td>
+                            <td class="entry-right" th:if="${exp['date'] != null}" th:text="${exp['date']}">Date</td>
+                        </tr>
+                        <tr>
+                            <td class="entry-main">
+                                <span class="exp-title" th:text="${exp['title']}">Title</span>
+                                <span class="exp-loc" th:if="${exp['location'] != null and !#strings.isEmpty(exp['location'])}"
+                                      th:text="'  |  ' + ${exp['location']}"> | Location</span>
+                            </td>
+                            <td class="entry-right"></td>
+                        </tr>
+                    </table>
+                    <ul class="exp-bullets" th:if="${exp['highlights'] != null and !#lists.isEmpty(exp['highlights'])}">
+                        <li th:each="hl : ${exp['highlights']}" th:text="${hl}">Highlight</li>
+                    </ul>
                 </div>
             </div>
 
-            <div th:if="${certifications != null and !#lists.isEmpty(certifications)}">
-                <div class="section-title">Certifications</div>
-                <div th:each="cert : ${certifications}">
-                    <div class="cert-header">
-                        <div class="cert-name" th:text="${cert['name']}">Cert</div>
-                        <div class="cert-date" th:if="${cert['date'] != null}" th:text="${cert['date']}">Date</div>
-                    </div>
-                    <div class="cert-issuer" th:if="${cert['issuer'] != null}" th:text="${cert['issuer']}">Issuer</div>
+            <div class="section" th:if="${projects != null and !#lists.isEmpty(projects)}">
+                <div class="section-title">Projects</div>
+                <div class="entry" th:each="proj : ${projects}">
+                    <table class="entry-table">
+                        <tr>
+                            <td class="entry-main">
+                                <span class="exp-company" th:if="${proj['url'] == null or #strings.isEmpty(proj['url'])}" th:text="${proj['name']}">Project</span>
+                                <a class="exp-company" th:if="${proj['url'] != null and !#strings.isEmpty(proj['url'])}"
+                                   th:href="${#strings.startsWith(proj['url'], 'http') ? proj['url'] : 'https://' + proj['url']}"
+                                   th:text="${proj['name']}">Project</a>
+                            </td>
+                            <td class="entry-right" th:if="${proj['date'] != null}" th:text="${proj['date']}">Date</td>
+                        </tr>
+                    </table>
+                    <p class="entry-meta" th:if="${proj['technologies'] != null and !#lists.isEmpty(proj['technologies'])}"
+                       th:text="${#strings.listJoin(proj['technologies'], ' · ')}">Java · Spring Boot</p>
+                    <p class="entry-desc" th:if="${proj['description'] != null and !#strings.isEmpty(proj['description'])}" th:text="${proj['description']}">Description</p>
+                    <ul class="exp-bullets" th:if="${proj['highlights'] != null and !#lists.isEmpty(proj['highlights'])}">
+                        <li th:each="hl : ${proj['highlights']}" th:text="${hl}">Highlight</li>
+                    </ul>
                 </div>
             </div>
 
+            <div class="section" th:if="${awards != null and !#lists.isEmpty(awards)}">
+                <div class="section-title">Awards &amp; Honors</div>
+                <div class="entry" th:each="award : ${awards}">
+                    <table class="entry-table">
+                        <tr>
+                            <td class="entry-main">
+                                <span class="exp-company" th:text="${award['title']}">Award</span>
+                                <span class="exp-title" th:if="${award['awarder'] != null and !#strings.isEmpty(award['awarder'])}"
+                                      th:text="' — ' + ${award['awarder']}"> — Awarder</span>
+                            </td>
+                            <td class="entry-right" th:if="${award['date'] != null}" th:text="${award['date']}">Date</td>
+                        </tr>
+                    </table>
+                    <p class="entry-desc" th:if="${award['summary'] != null and !#strings.isEmpty(award['summary'])}" th:text="${award['summary']}">Summary</p>
+                </div>
+            </div>
+
+            <div class="section" th:if="${publications != null and !#lists.isEmpty(publications)}">
+                <div class="section-title">Publications</div>
+                <div class="entry" th:each="pub : ${publications}">
+                    <table class="entry-table">
+                        <tr>
+                            <td class="entry-main">
+                                <span class="exp-company" th:if="${pub['url'] == null or #strings.isEmpty(pub['url'])}" th:text="${pub['name']}">Publication</span>
+                                <a class="exp-company" th:if="${pub['url'] != null and !#strings.isEmpty(pub['url'])}"
+                                   th:href="${#strings.startsWith(pub['url'], 'http') ? pub['url'] : 'https://' + pub['url']}"
+                                   th:text="${pub['name']}">Publication</a>
+                                <span class="exp-title" th:if="${pub['publisher'] != null and !#strings.isEmpty(pub['publisher'])}"
+                                      th:text="' — ' + ${pub['publisher']}"> — Publisher</span>
+                            </td>
+                            <td class="entry-right" th:if="${pub['releaseDate'] != null}" th:text="${pub['releaseDate']}">Date</td>
+                        </tr>
+                    </table>
+                    <p class="entry-desc" th:if="${pub['summary'] != null and !#strings.isEmpty(pub['summary'])}" th:text="${pub['summary']}">Summary</p>
+                </div>
+            </div>
+
+            <div class="section" th:if="${volunteer != null and !#lists.isEmpty(volunteer)}">
+                <div class="section-title">Volunteer Experience</div>
+                <div class="entry" th:each="vol : ${volunteer}">
+                    <table class="entry-table">
+                        <tr>
+                            <td class="entry-main">
+                                <span class="exp-company" th:text="${vol['organization']}">Organization</span>
+                                <span class="exp-title" th:text="' — ' + ${vol['position']}"> — Position</span>
+                            </td>
+                            <td class="entry-right" th:if="${vol['date'] != null}" th:text="${vol['date']}">Date</td>
+                        </tr>
+                    </table>
+                    <p class="entry-desc" th:if="${vol['summary'] != null and !#strings.isEmpty(vol['summary'])}" th:text="${vol['summary']}">Summary</p>
+                    <ul class="exp-bullets" th:if="${vol['highlights'] != null and !#lists.isEmpty(vol['highlights'])}">
+                        <li th:each="hl : ${vol['highlights']}" th:text="${hl}">Highlight</li>
+                    </ul>
+                </div>
+            </div>
         </td>
     </tr>
 </table>
