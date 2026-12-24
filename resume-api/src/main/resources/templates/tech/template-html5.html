@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title th:text="${basics['name']}">Resume</title>
+    <style th:inline="css">
+        :root {
+            --primary-color: /*[[${theme['primaryColor'] != null ? '#' + #strings.replace(theme['primaryColor'], '#', '') : '#0f172a'}]]*/ #0f172a;
+            --accent-color: /*[[${theme['accentColor'] != null ? '#' + #strings.replace(theme['accentColor'], '#', '') : '#1d4ed8'}]]*/ #1d4ed8;
+            --font-family: /*[[${theme['fontFamily'] != null ? theme['fontFamily'] : '"Source Sans 3", "Liberation Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif'}]]*/ -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+            --font-size: /*[[${theme['fontSize'] != null ? theme['fontSize'] : '8.8pt'}]]*/ 8.8pt;
+            --ink-body: #1f2937;
+            --ink-muted: #4b5563;
+        }
+
+        @page {
+            size: /*[[${theme['pageSize'] != null and #strings.equalsIgnoreCase(theme['pageSize'], 'A4') ? 'A4' : 'letter'}]]*/ letter;
+            margin: 0.38in 0.46in 0.38in 0.46in;
+        }
+
+        *, *::before, *::after {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: var(--font-family);
+            font-size: var(--font-size);
+            color: var(--ink-body);
+            line-height: 1.34;
+            margin: 0;
+            padding: 0;
+            background: #ffffff;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+        }
+
+        a {
+            color: var(--primary-color);
+            text-decoration: underline;
+            text-decoration-color: rgba(15, 23, 42, 0.35);
+            text-underline-offset: 1.5pt;
+        }
+
+        /* ── Centered Compact Header ────────────────────────────── */
+        .hdr {
+            text-align: center;
+            margin-bottom: 8pt;
+        }
+
+        .hdr-name {
+            font-size: 20pt;
+            font-weight: 700;
+            color: var(--primary-color);
+            margin: 0;
+            letter-spacing: -0.01em;
+            line-height: 1.1;
+        }
+
+        .hdr-title {
+            font-size: 9pt;
+            font-weight: 600;
+            color: var(--accent-color);
+            margin: 2pt 0 3pt 0;
+        }
+
+        .hdr-contact {
+            font-size: 8.1pt;
+            color: var(--ink-muted);
+            margin: 2pt 0 0 0;
+        }
+
+        .hdr-contact .sep {
+            margin: 0 5pt;
+            color: #9ca3af;
+        }
+
+        /* ── Tight Section Headings ─────────────────────────────── */
+        .section {
+            margin-bottom: 8pt;
+        }
+
+        .section:last-child {
+            margin-bottom: 0;
+        }
+
+        .sec-title {
+            font-size: 9.2pt;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: var(--primary-color);
+            border-bottom: 0.85pt solid var(--primary-color);
+            padding-bottom: 1pt;
+            margin: 0 0 4pt 0;
+            break-after: avoid;
+            page-break-after: avoid;
+        }
+
+        .summary {
+            margin: 0;
+            font-size: 8.5pt;
+            line-height: 1.38;
+        }
+
+        /* ── Compact Entries ────────────────────────────────────── */
+        .entry {
+            margin-bottom: 5.5pt;
+            break-inside: avoid;
+            page-break-inside: avoid;
+        }
+
+        .entry:last-child {
+            margin-bottom: 0;
+        }
+
+        .entry-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            gap: 8pt;
+        }
+
+        .entry-bold {
+            font-weight: 700;
+            font-size: 9pt;
+            color: var(--primary-color);
+        }
+
+        .entry-date {
+            font-size: 8.2pt;
+            font-weight: 600;
+            color: var(--primary-color);
+            white-space: nowrap;
+            font-variant-numeric: tabular-nums;
+            flex-shrink: 0;
+        }
+
+        .entry-subrow {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            gap: 8pt;
+            font-size: 8.3pt;
+            font-style: italic;
+            color: var(--ink-muted);
+            margin-top: 0.5pt;
+        }
+
+        .entry-tech {
+            font-style: italic;
+            font-weight: 400;
+            color: var(--ink-muted);
+            font-size: 8.2pt;
+        }
+
+        .entry-link {
+            font-size: 8pt;
+            font-weight: 400;
+            color: var(--accent-color);
+            margin-left: 4pt;
+        }
+
+        /* ── Dense Bullets ──────────────────────────────────────── */
+        .bullets {
+            margin: 1.8pt 0 0 13pt;
+            padding: 0;
+        }
+
+        .bullets li {
+            font-size: 8.4pt;
+            color: var(--ink-body);
+            margin-bottom: 1.2pt;
+            line-height: 1.32;
+        }
+
+        .bullets li:last-child {
+            margin-bottom: 0;
+        }
+
+        /* ── Inline Skills Block ────────────────────────────────── */
+        .skills-block {
+            font-size: 8.4pt;
+            line-height: 1.4;
+        }
+
+        .skill-line {
+            margin: 0 0 1.2pt 0;
+        }
+
+        .skill-line:last-child {
+            margin-bottom: 0;
+        }
+
+        .skill-cat {
+            font-weight: 700;
+            color: var(--primary-color);
+        }
+
+        /* ── Compact Cert Row ───────────────────────────────────── */
+        .cert-line {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            font-size: 8.4pt;
+            margin-bottom: 1.5pt;
+        }
+
+        .cert-line:last-child {
+            margin-bottom: 0;
+        }
+    </style>
+</head>
+<body>
+
+<header class="hdr">
+    <h1 class="hdr-name" th:text="${basics['name']}">Full Name</h1>
+    <p class="hdr-title" th:if="${!#strings.isEmpty(basics['title'])}" th:text="${basics['title']}">Software Engineer</p>
+    <p class="hdr-contact">
+        <th:block th:if="${!#strings.isEmpty(basics['phone'])}">
+            <span th:text="${basics['phone']}">Phone</span>
+        </th:block>
+        <th:block th:if="${!#strings.isEmpty(basics['email'])}">
+            <span class="sep" th:if="${!#strings.isEmpty(basics['phone'])}">|</span>
+            <a th:href="'mailto:' + ${basics['email']}" th:text="${basics['email']}">email@example.com</a>
+        </th:block>
+        <th:block th:if="${!#strings.isEmpty(basics['linkedin'])}">
+            <span class="sep" th:if="${!#strings.isEmpty(basics['phone']) or !#strings.isEmpty(basics['email'])}">|</span>
+            <a th:href="${#strings.startsWith(basics['linkedin'], 'http') ? basics['linkedin'] : 'https://' + basics['linkedin']}"
+               th:text="${#strings.replace(#strings.replace(basics['linkedin'], 'https://', ''), 'http://', '')}">linkedin</a>
+        </th:block>
+        <th:block th:if="${!#strings.isEmpty(basics['github'])}">
+            <span class="sep" th:if="${!#strings.isEmpty(basics['phone']) or !#strings.isEmpty(basics['email']) or !#strings.isEmpty(basics['linkedin'])}">|</span>
+            <a th:href="${#strings.startsWith(basics['github'], 'http') ? basics['github'] : 'https://' + basics['github']}"
+               th:text="${#strings.replace(#strings.replace(basics['github'], 'https://', ''), 'http://', '')}">github</a>
+        </th:block>
+        <th:block th:if="${!#strings.isEmpty(basics['website'])}">
+            <span class="sep" th:if="${!#strings.isEmpty(basics['phone']) or !#strings.isEmpty(basics['email']) or !#strings.isEmpty(basics['linkedin']) or !#strings.isEmpty(basics['github'])}">|</span>
+            <a th:href="${#strings.startsWith(basics['website'], 'http') ? basics['website'] : 'https://' + basics['website']}"
+               th:text="${#strings.replace(#strings.replace(basics['website'], 'https://', ''), 'http://', '')}">website</a>
+        </th:block>
+        <th:block th:if="${!#strings.isEmpty(basics['location'])}">
+            <span class="sep" th:if="${!#strings.isEmpty(basics['phone']) or !#strings.isEmpty(basics['email']) or !#strings.isEmpty(basics['linkedin']) or !#strings.isEmpty(basics['github']) or !#strings.isEmpty(basics['website'])}">|</span>
+            <span th:text="${basics['location']}">Location</span>
+        </th:block>
+    </p>
+</header>
+
+<section class="section" th:if="${!#strings.isEmpty(basics['summary'])}">
+    <h2 class="sec-title">Summary</h2>
+    <p class="summary" th:text="${basics['summary']}">Summary text</p>
+</section>
+
+<section class="section" th:if="${skills != null and !#maps.isEmpty(skills)}">
+    <h2 class="sec-title">Technical Skills</h2>
+    <div class="skills-block">
+        <p class="skill-line" th:each="entry : ${skills}">
+            <span class="skill-cat" th:text="${entry.key} + ': '">Category: </span>
+            <span th:text="${entry.value != null ? entry.value : ''}">Skills</span>
+        </p>
+    </div>
+</section>
+
+<section class="section" th:if="${experience != null and !#lists.isEmpty(experience)}">
+    <h2 class="sec-title">Experience</h2>
+    <article class="entry" th:each="exp : ${experience}">
+        <div class="entry-row">
+            <span class="entry-bold" th:text="${!#strings.isEmpty(exp['title']) ? exp['title'] : exp['company']}">Role</span>
+            <span class="entry-date" th:if="${!#strings.isEmpty(exp['date'])}" th:text="${exp['date']}">Date</span>
+        </div>
+        <div class="entry-subrow" th:if="${(!#strings.isEmpty(exp['title']) and !#strings.isEmpty(exp['company'])) or !#strings.isEmpty(exp['location'])}">
+            <span th:if="${!#strings.isEmpty(exp['title']) and !#strings.isEmpty(exp['company'])}" th:text="${exp['company']}">Company</span>
+            <span th:if="${#strings.isEmpty(exp['title']) or #strings.isEmpty(exp['company'])}"></span>
+            <span th:if="${!#strings.isEmpty(exp['location'])}" th:text="${exp['location']}">Location</span>
+        </div>
+        <ul class="bullets" th:if="${exp['highlights'] != null and !#lists.isEmpty(exp['highlights'])}">
+            <li th:each="hl : ${exp['highlights']}" th:text="${hl}">Highlight</li>
+        </ul>
+    </article>
+</section>
+
+<section class="section" th:if="${projects != null and !#lists.isEmpty(projects)}">
+    <h2 class="sec-title">Projects</h2>
+    <article class="entry" th:each="proj : ${projects}">
+        <div class="entry-row">
+            <div>
+                <span class="entry-bold" th:text="${proj['name']}">Project</span>
+                <span class="entry-tech" th:if="${!#strings.isEmpty(proj['tech'])}" th:text="' | ' + ${proj['tech']}">Tech</span>
+                <span class="entry-tech" th:if="${#strings.isEmpty(proj['tech']) and proj['technologies'] != null and !#lists.isEmpty(proj['technologies'])}"
+                      th:text="' | ' + ${#strings.listJoin(proj['technologies'], ', ')}">Tech</span>
+                <a class="entry-link" th:if="${!#strings.isEmpty(proj['url'])}"
+                   th:href="${#strings.startsWith(proj['url'], 'http') ? proj['url'] : 'https://' + proj['url']}"
+                   th:text="${#strings.replace(#strings.replace(proj['url'], 'https://', ''), 'http://', '')}">link</a>
+            </div>
+            <span class="entry-date" th:if="${!#strings.isEmpty(proj['date'])}" th:text="${proj['date']}">Date</span>
+        </div>
+        <ul class="bullets" th:if="${proj['highlights'] != null and !#lists.isEmpty(proj['highlights'])}">
+            <li th:each="hl : ${proj['highlights']}" th:text="${hl}">Highlight</li>
+        </ul>
+    </article>
+</section>
+
+<section class="section" th:if="${education != null and !#lists.isEmpty(education)}">
+    <h2 class="sec-title">Education</h2>
+    <article class="entry" th:each="edu : ${education}">
+        <div class="entry-row">
+            <span class="entry-bold" th:text="${edu['institution'] != null ? edu['institution'] : edu['degree']}">Institution</span>
+            <span class="entry-date" th:if="${!#strings.isEmpty(edu['date'])}" th:text="${edu['date']}">Date</span>
+        </div>
+        <div class="entry-subrow">
+            <span>
+                <span th:if="${!#strings.isEmpty(edu['degree'])}" th:text="${edu['degree']}">Degree</span>
+                <span th:if="${!#strings.isEmpty(edu['gpa'])}" th:text="' — GPA: ' + ${edu['gpa']}">GPA</span>
+            </span>
+            <span th:if="${!#strings.isEmpty(edu['location'])}" th:text="${edu['location']}">Location</span>
+        </div>
+        <ul class="bullets" th:if="${edu['highlights'] != null and !#lists.isEmpty(edu['highlights'])}">
+            <li th:each="hl : ${edu['highlights']}" th:text="${hl}">Detail</li>
+        </ul>
+    </article>
+</section>
+
+<section class="section" th:if="${certifications != null and !#lists.isEmpty(certifications)}">
+    <h2 class="sec-title">Certifications</h2>
+    <div class="cert-line" th:each="cert : ${certifications}">
+        <span>
+            <span class="entry-bold" th:text="${cert['name']}">Cert</span>
+            <span th:if="${!#strings.isEmpty(cert['issuer'])}" th:text="' — ' + ${cert['issuer']}">Issuer</span>
+        </span>
+        <span class="entry-date" th:if="${!#strings.isEmpty(cert['date'])}" th:text="${cert['date']}">Date</span>
+    </div>
+</section>
+
+</body>
+</html>

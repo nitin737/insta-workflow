@@ -1,0 +1,9 @@
+{
+  "id": "creative",
+  "name": "Creative Sidebar",
+  "description": "A bold, modern split-column resume with a dark colored sidebar for contact details, skills, and languages, ideal for design, marketing, and product roles.",
+  "thumbnailUrl": "/api/v1/templates/creative/thumbnail.png",
+  "category": "creative",
+  "supportedEngines": ["HTML", "LATEX", "CHROMIUM", "TYPST"],
+  "supportedThemeKeys": ["primaryColor", "accentColor", "fontFamily", "fontSize", "pageSize"]
+}

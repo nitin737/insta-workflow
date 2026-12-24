@@ -72,6 +72,13 @@ class ChromiumHtmlRendererStrategyTest {
         String corporateHtml = strategy.renderHtml("corporate", data, theme);
         assertTrue(corporateHtml.contains("Ada Lovelace"));
         assertTrue(corporateHtml.contains("layout-grid"));
+
+        for (String id : new String[]{"executive", "minimal", "creative", "tech"}) {
+            String html = strategy.renderHtml(id, data, theme);
+            assertTrue(html.contains("Ada Lovelace"), "Template missing name: " + id);
+            assertTrue(html.contains("Software Architect"), "Template missing title: " + id);
+            assertTrue(html.contains("#1d4ed8"), "Template missing theme primaryColor: " + id);
+        }
     }
 
     @Test

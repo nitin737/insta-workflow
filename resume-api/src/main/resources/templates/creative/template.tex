@@ -1,0 +1,144 @@
+%-------------------------
+% Creative Sidebar Resume Template (pdfLaTeX)
+%------------------------
+
+\documentclass[letterpaper,10pt]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[letterpaper, top=0.45in, bottom=0.45in, left=0.45in, right=0.45in]{geometry}
+\usepackage[scaled=0.92]{helvet}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{tabularx}
+\usepackage[hidelinks]{hyperref}
+
+\renewcommand{\familydefault}{\sfdefault}
+\input{glyphtounicode}
+\pdfgentounicode=1
+
+\definecolor{primary}{HTML}{0F3D4C}
+\definecolor{accent}{HTML}{2EA3A3}
+\definecolor{sidebarbg}{HTML}{F0F6F7}
+\definecolor{ink}{HTML}{0F172A}
+\definecolor{bodyink}{HTML}{334155}
+\definecolor{muted}{HTML}{64748B}
+
+\pagestyle{empty}
+\urlstyle{same}
+\raggedbottom
+\raggedright
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0pt}
+\color{bodyink}
+
+\newlist{creativeBullets}{itemize}{1}
+\setlist[creativeBullets]{
+  leftmargin=1.15em,
+  label={\color{accent}\textbullet},
+  topsep=2pt,
+  itemsep=1.5pt,
+  parsep=0pt,
+  partopsep=0pt
+}
+
+\newcommand{\sbHeading}[1]{%
+  \vspace{10pt}{\footnotesize\bfseries\color{primary}\MakeUppercase{#1}}\par
+  \vspace{1.5pt}{\color{accent}\hrule height 0.8pt}\vspace{4pt}%
+}
+
+\newcommand{\mainHeading}[1]{%
+  \vspace{8pt}{\small\bfseries\color{primary}\MakeUppercase{#1}}\par
+  \vspace{1.5pt}{\color{accent}\hrule height 1pt}\vspace{4pt}%
+}
+
+\begin{document}
+
+\noindent
+\colorbox{sidebarbg}{%
+\begin{minipage}[t]{0.30\textwidth}
+\vspace{8pt}\hspace{6pt}%
+\begin{minipage}[t]{0.88\linewidth}
+  {\Large\bfseries\color{primary}[(${latexUtils.escape(basics['name'])})]}\par\vspace{3pt}
+  [# th:if="${!#strings.isEmpty(basics['title'])}"]{\footnotesize\bfseries\color{accent}\MakeUppercase{[(${latexUtils.escape(basics['title'])})]}}\par[/]
+
+  \sbHeading{Contact}
+  [# th:if="${!#strings.isEmpty(basics['email'])}"]{\footnotesize\href{mailto:[(${basics['email']})]}{[(${latexUtils.escape(basics['email'])})]}}\par\vspace{2pt}[/]
+  [# th:if="${!#strings.isEmpty(basics['phone'])}"]{\footnotesize [(${latexUtils.escape(basics['phone'])})]}\par\vspace{2pt}[/]
+  [# th:if="${!#strings.isEmpty(basics['location'])}"]{\footnotesize [(${latexUtils.escape(basics['location'])})]}\par\vspace{2pt}[/]
+  [# th:if="${!#strings.isEmpty(basics['linkedin'])}"]{\footnotesize\href{[(${#strings.startsWith(basics['linkedin'], 'http') ? basics['linkedin'] : 'https://' + basics['linkedin']})]}{[(${latexUtils.escape(#strings.replace(#strings.replace(basics['linkedin'], 'https://', ''), 'http://', ''))})]}}\par\vspace{2pt}[/]
+  [# th:if="${!#strings.isEmpty(basics['github'])}"]{\footnotesize\href{[(${#strings.startsWith(basics['github'], 'http') ? basics['github'] : 'https://' + basics['github']})]}{[(${latexUtils.escape(#strings.replace(#strings.replace(basics['github'], 'https://', ''), 'http://', ''))})]}}\par\vspace{2pt}[/]
+
+  [# th:if="${skills != null and !#maps.isEmpty(skills)}"]
+  \sbHeading{Skills}
+  [# th:each="entry : ${skills}"]
+  {\footnotesize\bfseries\color{primary}[(${latexUtils.escape(entry.key)})]}\par
+  {\scriptsize\color{bodyink}[# th:if="${entry.value != null}"][(${latexUtils.escape(entry.value)})][/]}\par\vspace{4pt}
+  [/]
+  [/]
+
+  [# th:if="${certifications != null and !#lists.isEmpty(certifications)}"]
+  \sbHeading{Certifications}
+  [# th:each="cert : ${certifications}"]
+  {\footnotesize\bfseries\color{primary}[(${latexUtils.escape(cert['name'])})]}\par
+  {\scriptsize\color{muted}[# th:if="${!#strings.isEmpty(cert['issuer'])}"][(${latexUtils.escape(cert['issuer'])})][/][# th:if="${!#strings.isEmpty(cert['date'])}"] -- [(${latexUtils.escape(cert['date'])})][/]}\par\vspace{4pt}
+  [/]
+  [/]
+\end{minipage}\vspace{10pt}
+\end{minipage}%
+}\hfill
+\begin{minipage}[t]{0.66\textwidth}
+  [# th:if="${!#strings.isEmpty(basics['summary'])}"]
+  {\small\bfseries\color{primary}PROFILE}\par
+  \vspace{1.5pt}{\color{accent}\hrule height 1pt}\vspace{4pt}
+  {\small [(${latexUtils.escape(basics['summary'])})]}\par
+  [/]
+
+  [# th:if="${experience != null and !#lists.isEmpty(experience)}"]
+  \mainHeading{Experience}
+  [# th:each="exp, expStat : ${experience}"]
+  \begin{tabularx}{\linewidth}{@{}X r@{}}
+    \textbf{\color{ink}[(${latexUtils.escape(!#strings.isEmpty(exp['title']) ? exp['title'] : exp['company'])})]} & {\scriptsize\bfseries\color{primary}[# th:if="${!#strings.isEmpty(exp['date'])}"][(${latexUtils.escape(exp['date'])})][/]} \\
+  \end{tabularx}\par
+  [# th:if="${(!#strings.isEmpty(exp['title']) and !#strings.isEmpty(exp['company'])) or !#strings.isEmpty(exp['location'])}"]{\footnotesize\bfseries\color{accent}[# th:if="${!#strings.isEmpty(exp['title']) and !#strings.isEmpty(exp['company'])}"][(${latexUtils.escape(exp['company'])})][/][# th:if="${!#strings.isEmpty(exp['location'])}"][# th:if="${!#strings.isEmpty(exp['title']) and !#strings.isEmpty(exp['company'])}"] \textbullet\ [/]{\normalfont\color{muted}[(${latexUtils.escape(exp['location'])})]}[/]}\par[/]
+  [# th:if="${exp['highlights'] != null and !#lists.isEmpty(exp['highlights'])}"]
+  \begin{creativeBullets}
+  [# th:each="hl : ${exp['highlights']}"]
+    \item {\footnotesize [(${latexUtils.escape(hl)})]}
+  [/]
+  \end{creativeBullets}
+  [/]
+  [# th:if="${!expStat.last}"]\vspace{5pt}[/]
+  [/]
+  [/]
+
+  [# th:if="${projects != null and !#lists.isEmpty(projects)}"]
+  \mainHeading{Projects}
+  [# th:each="proj, projStat : ${projects}"]
+  \begin{tabularx}{\linewidth}{@{}X r@{}}
+    \textbf{\color{ink}[(${latexUtils.escape(proj['name'])})]} & {\scriptsize\bfseries\color{primary}[# th:if="${!#strings.isEmpty(proj['date'])}"][(${latexUtils.escape(proj['date'])})][/]} \\
+  \end{tabularx}\par
+  [# th:if="${proj['highlights'] != null and !#lists.isEmpty(proj['highlights'])}"]
+  \begin{creativeBullets}
+  [# th:each="hl : ${proj['highlights']}"]
+    \item {\footnotesize [(${latexUtils.escape(hl)})]}
+  [/]
+  \end{creativeBullets}
+  [/]
+  [# th:if="${!projStat.last}"]\vspace{4pt}[/]
+  [/]
+  [/]
+
+  [# th:if="${education != null and !#lists.isEmpty(education)}"]
+  \mainHeading{Education}
+  [# th:each="edu, eduStat : ${education}"]
+  \begin{tabularx}{\linewidth}{@{}X r@{}}
+    \textbf{\color{ink}[(${latexUtils.escape(edu['degree'])})]} & {\scriptsize\bfseries\color{primary}[# th:if="${!#strings.isEmpty(edu['date'])}"][(${latexUtils.escape(edu['date'])})][/]} \\
+  \end{tabularx}\par
+  {\footnotesize\color{muted}[# th:if="${!#strings.isEmpty(edu['institution'])}"][(${latexUtils.escape(edu['institution'])})][/][# th:if="${!#strings.isEmpty(edu['location'])}"], [(${latexUtils.escape(edu['location'])})][/]}\par
+  [# th:if="${!eduStat.last}"]\vspace{4pt}[/]
+  [/]
+  [/]
+\end{minipage}
+
+\end{document}
