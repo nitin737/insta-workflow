@@ -9,12 +9,17 @@ import java.util.List;
 import java.util.UUID;
 
 @Entity
-@Table(name = "jobs")
+@Table(name = "jobs", indexes = {
+        @Index(name = "idx_jobs_tenant_id", columnList = "tenant_id")
+})
 public class Job {
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
+
+    @Column(name = "tenant_id")
+    private Long tenantId;
 
     private String topic;
 
@@ -77,6 +82,14 @@ public class Job {
 
     public void setId(UUID id) {
         this.id = id;
+    }
+
+    public Long getTenantId() {
+        return tenantId;
+    }
+
+    public void setTenantId(Long tenantId) {
+        this.tenantId = tenantId;
     }
 
     public String getTopic() {

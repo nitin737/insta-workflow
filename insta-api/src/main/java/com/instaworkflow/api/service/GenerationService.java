@@ -61,14 +61,22 @@ public class GenerationService {
     }
 
     public Job submitGenerationAsync(final GenerationRequest request) {
-        Job job = createInitialJob(request);
+        return submitGenerationAsync(request, null);
+    }
+
+    public Job submitGenerationAsync(final GenerationRequest request, final Long tenantId) {
+        Job job = createInitialJob(request, tenantId);
         UUID jobId = job.getId();
         CompletableFuture.runAsync(() -> executeJobPipeline(jobId, request), Executors.newVirtualThreadPerTaskExecutor());
         return job;
     }
 
     public Job processGeneration(final GenerationRequest request) {
-        Job job = createInitialJob(request);
+        return processGeneration(request, null);
+    }
+
+    public Job processGeneration(final GenerationRequest request, final Long tenantId) {
+        Job job = createInitialJob(request, tenantId);
         return executeJobPipeline(job.getId(), request);
     }
 
@@ -77,12 +85,28 @@ public class GenerationService {
                 .orElseThrow(() -> new IllegalArgumentException("Job not found: " + jobId));
     }
 
+    public Job getJob(UUID jobId, Long tenantId) {
+        return jobRepository.findByIdAndTenantId(jobId, tenantId)
+                .orElseThrow(() -> new IllegalArgumentException("Job not found: " + jobId));
+    }
+
     public List<Job> listRecentJobs() {
         return jobRepository.findTop20ByOrderByCreatedAtDesc();
     }
 
+    public List<Job> listRecentJobs(Long tenantId) {
+        return jobRepository.findTop20ByTenantIdOrderByCreatedAtDesc(tenantId);
+    }
+
     public Job approveJob(UUID jobId, LocalDateTime scheduledAt) {
-        Job job = getJob(jobId);
+        return approveJob(getJob(jobId), scheduledAt);
+    }
+
+    public Job approveJob(UUID jobId, Long tenantId, LocalDateTime scheduledAt) {
+        return approveJob(getJob(jobId, tenantId), scheduledAt);
+    }
+
+    private Job approveJob(Job job, LocalDateTime scheduledAt) {
         if (job.getStatus() != JobStatus.COMPLETED && job.getStatus() != JobStatus.APPROVED) {
             throw new IllegalStateException("Job must be COMPLETED before approval, current status: " + job.getStatus());
         }
@@ -93,14 +117,15 @@ public class GenerationService {
         return jobRepository.save(job);
     }
 
-    private Job createInitialJob(GenerationRequest request) {
+    private Job createInitialJob(GenerationRequest request, Long tenantId) {
         var job = new Job(request.topic(), JobStatus.PENDING);
+        job.setTenantId(tenantId);
         job.setPillar(request.pillar());
         job.setTone(request.tone());
         job.setTemplateName(request.templateName());
         job.setScheduledAt(parseTargetDate(request.targetDate()));
         job = jobRepository.save(job);
-        log.info("Created new job with ID: {} for topic: {}", job.getId(), job.getTopic());
+        log.info("Created new job with ID: {} for topic: {} (tenantId={})", job.getId(), job.getTopic(), tenantId);
         jobEventService.publish(job.getId(), JobStatus.PENDING, "Job queued");
         return job;
     }

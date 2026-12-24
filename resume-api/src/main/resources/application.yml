@@ -20,11 +20,23 @@ resume:
     max-retries: 3
     allow-private-addresses: false
 
+auth:
+  service-url: ${AUTH_SERVICE_URL:http://localhost:8083}
+  internal-key: ${AUTH_INTERNAL_SERVICE_KEY:}
+  legacy-api-key:
+    enabled: ${AUTH_LEGACY_API_KEY_ENABLED:true}
+    cache-ttl-seconds: 30
+
 spring:
   application:
     name: resume-api
   config:
     import: optional:file:.env[.properties]
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: ${AUTH_JWKS_URI:http://localhost:8083/.well-known/jwks.json}
   datasource:
     url: ${SPRING_DATASOURCE_URL:${SUPABASE_DB_URL:jdbc:postgresql://localhost:5432/resume}}
     username: ${SPRING_DATASOURCE_USERNAME:${SUPABASE_DB_USERNAME:postgres}}

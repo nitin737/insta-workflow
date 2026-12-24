@@ -21,6 +21,10 @@ public interface JobRepository extends JpaRepository<Job, UUID> {
 
     List<Job> findTop20ByOrderByCreatedAtDesc();
 
+    List<Job> findTop20ByTenantIdOrderByCreatedAtDesc(Long tenantId);
+
+    java.util.Optional<Job> findByIdAndTenantId(UUID id, Long tenantId);
+
     @Query("SELECT j FROM Job j WHERE j.status = :status AND (j.scheduledAt IS NULL OR j.scheduledAt <= :now)")
     List<Job> findReadyToPublish(@Param("status") JobStatus status, @Param("now") LocalDateTime now);
 }

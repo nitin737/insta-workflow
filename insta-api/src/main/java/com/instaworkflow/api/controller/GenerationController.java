@@ -3,12 +3,14 @@ package com.instaworkflow.api.controller;
 import com.instaworkflow.api.dto.CarouselData;
 import com.instaworkflow.api.dto.GenerationRequest;
 import com.instaworkflow.api.entity.Job;
+import com.instaworkflow.api.security.AuthenticatedTenant;
 import com.instaworkflow.api.service.GenerationService;
 import com.instaworkflow.api.service.JobEventService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
@@ -30,8 +32,12 @@ public class GenerationController {
     }
 
     @GetMapping("/carousels")
-    public ResponseEntity<List<CarouselResponse>> listJobs() {
-        return ResponseEntity.ok(generationService.listRecentJobs().stream()
+    public ResponseEntity<List<CarouselResponse>> listJobs(Authentication authentication) {
+        AuthenticatedTenant tenant = AuthenticatedTenant.fromAuthentication(authentication);
+        List<Job> jobs = tenant.isAdmin()
+                ? generationService.listRecentJobs()
+                : generationService.listRecentJobs(tenant.tenantId());
+        return ResponseEntity.ok(jobs.stream()
                 .map(CarouselResponse::from)
                 .toList());
     }
@@ -39,31 +45,45 @@ public class GenerationController {
     @PostMapping("/carousels")
     public ResponseEntity<CarouselResponse> generate(
             @Valid @RequestBody GenerationRequest request,
-            @RequestParam(defaultValue = "false") boolean sync) {
+            @RequestParam(defaultValue = "false") boolean sync,
+            Authentication authentication) {
+        AuthenticatedTenant tenant = AuthenticatedTenant.fromAuthentication(authentication);
         if (sync) {
-            Job job = generationService.processGeneration(request);
+            Job job = generationService.processGeneration(request, tenant.tenantId());
             return ResponseEntity.ok(CarouselResponse.from(job));
         }
-        Job job = generationService.submitGenerationAsync(request);
+        Job job = generationService.submitGenerationAsync(request, tenant.tenantId());
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(CarouselResponse.from(job));
     }
 
     @GetMapping("/carousels/{jobId}")
-    public ResponseEntity<CarouselResponse> getJobStatus(@PathVariable UUID jobId) {
-        return ResponseEntity.ok(CarouselResponse.from(generationService.getJob(jobId)));
+    public ResponseEntity<CarouselResponse> getJobStatus(@PathVariable UUID jobId, Authentication authentication) {
+        AuthenticatedTenant tenant = AuthenticatedTenant.fromAuthentication(authentication);
+        Job job = tenant.isAdmin()
+                ? generationService.getJob(jobId)
+                : generationService.getJob(jobId, tenant.tenantId());
+        return ResponseEntity.ok(CarouselResponse.from(job));
     }
 
     @PostMapping("/carousels/{jobId}/approve")
     public ResponseEntity<CarouselResponse> approveJob(
             @PathVariable UUID jobId,
-            @RequestBody(required = false) ApprovalRequest request) {
+            @RequestBody(required = false) ApprovalRequest request,
+            Authentication authentication) {
+        AuthenticatedTenant tenant = AuthenticatedTenant.fromAuthentication(authentication);
         LocalDateTime scheduledAt = request != null ? request.scheduledAt() : null;
-        return ResponseEntity.ok(CarouselResponse.from(generationService.approveJob(jobId, scheduledAt)));
+        Job job = tenant.isAdmin()
+                ? generationService.approveJob(jobId, scheduledAt)
+                : generationService.approveJob(jobId, tenant.tenantId(), scheduledAt);
+        return ResponseEntity.ok(CarouselResponse.from(job));
     }
 
     @GetMapping(value = "/carousels/{jobId}/events", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    public SseEmitter streamJobEvents(@PathVariable UUID jobId) {
-        Job job = generationService.getJob(jobId);
+    public SseEmitter streamJobEvents(@PathVariable UUID jobId, Authentication authentication) {
+        AuthenticatedTenant tenant = AuthenticatedTenant.fromAuthentication(authentication);
+        Job job = tenant.isAdmin()
+                ? generationService.getJob(jobId)
+                : generationService.getJob(jobId, tenant.tenantId());
         return jobEventService.subscribe(jobId, job.getStatus());
     }
 
@@ -75,6 +95,7 @@ public class GenerationController {
             List<String> imageUrls,
             String pdfUrl,
             String jobId,
+            Long tenantId,
             String topic,
             String caption,
             String hashtags,
@@ -90,6 +111,7 @@ public class GenerationController {
                     job.getImageUrls(),
                     job.getPdfUrl(),
                     job.getId().toString(),
+                    job.getTenantId(),
                     job.getTopic(),
                     job.getCaption(),
                     job.getHashtags(),
