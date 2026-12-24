@@ -7,8 +7,8 @@ Your project is an excellent MVP. Here’s what you’ve already solved:
 | Component | What it does | Automation Readiness |
 | :--- | :--- | :--- |
 | `DESIGN.md` | Defines the Go-AI Tech Neon design tokens (colors, fonts, spacing). | **High** – Fully programmatic. |
-| `GEMINI_PROMPT.md` | A structured prompt that forces Gemini to output a strict 7-slide JSON schema. | **Critical** – This is your core API contract. |
-| `carousel-builder.html` | A visual rendering engine that takes the JSON and draws 1080x1080 slides in the browser. | **Core Asset** – Just needs a headless driver. |
+| `GEMINI_PROMPT.md` | A structured prompt that forces Gemini to output a strict 5-slide JSON schema (with optional polymorphic `slides` blocks). | **Critical** – This is your core API contract. |
+| `carousel-builder.html` | A visual rendering engine that takes the JSON and draws 1080x1080 slides in the browser. | **Core Asset** – Replaced by the `renderer` React SSR sidecar + Playwright. |
 
 **The Gap**: You manually copy JSON from Gemini, paste it into the HTML, and take screenshots.  
 **The Goal**: Automate `JSON Generation → Rendering → Publishing → Analytics`.
@@ -24,36 +24,41 @@ The system is divided into **4 Core Services**, a centralized **Auth Service**, 
                         │  auth-service (JWT / JWKS / RBAC)  │
                         │  - Tenants, API keys, roles/scopes │
                         │  - /.well-known/jwks.json          │
+                        │  (Resource-server wiring pending   │
+                        │   in insta-api / resume-api)       │
                         └─────────────────┬──────────────────┘
-                                          │ Bearer JWT (RS256)
+                                          │ Planned: Bearer JWT (RS256)
 ┌─────────────────────────────────────────▼────────────────────────────────────────┐
-│                        ORCHESTRATOR (Scheduler + State Machine)                │
-│                (Triggers at 9:00 AM Mon/Wed/Fri | Manages Retries & Alerts)    │
+│              SCHEDULERS & JOB STATE MACHINE (in insta-api)                       │
+│   (app.scheduling.enabled=false by default: Publisher 60s | Discovery M/W/F 8AM  │
+│    | Analytics hourly | Startup recovery via JobRecoveryService)                 │
 └───────────────┬──────────────────┬──────────────────┬──────────────────────────┘
                 │                  │                  │
                 ▼                  ▼                  ▼
 ┌───────────────────────┐ ┌─────────────────┐ ┌─────────────────────────────────┐
 │   1. Content Gen      │ │  2. Rendering   │ │  3. Publishing & Analytics      │
-│  (Gemini + Rules)    │──▶ (Headless      │──▶ (Instagram Graph API +        │
-│                       │    Browser or     │    PostgreSQL for Feedback Loop) │
-│  Input: Topic/Pillar │    Node-Canvas)   │                                 │
-│  Output: JSON Slides │  Output: 7 PNGs   │  Output: Live Post + Insights    │
+│  (Gemini + GitHub     │──▶ (React SSR     │──▶ (Instagram Graph API v19.0 +   │
+│   Grounding + Valid.) │    Sidecar +      │    PostgreSQL post_insights +     │
+│  Input: Topic/Pillar  │    Playwright)    │    80/20 Pillar Recommender)      │
+│  Output: 5-Slide JSON │  Output: PNGs+PDF │  Output: Live Post + Insights     │
 └───────────────────────┘ └─────────────────┘ └─────────────────────────────────┘
 ```
 
 ### Authentication & Authorization (`auth-service`)
 - Dedicated Spring Boot service (`auth-service/`, port `8083`) owns tenants, hashed API keys (`api_keys`), roles, and scopes.
 - Issues short-lived **RS256 JWTs** at `POST /api/v1/auth/token` and exposes public keys at `GET /.well-known/jwks.json`.
-- Both `insta-api` and `resume-api` act as stateless OAuth2 JWT resource servers validating tokens locally with zero per-request database coupling to `tenants`.
-- See `docs/auth-service-setup.md` for full setup, claims contract, and legacy `X-API-KEY` migration details.
+- **Current integration status:** Neither `insta-api` nor `resume-api` currently includes Spring Security / OAuth2 Resource Server dependencies or a `SecurityConfig` class. `insta-api` accepts unauthenticated requests (`@CrossOrigin(origins = "*")` on `GenerationController`) and hardcodes `DEFAULT_TENANT_ID = 1L`, though `Job.tenantId` and tenant-scoped repository/service overloads are already present for future wiring.
+- See `docs/auth-service-setup.md` for full `auth-service` setup, claims contract, and planned resource-server migration details.
 
 ### The Orchestrator (State Machine)
-Each content piece moves through 5 states:
-1. **Draft** – Topic selected.
-2. **Generated** – JSON validated against your schema.
-3. **Rendered** – PNGs generated and uploaded to a CDN (e.g., Cloudinary).
-4. **Published** – Live on Instagram (or scheduled).
-5. **Analyzed** – Engagement data pulled back to influence future topic selection.
+`JobStatus` tracks each job through:
+1. **PENDING** – Job persisted and queued asynchronously on a Java 21 virtual thread (or run synchronously when `?sync=true`).
+2. **GENERATING** – GitHub grounding + Gemini JSON generation + `CodeValidationService` sanitization.
+3. **RENDERING** – HTML SSR (or Thymeleaf `v1` fallback) + Playwright screenshots (+ PDF export & optional `VisionQaService` check) + parallel storage upload.
+4. **COMPLETED** – Artifacts saved; optional webhook notification sent (`NotificationService`).
+5. **APPROVED** – Human approval gate passed (`POST /api/v1/carousels/{jobId}/approve`), optionally with `scheduledAt`.
+6. **PUBLISHING → PUBLISHED** – Published to Instagram Graph API v19.0 by `PublisherScheduler` (when `app.scheduling.enabled=true`).
+7. **FAILED / PUBLISH_FAILED** – Terminal error states (also assigned by `JobRecoveryService` to in-flight jobs interrupted by a server restart).
 
 ---
 
@@ -61,15 +66,22 @@ Each content piece moves through 5 states:
 
 ### A. Content Generation Module (Java/Spring Boot)
 
-Implemented in `insta-api` using Spring AI (`ChatModel`), `GitHubMetadataService`, and stateless JWT authentication (`SecurityConfig` validating against `auth-service` JWKS URI).
+Implemented in `insta-api` (Spring Boot 4.1.0, Java 21, port `8081`) using Spring AI (`ChatModel` with `gemini-3.5-flash`), `GitHubMetadataService`, `CodeValidationService`, and `JobEventService`. Auth/JWT resource-server wiring (`SecurityConfig`) is **not yet implemented** in `insta-api`; requests currently run under `DEFAULT_TENANT_ID = 1L` (`GenerationController`).
 
-- **Endpoints** (protected by Bearer JWT scopes `carousel:read` / `carousel:generate` and scoped by `tenant_id`):
-  - `POST /api/v1/carousels` (`202 Accepted` async by default, or `?sync=true`)
-  - `GET /api/v1/carousels/{jobId}` (job status, `imageUrls`, `caption`, `hashtags`)
-  - `GET /api/v1/carousels/{jobId}/events` (SSE real-time status stream)
+- **Carousel Endpoints** (`GenerationController`, `/api/v1`):
+  - `GET /api/v1/carousels` (lists top 20 recent jobs)
+  - `POST /api/v1/carousels` (`202 Accepted` async by default, or `200 OK` with `?sync=true`)
+  - `GET /api/v1/carousels/{jobId}` (job status, `imageUrls`, `pdfUrl`, `caption`, `hashtags`, `carouselJson`, `qaScore`, `qaNotes`, `scheduledAt`, `errorMessage`)
   - `POST /api/v1/carousels/{jobId}/approve` (approval gate + optional `scheduledAt`)
-  - `GET /api/v1/carousels/json` (preview generated JSON)
-- **Request Body**:
+  - `GET /api/v1/carousels/{jobId}/events` (SSE real-time status stream)
+  - `GET /api/v1/carousels/json` (preview generated `CarouselData` JSON without rendering/persisting)
+- **Discovery Endpoints** (`DiscoveryController`, `/api/v1/discovery`):
+  - `POST /api/v1/discovery/trigger?pillar=Go%20Bites&tone=educational&limit=2` (`202 Accepted`; searches trending GitHub repos and queues uncovered ones)
+- **Analytics Endpoints** (`AnalyticsController`, `/api/v1/analytics`):
+  - `GET /api/v1/analytics/summary` (total samples, average engagement by pillar, recommended pillar)
+  - `GET /api/v1/analytics/recommended-pillar?candidates=...` (80/20 epsilon-greedy recommendation)
+  - `POST /api/v1/analytics/insights` (records a manual `PostInsight` and computes `engagementScore`)
+- **Request Body** (`GenerationRequest` — `topic`, `pillar`, and `tone` are `@NotBlank`; `targetDate` and `templateName` are optional):
   ```json
   {
     "topic": "spf13/cobra",
@@ -80,10 +92,11 @@ Implemented in `insta-api` using Spring AI (`ChatModel`), `GitHubMetadataService
   }
   ```
 - **Internal Logic**:
-  1. Ground `owner/repo` topics against the GitHub REST API (`GitHubMetadataService`) for verified stars, forks, watchers, license, latest release, and language breakdown.
+  1. Ground `owner/repo` topics against the GitHub REST API (`GitHubMetadataService`, `app.github.grounding-enabled=true`) for verified stars, forks, watchers, license, latest release, language breakdown, contributor avatars, and README excerpt.
   2. Inject `topic`, `pillar`, `tone`, and `githubContext` into `prompts/carousel-generation-prompt.st`.
-  3. Call Gemini via Spring AI `ChatModel` and convert to `CarouselData` (5-slide schema + polymorphic `SlideBlock` support + `caption` and `hashtags`).
-  4. Persist the job and enriched JSON to PostgreSQL (`Job` entity).
+  3. Call Gemini via Spring AI `ChatModel`, convert to `CarouselData` (5-slide schema + optional polymorphic `SlideBlock` list + `caption` and `hashtags`), and overwrite `slide1` metadata fields with verified GitHub stats when available.
+  4. Run `CodeValidationService` to strip markdown fences, check balanced delimiters, and format Go snippets via `gofmt` if installed.
+  5. Persist the job and enriched JSON to PostgreSQL (`Job` entity), trigger rendering (currently passing `exportPdf = true` unconditionally in `GenerationService`, ignoring `app.render.export-pdf`), and send an optional webhook via `NotificationService` (`app.notifications.webhook-url`) when `COMPLETED`.
 
 ---
 
@@ -92,7 +105,8 @@ Implemented in `insta-api` using Spring AI (`ChatModel`), `GitHubMetadataService
 **Current Approach: Live React SSR Sidecar + Warm Playwright Pool**
 - `renderer` runs as a Node.js SSR HTTP service (`POST /render` on port `3001`) using `ReactDOMServer.renderToStaticMarkup` with live Prism syntax highlighting (`Slide3`, `Slide5`), pillar/tone CSS theme tokens, SVG architecture diagrams (`DiagramSlide`), and inlined base64 background assets.
 - `RenderingService` in `insta-api` requests the single-pass multi-slide HTML from `renderer` (falling back to Thymeleaf templates in `src/main/resources/templates/v1` if the sidecar is unreachable).
-- A warm, persistent headless Chromium `Browser` instance loads the HTML, runs a DOM overflow QA check (`scrollHeight > clientHeight`) that auto-scales `--code-font-size` / `--body-font-scale` if needed, screenshots each `#slide-i` locator at `1080x1080`, and uploads PNGs in parallel on Java 21 virtual threads via `StorageService` (Cloudinary or local disk).
+- A warm, persistent headless Chromium `Browser` instance (Java Playwright) loads the HTML, runs a DOM overflow QA check (`scrollHeight > clientHeight + 4`) that auto-scales `--code-font-size` / `--body-font-scale` if needed, screenshots each `#slide-i` locator at `1080x1080`, optionally generates a `1080x1080` PDF via the sidecar (`format: "pdf"`), optionally scores slide 1 with `VisionQaService` (`app.qa.vision-enabled=false` by default), and uploads PNGs in parallel on Java 21 virtual threads via `StorageService`.
+- **Storage default:** `app.render.use-cloudinary` defaults to `false` (`LocalStorageService` writes to `./output/`). Set `app.render.use-cloudinary=true` for `CloudinaryStorageService` public HTTPS URLs (required for live Instagram Graph API publishing).
 
 ---
 
@@ -108,50 +122,47 @@ Instagram does not allow direct binary uploads; it requires **public URLs**.
     "is_carousel_item": true
   }
   ```
-  *Response*: `container_id_1`, `container_id_2`... `container_id_7`.
+  *Response*: `container_id_1`, `container_id_2`... `container_id_5`.
 
 - **Step 2: Create Carousel Container**:
   ```http
   POST /<ig-user-id>/media
   {
     "media_type": "CAROUSEL",
-    "children": ["id_1", "id_2", ..., "id_7"],
+    "children": ["id_1", "id_2", ..., "id_5"],
     "caption": "Your AI-generated caption \n\n #golang #insta-api ..."
   }
   ```
   *Response*: `carousel_container_id`.
 
-- **Step 3: Publish**:
+- **Step 3: Poll Readiness & Publish**:
+  - Poll `GET /{containerId}?fields=status_code` up to 5 times (1.5s interval) until `FINISHED` or `PUBLISHED` (throws on `ERROR` / `EXPIRED`).
+  - Publish:
   ```http
   POST /<ig-user-id>/media_publish
   {
     "creation_id": "carousel_container_id"
   }
   ```
-- **Scheduling**: The Graph API doesn't support native scheduling for Creators. You must implement a **Cron Scheduler** (e.g., Spring `@Scheduled` or `Quartz`) that holds the job until the `target_date` and then executes Steps 1-3 exactly at that time.
+- **Scheduling & Resilience**: `InstagramPublisherService` targets Graph API `v19.0` (`https://graph.facebook.com/v19.0`) with Resilience4j `@Retry(name = "instagram")` (3 attempts, 10s initial wait, 2× exponential backoff on `429 TooManyRequests`). `PublisherScheduler` polls every 60s for `APPROVED` jobs whose `scheduledAt` is null or in the past. All `@Scheduled` tasks (`PublisherScheduler`, `GitHubDiscoveryService` cron `0 0 8 * * MON,WED,FRI` gated by `app.discovery.enabled=false`, and hourly `AnalyticsService` gated by `app.analytics.enabled=false`) are inactive unless `app.scheduling.enabled=true` (`SchedulerConfig`).
 
 ---
 
 ### D. Analytics & Feedback Loop Module
 
-- **Data Collection**: Every 24 hours, hit the Graph API `/{media_id}/insights` to get `impressions`, `reach`, `engagement`, and `saved`.
-- **Store**: Keep a PostgreSQL table:
-  ```sql
-  CREATE TABLE posts (
-    id UUID PRIMARY KEY,
-    topic TEXT,
-    pillar TEXT, -- "Go Bites", "Project Spotlight", etc.
-    post_time TIMESTAMP,
-    views INT,
-    saves INT,
-    shares INT
-  );
-  ```
-- **The Loop**: Run a weekly aggregation. If `pillar = "Go Bites"` has a 40% higher save rate than `pillar = "Ecosystem"`, the Orchestrator will prioritize generating "Go Bites" content for the next week. This closes the feedback loop.
+- **Data Collection**: When `app.scheduling.enabled=true` and `app.analytics.enabled=true` (both default `false`), `AnalyticsService` polls every hour (`fixedDelay = 3600000`) and hits Graph API `/{media_id}/insights?metric=impressions,reach,saved,shares` for `PUBLISHED` jobs. Manual entries can also be posted via `POST /api/v1/analytics/insights`.
+- **Store**: JPA entity `PostInsight` mapped to PostgreSQL table `post_insights`:
+  - `id` (UUID), `jobId` (UUID), `instagramMediaId`, `pillar`, `tone`
+  - `impressions`, `reach`, `saved`, `shares`, `likes`, `comments`
+  - `engagementScore` = `round(((saved * 3 + shares * 4 + likes + comments * 2) / max(reach, 1)) * 10000) / 100`
+  - `capturedAt` (creation timestamp)
+- **The Loop**: `recommendNextPillar(candidates)` uses an **80/20 epsilon-greedy** strategy — 80% exploits the pillar with the highest average `engagementScore`, 20% explores randomly to avoid local optima. Exposed at `GET /api/v1/analytics/recommended-pillar` and included in `GET /api/v1/analytics/summary`.
 
 ---
 
-## 4. Roadmap for Your Repository (`insta-carousel-maker`)
+## 4. Historical Roadmap (`insta-carousel-maker`)
+
+> Original MVP plan retained for context. Most phases are now implemented in `insta-api` and `renderer` (see Section 3 above for current behavior; `auth-service` JWT resource-server wiring in `insta-api`/`resume-api` remains pending).
 
 ### Phase 1: The "Glue" Layer (Week 1)
 **Goal**: Go from manual to semi-automated (Generate + Screenshot).
@@ -186,13 +197,14 @@ Instagram does not allow direct binary uploads; it requires **public URLs**.
 
 ---
 
-## 5. Recommended Tech Stack Summary
+## 5. Tech Stack Summary (Current Implementation)
 
 | Layer | Technology | Why |
 | :--- | :--- | :--- |
-| **insta-api** | Java + Spring Boot | Enterprise-grade, robust ecosystem with Spring Web and strong type safety. |
-| **Queue** | Redis + RQ (or BullMQ) | Handles concurrent renders without dropping requests. |
-| **Rendering** | Puppeteer (Node) | Reuses your HTML/CSS perfectly. |
-| **Image Hosting** | Cloudinary | Converts PNGs to WebP automatically, provides instant CDN links required by Instagram. |
-| **Database** | Supabase (PostgreSQL) | Built-in REST API, easy for future dashboarding. |
-| **Deployment** | Docker + Fly.io | Simple, supports Puppeteer dependencies well. |
+| **insta-api** | Java 21 + Spring Boot 4.1.0 + Spring AI (`gemini-3.5-flash`) | Type-safe REST API, SSE streaming, JPA persistence, and structured LLM output conversion. |
+| **Async / Concurrency** | Java 21 Virtual Threads (in-process) | Handles async job execution and parallel slide uploads without a separate Redis/BullMQ queue. |
+| **Rendering** | React SSR Sidecar (`renderer`, Node.js `:3001`) + Java Playwright (Chromium) | Single-pass HTML rendering with Prism highlighting and Thymeleaf `v1` fallback. |
+| **Image Hosting** | Local disk (`./output/`, default) or Cloudinary (`app.render.use-cloudinary=true`) | Cloudinary provides public HTTPS URLs required by Instagram Graph API publishing. |
+| **Resilience** | Resilience4j (`@Retry`) | Exponential backoff retry on Instagram Graph API `429 TooManyRequests`. |
+| **Database** | PostgreSQL (Supabase compatible) | Stores `jobs`, `job_image_urls`, and `post_insights` (H2 used in tests). |
+| **Deployment** | Docker + `docker-compose.yml` | Packages services with Playwright/Chromium dependencies. |
