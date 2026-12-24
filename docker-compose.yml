@@ -1,4 +1,12 @@
 services:
+  renderer:
+    build:
+      context: ./renderer
+      dockerfile: Dockerfile
+    pull_policy: build
+    ports:
+      - "${RENDERER_PORT:-3001}:3001"
+
   insta-api:
     build:
       context: ./insta-api
@@ -13,9 +21,12 @@ services:
       - SPRING_DATASOURCE_USERNAME=${SPRING_DATASOURCE_USERNAME}
       - SPRING_DATASOURCE_PASSWORD=${SPRING_DATASOURCE_PASSWORD}
       - GEMINI_API_KEY=${GEMINI_API_KEY}
+      - RENDERER_URL=${RENDERER_URL:-http://renderer:3001}
     depends_on:
       postgres:
         condition: service_healthy
+      renderer:
+        condition: service_started
 
   resume-api:
     build:

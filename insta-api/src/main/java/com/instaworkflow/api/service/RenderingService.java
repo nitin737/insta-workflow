@@ -4,18 +4,25 @@ import com.instaworkflow.api.dto.CarouselData;
 import com.instaworkflow.api.service.storage.StorageService;
 import com.microsoft.playwright.Browser;
 import com.microsoft.playwright.BrowserType;
-import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Playwright;
+import jakarta.annotation.PreDestroy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.MediaType;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestClient;
 import org.thymeleaf.TemplateEngine;
 import org.thymeleaf.context.Context;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.ExecutionException;
@@ -30,61 +37,98 @@ public class RenderingService {
 
     private static final int VIEWPORT_WIDTH = 1080;
     private static final int VIEWPORT_HEIGHT = 1080;
-    private static final String BASE_URL = "http://localhost:8080/";
     private static final String DEFAULT_TEMPLATE = "v1";
 
     private final TemplateEngine templateEngine;
     private final StorageService storageService;
+    private final RestClient rendererClient;
+    private final String rendererUrl;
+    private final String fallbackBaseUrl;
 
-    public RenderingService(TemplateEngine templateEngine, StorageService storageService) {
+    private Playwright playwright;
+    private Browser browser;
+
+    @Autowired
+    public RenderingService(
+            TemplateEngine templateEngine,
+            StorageService storageService,
+            @Value("${app.renderer.url:}") String rendererUrl,
+            @Value("${server.port:8081}") int serverPort) {
         this.templateEngine = templateEngine;
         this.storageService = storageService;
+        this.rendererUrl = rendererUrl != null ? rendererUrl.trim() : "";
+        this.fallbackBaseUrl = "http://localhost:" + serverPort + "/";
+
+        var factory = new SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout(2000);
+        factory.setReadTimeout(10000);
+        this.rendererClient = this.rendererUrl.isEmpty()
+                ? null
+                : RestClient.builder().baseUrl(this.rendererUrl).requestFactory(factory).build();
+    }
+
+    public RenderingService(TemplateEngine templateEngine, StorageService storageService) {
+        this(templateEngine, storageService, "", 8081);
     }
 
     public List<String> renderCarousel(CarouselData data, String templateName) {
+        return renderCarousel(data, templateName, null, null);
+    }
+
+    public List<String> renderCarousel(CarouselData data, String templateName, String pillar, String tone) {
         var runId = UUID.randomUUID().toString().substring(0, 8);
         log.info("Starting carousel rendering with runId: {}", runId);
 
         var baseTemplate = (templateName != null && !templateName.isBlank()) ? templateName : DEFAULT_TEMPLATE;
+        var safeTopic = data.topic() != null
+                ? data.topic().replaceAll("[^a-zA-Z0-9-_]", "").toLowerCase()
+                : "topic";
+        if (safeTopic.isBlank()) {
+            safeTopic = "topic";
+        }
 
-        try (var playwright = Playwright.create();
-                var executor = Executors.newVirtualThreadPerTaskExecutor()) {
-
-            var launchOptions = new BrowserType.LaunchOptions().setHeadless(true);
-            try (var browser = playwright.chromium().launch(launchOptions);
-                    var context = browser.newContext(new Browser.NewContextOptions()
-                            .setViewportSize(VIEWPORT_WIDTH, VIEWPORT_HEIGHT)
-                            .setBaseURL(BASE_URL));
+        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            Browser activeBrowser = getOrLaunchBrowser();
+            try (var context = activeBrowser.newContext(new Browser.NewContextOptions()
+                    .setViewportSize(VIEWPORT_WIDTH, VIEWPORT_HEIGHT));
                     var page = context.newPage()) {
 
-                var slides = Arrays.asList(
-                        data.slide1(),
-                        data.slide2(),
-                        data.slide3(),
-                        data.slide4(),
-                        data.slide5());
-
+                SidecarRenderResponse sidecarHtml = tryRenderViaSidecar(data, baseTemplate, pillar, tone);
                 var uploadTasks = new ArrayList<Future<String>>();
 
-                for (int i = 0; i < slides.size(); i++) {
-                    int slideNumber = i + 1;
-                    var slideData = slides.get(i);
+                if (sidecarHtml != null && sidecarHtml.html() != null && sidecarHtml.slideIds() != null) {
+                    log.info("Rendering {} slides via SSR sidecar in single-pass mode", sidecarHtml.slideIds().size());
+                    page.setContent(sidecarHtml.html());
+                    page.waitForLoadState();
 
-                    if (slideData == null) {
-                        log.warn("No data for slide {}, skipping.", slideNumber);
-                        continue;
+                    for (int i = 0; i < sidecarHtml.slideIds().size(); i++) {
+                        int slideNumber = i + 1;
+                        String slideId = sidecarHtml.slideIds().get(i);
+                        byte[] screenshotBytes = captureSlideWithOverflowQa(page, "#" + slideId, slideNumber);
+                        String fileName = "%s_slide_%d_%s".formatted(safeTopic, slideNumber, runId);
+                        uploadTasks.add(executor.submit(() -> storageService.saveImage(screenshotBytes, fileName)));
                     }
+                } else {
+                    var slides = Arrays.asList(
+                            data.slide1(),
+                            data.slide2(),
+                            data.slide3(),
+                            data.slide4(),
+                            data.slide5());
 
-                    byte[] screenshotBytes = renderSlideToBytes(page, data, slideData, slideNumber, baseTemplate);
-                    var safeTopic = data.topic() != null ? data.topic().replaceAll("[^a-zA-Z0-9-_]", "").toLowerCase()
-                            : "topic";
-                    var fileName = "%s_slide_%d_%s".formatted(safeTopic, slideNumber, runId);
-
-                    // Submit IO-bound storage operations to virtual threads
-                    uploadTasks.add(executor.submit(() -> storageService.saveImage(screenshotBytes, fileName)));
+                    for (int i = 0; i < slides.size(); i++) {
+                        int slideNumber = i + 1;
+                        var slideData = slides.get(i);
+                        if (slideData == null) {
+                            log.warn("No data for slide {}, skipping.", slideNumber);
+                            continue;
+                        }
+                        byte[] screenshotBytes = renderThymeleafSlideToBytes(page, data, slideData, slideNumber, baseTemplate);
+                        String fileName = "%s_slide_%d_%s".formatted(safeTopic, slideNumber, runId);
+                        uploadTasks.add(executor.submit(() -> storageService.saveImage(screenshotBytes, fileName)));
+                    }
                 }
 
-                // Gather all completed upload results
                 return uploadTasks.stream()
                         .map(this::getFutureResult)
                         .filter(Objects::nonNull)
@@ -96,7 +140,39 @@ public class RenderingService {
         }
     }
 
-    private byte[] renderSlideToBytes(Page page, CarouselData carouselData, Object slideData, int slideNumber,
+    private SidecarRenderResponse tryRenderViaSidecar(CarouselData data, String templateName, String pillar, String tone) {
+        if (rendererClient == null) {
+            return null;
+        }
+        try {
+            Map<String, Object> body = new HashMap<>();
+            body.put("topic", data.topic());
+            body.put("pillar", pillar);
+            body.put("tone", tone);
+            body.put("templateName", templateName);
+            if (data.slides() != null && !data.slides().isEmpty()) {
+                body.put("slides", data.slides());
+            } else {
+                body.put("slide1", data.slide1());
+                body.put("slide2", data.slide2());
+                body.put("slide3", data.slide3());
+                body.put("slide4", data.slide4());
+                body.put("slide5", data.slide5());
+            }
+
+            return rendererClient.post()
+                    .uri("/render")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(body)
+                    .retrieve()
+                    .body(SidecarRenderResponse.class);
+        } catch (Exception e) {
+            log.warn("Renderer SSR sidecar unavailable at {} ({}); falling back to Thymeleaf", rendererUrl, e.getMessage());
+            return null;
+        }
+    }
+
+    private byte[] renderThymeleafSlideToBytes(Page page, CarouselData carouselData, Object slideData, int slideNumber,
             String baseTemplate) {
         var slideTemplate = "%s/slide-%d.template".formatted(baseTemplate, slideNumber);
 
@@ -106,13 +182,87 @@ public class RenderingService {
 
         var html = templateEngine.process(slideTemplate, context);
 
-        page.navigate(BASE_URL);
+        page.navigate(fallbackBaseUrl);
         page.setContent(html);
         page.waitForLoadState();
 
-        var slideLocator = page.locator("#slide-" + slideNumber);
+        return captureSlideWithOverflowQa(page, "#slide-" + slideNumber, slideNumber);
+    }
+
+    /**
+     * Checks for DOM overflow inside a slide container and steps down font-size CSS variables
+     * if needed before taking a screenshot.
+     */
+    private byte[] captureSlideWithOverflowQa(Page page, String selector, int slideNumber) {
+        String[][] scaleSteps = {
+                {"0.82rem", "0.94"},
+                {"0.72rem", "0.86"}
+        };
+
+        for (String[] step : scaleSteps) {
+            boolean overflows = Boolean.TRUE.equals(page.evaluate("""
+                    (sel) => {
+                      const root = document.querySelector(sel);
+                      if (!root) return false;
+                      if (root.scrollHeight > root.clientHeight + 4) return true;
+                      const blocks = root.querySelectorAll('.code-block, pre, .slide2-content-split, .s3-content');
+                      for (const b of blocks) {
+                        if (b.scrollHeight > b.clientHeight + 4) return true;
+                      }
+                      return false;
+                    }
+                    """, selector));
+
+            if (!overflows) {
+                break;
+            }
+
+            log.info("Detected overflow on slide {}; auto-fitting (--code-font-size={}, --body-font-scale={})",
+                    slideNumber, step[0], step[1]);
+            page.evaluate("""
+                    ([sel, codeSize, bodyScale]) => {
+                      const root = document.querySelector(sel);
+                      if (root) {
+                        root.style.setProperty('--code-font-size', codeSize);
+                        root.style.setProperty('--body-font-scale', bodyScale);
+                      }
+                    }
+                    """, List.of(selector, step[0], step[1]));
+        }
+
+        var slideLocator = page.locator(selector);
         slideLocator.scrollIntoViewIfNeeded();
         return slideLocator.screenshot();
+    }
+
+    private synchronized Browser getOrLaunchBrowser() {
+        if (browser != null && browser.isConnected()) {
+            return browser;
+        }
+        if (playwright == null) {
+            playwright = Playwright.create();
+        }
+        log.info("Launching warm headless Chromium browser instance");
+        browser = playwright.chromium().launch(new BrowserType.LaunchOptions().setHeadless(true));
+        return browser;
+    }
+
+    @PreDestroy
+    public synchronized void shutdownBrowser() {
+        try {
+            if (browser != null) {
+                browser.close();
+            }
+        } catch (Exception e) {
+            log.debug("Error closing Playwright browser: {}", e.getMessage());
+        }
+        try {
+            if (playwright != null) {
+                playwright.close();
+            }
+        } catch (Exception e) {
+            log.debug("Error closing Playwright: {}", e.getMessage());
+        }
     }
 
     private String getFutureResult(Future<String> future) {
@@ -126,5 +276,8 @@ public class RenderingService {
             log.error("Failed to retrieve saved image url", e);
             throw new RuntimeException("Image upload task failed", e.getCause() != null ? e.getCause() : e);
         }
+    }
+
+    public record SidecarRenderResponse(String html, int slideCount, List<String> slideIds) {
     }
 }

@@ -5,14 +5,18 @@ import com.fasterxml.jackson.annotation.JsonPropertyDescription;
 import lombok.Builder;
 import java.util.List;
 
-@Builder
+@Builder(toBuilder = true)
 public record CarouselData(
         @JsonPropertyDescription("Name of the library or topic") String topic,
+        @JsonPropertyDescription("Engaging Instagram caption summarizing the carousel with a hook and question for comments") String caption,
+        @JsonPropertyDescription("5 to 8 relevant technical hashtags without the # prefix, e.g. ['golang', 'devtools']") List<String> hashtags,
         @JsonProperty("slide1") Slide1 slide1,
         @JsonProperty("slide2") Slide2 slide2,
         @JsonProperty("slide3") Slide3 slide3,
         @JsonProperty("slide4") Slide4 slide4,
-        @JsonProperty("slide5") Slide5 slide5) {
+        @JsonProperty("slide5") Slide5 slide5,
+        @JsonPropertyDescription("Optional polymorphic slides list when using dynamic slide layouts") List<SlideBlock> slides) {
+    @Builder(toBuilder = true)
     public record Slide1(
             @JsonPropertyDescription("owner-username") String owner,
             @JsonPropertyDescription("repository-name") String repo,

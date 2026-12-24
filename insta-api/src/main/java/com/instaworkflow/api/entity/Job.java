@@ -18,13 +18,37 @@ public class Job {
 
     private String topic;
 
+    private String pillar;
+
+    private String tone;
+
+    private String templateName;
+
     @Enumerated(EnumType.STRING)
     private JobStatus status;
 
-    @ElementCollection
+    @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "job_image_urls", joinColumns = @JoinColumn(name = "job_id"))
     @Column(name = "url")
     private List<String> imageUrls;
+
+    @Column(columnDefinition = "TEXT")
+    private String carouselJson;
+
+    @Column(columnDefinition = "TEXT")
+    private String caption;
+
+    @Column(columnDefinition = "TEXT")
+    private String hashtags;
+
+    private LocalDateTime scheduledAt;
+
+    @Column(columnDefinition = "TEXT")
+    private String errorMessage;
+
+    private String instagramContainerId;
+
+    private String instagramMediaId;
 
     @CreationTimestamp
     @Column(updatable = false)
@@ -56,6 +80,30 @@ public class Job {
         this.topic = topic;
     }
 
+    public String getPillar() {
+        return pillar;
+    }
+
+    public void setPillar(String pillar) {
+        this.pillar = pillar;
+    }
+
+    public String getTone() {
+        return tone;
+    }
+
+    public void setTone(String tone) {
+        this.tone = tone;
+    }
+
+    public String getTemplateName() {
+        return templateName;
+    }
+
+    public void setTemplateName(String templateName) {
+        this.templateName = templateName;
+    }
+
     public JobStatus getStatus() {
         return status;
     }
@@ -70,6 +118,62 @@ public class Job {
 
     public void setImageUrls(List<String> imageUrls) {
         this.imageUrls = imageUrls;
+    }
+
+    public String getCarouselJson() {
+        return carouselJson;
+    }
+
+    public void setCarouselJson(String carouselJson) {
+        this.carouselJson = carouselJson;
+    }
+
+    public String getCaption() {
+        return caption;
+    }
+
+    public void setCaption(String caption) {
+        this.caption = caption;
+    }
+
+    public String getHashtags() {
+        return hashtags;
+    }
+
+    public void setHashtags(String hashtags) {
+        this.hashtags = hashtags;
+    }
+
+    public LocalDateTime getScheduledAt() {
+        return scheduledAt;
+    }
+
+    public void setScheduledAt(LocalDateTime scheduledAt) {
+        this.scheduledAt = scheduledAt;
+    }
+
+    public String getErrorMessage() {
+        return errorMessage;
+    }
+
+    public void setErrorMessage(String errorMessage) {
+        this.errorMessage = errorMessage;
+    }
+
+    public String getInstagramContainerId() {
+        return instagramContainerId;
+    }
+
+    public void setInstagramContainerId(String instagramContainerId) {
+        this.instagramContainerId = instagramContainerId;
+    }
+
+    public String getInstagramMediaId() {
+        return instagramMediaId;
+    }
+
+    public void setInstagramMediaId(String instagramMediaId) {
+        this.instagramMediaId = instagramMediaId;
     }
 
     public LocalDateTime getCreatedAt() {

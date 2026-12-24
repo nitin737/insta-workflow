@@ -9,6 +9,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -29,12 +30,12 @@ public class InstagramPublisherService {
 
     /**
      * Publishes a carousel job to Instagram.
-     * Uses Resilience4j @Retry for rate limits.
+     * Uses Resilience4j @Retry for rate limits and polls container readiness before publishing.
      */
     @Retry(name = "instagram")
     public void publishCarousel(Job job) {
         log.info("Starting publish process for job ID: {}", job.getId());
-        
+
         if (job.getImageUrls() == null || job.getImageUrls().isEmpty()) {
             throw new IllegalArgumentException("No image URLs found for job " + job.getId());
         }
@@ -54,14 +55,73 @@ public class InstagramPublisherService {
             containerIds.add(containerId);
         }
 
-        // 2. Create carousel container
-        String caption = job.getTopic() != null ? job.getTopic() : "Generated automatically by InstaWorkflow";
+        // 2. Create carousel container with AI-generated caption + hashtags
+        String caption = buildFullCaption(job);
         String carouselId = createCarouselContainer(accountId, accessToken, containerIds, caption);
+        job.setInstagramContainerId(carouselId);
 
-        // 3. Publish the carousel
-        publishContainer(accountId, accessToken, carouselId);
-        
-        log.info("Successfully published carousel for job ID: {}. Carousel ID: {}", job.getId(), carouselId);
+        // 3. Poll container readiness before publishing
+        waitForContainerReady(carouselId, accessToken);
+
+        // 4. Publish the carousel
+        String mediaId = publishContainer(accountId, accessToken, carouselId);
+        job.setInstagramMediaId(mediaId);
+
+        log.info("Successfully published carousel for job ID: {}. Carousel ID: {}, Media ID: {}",
+                job.getId(), carouselId, mediaId);
+    }
+
+    String buildFullCaption(Job job) {
+        String base = (job.getCaption() != null && !job.getCaption().isBlank())
+                ? job.getCaption().trim()
+                : (job.getTopic() != null ? job.getTopic() : "Generated automatically by InstaWorkflow");
+
+        if (job.getHashtags() == null || job.getHashtags().isBlank()) {
+            return base;
+        }
+        String tags = Arrays.stream(job.getHashtags().split(","))
+                .map(String::trim)
+                .filter(t -> !t.isEmpty())
+                .map(t -> t.startsWith("#") ? t : "#" + t)
+                .collect(Collectors.joining(" "));
+
+        return tags.isEmpty() ? base : base + "\n\n" + tags;
+    }
+
+    private void waitForContainerReady(String containerId, String accessToken) {
+        for (int attempt = 1; attempt <= 5; attempt++) {
+            try {
+                @SuppressWarnings("unchecked")
+                Map<String, Object> status = restClient.get()
+                        .uri(uriBuilder -> uriBuilder
+                                .path("/{containerId}")
+                                .queryParam("fields", "status_code")
+                                .queryParam("access_token", accessToken)
+                                .build(containerId))
+                        .retrieve()
+                        .body(Map.class);
+
+                String code = status != null && status.get("status_code") != null
+                        ? status.get("status_code").toString()
+                        : "FINISHED";
+
+                if ("FINISHED".equalsIgnoreCase(code) || "PUBLISHED".equalsIgnoreCase(code)) {
+                    return;
+                }
+                if ("ERROR".equalsIgnoreCase(code) || "EXPIRED".equalsIgnoreCase(code)) {
+                    throw new RuntimeException("Instagram container failed with status_code=" + code);
+                }
+                Thread.sleep(1500L);
+            } catch (InterruptedException ie) {
+                Thread.currentThread().interrupt();
+                return;
+            } catch (RuntimeException re) {
+                throw re;
+            } catch (Exception e) {
+                log.debug("Container status check attempt {} skipped: {}", attempt, e.getMessage());
+                return;
+            }
+        }
     }
 
     private String createItemContainer(String accountId, String accessToken, String imageUrl) {
@@ -103,7 +163,7 @@ public class InstagramPublisherService {
         throw new RuntimeException("Failed to create carousel container: " + response);
     }
 
-    private void publishContainer(String accountId, String accessToken, String creationId) {
+    private String publishContainer(String accountId, String accessToken, String creationId) {
         log.debug("Publishing container ID: {}", creationId);
         var response = restClient.post()
                 .uri(uriBuilder -> uriBuilder
@@ -117,5 +177,6 @@ public class InstagramPublisherService {
         if (response == null || !response.containsKey("id")) {
             throw new RuntimeException("Failed to publish container: " + response);
         }
+        return response.get("id").toString();
     }
 }

@@ -1,0 +1,41 @@
+.diagram-content {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  flex: 1;
+  justify-content: center;
+}
+
+.diagram-header {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.diagram-title {
+  font-size: calc(2.4rem * var(--body-font-scale, 1));
+  font-weight: 700;
+  color: var(--color-neutral-bright, #F8FAFC);
+  line-height: 1.2;
+}
+
+.diagram-canvas {
+  background: rgba(15, 23, 42, 0.78);
+  border: 1px solid rgba(0, 173, 216, 0.3);
+  border-radius: 18px;
+  padding: 28px;
+  box-shadow: 0 20px 45px rgba(0, 0, 0, 0.45);
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.diagram-caption {
+  background: rgba(30, 41, 59, 0.65);
+  border-left: 4px solid var(--color-tertiary, #00ADD8);
+  padding: 16px 20px;
+  border-radius: 8px;
+  color: var(--color-neutral-bright, #F8FAFC);
+  font-size: calc(1.15rem * var(--body-font-scale, 1));
+  line-height: 1.45;
+}

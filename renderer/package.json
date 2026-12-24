@@ -6,7 +6,9 @@
   "type": "module",
   "scripts": {
     "build:css": "tailwindcss -i ./src/templates/modern/styles.css -o ./dist/styles.css",
-    "generate": "npm run build:css && tsx src/index.ts"
+    "generate": "npm run build:css && tsx src/index.ts",
+    "serve": "tsx src/server.ts",
+    "test": "tsx --test src/server.test.ts"
   },
   "keywords": [],
   "author": "",
