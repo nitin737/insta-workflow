@@ -46,6 +46,13 @@ public class Job {
     @Column(columnDefinition = "TEXT")
     private String errorMessage;
 
+    private String pdfUrl;
+
+    private Integer qaScore;
+
+    @Column(columnDefinition = "TEXT")
+    private String qaNotes;
+
     private String instagramContainerId;
 
     private String instagramMediaId;
@@ -158,6 +165,30 @@ public class Job {
 
     public void setErrorMessage(String errorMessage) {
         this.errorMessage = errorMessage;
+    }
+
+    public String getPdfUrl() {
+        return pdfUrl;
+    }
+
+    public void setPdfUrl(String pdfUrl) {
+        this.pdfUrl = pdfUrl;
+    }
+
+    public Integer getQaScore() {
+        return qaScore;
+    }
+
+    public void setQaScore(Integer qaScore) {
+        this.qaScore = qaScore;
+    }
+
+    public String getQaNotes() {
+        return qaNotes;
+    }
+
+    public void setQaNotes(String qaNotes) {
+        this.qaNotes = qaNotes;
     }
 
     public String getInstagramContainerId() {

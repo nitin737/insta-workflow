@@ -3,6 +3,7 @@ import ReactDOMServer from 'react-dom/server';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import QRCode from 'qrcode';
 
 import ModernSlide from '../templates/modern/Slide';
 import Slide1 from '../templates/slide1/Slide1';
@@ -78,11 +79,37 @@ function loadTemplateCss(templateName: string): string {
   if (!fs.existsSync(cssPath)) {
     return '';
   }
-  // Strip raw @tailwind directives so browser doesn't log CSS parse errors when not pre-processed
   const raw = fs.readFileSync(cssPath, 'utf8')
     .replace(/@tailwind\s+[^;]+;/g, '');
   cssCache.set(templateName, raw);
   return raw;
+}
+
+async function buildQrDataUri(payload: CarouselRenderRequest): Promise<string> {
+  let targetUrl = '';
+  if (payload.slide1?.owner && payload.slide1?.repo) {
+    targetUrl = `https://github.com/${payload.slide1.owner}/${payload.slide1.repo}`;
+  } else if (Array.isArray(payload.slides)) {
+    const hero = payload.slides.find((s) => s.type === 'REPO_HERO' && s.owner && s.repo);
+    if (hero) {
+      targetUrl = `https://github.com/${hero.owner}/${hero.repo}`;
+    }
+  }
+  if (!targetUrl && payload.topic && payload.topic.includes('/')) {
+    targetUrl = `https://github.com/${payload.topic.trim()}`;
+  }
+  if (!targetUrl) {
+    return '';
+  }
+  try {
+    return await QRCode.toDataURL(targetUrl, {
+      margin: 1,
+      width: 180,
+      color: { dark: '#0B0F19', light: '#F8FAFC' },
+    });
+  } catch {
+    return '';
+  }
 }
 
 export type RenderTemplateOptions = {
@@ -113,6 +140,7 @@ export interface CarouselRenderRequest {
   pillar?: string;
   tone?: string;
   templateName?: string;
+  format?: 'carousel' | 'pdf' | 'reel';
   handle?: string;
   theme?: Partial<ThemeTokens>;
   slides?: Array<{ type: string; [key: string]: any }>;
@@ -128,12 +156,13 @@ export interface CarouselRenderResult {
   slideCount: number;
   slideIds: string[];
   theme: ThemeTokens;
+  format: string;
 }
 
-export function renderCarouselHtml(payload: CarouselRenderRequest): CarouselRenderResult {
+export async function renderCarouselHtml(payload: CarouselRenderRequest): Promise<CarouselRenderResult> {
   const theme = resolveTheme(payload.pillar, payload.tone, payload.theme);
+  const format = payload.format || 'carousel';
 
-  // Normalize either polymorphic slides[] or legacy slide1..slide5
   const normalizedSlides: Array<{ templateKey: string; props: Record<string, any> }> = [];
 
   if (Array.isArray(payload.slides) && payload.slides.length > 0) {
@@ -160,8 +189,9 @@ export function renderCarouselHtml(payload: CarouselRenderRequest): CarouselRend
     throw new Error('No slides provided in render payload');
   }
 
+  const qrCodeDataUri = await buildQrDataUri(payload);
   const totalSlides = normalizedSlides.length;
-  const usedTemplates = new Set<string>(['slide1']); // slide1 holds base SlideWrapper/layout CSS
+  const usedTemplates = new Set<string>(['slide1']);
   const slideFragments: string[] = [];
   const slideIds: string[] = [];
 
@@ -186,6 +216,7 @@ export function renderCarouselHtml(payload: CarouselRenderRequest): CarouselRend
         language={item.props.language || theme.language}
         backgroundImage={backgroundImage}
         handle={item.props.handle || defaultHandle}
+        qrCodeDataUri={item.props.qrCodeDataUri || (item.templateKey === 'slide5' ? qrCodeDataUri : undefined)}
         isTemplate={false}
       />
     );
@@ -194,7 +225,6 @@ export function renderCarouselHtml(payload: CarouselRenderRequest): CarouselRend
     slideIds.push(`slide-${slideNumber}`);
   });
 
-  // Combine CSS: slide1 base styles first, then any additional template styles, then theme overrides
   const cssParts: string[] = [];
   for (const tpl of usedTemplates) {
     const css = loadTemplateCss(tpl);
@@ -203,8 +233,19 @@ export function renderCarouselHtml(payload: CarouselRenderRequest): CarouselRend
   cssParts.push(themeToCss(theme));
   cssParts.push(`.carousel-sheet { display: flex; flex-direction: column; gap: 0; background: ${theme.primary}; }`);
 
+  if (format === 'pdf') {
+    cssParts.push(`@page { size: 1080px 1080px; margin: 0; }
+.slide-wrapper { page-break-after: always; break-after: page; }
+.slide-wrapper:last-child { page-break-after: auto; break-after: auto; }`);
+  } else if (format === 'reel') {
+    cssParts.push(`.reel-stage { width: 1080px; min-height: 1920px; background: ${theme.primary}; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 36px; padding: 60px 0; }
+@keyframes slideInUp { from { opacity: 0; transform: translateY(32px); } to { opacity: 1; transform: translateY(0); } }
+.slide-wrapper { animation: slideInUp 0.65s ease-out both; }`);
+  }
+
+  const wrapperClass = format === 'reel' ? 'reel-stage' : 'carousel-sheet';
   const html = buildHtmlDocument(
-    `<div class="carousel-sheet">\n${slideFragments.join('\n')}\n</div>`,
+    `<div class="${wrapperClass}">\n${slideFragments.join('\n')}\n</div>`,
     cssParts.join('\n')
   );
 
@@ -213,6 +254,7 @@ export function renderCarouselHtml(payload: CarouselRenderRequest): CarouselRend
     slideCount: totalSlides,
     slideIds,
     theme,
+    format,
   };
 }
 

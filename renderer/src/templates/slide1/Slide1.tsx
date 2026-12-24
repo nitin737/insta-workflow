@@ -26,6 +26,7 @@ export interface Slide1Props {
   backgroundImage?: string;
   headerTheme?: string;
   handle?: string;
+  contributorAvatars?: string[];
   isTemplate?: boolean;
 }
 
@@ -49,6 +50,7 @@ export default function Slide1({
   backgroundImage = "src/assets/slide1-bg.jpg",
   headerTheme,
   handle = "@golang_verse",
+  contributorAvatars,
   isTemplate = false,
 }: Slide1Props) {
   // Convert relative path to absolute or correctly resolve for renderer
@@ -94,7 +96,8 @@ export default function Slide1({
       />
       
       <GithubContributors 
-        contributorsCount={isTemplate ? "[[${slide.contributorsCount}]]" : contributorsCount as any} 
+        contributorsCount={isTemplate ? "[[${slide.contributorsCount}]]" : contributorsCount as any}
+        contributorAvatars={contributorAvatars}
       />
     </SlideWrapper>
   );

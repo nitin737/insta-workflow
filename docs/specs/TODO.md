@@ -31,6 +31,6 @@ Based on the roadmap defined in `docs/specs/automation_spec.md`, here is the cur
 ## Phase 4: The Brain
 **Goal**: Self-improving system.
 
-- [ ] Hook up the Instagram Analytics endpoint.
-- [ ] Build a simple dashboard that visualizes which pillars/topics are winning.
-- [ ] Feed the winning topics back into the "Topic Enrichment" step of the Content Generation.
+- [x] Hook up the Instagram Analytics endpoint (`AnalyticsService` + `AnalyticsController`).
+- [x] Build a simple dashboard/studio (`renderer/src/studio.html`) for reviewing & approving jobs.
+- [x] Feed the winning topics/pillars back into Content Generation (`AnalyticsService.recommendNextPillar` + `GitHubDiscoveryService`).

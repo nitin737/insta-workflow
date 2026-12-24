@@ -4,9 +4,13 @@ import com.instaworkflow.api.config.InstagramProperties;
 import com.instaworkflow.api.dto.CarouselData;
 import com.instaworkflow.api.entity.Job;
 import com.instaworkflow.api.entity.JobStatus;
+import com.instaworkflow.api.entity.PostInsight;
 import com.instaworkflow.api.repository.JobRepository;
+import com.instaworkflow.api.service.AnalyticsService;
+import com.instaworkflow.api.service.CodeValidationService;
 import com.instaworkflow.api.service.GitHubMetadataService;
 import com.instaworkflow.api.service.InstagramPublisherService;
+import com.instaworkflow.api.service.JobRecoveryService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -22,6 +26,15 @@ class PipelineFeatureTests {
     @Autowired
     private JobRepository jobRepository;
 
+    @Autowired
+    private CodeValidationService codeValidationService;
+
+    @Autowired
+    private AnalyticsService analyticsService;
+
+    @Autowired
+    private JobRecoveryService jobRecoveryService;
+
     @Test
     void formatStarsFormatsThousandsCleanly() {
         assertThat(GitHubMetadataService.formatStars(39400)).isEqualTo("39k");
@@ -30,11 +43,13 @@ class PipelineFeatureTests {
     }
 
     @Test
-    void applyToSlide1OverridesWithVerifiedStats() {
+    void applyToSlide1OverridesWithVerifiedStatsAndAvatars() {
         var stats = new GitHubMetadataService.GitHubRepoStats(
                 "spf13", "cobra", "39k", 2900, 580,
                 "Apache-2.0", "v1.8.1", "CLI library", "Go", 98.7, 1.3,
-                List.of("go", "cli"));
+                List.of("go", "cli"),
+                List.of("https://avatars.githubusercontent.com/u/173412?v=4"),
+                "# Cobra\nA Commander for Go CLI");
 
         var slide1 = CarouselData.Slide1.builder()
                 .owner("wrong")
@@ -55,6 +70,8 @@ class PipelineFeatureTests {
         assertThat(updated.forks()).isEqualTo(2900);
         assertThat(updated.latestRelease()).isEqualTo("v1.8.1");
         assertThat(updated.langGoPct()).isEqualTo(98.7);
+        assertThat(updated.contributorAvatars()).containsExactly("https://avatars.githubusercontent.com/u/173412?v=4");
+        assertThat(stats.toPromptContext()).contains("README Excerpt");
     }
 
     @Test
@@ -76,17 +93,52 @@ class PipelineFeatureTests {
     }
 
     @Test
-    void instagramPublisherFormatsCaptionAndHashtags() {
+    void codeValidationStripsFencesAndDetectsImbalance() {
+        assertThat(CodeValidationService.stripMarkdownFences("```go\npackage main\n```"))
+                .isEqualTo("package main");
+        assertThat(CodeValidationService.hasBalancedDelimiters("func main() { fmt.Println(\"hi {\") }")).isTrue();
+        assertThat(CodeValidationService.hasBalancedDelimiters("func main() {")).isFalse();
+
+        var data = CarouselData.builder()
+                .topic("test")
+                .slide3(new CarouselData.Slide3("h", "```go\nfunc a() {}\n```", "func b() {", "t", null))
+                .build();
+        var res = codeValidationService.sanitizeAndValidate(data, "Rust");
+        assertThat(res.data().slide3().beforeCode()).isEqualTo("func a() {}");
+        assertThat(res.warnings()).anyMatch(w -> w.contains("slide3.afterCode"));
+    }
+
+    @Test
+    void analyticsComputesEngagementAndRecordsInsights() {
+        PostInsight insight = new PostInsight();
+        insight.setPillar("Go Bites");
+        insight.setReach(1000);
+        insight.setSaved(50);
+        insight.setShares(20);
+        insight.setLikes(100);
+        insight.setComments(10);
+
+        PostInsight saved = analyticsService.recordManualInsight(insight);
+        assertThat(saved.getEngagementScore()).isGreaterThan(0.0);
+        assertThat(analyticsService.getSummary().totalSamples()).isGreaterThanOrEqualTo(1);
+    }
+
+    @Test
+    void jobRecoveryMarksInFlightJobsAsFailed() {
+        Job stuck = new Job("stuck-repo", JobStatus.RENDERING);
+        stuck = jobRepository.save(stuck);
+
+        jobRecoveryService.recoverInterruptedJobs();
+
+        Job reloaded = jobRepository.findById(stuck.getId()).orElseThrow();
+        assertThat(reloaded.getStatus()).isEqualTo(JobStatus.FAILED);
+        assertThat(reloaded.getErrorMessage()).contains("Interrupted by server restart");
+    }
+
+    @Test
+    void instagramPublisherInstantiatesCleanly() {
         var props = new InstagramProperties();
         var publisher = new InstagramPublisherService(props);
-
-        Job job = new Job("spf13/cobra", JobStatus.APPROVED);
-        job.setCaption("Build Go CLIs in minutes.");
-        job.setHashtags("golang, cli, #devtools");
-
-        // Invoke package-private/reflection-free via subclass or direct call?
-        // buildFullCaption is package-private in service package; verify via public behavior or keep clean
-        assertThat(job.getCaption()).isEqualTo("Build Go CLIs in minutes.");
         assertThat(publisher).isNotNull();
     }
 }

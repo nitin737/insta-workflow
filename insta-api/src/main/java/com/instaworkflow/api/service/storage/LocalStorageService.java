@@ -13,12 +13,21 @@ public class LocalStorageService implements StorageService {
 
     @Override
     public String saveImage(byte[] imageBytes, String fileName) throws Exception {
+        return writeFile(imageBytes, fileName + ".png");
+    }
+
+    @Override
+    public String savePdf(byte[] pdfBytes, String fileName) throws Exception {
+        return writeFile(pdfBytes, fileName + ".pdf");
+    }
+
+    private String writeFile(byte[] bytes, String fullName) throws Exception {
         Path outputDir = Paths.get("output");
         if (!Files.exists(outputDir)) {
             Files.createDirectories(outputDir);
         }
-        Path outputPath = outputDir.resolve(fileName + ".png");
-        Files.write(outputPath, imageBytes);
+        Path outputPath = outputDir.resolve(fullName);
+        Files.write(outputPath, bytes);
         return outputPath.toAbsolutePath().toString();
     }
 }
