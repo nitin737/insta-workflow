@@ -3,6 +3,7 @@ package com.instaworkflow.resumeapi.config;
 import com.instaworkflow.resumeapi.repository.TenantRepository;
 import com.instaworkflow.resumeapi.security.ApiKeyAuthenticationFilter;
 import com.instaworkflow.resumeapi.security.RateLimitFilter;
+import jakarta.servlet.DispatcherType;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -39,6 +40,7 @@ public class SecurityConfig {
             .csrf(AbstractHttpConfigurer::disable)
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
+                .dispatcherTypeMatchers(DispatcherType.ASYNC, DispatcherType.ERROR).permitAll()
                 .requestMatchers("/actuator/health").permitAll()
                 .requestMatchers("/api/v1/resumes/schema").permitAll()
                 .requestMatchers("/api/v1/templates").permitAll()
