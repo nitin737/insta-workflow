@@ -27,7 +27,7 @@ public class LatexCompilerImpl implements LatexCompiler {
         try {
             tempDir = Files.createTempDirectory("resume-");
             Path texFile = tempDir.resolve("resume.tex");
-            Files.writeString(texFile, latexSource); System.out.println("GEN_LATEX:\n" + latexSource);
+            Files.writeString(texFile, latexSource);
 
             ProcessBuilder pb = new ProcessBuilder(
                 latexCommand,
@@ -40,6 +40,9 @@ public class LatexCompilerImpl implements LatexCompiler {
             pb.directory(tempDir.toFile());
             pb.environment().put("openout_any", "p");  // restrict output
             pb.environment().put("TEXMFOUTPUT", tempDir.toString());
+            // Discard stdout/stderr to prevent pipe-buffer deadlocks; errors are read from resume.log
+            pb.redirectErrorStream(true);
+            pb.redirectOutput(ProcessBuilder.Redirect.DISCARD);
 
             Process process = pb.start();
             boolean finished = process.waitFor(timeout.toSeconds(), TimeUnit.SECONDS);

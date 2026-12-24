@@ -1,0 +1,13 @@
+.gradle/
+build/
+bin/
+.git/
+.gitignore
+.gitattributes
+.node-version
+.nvmrc
+gradlew.bat
+HELP.md
+Dockerfile
+.dockerignore
+*.log

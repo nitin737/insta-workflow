@@ -1,47 +1,66 @@
-# Stage 1: Build the application
-FROM eclipse-temurin:21-jdk AS builder
+# syntax=docker/dockerfile:1
+
+# Stage 1: Build and extract layered JAR
+FROM eclipse-temurin:21-jdk-jammy@sha256:22f88be5b263ffcbe2e2d70eeea13478a6010736146194f0bfb7f68d91d5bbf1 AS builder
 WORKDIR /app
 
-# Copy gradle wrapper and necessary configuration files
+# Copy Gradle wrapper and build config first for better layer caching
 COPY gradle gradle
-COPY gradlew .
-COPY build.gradle .
-COPY settings.gradle .
+COPY --chmod=755 gradlew .
+COPY build.gradle settings.gradle ./
 
-# Make the wrapper executable
-RUN chmod +x ./gradlew
-
-# Resolve dependencies (caching step)
-RUN ./gradlew dependencies --no-daemon
-
-# Copy source code and build the application
+# Copy source code and build the executable JAR using a BuildKit Gradle cache
+# Note: CI must run tests on the same commit before building/pushing this image
 COPY src src
-RUN ./gradlew bootJar --no-daemon && \
-    find build/libs -name "*.jar" ! -name "*plain.jar" -exec cp {} /app/application.jar \;
+RUN --mount=type=cache,target=/root/.gradle \
+    ./gradlew bootJar --no-daemon -x test && \
+    find build/libs -maxdepth 1 -name "*.jar" ! -name "*plain.jar" -exec cp {} /app/application.jar \; && \
+    java -Djarmode=layertools -jar /app/application.jar extract --destination /app/extracted
 
-# Stage 2: Create the runtime image
-FROM eclipse-temurin:21-jre
+# Stage 2: Hardened runtime image
+FROM eclipse-temurin:21-jre-jammy@sha256:c49679030e6d840bd2ec87f6f0fe4bef44f788db4b80128c2b09f71563aa1a7f
+
+ARG VCS_REF="unknown"
+ARG BUILD_VERSION="0.0.1-SNAPSHOT"
+ARG SOURCE_URL=""
+
+LABEL org.opencontainers.image.title="resume-api" \
+      org.opencontainers.image.version="${BUILD_VERSION}" \
+      org.opencontainers.image.revision="${VCS_REF}" \
+      org.opencontainers.image.source="${SOURCE_URL}"
+
 WORKDIR /app
 
-# Add a non-root user for security
-RUN groupadd -r spring && useradd -r -g spring spring
+# Create a non-root user with an explicit numeric UID/GID for K8s runAsNonRoot compatibility
+RUN groupadd -r -g 10001 spring && \
+    useradd -r -u 10001 -g 10001 -s /usr/sbin/nologin --no-create-home spring
 
-# Install required LaTeX dependencies and clean up
+# Install tini (PID 1 zombie reaper for pdflatex child processes) and required LaTeX packages
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
-    texlive-latex-base \
-    texlive-latex-extra \
-    texlive-fonts-recommended && \
-    rm -rf /var/lib/apt/lists/*
+        tini \
+        texlive-latex-base \
+        texlive-latex-extra \
+        texlive-fonts-recommended && \
+    rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/* /usr/share/doc/* /usr/share/man/* /tmp/*
 
-# Copy the built jar from the builder stage
-COPY --from=builder /app/application.jar app.jar
-RUN chown spring:spring app.jar
+# Copy extracted Spring Boot layers (least-changing first).
+# Keep owned by root:root (read-only to UID 10001) so the runtime user cannot modify its own bytecode.
+COPY --from=builder --chown=0:0 /app/extracted/dependencies/ ./
+COPY --from=builder --chown=0:0 /app/extracted/spring-boot-loader/ ./
+COPY --from=builder --chown=0:0 /app/extracted/snapshot-dependencies/ ./
+COPY --from=builder --chown=0:0 /app/extracted/application/ ./
 
-USER spring:spring
+# Explicit numeric UID:GID satisfies Kubernetes runAsNonRoot admission checks
+USER 10001:10001
 
 EXPOSE 8080
 
-ENV JAVA_OPTS="-XX:+UseZGC -XX:+ZGenerational -Xmx512m"
+# Writable scratch paths for read-only rootfs deployments (mount /tmp as a size-capped tmpfs)
+# JAVA_TOOL_OPTIONS avoids needing a shell wrapper to expand flags
+ENV HOME=/tmp \
+    TEXMFVAR=/tmp/texmf-var \
+    JAVA_TOOL_OPTIONS="-XX:+UseZGC -XX:+ZGenerational -Xmx512m -XX:+ExitOnOutOfMemoryError"
 
-ENTRYPOINT ["sh", "-c", "java $JAVA_OPTS -jar app.jar"]
+# Use tini as PID 1 to reap orphaned pdflatex grandchildren and forward SIGTERM cleanly
+ENTRYPOINT ["/usr/bin/tini", "--", "java", "org.springframework.boot.loader.launch.JarLauncher"]
