@@ -134,7 +134,13 @@ class PipelineFeatureTests {
 
         Job reloaded = jobRepository.findById(stuck.getId()).orElseThrow();
         assertThat(reloaded.getStatus()).isEqualTo(JobStatus.FAILED);
-        assertThat(reloaded.getErrorMessage()).contains("Interrupted by server restart");
+        assertThat(reloaded.getErrorMessage()).contains("while in RENDERING");
+
+        Job publishing = jobRepository.save(new Job("pub-repo", JobStatus.PUBLISHING));
+        jobRecoveryService.recoverInterruptedJobs();
+        Job reloadedPub = jobRepository.findById(publishing.getId()).orElseThrow();
+        assertThat(reloadedPub.getStatus()).isEqualTo(JobStatus.PUBLISH_FAILED);
+        assertThat(reloadedPub.getErrorMessage()).contains("while in PUBLISHING");
     }
 
     @Test

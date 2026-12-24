@@ -15,7 +15,6 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.web.SecurityFilterChain;
 
-import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 
@@ -61,14 +60,17 @@ public class SecurityConfig {
     }
 
     public static Collection<GrantedAuthority> extractAuthorities(Jwt jwt) {
-        List<GrantedAuthority> authorities = new ArrayList<>();
+        java.util.Set<GrantedAuthority> authorities = new java.util.LinkedHashSet<>();
 
         List<String> roles = jwt.getClaimAsStringList("roles");
         if (roles != null) {
             for (String role : roles) {
-                if (role != null && !role.isBlank()) {
-                    String normalized = role.startsWith("ROLE_") ? role : "ROLE_" + role;
-                    authorities.add(new SimpleGrantedAuthority(normalized));
+                if (role != null) {
+                    String trimmed = role.trim();
+                    if (!trimmed.isEmpty()) {
+                        String normalized = trimmed.startsWith("ROLE_") ? trimmed : "ROLE_" + trimmed;
+                        authorities.add(new SimpleGrantedAuthority(normalized));
+                    }
                 }
             }
         }
@@ -76,8 +78,11 @@ public class SecurityConfig {
         List<String> scopes = jwt.getClaimAsStringList("scopes");
         if (scopes != null) {
             for (String scope : scopes) {
-                if (scope != null && !scope.isBlank()) {
-                    authorities.add(new SimpleGrantedAuthority("SCOPE_" + scope));
+                if (scope != null) {
+                    String trimmed = scope.trim();
+                    if (!trimmed.isEmpty()) {
+                        authorities.add(new SimpleGrantedAuthority("SCOPE_" + trimmed));
+                    }
                 }
             }
         }
@@ -86,10 +91,7 @@ public class SecurityConfig {
         if (scopeClaim != null && !scopeClaim.isBlank()) {
             for (String scope : scopeClaim.split("\\s+")) {
                 if (!scope.isBlank()) {
-                    SimpleGrantedAuthority auth = new SimpleGrantedAuthority("SCOPE_" + scope);
-                    if (!authorities.contains(auth)) {
-                        authorities.add(auth);
-                    }
+                    authorities.add(new SimpleGrantedAuthority("SCOPE_" + scope));
                 }
             }
         }

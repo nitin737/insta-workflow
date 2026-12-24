@@ -22,6 +22,11 @@ public class JobEventService {
 
     public SseEmitter subscribe(UUID jobId, JobStatus currentStatus) {
         SseEmitter emitter = new SseEmitter(0L);
+        if (isTerminal(currentStatus)) {
+            sendToEmitter(jobId, emitter, currentStatus, "Job already finished");
+            emitter.complete();
+            return emitter;
+        }
         emitters.computeIfAbsent(jobId, id -> new CopyOnWriteArrayList<>()).add(emitter);
 
         emitter.onCompletion(() -> remove(jobId, emitter));
@@ -40,10 +45,17 @@ public class JobEventService {
         for (SseEmitter emitter : jobEmitters) {
             sendToEmitter(jobId, emitter, status, message);
         }
-        if (status == JobStatus.COMPLETED || status == JobStatus.FAILED || status == JobStatus.PUBLISHED) {
+        if (isTerminal(status)) {
+            emitters.remove(jobId, jobEmitters);
             jobEmitters.forEach(SseEmitter::complete);
-            emitters.remove(jobId);
         }
+    }
+
+    private boolean isTerminal(JobStatus status) {
+        return status == JobStatus.COMPLETED
+                || status == JobStatus.FAILED
+                || status == JobStatus.PUBLISHED
+                || status == JobStatus.PUBLISH_FAILED;
     }
 
     private void sendToEmitter(UUID jobId, SseEmitter emitter, JobStatus status, String message) {
@@ -55,7 +67,7 @@ public class JobEventService {
                             "status", status.name(),
                             "message", message != null ? message : "",
                             "timestamp", Instant.now().toString())));
-        } catch (IOException e) {
+        } catch (IOException | IllegalStateException e) {
             log.debug("Removing closed SSE emitter for job {}", jobId);
             remove(jobId, emitter);
         }

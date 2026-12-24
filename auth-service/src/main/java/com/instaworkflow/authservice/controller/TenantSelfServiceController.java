@@ -29,8 +29,11 @@ public class TenantSelfServiceController {
     @GetMapping("/me")
     @Operation(summary = "Get current tenant profile", description = "Returns the authenticated tenant profile, roles, scopes, and key metadata")
     public TenantProfileResponse getMe(@AuthenticationPrincipal Jwt jwt) {
-        Long tenantId = Long.parseLong(jwt.getSubject());
+        Long tenantId = parseTenantId(jwt);
         Tenant tenant = tenantManagementService.getTenant(tenantId);
+        if (!tenant.isActive()) {
+            throw new IllegalStateException("Tenant is inactive");
+        }
         List<ApiKeySummary> keys = tenantManagementService.listApiKeys(tenantId).stream()
                 .map(ApiKeySummary::from)
                 .toList();
@@ -42,7 +45,7 @@ public class TenantSelfServiceController {
     public Map<String, Object> rotateApiKey(
             @AuthenticationPrincipal Jwt jwt,
             @RequestBody(required = false) RotateRequest request) {
-        Long tenantId = Long.parseLong(jwt.getSubject());
+        Long tenantId = parseTenantId(jwt);
         String label = request != null ? request.label() : "rotated";
         TenantManagementService.IssuedApiKey issued = tenantManagementService.rotatePrimaryApiKey(tenantId, label);
         return Map.of(
@@ -51,6 +54,17 @@ public class TenantSelfServiceController {
                 "keyPrefix", issued.apiKey().getKeyPrefix(),
                 "message", "Store this key securely. It will not be shown again."
         );
+    }
+
+    private Long parseTenantId(Jwt jwt) {
+        if (jwt == null || jwt.getSubject() == null || jwt.getSubject().isBlank()) {
+            throw new IllegalArgumentException("Missing tenant subject in JWT");
+        }
+        try {
+            return Long.parseLong(jwt.getSubject().trim());
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("Invalid tenant subject in JWT");
+        }
     }
 
     public record RotateRequest(String label) {}

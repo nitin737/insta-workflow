@@ -7,7 +7,7 @@
 \usepackage{titlesec}
 \usepackage{marvosym}
 \usepackage[usenames,dvipsnames]{xcolor}
-\definecolor{primary}{HTML}{[(${theme.primaryColor != null ? theme.primaryColor : '000000'})]}
+\definecolor{primary}{HTML}{[(${latexUtils.safeHexColor(theme != null ? theme['primaryColor'] : null)})]}
 \usepackage{enumitem}
 \usepackage[hidelinks]{hyperref}
 \usepackage{fancyhdr}

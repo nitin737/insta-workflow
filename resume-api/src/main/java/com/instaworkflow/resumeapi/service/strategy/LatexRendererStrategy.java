@@ -49,6 +49,9 @@ public class LatexRendererStrategy implements ResumeRendererStrategy {
         ctx.setVariables(variables);
         ctx.setVariable("theme", theme != null ? theme : java.util.Collections.emptyMap());
 
+        if (templateId == null || !templateId.matches("^[a-zA-Z0-9_-]{1,64}$")) {
+            throw new com.instaworkflow.resumeapi.exception.TemplateNotFoundException("Invalid template id: " + templateId);
+        }
         // Thymeleaf resolves: classpath:templates/<templateId>/template.tex
         String templatePath = templateId + "/template";
         log.debug("Rendering LaTeX template '{}'", templatePath);

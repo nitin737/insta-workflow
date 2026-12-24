@@ -43,7 +43,7 @@ The system is divided into **4 Core Services**, a centralized **Auth Service**, 
 
 ### Authentication & Authorization (`auth-service`)
 - Dedicated Spring Boot service (`auth-service/`, port `8083`) owns tenants, hashed API keys (`api_keys`), roles, and scopes.
-- Issues short-lived **RS256 JWTs** at `POST /api/v1/auth/token` and exposes public keys at `GET /.well-known/jwks.json`.
+- Issues short-lived **RS256 JWTs** at `POST /api/v1/auth/token`, exposes public keys at `GET /.well-known/jwks.json`, and provides fail-closed introspection at `POST /api/v1/auth/introspect` (requires `X-INTERNAL-SERVICE-KEY` matching `AUTH_INTERNAL_SERVICE_KEY`).
 - Both `insta-api` and `resume-api` act as stateless OAuth2 JWT resource servers validating tokens locally with zero per-request database coupling to `tenants`.
 - See `docs/auth-service-setup.md` for full setup, claims contract, and legacy `X-API-KEY` migration details.
 
@@ -63,12 +63,13 @@ Each content piece moves through 5 states:
 
 Implemented in `insta-api` using Spring AI (`ChatModel`), `GitHubMetadataService`, and stateless JWT authentication (`SecurityConfig` validating against `auth-service` JWKS URI).
 
-- **Endpoints** (protected by Bearer JWT scopes `carousel:read` / `carousel:generate` and scoped by `tenant_id`):
+- **Endpoints** (protected by Bearer JWT scopes `carousel:read` / `carousel:generate` / `analytics:read` / `analytics:write` / `discovery:write` / `ROLE_ADMIN` and scoped by `tenant_id`):
   - `POST /api/v1/carousels` (`202 Accepted` async by default, or `?sync=true`)
   - `GET /api/v1/carousels/{jobId}` (job status, `imageUrls`, `caption`, `hashtags`)
   - `GET /api/v1/carousels/{jobId}/events` (SSE real-time status stream)
   - `POST /api/v1/carousels/{jobId}/approve` (approval gate + optional `scheduledAt`)
-  - `GET /api/v1/carousels/json` (preview generated JSON)
+  - `GET /api/v1/carousels/json` (preview generated JSON; requires `carousel:generate` or `ROLE_ADMIN`)
+  - `GET /api/v1/analytics/**`, `POST /api/v1/analytics/**`, `POST /api/v1/discovery/trigger`
 - **Request Body**:
   ```json
   {
@@ -83,50 +84,51 @@ Implemented in `insta-api` using Spring AI (`ChatModel`), `GitHubMetadataService
   1. Ground `owner/repo` topics against the GitHub REST API (`GitHubMetadataService`) for verified stars, forks, watchers, license, latest release, and language breakdown.
   2. Inject `topic`, `pillar`, `tone`, and `githubContext` into `prompts/carousel-generation-prompt.st`.
   3. Call Gemini via Spring AI `ChatModel` and convert to `CarouselData` (5-slide schema + polymorphic `SlideBlock` support + `caption` and `hashtags`).
-  4. Persist the job and enriched JSON to PostgreSQL (`Job` entity).
+  4. Persist the job and enriched JSON to PostgreSQL (`Job` entity, ordered `imageUrls` via `@OrderColumn`).
 
 ---
 
 ### B. Carousel Rendering Module (`renderer` SSR Sidecar + Playwright)
 
-**Current Approach: Live React SSR Sidecar + Warm Playwright Pool**
-- `renderer` runs as a Node.js SSR HTTP service (`POST /render` on port `3001`) using `ReactDOMServer.renderToStaticMarkup` with live Prism syntax highlighting (`Slide3`, `Slide5`), pillar/tone CSS theme tokens, SVG architecture diagrams (`DiagramSlide`), and inlined base64 background assets.
+**Current Approach: Live React SSR Sidecar + Warm Playwright Browser**
+- `renderer` runs as a Node.js SSR HTTP service (`POST /render` on port `3001`, plus `GET /studio` review UI and `GET /health`) using `ReactDOMServer.renderToStaticMarkup` with live Prism syntax highlighting (`Slide3`, `Slide5`), sanitized pillar/tone CSS theme tokens, SVG architecture diagrams (`DiagramSlide`), Slide 5 QR codes, `format: "carousel" | "pdf" | "reel"`, and inlined base64 background assets.
 - `RenderingService` in `insta-api` requests the single-pass multi-slide HTML from `renderer` (falling back to Thymeleaf templates in `src/main/resources/templates/v1` if the sidecar is unreachable).
-- A warm, persistent headless Chromium `Browser` instance loads the HTML, runs a DOM overflow QA check (`scrollHeight > clientHeight`) that auto-scales `--code-font-size` / `--body-font-scale` if needed, screenshots each `#slide-i` locator at `1080x1080`, and uploads PNGs in parallel on Java 21 virtual threads via `StorageService` (Cloudinary or local disk).
+- A warm, synchronized headless Chromium `Browser` instance loads the HTML, runs a DOM overflow QA check (`scrollHeight > clientHeight`) that auto-scales `--code-font-size` / `--body-font-scale` if needed, screenshots each `#slide-i` locator at `1080x1080`, and uploads PNGs in parallel on Java 21 virtual threads via `StorageService` (Cloudinary or local disk).
 
 ---
 
 ### C. Publishing Pipeline Module (Instagram Graph API)
 
-Instagram does not allow direct binary uploads; it requires **public URLs**.
+Instagram does not allow direct binary uploads; it requires **public HTTP(S) URLs**. All Graph API calls authenticate via `Authorization: Bearer <access_token>` and send form-encoded POST bodies.
 
 - **Step 1: Create Containers** (For each slide):
   ```http
   POST /<ig-user-id>/media
-  {
-    "image_url": "https://cdn.yourdomain.com/slide_1.png",
-    "is_carousel_item": true
-  }
+  Authorization: Bearer <access_token>
+  Content-Type: application/x-www-form-urlencoded
+
+  image_url=https://cdn.yourdomain.com/slide_1.png&is_carousel_item=true
   ```
-  *Response*: `container_id_1`, `container_id_2`... `container_id_7`.
+  *Response*: `container_id_1`, `container_id_2`... `container_id_5`.
 
 - **Step 2: Create Carousel Container**:
   ```http
   POST /<ig-user-id>/media
-  {
-    "media_type": "CAROUSEL",
-    "children": ["id_1", "id_2", ..., "id_7"],
-    "caption": "Your AI-generated caption \n\n #golang #insta-api ..."
-  }
+  Authorization: Bearer <access_token>
+  Content-Type: application/x-www-form-urlencoded
+
+  media_type=CAROUSEL&children=id_1,id_2,...,id_5&caption=...
   ```
   *Response*: `carousel_container_id`.
 
-- **Step 3: Publish**:
+- **Step 3: Poll Readiness & Publish**:
+  Poll `GET /<container-id>?fields=status_code` until `FINISHED`, then:
   ```http
   POST /<ig-user-id>/media_publish
-  {
-    "creation_id": "carousel_container_id"
-  }
+  Authorization: Bearer <access_token>
+  Content-Type: application/x-www-form-urlencoded
+
+  creation_id=carousel_container_id
   ```
 - **Scheduling**: The Graph API doesn't support native scheduling for Creators. You must implement a **Cron Scheduler** (e.g., Spring `@Scheduled` or `Quartz`) that holds the job until the `target_date` and then executes Steps 1-3 exactly at that time.
 

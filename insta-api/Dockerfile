@@ -18,7 +18,8 @@ COPY src src/
 # Build the application
 RUN --mount=type=cache,target=/root/.gradle \
     --mount=type=cache,target=/build/.gradle \
-    ./gradlew bootJar -x test
+    ./gradlew bootJar -x test --no-daemon && \
+    find build/libs -name "*.jar" ! -name "*plain.jar" -exec cp {} /build/application.jar \;
 
 # Runtime stage
 # We use the official Playwright Java image to ensure all browser OS dependencies are present.
@@ -26,16 +27,17 @@ RUN --mount=type=cache,target=/root/.gradle \
 FROM mcr.microsoft.com/playwright/java:v1.44.0-jammy
 WORKDIR /app
 
-# Change ownership to pwuser so it can write to /app (e.g. for output directory)
+# Copy the built jar and grant ownership to pwuser
+COPY --chown=pwuser:pwuser --from=build /build/application.jar app.jar
 RUN chown -R pwuser:pwuser /app
 
 # Run as a non-root user for security (Playwright image has a 'pwuser')
 USER pwuser
 
-# Copy the built jar
-COPY --from=build /build/build/libs/*SNAPSHOT.jar app.jar
-
 ENV SPRING_BOOT_PORT=8081
 EXPOSE 8081
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=45s --retries=3 \
+  CMD curl -fsS http://localhost:8081/actuator/health || exit 1
 
 ENTRYPOINT ["java", "-jar", "app.jar"]

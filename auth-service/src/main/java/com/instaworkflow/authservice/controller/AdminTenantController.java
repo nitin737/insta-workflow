@@ -83,7 +83,7 @@ public class AdminTenantController {
     @Operation(summary = "Update tenant tier, active flag, roles, or scopes")
     public TenantSelfServiceController.TenantProfileResponse updateTenant(
             @PathVariable Long id,
-            @RequestBody UpdateTenantRequest request) {
+            @Valid @RequestBody UpdateTenantRequest request) {
         Tenant updated = tenantManagementService.updateTenant(
                 id,
                 request.tier(),
@@ -101,7 +101,7 @@ public class AdminTenantController {
     @Operation(summary = "Issue an additional API key for a tenant")
     public ResponseEntity<Map<String, Object>> issueKey(
             @PathVariable Long id,
-            @RequestBody(required = false) IssueKeyRequest request) {
+            @Valid @RequestBody(required = false) IssueKeyRequest request) {
         String label = request != null ? request.label() : "additional";
         Instant expiresAt = request != null ? request.expiresAt() : null;
         TenantManagementService.IssuedApiKey issued = tenantManagementService.issueAdditionalApiKey(id, label, expiresAt);
@@ -120,23 +120,23 @@ public class AdminTenantController {
     }
 
     public record CreateTenantRequest(
-            @NotBlank String name,
-            String tier,
+            @NotBlank @jakarta.validation.constraints.Size(max = 128) String name,
+            @jakarta.validation.constraints.Size(max = 32) String tier,
             Set<String> roles,
             Set<String> scopes,
-            String label
+            @jakarta.validation.constraints.Size(max = 128) String label
     ) {}
 
     public record UpdateTenantRequest(
-            String tier,
+            @jakarta.validation.constraints.Size(max = 32) String tier,
             Boolean active,
             Set<String> roles,
             Set<String> scopes
     ) {}
 
     public record IssueKeyRequest(
-            String label,
-            Instant expiresAt
+            @jakarta.validation.constraints.Size(max = 128) String label,
+            @jakarta.validation.constraints.Future Instant expiresAt
     ) {}
 
     public record CreateTenantResponse(

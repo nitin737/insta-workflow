@@ -47,17 +47,39 @@ public final class WebhookSecurityUtils {
         try {
             InetAddress[] addresses = InetAddress.getAllByName(host);
             for (InetAddress address : addresses) {
-                if (address.isAnyLocalAddress()
-                        || address.isLoopbackAddress()
-                        || address.isLinkLocalAddress()
-                        || address.isSiteLocalAddress()
-                        || address.isMulticastAddress()) {
+                if (isRestrictedAddress(address)) {
                     throw new IllegalArgumentException("Webhook URL host resolves to a restricted IP address");
                 }
             }
         } catch (UnknownHostException e) {
-            throw new IllegalArgumentException("Webhook URL host could not be resolved: " + host);
+            throw new IllegalArgumentException("Webhook URL host could not be resolved");
         }
+    }
+
+    private static boolean isRestrictedAddress(InetAddress address) {
+        if (address.isAnyLocalAddress()
+                || address.isLoopbackAddress()
+                || address.isLinkLocalAddress()
+                || address.isSiteLocalAddress()
+                || address.isMulticastAddress()) {
+            return true;
+        }
+        byte[] bytes = address.getAddress();
+        if (bytes.length == 4) {
+            int b0 = bytes[0] & 0xFF;
+            int b1 = bytes[1] & 0xFF;
+            // 100.64.0.0/10 (CGNAT)
+            if (b0 == 100 && b1 >= 64 && b1 <= 127) return true;
+            // 192.0.2.0/24 (TEST-NET-1), 198.18.0.0/15 (benchmark), 240.0.0.0/4 (reserved/broadcast)
+            if (b0 == 192 && b1 == 0 && (bytes[2] & 0xFF) == 2) return true;
+            if (b0 == 198 && (b1 == 18 || b1 == 19)) return true;
+            if (b0 >= 240) return true;
+        } else if (bytes.length == 16) {
+            int b0 = bytes[0] & 0xFF;
+            // fc00::/7 (IPv6 Unique Local Address, includes fd00::/8)
+            if ((b0 & 0xFE) == 0xFC) return true;
+        }
+        return false;
     }
 
     /**

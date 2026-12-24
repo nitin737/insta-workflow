@@ -31,7 +31,7 @@ export default function SlideWrapper({
       <div 
         className="slide-inner" 
         id={`slide-${slideNumber}`} 
-        style={{ backgroundImage: `url('${backgroundImage}')` }}
+        style={{ backgroundImage: `url('${(backgroundImage || '').replace(/['"\\()]/g, '')}')` }}
       >
         {showHeader && (
           <div className="slide-header">

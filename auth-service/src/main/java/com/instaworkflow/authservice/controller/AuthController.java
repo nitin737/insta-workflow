@@ -59,10 +59,10 @@ public class AuthController {
             @RequestHeader(value = INTERNAL_KEY_HEADER, required = false) String internalKey,
             @RequestBody(required = false) IntrospectRequest body) {
         String expectedInternalKey = authProperties.introspection().internalKey();
-        if (expectedInternalKey != null && !expectedInternalKey.isBlank()
-                && !CryptoUtils.constantTimeEquals(expectedInternalKey, internalKey)) {
+        if (expectedInternalKey == null || expectedInternalKey.isBlank()
+                || !CryptoUtils.constantTimeEquals(expectedInternalKey, internalKey)) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                    .body(Map.of("error", "unauthorized", "message", "Invalid internal service key"));
+                    .body(Map.of("error", "unauthorized", "message", "Invalid or unconfigured internal service key"));
         }
 
         if (body != null && body.token() != null && !body.token().isBlank()) {

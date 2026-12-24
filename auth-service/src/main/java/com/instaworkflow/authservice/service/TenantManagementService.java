@@ -39,16 +39,20 @@ public class TenantManagementService {
 
     @Transactional
     public CreatedTenant createTenant(String name, String tier, Set<String> roles, Set<String> scopes, String initialLabel, String explicitRawKey) {
-        if (tenantRepository.existsByName(name)) {
-            throw new IllegalArgumentException("Tenant with name '" + name + "' already exists");
+        String trimmedName = name != null ? name.trim() : "";
+        if (trimmedName.isEmpty()) {
+            throw new IllegalArgumentException("Tenant name must not be blank");
+        }
+        if (tenantRepository.existsByName(trimmedName)) {
+            throw new IllegalArgumentException("Tenant with name '" + trimmedName + "' already exists");
         }
 
         Tenant tenant = new Tenant();
-        tenant.setName(name.trim());
+        tenant.setName(trimmedName);
         tenant.setTier(normalizeTier(tier));
         tenant.setActive(true);
-        tenant.setRoles(roles != null && !roles.isEmpty() ? roles : Tenant.DEFAULT_ROLES);
-        tenant.setScopes(scopes != null && !scopes.isEmpty() ? scopes : Tenant.DEFAULT_SCOPES);
+        tenant.setRoles(roles != null && !roles.isEmpty() ? normalizeAuthorities(roles, "role") : Tenant.DEFAULT_ROLES);
+        tenant.setScopes(scopes != null && !scopes.isEmpty() ? normalizeAuthorities(scopes, "scope") : Tenant.DEFAULT_SCOPES);
 
         String rawKey = (explicitRawKey != null && !explicitRawKey.isBlank())
                 ? explicitRawKey.trim()
@@ -61,7 +65,7 @@ public class TenantManagementService {
         apiKey.setTenant(tenant);
         apiKey.setKeyHash(keyHash);
         apiKey.setKeyPrefix(CryptoUtils.extractPrefix(rawKey));
-        apiKey.setLabel(initialLabel != null && !initialLabel.isBlank() ? initialLabel : "default");
+        apiKey.setLabel(initialLabel != null && !initialLabel.isBlank() ? initialLabel.trim() : "default");
         apiKey.setRevoked(false);
         apiKey = apiKeyRepository.save(apiKey);
 
@@ -78,10 +82,10 @@ public class TenantManagementService {
             tenant.setActive(active);
         }
         if (roles != null && !roles.isEmpty()) {
-            tenant.setRoles(roles);
+            tenant.setRoles(normalizeAuthorities(roles, "role"));
         }
         if (scopes != null) {
-            tenant.setScopes(scopes);
+            tenant.setScopes(normalizeAuthorities(scopes, "scope"));
         }
         return tenantRepository.save(tenant);
     }
@@ -89,6 +93,9 @@ public class TenantManagementService {
     @Transactional
     public IssuedApiKey rotatePrimaryApiKey(Long tenantId, String label) {
         Tenant tenant = getTenant(tenantId);
+        if (!tenant.isActive()) {
+            throw new IllegalStateException("Tenant is inactive");
+        }
 
         List<ApiKey> activeKeys = apiKeyRepository.findAllByTenantIdAndRevokedFalse(tenantId);
         for (ApiKey existing : activeKeys) {
@@ -106,7 +113,7 @@ public class TenantManagementService {
         apiKey.setTenant(tenant);
         apiKey.setKeyHash(keyHash);
         apiKey.setKeyPrefix(CryptoUtils.extractPrefix(rawKey));
-        apiKey.setLabel(label != null && !label.isBlank() ? label : "rotated");
+        apiKey.setLabel(label != null && !label.isBlank() ? label.trim() : "rotated");
         apiKey.setRevoked(false);
         apiKey = apiKeyRepository.save(apiKey);
 
@@ -116,6 +123,12 @@ public class TenantManagementService {
     @Transactional
     public IssuedApiKey issueAdditionalApiKey(Long tenantId, String label, Instant expiresAt) {
         Tenant tenant = getTenant(tenantId);
+        if (!tenant.isActive()) {
+            throw new IllegalStateException("Tenant is inactive");
+        }
+        if (expiresAt != null && !expiresAt.isAfter(Instant.now())) {
+            throw new IllegalArgumentException("expiresAt must be in the future");
+        }
         String rawKey = CryptoUtils.generateApiKey();
         String keyHash = CryptoUtils.sha256Hex(rawKey);
 
@@ -123,7 +136,7 @@ public class TenantManagementService {
         apiKey.setTenant(tenant);
         apiKey.setKeyHash(keyHash);
         apiKey.setKeyPrefix(CryptoUtils.extractPrefix(rawKey));
-        apiKey.setLabel(label != null && !label.isBlank() ? label : "additional");
+        apiKey.setLabel(label != null && !label.isBlank() ? label.trim() : "additional");
         apiKey.setExpiresAt(expiresAt);
         apiKey.setRevoked(false);
         apiKey = apiKeyRepository.save(apiKey);
@@ -154,6 +167,21 @@ public class TenantManagementService {
             case "free", "pro", "enterprise" -> normalized;
             default -> throw new IllegalArgumentException("Invalid tier '" + tier + "'. Allowed: free, pro, enterprise");
         };
+    }
+
+    private Set<String> normalizeAuthorities(Set<String> values, String kind) {
+        Set<String> normalized = new LinkedHashSet<>();
+        for (String value : values) {
+            if (value == null) {
+                continue;
+            }
+            String trimmed = value.trim();
+            if (trimmed.isEmpty() || trimmed.chars().anyMatch(Character::isWhitespace)) {
+                throw new IllegalArgumentException("Invalid " + kind + " value: '" + value + "'");
+            }
+            normalized.add(trimmed);
+        }
+        return normalized;
     }
 
     public record CreatedTenant(Tenant tenant, ApiKey apiKey, String rawApiKey) {}

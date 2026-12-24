@@ -30,9 +30,10 @@ public class JobRecoveryService {
         }
         log.warn("Recovering {} interrupted jobs after startup", stuck.size());
         for (Job job : stuck) {
-            JobStatus target = job.getStatus() == JobStatus.PUBLISHING ? JobStatus.PUBLISH_FAILED : JobStatus.FAILED;
+            JobStatus previousStatus = job.getStatus();
+            JobStatus target = previousStatus == JobStatus.PUBLISHING ? JobStatus.PUBLISH_FAILED : JobStatus.FAILED;
             job.setStatus(target);
-            job.setErrorMessage("Interrupted by server restart while in " + job.getStatus());
+            job.setErrorMessage("Interrupted by server restart while in " + previousStatus);
             jobRepository.save(job);
         }
     }

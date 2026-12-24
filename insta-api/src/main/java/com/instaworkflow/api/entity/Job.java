@@ -34,6 +34,7 @@ public class Job {
 
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "job_image_urls", joinColumns = @JoinColumn(name = "job_id"))
+    @OrderColumn(name = "slide_order")
     @Column(name = "url")
     private List<String> imageUrls;
 

@@ -34,6 +34,8 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers("/actuator/health", "/actuator/info").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/carousels/json")
+                            .hasAnyAuthority("SCOPE_carousel:generate", "ROLE_ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/v1/carousels", "/api/v1/carousels/**")
                             .hasAnyAuthority("SCOPE_carousel:read", "SCOPE_carousel:generate", "ROLE_ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/v1/carousels/**")

@@ -19,3 +19,5 @@ auth:
   bootstrap:
     admin-name: bootstrap-admin
     admin-api-key: test-admin-raw-key-123
+  introspection:
+    internal-key: test-internal-key-secret

@@ -27,7 +27,8 @@
   <header>
     <h1>InstaWorkflow Review &amp; Live-Edit Studio</h1>
     <div class="controls">
-      <input id="apiBase" value="http://localhost:8081" style="width: 220px" />
+      <input id="apiBase" value="http://localhost:8081" style="width: 210px" placeholder="insta-api URL" />
+      <input id="authToken" type="password" style="width: 190px" placeholder="Bearer JWT (optional)" />
       <button onclick="loadJobs()">Refresh Jobs</button>
     </div>
   </header>
@@ -49,21 +50,47 @@
         <input id="scheduleBox" type="datetime-local" />
       </div>
       <div id="slidesPreview" class="slides-preview"></div>
-      <iframe id="liveFrame"></iframe>
+      <iframe id="liveFrame" sandbox=""></iframe>
     </div>
   </div>
   <script>
     let selectedJob = null;
+    function authHeaders(extra = {}) {
+      const token = document.getElementById('authToken').value.trim();
+      return token ? { ...extra, Authorization: `Bearer ${token}` } : extra;
+    }
+    function isSafeImageUrl(url) {
+      if (typeof url !== 'string') return false;
+      return url.startsWith('https://') || url.startsWith('http://') || /^data:image\/(?:png|jpeg|jpg|webp|gif);base64,/i.test(url);
+    }
+    function showError(msg) {
+      document.getElementById('selectedTitle').textContent = `Error: ${msg}`;
+    }
     async function loadJobs() {
       const base = document.getElementById('apiBase').value.replace(/\/$/, '');
-      const res = await fetch(`${base}/api/v1/carousels`);
+      const res = await fetch(`${base}/api/v1/carousels`, { headers: authHeaders() });
+      if (!res.ok) {
+        showError(`Failed to load jobs (HTTP ${res.status})`);
+        return;
+      }
       const jobs = await res.json();
       const el = document.getElementById('jobsList');
-      el.innerHTML = '';
-      jobs.forEach(j => {
+      el.replaceChildren();
+      (Array.isArray(jobs) ? jobs : []).forEach(j => {
         const div = document.createElement('div');
         div.className = 'job-item';
-        div.innerHTML = `<div><strong>${j.topic || j.jobId}</strong></div><div style="margin-top:4px"><span class="badge">${j.status}</span></div>`;
+        const titleRow = document.createElement('div');
+        const strong = document.createElement('strong');
+        strong.textContent = j.topic || j.jobId || 'Untitled';
+        titleRow.appendChild(strong);
+        const badgeRow = document.createElement('div');
+        badgeRow.style.marginTop = '4px';
+        const badge = document.createElement('span');
+        badge.className = 'badge';
+        badge.textContent = j.status || 'UNKNOWN';
+        badgeRow.appendChild(badge);
+        div.appendChild(titleRow);
+        div.appendChild(badgeRow);
         div.onclick = () => selectJob(j);
         el.appendChild(div);
       });
@@ -73,28 +100,54 @@
       document.getElementById('selectedTitle').textContent = `${j.topic || j.jobId} (${j.status})`;
       document.getElementById('captionBox').value = j.caption || '';
       const preview = document.getElementById('slidesPreview');
-      preview.innerHTML = (j.imageUrls || []).map(u => `<img src="${u}" />`).join('');
+      preview.replaceChildren();
+      (j.imageUrls || []).filter(isSafeImageUrl).forEach(u => {
+        const img = document.createElement('img');
+        img.src = u;
+        img.alt = 'Rendered slide';
+        preview.appendChild(img);
+      });
     }
     async function previewLive() {
       if (!selectedJob) return;
       const base = document.getElementById('apiBase').value.replace(/\/$/, '');
-      const dataRes = await fetch(`${base}/api/v1/carousels/${selectedJob.jobId}`);
+      const dataRes = await fetch(`${base}/api/v1/carousels/${encodeURIComponent(selectedJob.jobId)}`, { headers: authHeaders() });
+      if (!dataRes.ok) {
+        showError(`Failed to fetch job (HTTP ${dataRes.status})`);
+        return;
+      }
       const job = await dataRes.json();
       if (!job.carouselJson) return;
-      const payload = JSON.parse(job.carouselJson);
+      let payload;
+      try {
+        payload = JSON.parse(job.carouselJson);
+      } catch {
+        showError('Invalid carousel JSON');
+        return;
+      }
+      const editedCaption = document.getElementById('captionBox').value;
+      if (editedCaption) payload.caption = editedCaption;
       const renderRes = await fetch('/render', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload) });
+      if (!renderRes.ok) {
+        showError(`Render failed (HTTP ${renderRes.status})`);
+        return;
+      }
       const rendered = await renderRes.json();
-      document.getElementById('liveFrame').srcdoc = rendered.html;
+      document.getElementById('liveFrame').srcdoc = rendered.html || '';
     }
     async function approveJob() {
       if (!selectedJob) return;
       const base = document.getElementById('apiBase').value.replace(/\/$/, '');
       const scheduledAt = document.getElementById('scheduleBox').value || null;
-      await fetch(`${base}/api/v1/carousels/${selectedJob.jobId}/approve`, {
+      const res = await fetch(`${base}/api/v1/carousels/${encodeURIComponent(selectedJob.jobId)}/approve`, {
         method: 'POST',
-        headers: {'Content-Type':'application/json'},
+        headers: authHeaders({'Content-Type':'application/json'}),
         body: JSON.stringify({ scheduledAt })
       });
+      if (!res.ok) {
+        showError(`Approve failed (HTTP ${res.status})`);
+        return;
+      }
       await loadJobs();
     }
   </script>

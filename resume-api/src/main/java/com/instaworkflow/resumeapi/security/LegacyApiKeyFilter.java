@@ -49,13 +49,15 @@ public class LegacyApiKeyFilter extends OncePerRequestFilter {
                     SecurityContextHolder.getContext().setAuthentication(authentication);
                 } else {
                     response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-                    response.getWriter().write("Invalid API Key");
+                    response.setContentType("application/json");
+                    response.getWriter().write("{\"status\":401,\"error\":\"Unauthorized\",\"message\":\"Invalid API Key\"}");
                     return;
                 }
             } catch (Exception ex) {
                 log.error("Failed to introspect legacy API key via auth-service: {}", ex.getMessage());
                 response.setStatus(HttpServletResponse.SC_SERVICE_UNAVAILABLE);
-                response.getWriter().write("Authentication service unavailable");
+                response.setContentType("application/json");
+                response.getWriter().write("{\"status\":503,\"error\":\"Service Unavailable\",\"message\":\"Authentication service unavailable\"}");
                 return;
             }
         }

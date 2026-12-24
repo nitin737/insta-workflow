@@ -62,6 +62,18 @@ const THEMES: Record<string, ThemeTokens> = {
   },
 };
 
+const SAFE_HEX_COLOR = /^#[0-9a-fA-F]{3,8}$/;
+const SAFE_COLOR_FN = /^(?:rgb|hsl)a?\(\s*[0-9.,%\s/]+\)$/;
+
+export function sanitizeCssColor(value: string | undefined, fallback: string): string {
+  if (typeof value !== 'string') return fallback;
+  const trimmed = value.trim();
+  if (SAFE_HEX_COLOR.test(trimmed) || SAFE_COLOR_FN.test(trimmed)) {
+    return trimmed;
+  }
+  return fallback;
+}
+
 export function resolveTheme(pillar?: string, tone?: string, overrides?: Partial<ThemeTokens>): ThemeTokens {
   const key = (pillar || '').toLowerCase();
   let base = THEMES.go;
@@ -75,20 +87,27 @@ export function resolveTheme(pillar?: string, tone?: string, overrides?: Partial
     base = { ...base, neon: '#F43F5E' };
   }
 
+  const safeOverrides = overrides || {};
   return {
-    ...base,
-    ...(overrides || {}),
+    name: typeof safeOverrides.name === 'string' && /^[a-z0-9_-]{1,32}$/i.test(safeOverrides.name) ? safeOverrides.name : base.name,
+    primary: sanitizeCssColor(safeOverrides.primary, base.primary),
+    secondary: sanitizeCssColor(safeOverrides.secondary, base.secondary),
+    accent: sanitizeCssColor(safeOverrides.accent, base.accent),
+    neon: sanitizeCssColor(safeOverrides.neon, base.neon),
+    bright: sanitizeCssColor(safeOverrides.bright, base.bright),
+    muted: sanitizeCssColor(safeOverrides.muted, base.muted),
+    language: typeof safeOverrides.language === 'string' && /^[a-z0-9_+-]{1,24}$/i.test(safeOverrides.language) ? safeOverrides.language : base.language,
   };
 }
 
 export function themeToCss(theme: ThemeTokens): string {
   return `:root {
-  --color-primary: ${theme.primary};
-  --color-secondary: ${theme.secondary};
-  --color-tertiary: ${theme.accent};
-  --color-neon-ai: ${theme.neon};
-  --color-neutral-bright: ${theme.bright};
-  --color-neutral-muted: ${theme.muted};
+  --color-primary: ${sanitizeCssColor(theme.primary, THEMES.go.primary)};
+  --color-secondary: ${sanitizeCssColor(theme.secondary, THEMES.go.secondary)};
+  --color-tertiary: ${sanitizeCssColor(theme.accent, THEMES.go.accent)};
+  --color-neon-ai: ${sanitizeCssColor(theme.neon, THEMES.go.neon)};
+  --color-neutral-bright: ${sanitizeCssColor(theme.bright, THEMES.go.bright)};
+  --color-neutral-muted: ${sanitizeCssColor(theme.muted, THEMES.go.muted)};
   --code-font-size: 0.9rem;
   --body-font-scale: 1;
 }`;

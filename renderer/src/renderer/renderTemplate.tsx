@@ -58,12 +58,24 @@ function loadAssetDataUri(filename: string): string {
   return uri;
 }
 
+const SAFE_IMAGE_DATA_URI = /^data:image\/(?:png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/;
+const GITHUB_REPO_PATTERN = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
+
+function sanitizeImageDataUri(uri?: string): string {
+  if (typeof uri !== 'string') return '';
+  const trimmed = uri.trim();
+  return SAFE_IMAGE_DATA_URI.test(trimmed) ? trimmed : '';
+}
+
 function resolveBackgroundAsset(bg?: string, isSlide1 = false): string {
-  if (bg && (bg.startsWith('data:') || bg.startsWith('http://') || bg.startsWith('https://'))) {
-    return bg;
-  }
-  if (bg && (bg.includes('other') || bg.includes('other-bg'))) {
-    return loadAssetDataUri('other-slide-bg.jpg') || loadAssetDataUri('slide1-bg.jpg');
+  if (bg) {
+    const safeDataUri = sanitizeImageDataUri(bg);
+    if (safeDataUri) {
+      return safeDataUri;
+    }
+    if (bg.includes('other') || bg.includes('other-bg')) {
+      return loadAssetDataUri('other-slide-bg.jpg') || loadAssetDataUri('slide1-bg.jpg');
+    }
   }
   if (isSlide1) {
     return loadAssetDataUri('slide1-bg.jpg') || loadAssetDataUri('other-slide-bg.jpg');
@@ -88,15 +100,16 @@ function loadTemplateCss(templateName: string): string {
 async function buildQrDataUri(payload: CarouselRenderRequest): Promise<string> {
   let targetUrl = '';
   if (payload.slide1?.owner && payload.slide1?.repo) {
-    targetUrl = `https://github.com/${payload.slide1.owner}/${payload.slide1.repo}`;
+    targetUrl = `https://github.com/${encodeURIComponent(String(payload.slide1.owner))}/${encodeURIComponent(String(payload.slide1.repo))}`;
   } else if (Array.isArray(payload.slides)) {
     const hero = payload.slides.find((s) => s.type === 'REPO_HERO' && s.owner && s.repo);
     if (hero) {
-      targetUrl = `https://github.com/${hero.owner}/${hero.repo}`;
+      targetUrl = `https://github.com/${encodeURIComponent(String(hero.owner))}/${encodeURIComponent(String(hero.repo))}`;
     }
   }
-  if (!targetUrl && payload.topic && payload.topic.includes('/')) {
-    targetUrl = `https://github.com/${payload.topic.trim()}`;
+  if (!targetUrl && payload.topic && GITHUB_REPO_PATTERN.test(payload.topic.trim())) {
+    const [owner, repo] = payload.topic.trim().split('/');
+    targetUrl = `https://github.com/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
   }
   if (!targetUrl) {
     return '';
@@ -120,7 +133,7 @@ export type RenderTemplateOptions = {
 };
 
 export async function renderTemplate({ templateName, data, cssPath, isTemplate = false }: RenderTemplateOptions) {
-  const Component = templates[templateName];
+  const Component = Object.prototype.hasOwnProperty.call(templates, templateName) ? templates[templateName] : undefined;
   if (!Component) {
     throw new Error(`Template ${templateName} not found`);
   }
@@ -167,8 +180,9 @@ export async function renderCarouselHtml(payload: CarouselRenderRequest): Promis
 
   if (Array.isArray(payload.slides) && payload.slides.length > 0) {
     for (const s of payload.slides) {
-      const templateKey = TYPE_TO_TEMPLATE[s.type] || s.type || 'modern';
-      normalizedSlides.push({ templateKey, props: s });
+      const mapped = s?.type && Object.prototype.hasOwnProperty.call(TYPE_TO_TEMPLATE, s.type) ? TYPE_TO_TEMPLATE[s.type] : undefined;
+      const templateKey = mapped || (typeof s?.type === 'string' ? s.type : 'modern');
+      normalizedSlides.push({ templateKey, props: s || {} });
     }
   } else {
     const legacy = [
@@ -189,7 +203,8 @@ export async function renderCarouselHtml(payload: CarouselRenderRequest): Promis
     throw new Error('No slides provided in render payload');
   }
 
-  const qrCodeDataUri = await buildQrDataUri(payload);
+  const hasSlide5 = normalizedSlides.some((item) => item.templateKey === 'slide5');
+  const qrCodeDataUri = hasSlide5 ? await buildQrDataUri(payload) : '';
   const totalSlides = normalizedSlides.length;
   const usedTemplates = new Set<string>(['slide1']);
   const slideFragments: string[] = [];
@@ -199,7 +214,7 @@ export async function renderCarouselHtml(payload: CarouselRenderRequest): Promis
 
   normalizedSlides.forEach((item, index) => {
     const slideNumber = index + 1;
-    const Component = templates[item.templateKey];
+    const Component = Object.prototype.hasOwnProperty.call(templates, item.templateKey) ? templates[item.templateKey] : undefined;
     if (!Component) {
       throw new Error(`Unknown slide template: ${item.templateKey}`);
     }
@@ -207,6 +222,7 @@ export async function renderCarouselHtml(payload: CarouselRenderRequest): Promis
 
     const isFirst = slideNumber === 1 || item.templateKey === 'slide1';
     const backgroundImage = resolveBackgroundAsset(item.props.backgroundImage, isFirst);
+    const safeQr = sanitizeImageDataUri(item.props.qrCodeDataUri) || (item.templateKey === 'slide5' ? qrCodeDataUri : undefined);
 
     const element = (
       <Component
@@ -216,7 +232,7 @@ export async function renderCarouselHtml(payload: CarouselRenderRequest): Promis
         language={item.props.language || theme.language}
         backgroundImage={backgroundImage}
         handle={item.props.handle || defaultHandle}
-        qrCodeDataUri={item.props.qrCodeDataUri || (item.templateKey === 'slide5' ? qrCodeDataUri : undefined)}
+        qrCodeDataUri={safeQr}
         isTemplate={false}
       />
     );
