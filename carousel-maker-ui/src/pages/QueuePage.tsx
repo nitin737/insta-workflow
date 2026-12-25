@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
@@ -44,6 +45,8 @@ const shortId = (id: string): string => (id.length > 12 ? `${id.slice(0, 8)}…`
 
 export default function QueuePage() {
   const queryClient = useQueryClient();
+  const [searchParams] = useSearchParams();
+  const highlightedJobId = searchParams.get('jobId')?.trim() || null;
   const apiBaseUrl = getInstaApiBaseUrl();
 
   const [pendingActions, setPendingActions] = useState<Record<string, QueueActionKind>>({});
@@ -317,9 +320,12 @@ export default function QueuePage() {
               return (
                 <article
                   key={job.jobId}
-                  className={`queue-job-card queue-job-card--${tone}`}
+                  className={`queue-job-card queue-job-card--${tone}${
+                    highlightedJobId === job.jobId ? ' queue-job-card--highlighted' : ''
+                  }`}
                   data-job-id={job.jobId}
                   data-status={job.status}
+                  data-highlighted={highlightedJobId === job.jobId ? 'true' : undefined}
                 >
                   <div className="queue-thumb-frame">
                     {showThumbnail && thumbnailUrl ? (

@@ -71,6 +71,7 @@ Implemented in `insta-api` (Spring Boot 4.1.0, Java 21, port `8081`) using Sprin
 - **Carousel Endpoints** (`GenerationController`, `/api/v1`):
   - `GET /api/v1/carousels` (lists top 20 recent jobs)
   - `POST /api/v1/carousels` (`202 Accepted` async by default, or `200 OK` with `?sync=true`)
+  - `POST /api/v1/carousels/upload` (`201 Created`, multipart PNG upload: 1–10 validated PNGs + `topic`, optional `caption`, `hashtags`, `scheduledAt`, `approveImmediately`; stores via `StorageService` and persists `COMPLETED` or `APPROVED`; returns `400 Bad Request` on invalid count/content-type/magic bytes/timestamp without persisting; limits configurable via `MAX_UPLOAD_FILE_SIZE=15MB` / `MAX_UPLOAD_REQUEST_SIZE=60MB`)
   - `GET /api/v1/carousels/{jobId}` (job status, `imageUrls`, `pdfUrl`, `caption`, `hashtags`, `carouselJson`, `qaScore`, `qaNotes`, `scheduledAt`, `errorMessage`, `instagramContainerId`, `instagramMediaId`, `dryRun`)
   - `POST /api/v1/carousels/{jobId}/approve` (approval gate + optional `scheduledAt`)
   - `POST /api/v1/carousels/{jobId}/publish-now` (immediate publish trigger for `APPROVED` jobs; atomically claims `APPROVED -> PUBLISHING`, returns `409 Conflict` otherwise)

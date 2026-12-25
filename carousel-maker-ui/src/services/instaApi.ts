@@ -613,3 +613,90 @@ export const retryCarouselJob = async (
   );
   return validateCarouselJob(data);
 };
+
+export const MAX_UPLOAD_SLIDES = 10;
+
+export interface UploadCarouselParams {
+  files: ReadonlyArray<{ blob: Blob; fileName?: string }>;
+  topic: string;
+  caption?: string;
+  hashtags?: string;
+  scheduledAt?: string | null;
+  approveImmediately?: boolean;
+}
+
+export const uploadCarouselSlides = async (
+  params: UploadCarouselParams,
+  options: QueueRequestOptions = {},
+): Promise<CarouselJob> => {
+  const cleanTopic = params.topic.trim();
+  if (!cleanTopic) {
+    throw new InstaApiError('Topic is required before uploading to Instagram.', 'VALIDATION');
+  }
+
+  if (!Array.isArray(params.files) || params.files.length === 0) {
+    throw new InstaApiError('At least 1 PNG slide is required for upload.', 'VALIDATION');
+  }
+
+  if (params.files.length > MAX_UPLOAD_SLIDES) {
+    throw new InstaApiError(
+      `At most ${MAX_UPLOAD_SLIDES} PNG slides can be uploaded at once.`,
+      'VALIDATION',
+    );
+  }
+
+  for (let i = 0; i < params.files.length; i++) {
+    const file = params.files[i];
+    if (!file || !(file.blob instanceof Blob) || file.blob.size === 0) {
+      throw new InstaApiError(`Slide ${i + 1} PNG data is empty.`, 'VALIDATION');
+    }
+    if (file.blob.type && file.blob.type.toLowerCase() !== 'image/png') {
+      throw new InstaApiError(
+        `Slide ${i + 1} must be a PNG image (got ${file.blob.type}).`,
+        'VALIDATION',
+      );
+    }
+  }
+
+  let normalizedSchedule: string | null = null;
+  if (typeof params.scheduledAt === 'string') {
+    try {
+      normalizedSchedule = normalizeScheduledAtInput(params.scheduledAt);
+    } catch (err: unknown) {
+      throw new InstaApiError(
+        err instanceof Error ? err.message : 'Invalid schedule timestamp.',
+        'VALIDATION',
+      );
+    }
+  }
+
+  const formData = new FormData();
+  params.files.forEach((file, idx) => {
+    const name = file.fileName?.trim() || `slide_${idx + 1}.png`;
+    formData.append('files', file.blob, name);
+  });
+  formData.append('topic', cleanTopic);
+
+  if (params.caption && params.caption.trim()) {
+    formData.append('caption', params.caption.trim());
+  }
+  if (params.hashtags && params.hashtags.trim()) {
+    formData.append('hashtags', params.hashtags.trim());
+  }
+  if (normalizedSchedule) {
+    formData.append('scheduledAt', normalizedSchedule);
+  }
+  formData.append('approveImmediately', String(Boolean(params.approveImmediately)));
+
+  const baseUrl = getInstaApiBaseUrl(options.baseUrl);
+  const { data } = await requestInstaApiJson(
+    `${baseUrl}/api/v1/carousels/upload`,
+    {
+      method: 'POST',
+      body: formData,
+    },
+    options,
+    DEFAULT_PUBLISH_TIMEOUT_MS,
+  );
+  return validateCarouselJob(data);
+};

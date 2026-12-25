@@ -102,6 +102,8 @@ h1.app-title {
 
 .header-actions {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 12px;
 }
 
@@ -2156,6 +2158,7 @@ h1.app-title {
 
   .header-actions {
     width: 100%;
+    flex-direction: column;
   }
 
   .header-actions .btn {

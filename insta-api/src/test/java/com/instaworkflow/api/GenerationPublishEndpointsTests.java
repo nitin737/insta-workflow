@@ -13,6 +13,7 @@ import com.instaworkflow.api.service.JobEventService;
 import com.instaworkflow.api.service.NotificationService;
 import com.instaworkflow.api.service.PublisherScheduler;
 import com.instaworkflow.api.service.RenderingService;
+import com.instaworkflow.api.service.storage.StorageService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
@@ -67,6 +68,7 @@ class GenerationPublishEndpointsTests {
         GenerationService generationService = new GenerationService(
                 mock(ChatModel.class),
                 mock(RenderingService.class),
+                mock(StorageService.class),
                 jobRepository,
                 mock(GitHubMetadataService.class),
                 jobEventService,
@@ -241,6 +243,7 @@ class GenerationPublishEndpointsTests {
         GenerationService raceService = new GenerationService(
                 mock(ChatModel.class),
                 mock(RenderingService.class),
+                mock(StorageService.class),
                 raceRepo,
                 mock(GitHubMetadataService.class),
                 jobEventService,

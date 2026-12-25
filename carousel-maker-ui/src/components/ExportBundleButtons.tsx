@@ -26,7 +26,7 @@ export default function ExportBundleButtons({
   const pdfLabel = isPdfExporting ? 'Exporting PDF…' : isPdfExported ? 'PDF Downloaded!' : 'Export PDF';
 
   return (
-    <div className="header-actions">
+    <>
       <button
         type="button"
         className="btn"
@@ -60,6 +60,6 @@ export default function ExportBundleButtons({
         )}
         <span>{zipLabel}</span>
       </button>
-    </div>
+    </>
   );
 }
