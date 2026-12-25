@@ -41,6 +41,14 @@ public class PublisherScheduler {
 
         for (Job job : readyJobs) {
             try {
+                if (publisherService.isDryRun()) {
+                    publisherService.publishCarousel(job);
+                    jobEventService.publish(
+                            job.getId(),
+                            JobStatus.APPROVED,
+                            "Dry-run validated (instagram.dry-run=true); media_publish skipped");
+                    continue;
+                }
                 updateJobStatus(job, JobStatus.PUBLISHING, "Publishing carousel to Instagram");
                 publisherService.publishCarousel(job);
                 updateJobStatus(job, JobStatus.PUBLISHED, "Published to Instagram");
