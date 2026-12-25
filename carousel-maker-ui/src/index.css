@@ -330,6 +330,34 @@ h1.app-title {
   font-family: var(--font-mono);
 }
 
+.caption-editor-card {
+  background-color: rgba(30, 41, 59, 0.45);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--rounded-sm);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.caption-textarea {
+  min-height: 86px;
+  resize: vertical;
+  line-height: 1.45;
+}
+
+.caption-field-label {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--color-neutral-muted);
+}
+
+.caption-field-hint {
+  font-size: 0.74rem;
+  color: var(--color-neutral-muted);
+  line-height: 1.4;
+}
+
 .help-banner {
   background-color: rgba(0, 173, 216, 0.05);
   border: 1px dashed rgba(0, 173, 216, 0.25);

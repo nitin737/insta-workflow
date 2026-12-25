@@ -1,11 +1,22 @@
 import { useState, useEffect, useCallback, useMemo, useRef, type ChangeEvent, type TouchEvent } from 'react';
-import html2canvas from 'html2canvas';
 import { jsonrepair } from 'jsonrepair';
 
 // Constants & Types
 import { presets } from './constants/presets';
 import { generateSystemPrompt } from './constants/prompt';
 import type { CarouselData } from './types/carousel';
+
+// Helpers
+import {
+  TOTAL_SLIDES,
+  buildCaptionText,
+  exportCarouselAsPdf,
+  exportCarouselAsZip,
+  exportSlideElementAsPng,
+  formatHashtags,
+  parseHashtagsInput,
+  type ExportBundleFormat,
+} from './utils/exportCarousel';
 
 // Subcomponents
 import Header from './components/Header';
@@ -26,16 +37,6 @@ const STORAGE_KEYS = {
   selectedPreset: 'carousel-maker-ui:selectedPreset',
   jsonInput: 'carousel-maker-ui:jsonInput',
 } as const;
-
-const TOTAL_SLIDES = 5;
-
-const getFormattedDate = (): string => {
-  const d = new Date();
-  const day = String(d.getDate()).padStart(2, '0');
-  const month = String(d.getMonth() + 1).padStart(2, '0');
-  const year = d.getFullYear();
-  return `${day}-${month}-${year}`;
-};
 
 const readStorage = (key: string, fallback: string): string => {
   try {
@@ -60,9 +61,6 @@ const parseStrictCarouselJson = (raw: string): CarouselData => {
   }
   return parsed as CarouselData;
 };
-
-const sanitizeFilePart = (value: string): string =>
-  value.replace(/[/\\?%*:|"<>\s]+/g, '_').toLowerCase();
 
 const typedPresets: Record<string, CarouselData> = presets;
 
@@ -99,7 +97,9 @@ export default function App() {
   });
 
   const [isPromptCopied, setIsPromptCopied] = useState(false);
+  const [isCaptionCopied, setIsCaptionCopied] = useState(false);
   const [copyError, setCopyError] = useState<string | null>(null);
+  const [captionCopyError, setCaptionCopyError] = useState<string | null>(null);
   const [handle, setHandle] = useState<string>(() => readStorage(STORAGE_KEYS.handle, '@golang_verse'));
   const [repoLink, setRepoLink] = useState('');
   const [headerTheme, setHeaderTheme] = useState<string>(() => readStorage(STORAGE_KEYS.headerTheme, 'classic'));
@@ -110,10 +110,22 @@ export default function App() {
   const [jsonError, setJsonError] = useState<string | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
   const [customFileName, setCustomFileName] = useState<string>(() => readStorage(STORAGE_KEYS.customFileName, ''));
-  const [isExporting, setIsExporting] = useState(false);
-  const [isExported, setIsExported] = useState(false);
+  const [hashtagsText, setHashtagsText] = useState<string>(() => formatHashtags(data.hashtags));
+  const [exportingFormat, setExportingFormat] = useState<ExportBundleFormat | null>(null);
+  const [exportedFormat, setExportedFormat] = useState<ExportBundleFormat | null>(null);
+  const [isSingleExporting, setIsSingleExporting] = useState(false);
 
+  const isExporting = exportingFormat !== null || isSingleExporting;
+  const exportedTimerRef = useRef<number | null>(null);
   const touchStartX = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (exportedTimerRef.current !== null) {
+        window.clearTimeout(exportedTimerRef.current);
+      }
+    };
+  }, []);
 
   const isDirty = useMemo(() => {
     const presetJson = typedPresets[selectedPreset]
@@ -163,6 +175,7 @@ export default function App() {
     try {
       const parsed = parseStrictCarouselJson(value);
       setData(parsed);
+      setHashtagsText(formatHashtags(parsed.hashtags));
       setJsonError(null);
     } catch (err: unknown) {
       setJsonError(err instanceof Error ? err.message : 'Invalid JSON.');
@@ -176,6 +189,7 @@ export default function App() {
       const formatted = JSON.stringify(parsed, null, 2);
       setJsonInput(formatted);
       setData(parsed);
+      setHashtagsText(formatHashtags(parsed.hashtags));
       setJsonError(null);
     } catch (err: unknown) {
       setJsonError(err instanceof Error ? `Repair failed: ${err.message}` : 'Unable to repair JSON.');
@@ -188,7 +202,53 @@ export default function App() {
     setSelectedPreset(presetKey);
     setJsonInput(JSON.stringify(presetData, null, 2));
     setData(presetData);
+    setHashtagsText(formatHashtags(presetData.hashtags));
     setJsonError(null);
+  };
+
+  const handleCaptionChange = (value: string) => {
+    if (jsonError) return;
+    const nextData: CarouselData = { ...data };
+    if (value.length > 0) {
+      nextData.caption = value;
+    } else {
+      delete nextData.caption;
+    }
+    setData(nextData);
+    setJsonInput(JSON.stringify(nextData, null, 2));
+  };
+
+  const handleHashtagsChange = (value: string) => {
+    if (jsonError) return;
+    setHashtagsText(value);
+    const parsedTags = parseHashtagsInput(value);
+    const nextData: CarouselData = { ...data };
+    if (parsedTags.length > 0) {
+      nextData.hashtags = parsedTags;
+    } else {
+      delete nextData.hashtags;
+    }
+    setData(nextData);
+    setJsonInput(JSON.stringify(nextData, null, 2));
+  };
+
+  const captionText = typeof data.caption === 'string' ? data.caption : '';
+  const combinedPostText = buildCaptionText(data.caption, data.hashtags);
+
+  const handleCopyCaption = () => {
+    if (!combinedPostText) return;
+    setCaptionCopyError(null);
+    if (!navigator.clipboard?.writeText) {
+      setCaptionCopyError('Clipboard API is unavailable in this browser context.');
+      return;
+    }
+    navigator.clipboard.writeText(combinedPostText).then(() => {
+      setIsCaptionCopied(true);
+      window.setTimeout(() => setIsCaptionCopied(false), 2000);
+    }).catch((err: unknown) => {
+      console.error('Failed to copy caption:', err);
+      setCaptionCopyError('Could not copy caption. Check clipboard permissions.');
+    });
   };
 
   const handlePresetChange = (e: ChangeEvent<HTMLSelectElement>) => {
@@ -225,88 +285,66 @@ export default function App() {
     });
   };
 
-  const exportSlideByIndex = useCallback(async (slideIndex: number): Promise<boolean> => {
-    const id = `slide-${slideIndex}`;
-    const el = document.getElementById(id);
-    if (!el) return false;
-
-    try {
-      if (document.fonts?.ready) {
-        await document.fonts.ready;
-      }
-
-      const canvas = await html2canvas(el, {
-        scale: 1,
-        useCORS: true,
-        backgroundColor: '#0B0F19',
-        width: 1080,
-        height: 1080,
-        onclone: (clonedDoc) => {
-          const clonedEl = clonedDoc.getElementById(id);
-          const clonedWrap = clonedEl?.parentElement;
-          const clonedSlot = clonedWrap?.closest('.slide-slot') as HTMLElement | null;
-          if (clonedSlot) {
-            clonedSlot.classList.remove('hidden-slide');
-            clonedSlot.style.position = 'static';
-            clonedSlot.style.visibility = 'visible';
-          }
-          if (clonedWrap) {
-            clonedWrap.classList.add('actual-size');
-            clonedWrap.style.transform = 'scale(1)';
-          }
-        },
-      });
-
-      const url = canvas.toDataURL('image/png');
-      const a = document.createElement('a');
-      a.href = url;
-
-      const dateStr = getFormattedDate();
-      const defaultRepoName = data.slide1?.repo || data.topic || 'carousel';
-      const baseName = customFileName.trim()
-        ? sanitizeFilePart(customFileName.trim())
-        : sanitizeFilePart(defaultRepoName);
-
-      a.download = `${baseName}_slide_${slideIndex}_${dateStr}.png`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      return true;
-    } catch (err: unknown) {
-      console.error(`Error exporting slide ${slideIndex}`, err);
-      const message = err instanceof Error ? err.message : 'Unknown export error.';
-      setExportError(`Failed to export slide ${slideIndex}: ${message}`);
-      return false;
-    }
+  const resolveBaseFileName = useCallback((): string => {
+    if (customFileName.trim()) return customFileName.trim();
+    return data.slide1?.repo || data.topic || 'carousel';
   }, [customFileName, data.slide1?.repo, data.topic]);
 
   const exportSingleSlide = useCallback((slideIndex: number) => {
     if (isExporting) return;
     setExportError(null);
-    void exportSlideByIndex(slideIndex);
-  }, [exportSlideByIndex, isExporting]);
+    setIsSingleExporting(true);
+    void exportSlideElementAsPng({
+      slideIndex,
+      baseFileName: resolveBaseFileName(),
+    })
+      .catch((err: unknown) => {
+        console.error(`Error exporting slide ${slideIndex}`, err);
+        const message = err instanceof Error ? err.message : `Failed to export slide ${slideIndex}.`;
+        setExportError(message);
+      })
+      .finally(() => {
+        setIsSingleExporting(false);
+      });
+  }, [isExporting, resolveBaseFileName]);
 
-  const exportAllSlides = useCallback(async () => {
+  const handleExportBundle = useCallback(async (format: ExportBundleFormat) => {
     if (isExporting) return;
     setExportError(null);
-    setIsExporting(true);
-    let completedCount = 0;
+    setExportedFormat(null);
+    setExportingFormat(format);
 
     try {
-      for (let slideIndex = 1; slideIndex <= TOTAL_SLIDES; slideIndex++) {
-        const ok = await exportSlideByIndex(slideIndex);
-        if (ok) completedCount++;
-        await new Promise((resolve) => window.setTimeout(resolve, 150));
+      if (format === 'zip') {
+        await exportCarouselAsZip({
+          baseFileName: resolveBaseFileName(),
+          caption: data.caption,
+          hashtags: data.hashtags,
+          totalSlides: TOTAL_SLIDES,
+        });
+      } else {
+        await exportCarouselAsPdf({
+          baseFileName: resolveBaseFileName(),
+          totalSlides: TOTAL_SLIDES,
+        });
       }
 
-      if (completedCount === TOTAL_SLIDES) {
-        setIsExported(true);
-        window.setTimeout(() => setIsExported(false), 2000);
+      setExportedFormat(format);
+      if (exportedTimerRef.current !== null) {
+        window.clearTimeout(exportedTimerRef.current);
       }
+      exportedTimerRef.current = window.setTimeout(() => {
+        setExportedFormat(null);
+        exportedTimerRef.current = null;
+      }, 2000);
+    } catch (err: unknown) {
+      console.error(`Error exporting ${format.toUpperCase()} bundle`, err);
+      const message = err instanceof Error ? err.message : `Failed to export ${format.toUpperCase()} bundle.`;
+      setExportError(message);
     } finally {
-      setIsExporting(false);
+      setExportingFormat(null);
     }
-  }, [exportSlideByIndex, isExporting]);
+  }, [data.caption, data.hashtags, isExporting, resolveBaseFileName]);
 
   const handleTouchStart = (e: TouchEvent<HTMLDivElement>) => {
     if (viewMode !== 'simulator') return;
@@ -332,9 +370,10 @@ export default function App() {
   return (
     <>
       <Header
-        exportAllSlides={exportAllSlides}
-        isExporting={isExporting}
-        isExported={isExported}
+        onExportBundle={handleExportBundle}
+        exportingFormat={exportingFormat}
+        exportedFormat={exportedFormat}
+        disabled={isSingleExporting}
       />
 
       <div className="mobile-tabs" role="tablist" aria-label="Workspace view">
@@ -379,6 +418,14 @@ export default function App() {
           jsonError={jsonError}
           customFileName={customFileName}
           setCustomFileName={setCustomFileName}
+          caption={captionText}
+          onCaptionChange={handleCaptionChange}
+          hashtagsText={hashtagsText}
+          onHashtagsChange={handleHashtagsChange}
+          onCopyCaption={handleCopyCaption}
+          isCaptionCopied={isCaptionCopied}
+          captionCopyError={captionCopyError}
+          hasCaptionContent={Boolean(combinedPostText)}
         />
 
         <main className="preview-area">

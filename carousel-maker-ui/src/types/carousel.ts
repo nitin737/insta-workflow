@@ -67,6 +67,8 @@ export interface Slide5Data {
 
 export interface CarouselData {
   topic?: string;
+  caption?: string;
+  hashtags?: string[];
   slide1?: Slide1Data;
   slide2?: Slide2Data;
   slide3?: Slide3Data;

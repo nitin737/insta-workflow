@@ -14,7 +14,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Copy,
-  Download,
   Loader2,
   Sparkles,
   Trash2,
@@ -24,6 +23,7 @@ import {
 
 // Reused existing components (unmodified)
 import ErrorBoundary from '../components/ErrorBoundary';
+import ExportBundleButtons from '../components/ExportBundleButtons';
 import Slide1 from '../components/Slides/Slide1';
 import Slide2 from '../components/Slides/Slide2';
 import Slide3 from '../components/Slides/Slide3';
@@ -42,7 +42,15 @@ import {
   type GeneratedCarouselPayload,
   type NormalizedGitHubRepo,
 } from '../services/instaApi';
-import { exportSlideElementAsPng } from '../utils/exportCarousel';
+import {
+  TOTAL_SLIDES,
+  buildCaptionText,
+  exportCarouselAsPdf,
+  exportCarouselAsZip,
+  exportSlideElementAsPng,
+  formatHashtags,
+  type ExportBundleFormat,
+} from '../utils/exportCarousel';
 
 const AUTO_STORAGE_KEYS = {
   handle: 'carousel-maker-ui:auto:handle',
@@ -53,8 +61,6 @@ const AUTO_STORAGE_KEYS = {
   tone: 'carousel-maker-ui:auto:tone',
   jsonInput: 'carousel-maker-ui:auto:jsonInput',
 } as const;
-
-const TOTAL_SLIDES = 5;
 
 const PILLAR_SUGGESTIONS = [
   'Go Bites',
@@ -141,14 +147,25 @@ export default function AutoGeneratorPage() {
   const [mobileTab, setMobileTab] = useState<'editor' | 'preview'>('editor');
   const [activeSlide, setActiveSlide] = useState(1);
 
-  const [isExporting, setIsExporting] = useState(false);
-  const [isExported, setIsExported] = useState(false);
+  const [exportingFormat, setExportingFormat] = useState<ExportBundleFormat | null>(null);
+  const [exportedFormat, setExportedFormat] = useState<ExportBundleFormat | null>(null);
+  const [isSingleExporting, setIsSingleExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
 
+  const isExporting = exportingFormat !== null || isSingleExporting;
+  const exportedTimerRef = useRef<number | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
   const latestJsonInputRef = useRef(jsonInput);
   const touchStartX = useRef<number | null>(null);
   const apiBaseUrl = getInstaApiBaseUrl();
+
+  useEffect(() => {
+    return () => {
+      if (exportedTimerRef.current !== null) {
+        window.clearTimeout(exportedTimerRef.current);
+      }
+    };
+  }, []);
 
   const generateMutation = useMutation<GenerateMutationResult, Error, GenerateCarouselJsonParams>({
     mutationFn: async (params) => {
@@ -318,20 +335,12 @@ export default function AutoGeneratorPage() {
 
   const safeCaption = typeof data?.caption === 'string' ? data.caption.trim() : '';
 
-  const formattedHashtags = Array.isArray(data?.hashtags)
-    ? data.hashtags
-        .filter((tag): tag is string => typeof tag === 'string' && tag.trim().length > 0)
-        .map((tag) => {
-          const trimmed = tag.trim();
-          return trimmed.startsWith('#') ? trimmed : `#${trimmed}`;
-        })
-        .join(' ')
-    : '';
+  const formattedHashtags = formatHashtags(data?.hashtags);
 
   const handleCopyCaption = () => {
-    const parts = [safeCaption, formattedHashtags].filter(Boolean);
-    if (parts.length === 0) return;
-    copyText(parts.join('\n\n'), () => {
+    const postText = buildCaptionText(data?.caption, data?.hashtags);
+    if (!postText) return;
+    copyText(postText, () => {
       setIsCaptionCopied(true);
       window.setTimeout(() => setIsCaptionCopied(false), 2000);
     });
@@ -342,47 +351,61 @@ export default function AutoGeneratorPage() {
     return data?.slide1?.repo || data?.topic || 'carousel';
   }, [customFileName, data?.slide1?.repo, data?.topic]);
 
-  const exportSlideByIndex = useCallback(async (slideIndex: number): Promise<boolean> => {
-    try {
-      return await exportSlideElementAsPng({
-        slideIndex,
-        baseFileName: resolveBaseFileName(),
-      });
-    } catch (err: unknown) {
-      console.error(`Error exporting slide ${slideIndex}`, err);
-      const message = err instanceof Error ? err.message : 'Unknown export error.';
-      setExportError(`Failed to export slide ${slideIndex}: ${message}`);
-      return false;
-    }
-  }, [resolveBaseFileName]);
-
   const exportSingleSlide = useCallback((slideIndex: number) => {
     if (isExporting || !data) return;
     setExportError(null);
-    void exportSlideByIndex(slideIndex);
-  }, [data, exportSlideByIndex, isExporting]);
+    setIsSingleExporting(true);
+    void exportSlideElementAsPng({
+      slideIndex,
+      baseFileName: resolveBaseFileName(),
+    })
+      .catch((err: unknown) => {
+        console.error(`Error exporting slide ${slideIndex}`, err);
+        const message = err instanceof Error ? err.message : `Failed to export slide ${slideIndex}.`;
+        setExportError(message);
+      })
+      .finally(() => {
+        setIsSingleExporting(false);
+      });
+  }, [data, isExporting, resolveBaseFileName]);
 
-  const exportAllSlides = useCallback(async () => {
+  const handleExportBundle = useCallback(async (format: ExportBundleFormat) => {
     if (isExporting || !data) return;
     setExportError(null);
-    setIsExporting(true);
-    let completedCount = 0;
+    setExportedFormat(null);
+    setExportingFormat(format);
 
     try {
-      for (let slideIndex = 1; slideIndex <= TOTAL_SLIDES; slideIndex++) {
-        const ok = await exportSlideByIndex(slideIndex);
-        if (ok) completedCount++;
-        await new Promise((resolve) => window.setTimeout(resolve, 150));
+      if (format === 'zip') {
+        await exportCarouselAsZip({
+          baseFileName: resolveBaseFileName(),
+          caption: data.caption,
+          hashtags: data.hashtags,
+          totalSlides: TOTAL_SLIDES,
+        });
+      } else {
+        await exportCarouselAsPdf({
+          baseFileName: resolveBaseFileName(),
+          totalSlides: TOTAL_SLIDES,
+        });
       }
 
-      if (completedCount === TOTAL_SLIDES) {
-        setIsExported(true);
-        window.setTimeout(() => setIsExported(false), 2000);
+      setExportedFormat(format);
+      if (exportedTimerRef.current !== null) {
+        window.clearTimeout(exportedTimerRef.current);
       }
+      exportedTimerRef.current = window.setTimeout(() => {
+        setExportedFormat(null);
+        exportedTimerRef.current = null;
+      }, 2000);
+    } catch (err: unknown) {
+      console.error(`Error exporting ${format.toUpperCase()} bundle`, err);
+      const message = err instanceof Error ? err.message : `Failed to export ${format.toUpperCase()} bundle.`;
+      setExportError(message);
     } finally {
-      setIsExporting(false);
+      setExportingFormat(null);
     }
-  }, [data, exportSlideByIndex, isExporting]);
+  }, [data, isExporting, resolveBaseFileName]);
 
   const handleTouchStart = (e: TouchEvent<HTMLDivElement>) => {
     if (viewMode !== 'simulator') return;
@@ -404,7 +427,6 @@ export default function AutoGeneratorPage() {
   };
 
   const isSlideHidden = (num: number) => viewMode === 'simulator' && activeSlide !== num;
-  const exportLabel = isExporting ? 'Exporting…' : isExported ? 'Downloaded!' : 'Export Slides (PNG)';
 
   return (
     <div className="auto-page-shell">
@@ -414,23 +436,12 @@ export default function AutoGeneratorPage() {
           <h1 className="app-title">Auto Carousel Generator</h1>
         </div>
 
-        <div className="header-actions">
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={exportAllSlides}
-            disabled={isExporting || !data}
-          >
-            {isExporting ? (
-              <Loader2 size={16} className="auto-icon-spin" aria-hidden="true" />
-            ) : isExported ? (
-              <Check size={16} aria-hidden="true" />
-            ) : (
-              <Download size={16} aria-hidden="true" />
-            )}
-            <span>{exportLabel}</span>
-          </button>
-        </div>
+        <ExportBundleButtons
+          onExportBundle={handleExportBundle}
+          exportingFormat={exportingFormat}
+          exportedFormat={exportedFormat}
+          disabled={!data || isSingleExporting}
+        />
       </header>
 
       <div className="mobile-tabs" role="tablist" aria-label="Auto generator view">
