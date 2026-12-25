@@ -461,8 +461,13 @@ h1.app-title {
   transition: all 0.2s ease;
 }
 
-.btn-toggle:hover {
+.btn-toggle:hover:not(:disabled) {
   color: var(--color-neutral-bright);
+}
+
+.btn-toggle:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 .btn-toggle.active {
@@ -606,17 +611,17 @@ h1.app-title {
 
 .slide-scale-frame.actual-size {
   border-radius: 0;
-  width: 1080px !important;
-  height: 1080px !important;
+  width: var(--slide-width, 1080px) !important;
+  height: var(--slide-height, 1080px) !important;
 }
 
 .slide-wrapper {
   position: relative;
   background-color: var(--color-primary);
-  width: 1080px;
-  height: 1080px;
-  min-width: 1080px;
-  min-height: 1080px;
+  width: var(--slide-width, 1080px);
+  height: var(--slide-height, 1080px);
+  min-width: var(--slide-width, 1080px);
+  min-height: var(--slide-height, 1080px);
   transform-origin: top left;
 }
 
@@ -626,8 +631,8 @@ h1.app-title {
 }
 
 .slide-inner {
-  width: 1080px;
-  height: 1080px;
+  width: var(--slide-width, 1080px);
+  height: var(--slide-height, 1080px);
   padding: var(--spacing-lg);
   position: relative;
   display: flex;

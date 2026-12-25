@@ -183,10 +183,18 @@ export const captureSlideElementCanvas = async ({
         if (clonedFrame?.classList.contains('slide-scale-frame')) {
           clonedFrame.style.width = `${width}px`;
           clonedFrame.style.height = `${height}px`;
+          clonedFrame.style.setProperty('--slide-width', `${width}px`);
+          clonedFrame.style.setProperty('--slide-height', `${height}px`);
         }
         if (clonedWrap) {
           clonedWrap.classList.add('actual-size');
           clonedWrap.style.transform = 'scale(1)';
+          clonedWrap.style.width = `${width}px`;
+          clonedWrap.style.height = `${height}px`;
+        }
+        if (clonedEl) {
+          clonedEl.style.width = `${width}px`;
+          clonedEl.style.height = `${height}px`;
         }
       },
     });

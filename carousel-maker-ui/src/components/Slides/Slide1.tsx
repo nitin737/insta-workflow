@@ -18,6 +18,7 @@ export default function Slide1({
   headerTheme,
   handle,
   isScalingActive,
+  aspectRatio,
   exportSingleSlide,
 }: Slide1Props) {
   const [failedAvatarUrls, setFailedAvatarUrls] = useState<Record<string, true>>({});
@@ -186,6 +187,7 @@ export default function Slide1({
     <SlideWrapper
       slideNumber={1}
       isScalingActive={isScalingActive}
+      aspectRatio={aspectRatio}
       exportSingleSlide={exportSingleSlide}
       backgroundImage={backgroundImage}
       showHeader={false}

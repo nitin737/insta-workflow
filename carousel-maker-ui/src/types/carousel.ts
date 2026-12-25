@@ -1,3 +1,5 @@
+import type { AspectRatio } from '../utils/slideHelpers';
+
 export interface Slide1Data {
   owner?: string;
   repo?: string;
@@ -81,5 +83,6 @@ export interface BaseSlideProps<T> {
   headerTheme?: string;
   handle?: string;
   isScalingActive: boolean;
+  aspectRatio?: AspectRatio;
   exportSingleSlide: (slideNumber: number) => void;
 }

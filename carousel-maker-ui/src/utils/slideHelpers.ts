@@ -1,5 +1,39 @@
 export type CodeLanguage = 'bash' | 'python' | 'go';
 
+export type AspectRatio = '1:1' | '4:5';
+
+export interface SlideDimensions {
+  width: number;
+  height: number;
+}
+
+export const DEFAULT_ASPECT_RATIO: AspectRatio = '1:1';
+
+export const SLIDE_DIMENSIONS: Record<AspectRatio, SlideDimensions> = {
+  '1:1': { width: 1080, height: 1080 },
+  '4:5': { width: 1080, height: 1350 },
+};
+
+export const ASPECT_RATIO_OPTIONS: ReadonlyArray<{
+  value: AspectRatio;
+  label: string;
+  dimensionsLabel: string;
+}> = [
+  { value: '1:1', label: '1:1', dimensionsLabel: '1080×1080' },
+  { value: '4:5', label: '4:5', dimensionsLabel: '1080×1350' },
+];
+
+export const parseAspectRatio = (value: unknown): AspectRatio =>
+  value === '4:5' ? '4:5' : DEFAULT_ASPECT_RATIO;
+
+export const getSlideDimensions = (ratio: AspectRatio): SlideDimensions =>
+  SLIDE_DIMENSIONS[parseAspectRatio(ratio)];
+
+export const formatSlideDimensions = (ratio: AspectRatio): string => {
+  const { width, height } = getSlideDimensions(ratio);
+  return `${width}×${height}`;
+};
+
 export interface SnippetMetadata {
   language: CodeLanguage;
   label: string;
