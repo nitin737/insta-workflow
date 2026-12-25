@@ -38,7 +38,7 @@ baseline_revision: "b5c654103822c389c05b047857b1737ee4fccbb2"
   2. Informational note: `captureSlideElementCanvas` `onclone` style mutations and `exportSlideElementAsPng` dimension forwarding are verified by the live headless Chrome CDP run rather than jsdom unit tests.
 - **Rejected findings:** None.
 
-## Notes & Separate Observation
+## Notes & Follow-ups (Resolved)
 
 - Mobile `375×812` screenshot confirmed the Story 1 header buttons (`Export PDF` 166px, `Export ZIP` 165px) and the new `1:1 | 4:5` toggle (`343×39px`) wrap cleanly with zero overlap.
-- Separate pre-existing observation (not modified in Story 2): on `375px` mobile viewport, `.slide-slot` / `.carousel-grid` in `Preview` caused the virtual viewport to widen to `426px` (`scrollW=426`, slightly clipping Slide 1's right edge).
+- **Fixed mobile horizontal overflow (`carousel-maker-ui/src/index.css`):** Added `min-width: 0` on `.slide-slot` and `.slide-card-shell` and changed `@media (max-width: 1024px) .carousel-grid` from `grid-template-columns: 1fr` to `minmax(0, 1fr)` so `SlideWrapper`'s `ResizeObserver` shrinks frames below the initial `410px` (`0.38 × 1080`) scale on narrow screens. Re-verified with `node --test` (`43/43`), `tsc --noEmit`, `oxlint` (`0` warnings/errors), `vite build`, and live headless Chrome CDP screenshots: `375px` `1:1` (`scrollW=375`, frame `343×343`), `375px` `4:5` (`scrollW=375`, frame `343×429`), and `320px` `4:5` (`scrollW=320`, frame `288×360`).

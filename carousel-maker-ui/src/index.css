@@ -587,6 +587,7 @@ h1.app-title {
 
 .slide-slot {
   width: 100%;
+  min-width: 0;
   display: flex;
   justify-content: center;
 }
@@ -661,6 +662,7 @@ h1.app-title {
 /* Slide Card Shell & External Toolbar (never captured in PNG exports) */
 .slide-card-shell {
   width: 100%;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1909,7 +1911,7 @@ h1.app-title {
   }
 
   .carousel-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 24px;
   }
 }
