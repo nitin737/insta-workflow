@@ -1,73 +1,38 @@
-import { useEffect, useState } from 'react';
+import { HashRouter, NavLink, Navigate, Route, Routes } from 'react-router-dom';
 import App from './App';
 import AutoGeneratorPage from './pages/AutoGeneratorPage';
 
-type RouteKey = 'studio' | 'auto';
-
-const resolveRouteFromLocation = (): RouteKey => {
-  const hash = window.location.hash.replace(/^#/, '').toLowerCase();
-  if (hash === '/auto' || hash === '/auto/' || hash.startsWith('/auto?') || hash.startsWith('/auto/?')) {
-    return 'auto';
-  }
+// Preserve direct dev navigation to `/auto` without a hash by normalizing once before HashRouter mounts
+if (!window.location.hash) {
   const path = window.location.pathname.toLowerCase();
-  if (!hash && (path === '/auto' || path === '/auto/')) {
-    return 'auto';
+  if (path === '/auto' || path === '/auto/') {
+    window.history.replaceState(null, '', '/#/auto');
   }
-  return 'studio';
-};
+}
+
+const navLinkClass = ({ isActive }: { isActive: boolean }) =>
+  `route-nav-link ${isActive ? 'active' : ''}`;
 
 export default function AppRouter() {
-  const [route, setRoute] = useState<RouteKey>(resolveRouteFromLocation);
-
-  useEffect(() => {
-    const syncRoute = () => setRoute(resolveRouteFromLocation());
-    window.addEventListener('hashchange', syncRoute);
-    window.addEventListener('popstate', syncRoute);
-    return () => {
-      window.removeEventListener('hashchange', syncRoute);
-      window.removeEventListener('popstate', syncRoute);
-    };
-  }, []);
-
-  const navigate = (target: RouteKey) => {
-    const nextHash = target === 'auto' ? '#/auto' : '#/';
-    if (window.location.hash !== nextHash) {
-      window.location.hash = nextHash;
-    }
-    setRoute(target);
-  };
-
   return (
-    <>
+    <HashRouter>
       <nav className="route-nav" aria-label="Workspace pages">
         <span className="route-nav-brand">Workspace</span>
         <div className="route-nav-links">
-          <a
-            href="#/"
-            className={`route-nav-link ${route === 'studio' ? 'active' : ''}`}
-            aria-current={route === 'studio' ? 'page' : undefined}
-            onClick={(e) => {
-              e.preventDefault();
-              navigate('studio');
-            }}
-          >
+          <NavLink to="/" end className={navLinkClass}>
             Classic Studio
-          </a>
-          <a
-            href="#/auto"
-            className={`route-nav-link ${route === 'auto' ? 'active' : ''}`}
-            aria-current={route === 'auto' ? 'page' : undefined}
-            onClick={(e) => {
-              e.preventDefault();
-              navigate('auto');
-            }}
-          >
+          </NavLink>
+          <NavLink to="/auto" className={navLinkClass}>
             Auto-Generate (API)
-          </a>
+          </NavLink>
         </div>
       </nav>
 
-      {route === 'auto' ? <AutoGeneratorPage /> : <App />}
-    </>
+      <Routes>
+        <Route path="/" element={<App />} />
+        <Route path="/auto" element={<AutoGeneratorPage />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </HashRouter>
   );
 }

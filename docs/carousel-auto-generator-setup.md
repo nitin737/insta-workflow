@@ -6,7 +6,7 @@ This document describes the decoupled **Auto-Generate** page added to `carousel-
 
 - **No existing components modified**:
   - `App.tsx`, `EditorPanel.tsx`, `Header.tsx`, `ErrorBoundary.tsx`, `Slides/Slide1.tsx`–`Slide5.tsx`, `CodeBlock.tsx`, `constants/*`, `types/*`, `index.css`, and `insta-api/*` were left untouched.
-  - Only `carousel-maker-ui/src/main.tsx` was updated (to mount `AppRouter` and import `src/styles/auto-generator.css`).
+  - Only `carousel-maker-ui/src/main.tsx` was updated (to mount `QueryClientProvider`, `AppRouter`, and import `src/styles/auto-generator.css`).
 - **Decoupled API service (`carousel-maker-ui/src/services/instaApi.ts`)**:
   - Normalizes and strictly validates GitHub repository inputs (`https://github.com/owner/repo`, `http://github.com/owner/repo`, `github.com/owner/repo`, `www.github.com/owner/repo`, or `owner/repo`) into canonical `owner/repo` to match `insta-api`'s `GitHubMetadataService`.
   - Rejects empty strings, non-GitHub hosts, lookalike hosts, missing owner/repo segments, and invalid path characters before making any HTTP call.
@@ -23,8 +23,11 @@ This document describes the decoupled **Auto-Generate** page added to `carousel-
 - **Export helper (`carousel-maker-ui/src/utils/exportCarousel.ts`)**:
   - Standalone `html2canvas` helper used exclusively by `AutoGeneratorPage`.
 - **Hash-based page routing (`carousel-maker-ui/src/AppRouter.tsx`) & scoped styles (`carousel-maker-ui/src/styles/auto-generator.css`)**:
-  - Mounts untouched **Classic Studio** (`App`) on `#/` and **Auto-Generate (API)** (`AutoGeneratorPage`) on `#/auto` (also recognizes `/auto` pathname in dev).
-  - Uses hash links so static Nginx serving in Docker works without custom SPA fallback rules.
+  - Uses `react-router-dom` (`HashRouter`, `Routes`, `Route`, `NavLink`, `Navigate`) to mount untouched **Classic Studio** (`App`) on `#/` and **Auto-Generate (API)** (`AutoGeneratorPage`) on `#/auto` (normalizing direct `/auto` dev pathnames to `/#/auto`).
+  - Uses `HashRouter` so static Nginx serving in Docker works without custom SPA fallback rules.
+- **React ecosystem libraries**:
+  - Uses `@tanstack/react-query` (`QueryClientProvider` in `main.tsx` and `useMutation` in `AutoGeneratorPage.tsx`) for API request state, error handling, and reset lifecycle.
+  - Uses `lucide-react` icons across `AutoGeneratorPage.tsx`.
 - **Environment config & tests**:
   - Added `carousel-maker-ui/.env.example` documenting `VITE_INSTA_API_URL=http://localhost:8081`.
   - Added `carousel-maker-ui/tests/instaApi.test.ts` (14 unit tests via Node's native test runner covering URL normalization, query construction, payload validation, HTTP/network/timeout/abort handling).

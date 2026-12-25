@@ -10,10 +10,13 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@tanstack/react-query": "^5.108.9",
     "html2canvas": "^1.4.1",
     "jsonrepair": "^3.14.1",
+    "lucide-react": "^1.96.0",
     "react": "^19.2.7",
     "react-dom": "^19.2.7",
+    "react-router-dom": "^7.18.8",
     "react-syntax-highlighter": "^16.1.1"
   },
   "devDependencies": {

@@ -7,7 +7,20 @@ import {
   type FormEvent,
   type TouchEvent,
 } from 'react';
+import { useMutation } from '@tanstack/react-query';
 import { jsonrepair } from 'jsonrepair';
+import {
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Copy,
+  Download,
+  Loader2,
+  Sparkles,
+  Trash2,
+  Wrench,
+  X,
+} from 'lucide-react';
 
 // Reused existing components (unmodified)
 import ErrorBoundary from '../components/ErrorBoundary';
@@ -25,7 +38,9 @@ import {
   fetchGeneratedCarouselJson,
   getInstaApiBaseUrl,
   isAbortError,
+  type GenerateCarouselJsonParams,
   type GeneratedCarouselPayload,
+  type NormalizedGitHubRepo,
 } from '../services/instaApi';
 import { exportSlideElementAsPng } from '../utils/exportCarousel';
 
@@ -80,6 +95,12 @@ const parseCarouselObject = (raw: string): GeneratedCarouselPayload => {
   return parsed as GeneratedCarouselPayload;
 };
 
+interface GenerateMutationResult {
+  payload: GeneratedCarouselPayload;
+  repo: NormalizedGitHubRepo;
+  signal: AbortSignal;
+}
+
 export default function AutoGeneratorPage() {
   const [repoUrl, setRepoUrl] = useState<string>(() => readStorage(AUTO_STORAGE_KEYS.repoUrl, ''));
   const [pillar, setPillar] = useState<string>(() => readStorage(AUTO_STORAGE_KEYS.pillar, DEFAULT_PILLAR));
@@ -99,9 +120,6 @@ export default function AutoGeneratorPage() {
     }
   });
 
-  const [isGenerating, setIsGenerating] = useState(false);
-  const [apiError, setApiError] = useState<string | null>(null);
-  const [apiErrorCode, setApiErrorCode] = useState<InstaApiError['code'] | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [jsonError, setJsonError] = useState<string | null>(() => {
     const saved = readStorage(AUTO_STORAGE_KEYS.jsonInput, '');
@@ -128,10 +146,48 @@ export default function AutoGeneratorPage() {
   const [exportError, setExportError] = useState<string | null>(null);
 
   const abortControllerRef = useRef<AbortController | null>(null);
-  const requestIdRef = useRef(0);
   const latestJsonInputRef = useRef(jsonInput);
   const touchStartX = useRef<number | null>(null);
   const apiBaseUrl = getInstaApiBaseUrl();
+
+  const generateMutation = useMutation<GenerateMutationResult, Error, GenerateCarouselJsonParams>({
+    mutationFn: async (params) => {
+      abortControllerRef.current?.abort();
+      const controller = new AbortController();
+      abortControllerRef.current = controller;
+
+      const { payload, repo } = await fetchGeneratedCarouselJson(params, {
+        signal: controller.signal,
+      });
+
+      return { payload, repo, signal: controller.signal };
+    },
+    onSuccess: ({ payload, repo, signal }) => {
+      if (signal.aborted) return;
+
+      const formatted = JSON.stringify(payload, null, 2);
+      latestJsonInputRef.current = formatted;
+      writeStorage(AUTO_STORAGE_KEYS.jsonInput, formatted);
+      setJsonInput(formatted);
+      setData(payload);
+      setJsonError(null);
+      setActiveSlide(1);
+      setStatusMessage(`Generated slide data for ${repo.topic}.`);
+      setMobileTab('preview');
+    },
+    onSettled: () => {
+      abortControllerRef.current = null;
+    },
+  });
+
+  const isGenerating = generateMutation.isPending;
+  const rawMutationError = generateMutation.error;
+  const apiError =
+    rawMutationError && !isAbortError(rawMutationError)
+      ? rawMutationError.message || 'Failed to generate carousel JSON.'
+      : null;
+  const apiErrorCode =
+    rawMutationError instanceof InstaApiError ? rawMutationError.code : null;
 
   useEffect(() => {
     latestJsonInputRef.current = jsonInput;
@@ -181,62 +237,20 @@ export default function AutoGeneratorPage() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [viewMode, data]);
 
-  const handleGenerate = async (e?: FormEvent<HTMLFormElement>) => {
+  const handleGenerate = (e?: FormEvent<HTMLFormElement>) => {
     e?.preventDefault();
-
-    abortControllerRef.current?.abort();
-    const controller = new AbortController();
-    abortControllerRef.current = controller;
-    const currentRequestId = ++requestIdRef.current;
-
-    setApiError(null);
-    setApiErrorCode(null);
     setStatusMessage(null);
-    setIsGenerating(true);
-
-    try {
-      const { payload, repo } = await fetchGeneratedCarouselJson(
-        {
-          repoInput: repoUrl,
-          pillar,
-          tone,
-        },
-        { signal: controller.signal },
-      );
-
-      if (currentRequestId !== requestIdRef.current) {
-        return;
-      }
-
-      const formatted = JSON.stringify(payload, null, 2);
-      latestJsonInputRef.current = formatted;
-      writeStorage(AUTO_STORAGE_KEYS.jsonInput, formatted);
-      setJsonInput(formatted);
-      setData(payload);
-      setJsonError(null);
-      setActiveSlide(1);
-      setStatusMessage(`Generated slide data for ${repo.topic}.`);
-      setMobileTab('preview');
-    } catch (err: unknown) {
-      if (currentRequestId !== requestIdRef.current || isAbortError(err)) {
-        return;
-      }
-      const message = err instanceof Error ? err.message : 'Failed to generate carousel JSON.';
-      setApiError(message);
-      setApiErrorCode(err instanceof InstaApiError ? err.code : null);
-    } finally {
-      if (currentRequestId === requestIdRef.current) {
-        setIsGenerating(false);
-        abortControllerRef.current = null;
-      }
-    }
+    generateMutation.mutate({
+      repoInput: repoUrl,
+      pillar,
+      tone,
+    });
   };
 
   const handleCancelGenerate = () => {
-    requestIdRef.current += 1;
     abortControllerRef.current?.abort();
     abortControllerRef.current = null;
-    setIsGenerating(false);
+    generateMutation.reset();
     setStatusMessage('Generation cancelled.');
   };
 
@@ -278,8 +292,7 @@ export default function AutoGeneratorPage() {
       setData(null);
       setJsonError(null);
       setStatusMessage(null);
-      setApiError(null);
-      setApiErrorCode(null);
+      generateMutation.reset();
     }
   };
 
@@ -391,7 +404,6 @@ export default function AutoGeneratorPage() {
   };
 
   const isSlideHidden = (num: number) => viewMode === 'simulator' && activeSlide !== num;
-  const exportIcon = isExporting ? '⏳' : isExported ? '✅' : '📥';
   const exportLabel = isExporting ? 'Exporting…' : isExported ? 'Downloaded!' : 'Export Slides (PNG)';
 
   return (
@@ -409,7 +421,14 @@ export default function AutoGeneratorPage() {
             onClick={exportAllSlides}
             disabled={isExporting || !data}
           >
-            <span aria-hidden="true">{exportIcon}</span> {exportLabel}
+            {isExporting ? (
+              <Loader2 size={16} className="auto-icon-spin" aria-hidden="true" />
+            ) : isExported ? (
+              <Check size={16} aria-hidden="true" />
+            ) : (
+              <Download size={16} aria-hidden="true" />
+            )}
+            <span>{exportLabel}</span>
           </button>
         </div>
       </header>
@@ -448,9 +467,8 @@ export default function AutoGeneratorPage() {
               value={repoUrl}
               onChange={(e) => {
                 setRepoUrl(e.target.value);
-                if (apiError) {
-                  setApiError(null);
-                  setApiErrorCode(null);
+                if (generateMutation.error) {
+                  generateMutation.reset();
                 }
               }}
               placeholder="https://github.com/spf13/cobra"
@@ -508,11 +526,14 @@ export default function AutoGeneratorPage() {
               >
                 {isGenerating ? (
                   <>
-                    <span className="auto-spinner" aria-hidden="true" />
+                    <Loader2 size={16} className="auto-icon-spin" aria-hidden="true" />
                     Generating…
                   </>
                 ) : (
-                  'Generate JSON'
+                  <>
+                    <Sparkles size={16} aria-hidden="true" />
+                    Generate JSON
+                  </>
                 )}
               </button>
               {isGenerating && (
@@ -522,6 +543,7 @@ export default function AutoGeneratorPage() {
                   className="btn"
                   onClick={handleCancelGenerate}
                 >
+                  <X size={14} aria-hidden="true" />
                   Cancel
                 </button>
               )}
@@ -592,6 +614,7 @@ export default function AutoGeneratorPage() {
                   onClick={handleCopyJson}
                   disabled={!jsonInput.trim()}
                 >
+                  {isJsonCopied ? <Check size={12} aria-hidden="true" /> : <Copy size={12} aria-hidden="true" />}
                   {isJsonCopied ? 'Copied!' : 'Copy'}
                 </button>
                 <button
@@ -600,6 +623,7 @@ export default function AutoGeneratorPage() {
                   onClick={handleClearJson}
                   disabled={!jsonInput.trim()}
                 >
+                  <Trash2 size={12} aria-hidden="true" />
                   Clear
                 </button>
               </div>
@@ -617,6 +641,7 @@ export default function AutoGeneratorPage() {
               <div role="alert" className="json-error-box">
                 <span>Error: {jsonError}</span>
                 <button type="button" className="btn btn-sm" onClick={handleRepairJson}>
+                  <Wrench size={12} aria-hidden="true" />
                   Auto-Repair JSON
                 </button>
               </div>
@@ -629,6 +654,7 @@ export default function AutoGeneratorPage() {
               <div className="panel-label-row">
                 <span className="section-title">Caption &amp; Hashtags</span>
                 <button type="button" className="btn btn-sm" onClick={handleCopyCaption}>
+                  {isCaptionCopied ? <Check size={12} aria-hidden="true" /> : <Copy size={12} aria-hidden="true" />}
                   {isCaptionCopied ? 'Copied!' : 'Copy Post Text'}
                 </button>
               </div>
@@ -652,7 +678,7 @@ export default function AutoGeneratorPage() {
                 onClick={() => setExportError(null)}
                 aria-label="Dismiss export error"
               >
-                ✕
+                <X size={14} aria-hidden="true" />
               </button>
             </div>
           )}
@@ -728,7 +754,8 @@ export default function AutoGeneratorPage() {
                     disabled={activeSlide === 1}
                     onClick={() => setActiveSlide((prev) => Math.max(1, prev - 1))}
                   >
-                    ← Prev
+                    <ChevronLeft size={16} aria-hidden="true" />
+                    Prev
                   </button>
                   <div className="simulator-center">
                     <span className="simulator-indicator">
@@ -757,7 +784,8 @@ export default function AutoGeneratorPage() {
                     disabled={activeSlide === TOTAL_SLIDES}
                     onClick={() => setActiveSlide((prev) => Math.min(TOTAL_SLIDES, prev + 1))}
                   >
-                    Next →
+                    Next
+                    <ChevronRight size={16} aria-hidden="true" />
                   </button>
                 </div>
               )}

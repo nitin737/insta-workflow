@@ -116,6 +116,10 @@
   animation: auto-spin 0.75s linear infinite;
 }
 
+.auto-icon-spin {
+  animation: auto-spin 0.75s linear infinite;
+}
+
 @keyframes auto-spin {
   to {
     transform: rotate(360deg);
