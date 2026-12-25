@@ -1,5 +1,8 @@
 import type { ChangeEvent } from 'react';
 import { Check, Copy } from 'lucide-react';
+import type { CarouselData } from '../types/carousel';
+import type { EditorMode, SlideNumber } from '../utils/slideFormHelpers';
+import TabbedSlideEditor from './TabbedSlideEditor';
 
 interface PresetOption {
   key: string;
@@ -20,6 +23,12 @@ interface EditorPanelProps {
   onResetPreset: () => void;
   headerTheme: string;
   setHeaderTheme: (theme: string) => void;
+  editorMode: EditorMode;
+  onEditorModeChange: (mode: EditorMode) => void;
+  activeSlideTab: SlideNumber;
+  onActiveSlideTabChange: (slide: SlideNumber) => void;
+  data: CarouselData;
+  onDataChange: (next: CarouselData) => void;
   jsonInput: string;
   handleJsonInputChange: (e: ChangeEvent<HTMLTextAreaElement>) => void;
   onRepairJson: () => void;
@@ -50,6 +59,12 @@ export default function EditorPanel({
   onResetPreset,
   headerTheme,
   setHeaderTheme,
+  editorMode,
+  onEditorModeChange,
+  activeSlideTab,
+  onActiveSlideTabChange,
+  data,
+  onDataChange,
   jsonInput,
   handleJsonInputChange,
   onRepairJson,
@@ -154,30 +169,20 @@ export default function EditorPanel({
         />
       </div>
 
-      <div className="panel-section">
-        <div className="panel-label-row">
-          <label className="section-title" htmlFor="json-input">Slide Data (JSON)</label>
-          {jsonError && (
-            <span className="json-warning-text">Invalid JSON</span>
-          )}
-        </div>
-        <textarea
-          id="json-input"
-          className={`textarea-json ${jsonError ? 'has-error' : ''}`}
-          spellCheck={false}
-          value={jsonInput}
-          onChange={handleJsonInputChange}
-          aria-invalid={Boolean(jsonError)}
-        />
-        {jsonError && (
-          <div role="alert" className="json-error-box">
-            <span>Error: {jsonError}</span>
-            <button type="button" className="btn btn-sm" onClick={onRepairJson}>
-              Auto-Repair JSON
-            </button>
-          </div>
-        )}
-      </div>
+      <TabbedSlideEditor
+        idPrefix="studio"
+        jsonTextareaId="json-input"
+        editorMode={editorMode}
+        onEditorModeChange={onEditorModeChange}
+        activeSlideTab={activeSlideTab}
+        onActiveSlideTabChange={onActiveSlideTabChange}
+        data={data}
+        onDataChange={onDataChange}
+        jsonInput={jsonInput}
+        onJsonInputChange={handleJsonInputChange}
+        onRepairJson={onRepairJson}
+        jsonError={jsonError}
+      />
 
       <div className="caption-editor-card">
         <div className="panel-label-row">

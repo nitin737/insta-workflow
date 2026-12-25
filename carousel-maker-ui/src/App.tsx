@@ -17,6 +17,13 @@ import {
   parseHashtagsInput,
   type ExportBundleFormat,
 } from './utils/exportCarousel';
+import {
+  DEFAULT_EDITOR_MODE,
+  parseEditorMode,
+  parseStrictCarouselObject,
+  type EditorMode,
+  type SlideNumber,
+} from './utils/slideFormHelpers';
 
 import {
   DEFAULT_ASPECT_RATIO,
@@ -46,6 +53,7 @@ const STORAGE_KEYS = {
   selectedPreset: 'carousel-maker-ui:selectedPreset',
   jsonInput: 'carousel-maker-ui:jsonInput',
   aspectRatio: 'carousel-maker-ui:aspectRatio',
+  editorMode: 'carousel-maker-ui:editorMode',
 } as const;
 
 const readStorage = (key: string, fallback: string): string => {
@@ -62,14 +70,6 @@ const writeStorage = (key: string, value: string): void => {
   } catch {
     // Ignore storage quota or private-mode errors
   }
-};
-
-const parseStrictCarouselJson = (raw: string): CarouselData => {
-  const parsed: unknown = JSON.parse(raw);
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-    throw new Error('Root JSON value must be an object.');
-  }
-  return parsed as CarouselData;
 };
 
 const typedPresets: Record<string, CarouselData> = presets;
@@ -98,7 +98,7 @@ export default function App() {
     const saved = readStorage(STORAGE_KEYS.jsonInput, '');
     if (saved) {
       try {
-        return parseStrictCarouselJson(saved);
+        return parseStrictCarouselObject(saved);
       } catch {
         return presets.cobra;
       }
@@ -116,11 +116,32 @@ export default function App() {
   const [aspectRatio, setAspectRatio] = useState<AspectRatio>(() =>
     parseAspectRatio(readStorage(STORAGE_KEYS.aspectRatio, DEFAULT_ASPECT_RATIO)),
   );
+  const [jsonError, setJsonError] = useState<string | null>(() => {
+    const saved = readStorage(STORAGE_KEYS.jsonInput, '');
+    if (!saved.trim()) return null;
+    try {
+      parseStrictCarouselObject(saved);
+      return null;
+    } catch (err: unknown) {
+      return err instanceof Error ? err.message : 'Invalid JSON.';
+    }
+  });
+  const [editorMode, setEditorMode] = useState<EditorMode>(() => {
+    const saved = readStorage(STORAGE_KEYS.jsonInput, '');
+    if (saved.trim()) {
+      try {
+        parseStrictCarouselObject(saved);
+      } catch {
+        return 'json';
+      }
+    }
+    return parseEditorMode(readStorage(STORAGE_KEYS.editorMode, DEFAULT_EDITOR_MODE));
+  });
+  const [activeSlideTab, setActiveSlideTab] = useState<SlideNumber>(1);
   const [isScalingActive, setIsScalingActive] = useState(true);
   const [viewMode, setViewMode] = useState<'grid' | 'simulator'>('grid');
   const [mobileTab, setMobileTab] = useState<'editor' | 'preview'>('preview');
   const [activeSlide, setActiveSlide] = useState(1);
-  const [jsonError, setJsonError] = useState<string | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
   const [customFileName, setCustomFileName] = useState<string>(() => readStorage(STORAGE_KEYS.customFileName, ''));
   const [hashtagsText, setHashtagsText] = useState<string>(() => formatHashtags(data.hashtags));
@@ -183,11 +204,23 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [viewMode]);
 
+  const handleEditorModeChange = (mode: EditorMode) => {
+    setEditorMode(mode);
+    writeStorage(STORAGE_KEYS.editorMode, mode);
+  };
+
+  const handleDataChange = (nextData: CarouselData) => {
+    setData(nextData);
+    setJsonInput(JSON.stringify(nextData, null, 2));
+    setHashtagsText(formatHashtags(nextData.hashtags));
+    setJsonError(null);
+  };
+
   const handleJsonInputChange = (e: ChangeEvent<HTMLTextAreaElement>) => {
     const value = e.target.value;
     setJsonInput(value);
     try {
-      const parsed = parseStrictCarouselJson(value);
+      const parsed = parseStrictCarouselObject(value);
       setData(parsed);
       setHashtagsText(formatHashtags(parsed.hashtags));
       setJsonError(null);
@@ -199,7 +232,7 @@ export default function App() {
   const handleRepairJson = () => {
     try {
       const repaired = jsonrepair(jsonInput);
-      const parsed = parseStrictCarouselJson(repaired);
+      const parsed = parseStrictCarouselObject(repaired);
       const formatted = JSON.stringify(parsed, null, 2);
       setJsonInput(formatted);
       setData(parsed);
@@ -434,6 +467,12 @@ export default function App() {
           onResetPreset={handleResetPreset}
           headerTheme={headerTheme}
           setHeaderTheme={setHeaderTheme}
+          editorMode={editorMode}
+          onEditorModeChange={handleEditorModeChange}
+          activeSlideTab={activeSlideTab}
+          onActiveSlideTabChange={setActiveSlideTab}
+          data={data}
+          onDataChange={handleDataChange}
           jsonInput={jsonInput}
           handleJsonInputChange={handleJsonInputChange}
           onRepairJson={handleRepairJson}
