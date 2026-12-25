@@ -63,5 +63,6 @@ Creators can see their entire posting pipeline across dates and statuses at a gl
 ## Notes
 
 - Decision: 2026-12-25 — Run Sally (`bmad-agent-ux-designer`) for mockups before refining/slicing this epic.
+- Decision: 2026-12-25 — Interactive HTML mockup approved (`_bmad-output/initiative-carousel-studio-mvp/mockups/carousel-studio-mvp-prototype.html`, `E05` surface) and studio-shell tokens added to `carousel-maker-ui/DESIGN.md` (`0.2.0-alpha`); ready for Sofia (`bmad-agent-po`) to refine & slice.
+- Decision: 2026-12-25 — Add month/date-range query pagination (`GET /api/v1/carousels?from=...&to=...`) to lift the current top-20 cap in `GenerationService.listRecentJobs()`.
 - Decision: 2026-12-25 — Approved thin as part of `initiative-carousel-studio-mvp`.
-- Open question: Should `E05` add a paginated/date-range `GET /api/v1/carousels` query (lifting the current top-20 cap in `GenerationService.listRecentJobs()`), or stay strictly on the existing endpoint? (Owner: user — deferred as "not sure yet" on 2026-12-25; settle before refining `E05`.)

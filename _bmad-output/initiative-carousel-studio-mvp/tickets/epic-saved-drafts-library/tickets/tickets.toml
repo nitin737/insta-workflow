@@ -1,0 +1,50 @@
+# Approved story breakdown for epic-saved-drafts-library
+# Table order is build order. `id` is permanent, never reused.
+next_id = 3
+
+[[entry]]
+id = 1
+type = "story"
+title = "Persist named drafts in IndexedDB with Save, Save as New, and Reopen on / and /auto"
+description = "Creators save, update, save as new, and reopen named carousel drafts across Classic Studio and Auto-Generate using a shared async IndexedDB DraftRepository with corrupt/quota guards, invalid-JSON save lock, and unsaved-change prompts. Exposes the repository, active-draft state, library entry points for S2, and the async importCarouselDraft contract for E04."
+verify = "Save drafts on / and /auto, reload the page, confirm IndexedDB persists drafts and metadata identically across both routes, verify invalid JSON disables Save and storage errors abort cleanly, and run node --test on the draft repository helpers."
+covers = ["E01-REQ-01", "E01-REQ-02", "E01-REQ-03", "E01-REQ-08", "E01-REQ-09", "E01-REQ-10", "E01-REQ-11", "E01-REQ-12", "E01-REQ-13"]
+okrs = ["OKR-1"]
+invariants = ["INV-1", "INV-2", "INV-4", "INV-5"]
+context = [
+  "carousel-maker-ui/DESIGN.md",
+  "carousel-maker-ui/src/index.css",
+  "carousel-maker-ui/src/styles/publish-modal.css",
+  "carousel-maker-ui/src/components/EditorPanel.tsx",
+  "carousel-maker-ui/src/App.tsx",
+  "carousel-maker-ui/src/pages/AutoGeneratorPage.tsx",
+  "carousel-maker-ui/src/utils/slideFormHelpers.ts",
+  "carousel-maker-ui/src/utils/slideHelpers.ts",
+  "carousel-maker-ui/src/types/carousel.ts"
+]
+after = []
+hitl = false
+risk = "low"
+refine = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "Manage saved drafts with search, sort, rename, duplicate, and delete"
+description = "Consumes S1's shared IndexedDB DraftRepository, active-draft state, and library entry points so creators can browse drafts sorted by most recently updated, filter across name/topic/pillar/tone, rename with blank-name validation, duplicate with (Copy) suffix, and delete with confirmation without losing the current canvas."
+verify = "Create multiple drafts, filter by keyword, rename (and verify blank name is rejected), duplicate a draft, delete the active draft while confirming canvas stays intact, and reload to verify persisted IndexedDB state."
+covers = ["E01-REQ-04", "E01-REQ-05", "E01-REQ-06", "E01-REQ-07", "E01-REQ-12"]
+okrs = ["OKR-1"]
+invariants = ["INV-1", "INV-2", "INV-5"]
+context = [
+  "carousel-maker-ui/DESIGN.md",
+  "carousel-maker-ui/src/index.css",
+  "carousel-maker-ui/src/styles/publish-modal.css",
+  "carousel-maker-ui/src/components/EditorPanel.tsx",
+  "carousel-maker-ui/src/App.tsx",
+  "carousel-maker-ui/src/pages/AutoGeneratorPage.tsx"
+]
+after = [1]
+hitl = false
+risk = "low"
+refine = true

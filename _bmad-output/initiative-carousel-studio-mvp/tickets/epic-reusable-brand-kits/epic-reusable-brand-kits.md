@@ -60,4 +60,5 @@ Creators can create, switch, and persist reusable brand kits locally and export 
 
 - Decision: 2026-12-25 — Browser-local persistence only (`localStorage` or `IndexedDB`).
 - Decision: 2026-12-25 — Run Sally (`bmad-agent-ux-designer`) for mockups before refining/slicing this epic.
+- Decision: 2026-12-25 — Interactive HTML mockup approved (`_bmad-output/initiative-carousel-studio-mvp/mockups/carousel-studio-mvp-prototype.html`, `E02` surface) and studio-shell tokens added to `carousel-maker-ui/DESIGN.md` (`0.2.0-alpha`); ready for Sofia (`bmad-agent-po`) to refine & slice.
 - Decision: 2026-12-25 — Approved thin as part of `initiative-carousel-studio-mvp`.
