@@ -7,6 +7,7 @@ export default function Slide2({
   slideData,
   handle,
   isScalingActive,
+  aspectRatio,
   exportSingleSlide,
 }: Slide2Props) {
   const headline = slideData?.headline || '';
@@ -19,6 +20,7 @@ export default function Slide2({
     <SlideWrapper
       slideNumber={2}
       isScalingActive={isScalingActive}
+      aspectRatio={aspectRatio}
       exportSingleSlide={exportSingleSlide}
       backgroundImage={backgroundImage}
       badgeText="THE PROBLEM & THE SOLUTION"

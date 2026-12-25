@@ -1,0 +1,66 @@
+next_id = 4
+
+[[entry]]
+id = 1
+type = "story"
+title = "Export carousel as a single ZIP or PDF bundle"
+description = "Users in Classic Studio and Auto-Generate download all 5 slides as one `.zip` archive (with `caption.txt` when present) or one 5-page `PDF` through the shared `exportCarousel.ts` helper, keeping single-slide PNG export intact."
+verify = "Export `.zip` (confirm 5 PNGs + `caption.txt` when present) and `PDF` (confirm 5 pages matching active slide dimensions) on both routes; inject a capture failure and confirm no partial file downloads and an error banner names the slide."
+covers = ["REQ-01", "REQ-02", "REQ-03", "REQ-04", "REQ-11"]
+okrs = ["OKR-1"]
+invariants = ["INV-1", "INV-2", "INV-3", "INV-4"]
+context = [
+  "carousel-maker-ui/DESIGN.md",
+  "carousel-maker-ui/src/utils/exportCarousel.ts",
+  "carousel-maker-ui/src/App.tsx",
+  "carousel-maker-ui/src/pages/AutoGeneratorPage.tsx",
+  "carousel-maker-ui/src/components/Header.tsx",
+  "carousel-maker-ui/package.json"
+]
+after = []
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "Toggle 4:5 portrait mode (1080×1350) for preview and export"
+description = "Users switch preview and export dimensions between `1:1` (`1080×1080`) and `4:5` (`1080×1350`) with persisted preference, live overflow re-measurement, and zero overflow badges across existing presets."
+verify = "Toggle between `1:1` and `4:5` in live Chrome, reload to verify persistence, export PNG/ZIP/PDF at `1080×1350` and `1080×1080`, and confirm zero overflow badges on `cobra`, `Carbonyl`, and `chromem-go`."
+covers = ["REQ-05", "REQ-06", "REQ-07"]
+okrs = ["OKR-2"]
+invariants = ["INV-1", "INV-2", "INV-3", "INV-4"]
+context = [
+  "carousel-maker-ui/DESIGN.md",
+  "carousel-maker-ui/src/components/Slides/SlideWrapper.tsx",
+  "carousel-maker-ui/src/utils/exportCarousel.ts",
+  "carousel-maker-ui/src/index.css",
+  "carousel-maker-ui/src/App.tsx",
+  "carousel-maker-ui/src/pages/AutoGeneratorPage.tsx"
+]
+after = [1]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 3
+type = "story"
+title = "Edit slides via tabbed visual form editor with raw JSON toggle"
+description = "Users edit Slides 1–5 through a shared tabbed form synced two-way with raw JSON in both Classic Studio and Auto-Generate, keeping `jsonrepair` recovery and blocking switches away from invalid JSON."
+verify = "Edit fields on every Slide 1–5 tab, confirm live preview updates, switch `Form → Raw JSON → Form` with zero dropped fields, enter malformed JSON and confirm switching to `Form` is blocked until fixed or repaired."
+covers = ["REQ-08", "REQ-09", "REQ-10", "REQ-12"]
+okrs = ["OKR-3"]
+invariants = ["INV-2", "INV-3", "INV-4"]
+context = [
+  "carousel-maker-ui/DESIGN.md",
+  "carousel-maker-ui/src/types/carousel.ts",
+  "carousel-maker-ui/src/components/EditorPanel.tsx",
+  "carousel-maker-ui/src/pages/AutoGeneratorPage.tsx",
+  "carousel-maker-ui/src/App.tsx"
+]
+after = [2]
+hitl = false
+risk = "medium"
+refine = true

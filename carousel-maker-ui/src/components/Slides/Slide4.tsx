@@ -7,6 +7,7 @@ export default function Slide4({
   slideData,
   handle,
   isScalingActive,
+  aspectRatio,
   exportSingleSlide,
 }: Slide4Props) {
   const headline = slideData?.headline || '';
@@ -17,6 +18,7 @@ export default function Slide4({
     <SlideWrapper
       slideNumber={4}
       isScalingActive={isScalingActive}
+      aspectRatio={aspectRatio}
       exportSingleSlide={exportSingleSlide}
       backgroundImage={backgroundImage}
       badgeText="INTEGRATION"

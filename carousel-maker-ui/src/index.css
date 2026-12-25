@@ -330,6 +330,34 @@ h1.app-title {
   font-family: var(--font-mono);
 }
 
+.caption-editor-card {
+  background-color: rgba(30, 41, 59, 0.45);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--rounded-sm);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.caption-textarea {
+  min-height: 86px;
+  resize: vertical;
+  line-height: 1.45;
+}
+
+.caption-field-label {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--color-neutral-muted);
+}
+
+.caption-field-hint {
+  font-size: 0.74rem;
+  color: var(--color-neutral-muted);
+  line-height: 1.4;
+}
+
 .help-banner {
   background-color: rgba(0, 173, 216, 0.05);
   border: 1px dashed rgba(0, 173, 216, 0.25);
@@ -433,8 +461,13 @@ h1.app-title {
   transition: all 0.2s ease;
 }
 
-.btn-toggle:hover {
+.btn-toggle:hover:not(:disabled) {
   color: var(--color-neutral-bright);
+}
+
+.btn-toggle:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 .btn-toggle.active {
@@ -554,6 +587,7 @@ h1.app-title {
 
 .slide-slot {
   width: 100%;
+  min-width: 0;
   display: flex;
   justify-content: center;
 }
@@ -578,17 +612,17 @@ h1.app-title {
 
 .slide-scale-frame.actual-size {
   border-radius: 0;
-  width: 1080px !important;
-  height: 1080px !important;
+  width: var(--slide-width, 1080px) !important;
+  height: var(--slide-height, 1080px) !important;
 }
 
 .slide-wrapper {
   position: relative;
   background-color: var(--color-primary);
-  width: 1080px;
-  height: 1080px;
-  min-width: 1080px;
-  min-height: 1080px;
+  width: var(--slide-width, 1080px);
+  height: var(--slide-height, 1080px);
+  min-width: var(--slide-width, 1080px);
+  min-height: var(--slide-height, 1080px);
   transform-origin: top left;
 }
 
@@ -598,8 +632,8 @@ h1.app-title {
 }
 
 .slide-inner {
-  width: 1080px;
-  height: 1080px;
+  width: var(--slide-width, 1080px);
+  height: var(--slide-height, 1080px);
   padding: var(--spacing-lg);
   position: relative;
   display: flex;
@@ -628,6 +662,7 @@ h1.app-title {
 /* Slide Card Shell & External Toolbar (never captured in PNG exports) */
 .slide-card-shell {
   width: 100%;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1876,7 +1911,7 @@ h1.app-title {
   }
 
   .carousel-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 24px;
   }
 }

@@ -1,4 +1,5 @@
 import type { ChangeEvent } from 'react';
+import { Check, Copy } from 'lucide-react';
 
 interface PresetOption {
   key: string;
@@ -25,6 +26,14 @@ interface EditorPanelProps {
   jsonError: string | null;
   customFileName: string;
   setCustomFileName: (name: string) => void;
+  caption: string;
+  onCaptionChange: (value: string) => void;
+  hashtagsText: string;
+  onHashtagsChange: (value: string) => void;
+  onCopyCaption: () => void;
+  isCaptionCopied: boolean;
+  captionCopyError: string | null;
+  hasCaptionContent: boolean;
 }
 
 export default function EditorPanel({
@@ -47,6 +56,14 @@ export default function EditorPanel({
   jsonError,
   customFileName,
   setCustomFileName,
+  caption,
+  onCaptionChange,
+  hashtagsText,
+  onHashtagsChange,
+  onCopyCaption,
+  isCaptionCopied,
+  captionCopyError,
+  hasCaptionContent,
 }: EditorPanelProps) {
   return (
     <aside className="editor-panel" aria-label="Carousel Editor">
@@ -162,13 +179,58 @@ export default function EditorPanel({
         )}
       </div>
 
+      <div className="caption-editor-card">
+        <div className="panel-label-row">
+          <span className="section-title">Caption &amp; Hashtags</span>
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={onCopyCaption}
+            disabled={!hasCaptionContent}
+          >
+            {isCaptionCopied ? <Check size={12} aria-hidden="true" /> : <Copy size={12} aria-hidden="true" />}
+            {isCaptionCopied ? 'Copied!' : 'Copy Post Text'}
+          </button>
+        </div>
+
+        <label className="caption-field-label" htmlFor="caption-input">Caption</label>
+        <textarea
+          id="caption-input"
+          className="channel-handle-input caption-textarea"
+          rows={3}
+          value={caption}
+          onChange={(e) => onCaptionChange(e.target.value)}
+          placeholder="Write your post caption…"
+          disabled={Boolean(jsonError)}
+        />
+
+        <label className="caption-field-label" htmlFor="hashtags-input">Hashtags</label>
+        <input
+          type="text"
+          id="hashtags-input"
+          className="channel-handle-input"
+          value={hashtagsText}
+          onChange={(e) => onHashtagsChange(e.target.value)}
+          placeholder="golang cli developer"
+          autoComplete="off"
+          disabled={Boolean(jsonError)}
+          aria-describedby="hashtags-hint"
+        />
+        <p id="hashtags-hint" className="caption-field-hint">
+          {jsonError
+            ? 'Fix JSON errors above to edit caption & hashtags.'
+            : 'Space or comma separated; # is added automatically in copy & caption.txt.'}
+        </p>
+        {captionCopyError && <div role="alert" className="copy-error-text">{captionCopyError}</div>}
+      </div>
+
       <div className="help-banner">
         <strong>Pro-Tip Workflow:</strong>
         <ol>
           <li>Click <code>Copy</code> next to the target repo input.</li>
           <li>Paste it into Gemini and ask it to write about your library.</li>
           <li>Paste Gemini's JSON output above.</li>
-          <li>Preview, customize, and click <code>Export Slides (PNG)</code>!</li>
+          <li>Preview, customize, and click <code>Export ZIP</code> or <code>Export PDF</code>!</li>
         </ol>
       </div>
 

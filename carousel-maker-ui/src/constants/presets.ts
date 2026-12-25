@@ -242,16 +242,16 @@ export const presets = {
       headline: "Go Embed Your Knowledge Base.",
       quickstart: "go get github.com/philippgille/chromem-go",
       minimalSetup:
-        'package main\n\nimport (\n\t"context"\n\t"github.com/philippgille/chromem-go"\n)\n\nfunc main() {\n\tctx := context.Background()\n\tdb := chromem.NewDB()\n\tcoll, _ := db.CreateCollection("kb", nil, nil)\n\tcoll.AddDocument(ctx, chromem.Document{ID: "1", Content: "Go CLI tooling rocks!"})\n}',
+        'import "github.com/philippgille/chromem-go"\n\nfunc main() {\n    db := chromem.NewDB()\n    coll, _ := db.CreateCollection("kb", nil, nil)\n    coll.AddDocument(ctx, chromem.Document{ID: "1", Content: "Hi"})\n}',
       resources: [
-        { label: "GitHub Repository", url: "github.com/philippgille/chromem-go" },
-        { label: "Package Reference", url: "pkg.go.dev/github.com/philippgille/chromem-go" },
+        { label: "Source Code", url: "github.com/philippgille/chromem-go" },
+        { label: "Go Docs", url: "pkg.go.dev/github.com/philippgille/chromem-go" },
       ],
       ctas: [
-        { icon: "💾", text: "Save this post to simplify your AI backend architecture later." },
-        { icon: "💬", text: "Do you prefer embedded local DBs or dedicated cloud infra?" },
-        { icon: "⭐", text: "Drop a star on GitHub for philippgille/chromem-go!" },
-        { icon: "➡️", text: "Share this with your fellow Go backend engineers." },
+        { icon: "💾", text: "Save this post for your next AI project." },
+        { icon: "💬", text: "Local embedded DB or cloud vector DB?" },
+        { icon: "⭐", text: "Star chromem-go on GitHub if useful." },
+        { icon: "➡️", text: "Share with your Go engineering team!" },
       ],
       backgroundImage: "/background.png",
     },
