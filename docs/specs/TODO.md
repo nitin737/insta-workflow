@@ -26,7 +26,7 @@ Based on the roadmap defined in `docs/specs/automation_spec.md`, here is the cur
 - [x] Implement the Instagram Graph API steps in Java (`publishCarousel` method).
 - [x] Set up a simple scheduler (using Spring `@Scheduled`) to check for pending posts.
 - [x] Add an alert/retry system: if the API returns a rate-limit error, automatically back off.
-- [ ] *Success Metric*: A post goes live on Instagram completely unattended at the scheduled time.
+- [x] *Success Metric*: A post goes live on Instagram completely unattended at the scheduled time. *(Verified 2026-12-25: job `1db4f826-fab2-4e48-a444-06c5e02467bc`, `instagramContainerId=18041499731887674`, `instagramMediaId=18121090598023973`, `status=PUBLISHED`.)*
 
 ## Phase 4: The Brain
 **Goal**: Self-improving system.

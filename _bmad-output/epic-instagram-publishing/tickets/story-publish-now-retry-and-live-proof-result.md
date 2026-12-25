@@ -1,7 +1,7 @@
 ---
 title: "Add publish-now and retry endpoints and prove one unattended live Instagram post"
 ticket: "2"
-status: in-progress
+status: built
 interactive: true
 review: "medium"
 baseline_revision: "d899b2a08b50be2295cd76fa9100869e76805c61"
@@ -18,13 +18,14 @@ baseline_revision: "d899b2a08b50be2295cd76fa9100869e76805c61"
 | REQ-08 | `GenerationController.java:88-98`, `GenerationService.java:139-165` | `GenerationPublishEndpointsTests.req08_retryTransitionsFailedJobToApprovedAndHonorsResetContainer` | Passed: `PUBLISH_FAILED -> APPROVED` clears `errorMessage`, keeps `instagramContainerId` by default, and clears it with `?resetContainer=true` (single `save`). |
 | REQ-20 | `GenerationService.java:148-151`, `GenerationController.java:95-97` | `GenerationPublishEndpointsTests.req20_retryReturns409WhenJobIsNotPublishFailed` | Passed: non-`PUBLISH_FAILED` returns HTTP `409 Conflict` with JSON `{"error": ...}`. |
 | REQ-10 | `GenerationController.java:109-146`, `DiscoveryController.java:16-36` | `GenerationPublishEndpointsTests.req10_getEndpointsExposeObservabilityFieldsAndGlobalDryRunFlag` | Passed: `GET /api/v1/carousels` and `GET /api/v1/carousels/{jobId}` return `instagramContainerId`, `instagramMediaId`, `dryRun` (global `instagram.dry-run`), `errorMessage`, and `scheduledAt`. |
-| REQ-09 | `PublisherScheduler.java` (`@Scheduled(fixedDelay = 60000)`), `docs/specs/TODO.md` | **NOT VERIFIED (`hitl: true`)** | Pending owner's live dry-run pass followed by live unattended scheduled Instagram post with `SCHEDULING_ENABLED=true`, `USE_CLOUDINARY=true`, and `INSTAGRAM_DRY_RUN=false`, then checking off Phase 3 in `docs/specs/TODO.md`. |
+| REQ-09 | `PublisherScheduler.java` (`@Scheduled(fixedDelay = 60000)`), `docs/specs/TODO.md:29` | Live Docker Compose unattended run (`2026-12-25`, `hitl`) | Verified live: `GET /api/v1/carousels/1db4f826-fab2-4e48-a444-06c5e02467bc` returned `status=PUBLISHED`, `dryRun=false`, `instagramContainerId=18041499731887674`, `instagramMediaId=18121090598023973`, `errorMessage=null`. `docs/specs/TODO.md` Phase 3 checked off. |
 | INV-1..4 | `PublisherScheduler.java:51-58`, `docker-compose.yml` | Unit tests + diff inspection | Dry-run never calls `media_publish`; `auth-service` and disabled `renderer` untouched; no secrets committed. |
 
 ## Verification Commands
 
 - `.\gradlew.bat test` (in `insta-api/`, post-fix): `BUILD SUCCESSFUL in 44s` — **36 tests, 0 failures, 0 errors, 0 skipped** (`GenerationPublishEndpointsTests`: 9, `InstaApiApplicationTests`: 1, `InstagramPublisherServiceTests`: 19, `PipelineFeatureTests`: 7).
-- **NOT VERIFIED (pending `hitl`):** `REQ-09` unattended live Instagram post (`docs/specs/TODO.md` Phase 3 remains unchecked until verified), full Spring MVC + PostgreSQL runtime serialization, and Resilience4j `@Retry` AOP proxying under Spring Boot `4.1.0`.
+- Live Docker Compose unattended check (`GET /api/v1/carousels/1db4f826-fab2-4e48-a444-06c5e02467bc`): `status=PUBLISHED`, `dryRun=false`, `instagramContainerId=18041499731887674`, `instagramMediaId=18121090598023973`, `errorMessage=null` (confirms Meta Graph API `v25.0` live acceptance and PostgreSQL runtime persistence).
+- **NOT VERIFIED:** Resilience4j `@Retry` AOP backoff on a real HTTP `429` under Spring Boot `4.1.0` (not triggered during the live run).
 
 ## Review
 
