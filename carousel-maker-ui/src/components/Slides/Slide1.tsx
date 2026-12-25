@@ -1,5 +1,7 @@
+import { useState } from 'react';
 import SlideWrapper from './SlideWrapper';
 import type { BaseSlideProps, Slide1Data } from '../../types/carousel';
+import { resolveAvatarSlots, resolvePrimaryLanguageLabel } from '../../utils/slideHelpers';
 
 export type Slide1Props = BaseSlideProps<Slide1Data>;
 
@@ -18,6 +20,8 @@ export default function Slide1({
   isScalingActive,
   exportSingleSlide,
 }: Slide1Props) {
+  const [failedAvatarUrls, setFailedAvatarUrls] = useState<Record<string, true>>({});
+
   const {
     owner = 'owner',
     repo = 'repo',
@@ -33,6 +37,7 @@ export default function Slide1({
     forks = 0,
     latestRelease = 'Latest',
     contributorsCount = 7,
+    contributorAvatars = [],
     langGoPct = 90.0,
     langOtherPct = 10.0,
     backgroundImage = '/slide1-bg.jpg',
@@ -42,6 +47,7 @@ export default function Slide1({
   const safeHighlight = typeof highlightedText === 'string' ? highlightedText : '';
   const safeTags = Array.isArray(tags) ? tags.slice(0, 6) : [];
   const safeContributors = Math.floor(clamp(contributorsCount, 0, 999999, 0));
+  const primaryLanguageLabel = resolvePrimaryLanguageLabel(safeHighlight);
 
   const rawGoPct = clamp(langGoPct, 0, 100, 0);
   const rawOtherPct = clamp(langOtherPct, 0, 100, 0);
@@ -132,17 +138,37 @@ export default function Slide1({
 
   const renderContributors = () => {
     const showCount = Math.min(4, safeContributors);
+    const avatarSlots = resolveAvatarSlots(contributorAvatars, showCount);
     const items = [];
     for (let i = 0; i < showCount; i++) {
-      items.push(
-        <div
-          key={i}
-          className={`github-avatar-initials ${i % 2 === 1 ? 'github-avatar-initials--violet' : ''}`}
-          aria-hidden="true"
-        >
-          {AVATAR_INITIALS[i % AVATAR_INITIALS.length]}
-        </div>
-      );
+      const avatarUrl = avatarSlots[i];
+      if (avatarUrl && !failedAvatarUrls[avatarUrl]) {
+        items.push(
+          <img
+            key={`${i}-${avatarUrl}`}
+            className="github-avatar-img"
+            src={avatarUrl}
+            crossOrigin="anonymous"
+            referrerPolicy="no-referrer"
+            alt=""
+            onError={() =>
+              setFailedAvatarUrls((prev) =>
+                prev[avatarUrl] ? prev : { ...prev, [avatarUrl]: true }
+              )
+            }
+          />
+        );
+      } else {
+        items.push(
+          <div
+            key={i}
+            className={`github-avatar-initials ${i % 2 === 1 ? 'github-avatar-initials--violet' : ''}`}
+            aria-hidden="true"
+          >
+            {AVATAR_INITIALS[i % AVATAR_INITIALS.length]}
+          </div>
+        );
+      }
     }
 
     if (safeContributors > 4) {
@@ -242,7 +268,7 @@ export default function Slide1({
         <div className="language-bar-labels">
           <span>
             <span className="indicator go" aria-hidden="true"></span>
-            Go {safeGoPct}%
+            {primaryLanguageLabel} {safeGoPct}%
           </span>
           <span>
             <span className="indicator other" aria-hidden="true"></span>

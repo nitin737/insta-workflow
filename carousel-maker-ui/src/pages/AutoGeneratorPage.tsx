@@ -1,0 +1,873 @@
+import {
+  useState,
+  useEffect,
+  useCallback,
+  useRef,
+  type ChangeEvent,
+  type FormEvent,
+  type TouchEvent,
+} from 'react';
+import { useMutation } from '@tanstack/react-query';
+import { jsonrepair } from 'jsonrepair';
+import {
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Copy,
+  Download,
+  Loader2,
+  Sparkles,
+  Trash2,
+  Wrench,
+  X,
+} from 'lucide-react';
+
+// Reused existing components (unmodified)
+import ErrorBoundary from '../components/ErrorBoundary';
+import Slide1 from '../components/Slides/Slide1';
+import Slide2 from '../components/Slides/Slide2';
+import Slide3 from '../components/Slides/Slide3';
+import Slide4 from '../components/Slides/Slide4';
+import Slide5 from '../components/Slides/Slide5';
+
+// Dedicated service & helpers
+import {
+  DEFAULT_PILLAR,
+  DEFAULT_TONE,
+  InstaApiError,
+  fetchGeneratedCarouselJson,
+  getInstaApiBaseUrl,
+  isAbortError,
+  type GenerateCarouselJsonParams,
+  type GeneratedCarouselPayload,
+  type NormalizedGitHubRepo,
+} from '../services/instaApi';
+import { exportSlideElementAsPng } from '../utils/exportCarousel';
+
+const AUTO_STORAGE_KEYS = {
+  handle: 'carousel-maker-ui:auto:handle',
+  headerTheme: 'carousel-maker-ui:auto:headerTheme',
+  customFileName: 'carousel-maker-ui:auto:customFileName',
+  repoUrl: 'carousel-maker-ui:auto:repoUrl',
+  pillar: 'carousel-maker-ui:auto:pillar',
+  tone: 'carousel-maker-ui:auto:tone',
+  jsonInput: 'carousel-maker-ui:auto:jsonInput',
+} as const;
+
+const TOTAL_SLIDES = 5;
+
+const PILLAR_SUGGESTIONS = [
+  'Go Bites',
+  'AI Tools',
+  'System Design',
+  'Open Source',
+  'Developer Productivity',
+];
+
+const TONE_OPTIONS = [
+  { value: 'educational', label: 'Educational' },
+  { value: 'punchy', label: 'Punchy' },
+  { value: 'deep-dive', label: 'Deep Dive' },
+  { value: 'storytelling', label: 'Storytelling' },
+];
+
+const readStorage = (key: string, fallback: string): string => {
+  try {
+    return localStorage.getItem(key) ?? fallback;
+  } catch {
+    return fallback;
+  }
+};
+
+const writeStorage = (key: string, value: string): void => {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // Ignore storage quota or private-mode errors
+  }
+};
+
+const parseCarouselObject = (raw: string): GeneratedCarouselPayload => {
+  const parsed: unknown = JSON.parse(raw);
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error('Root JSON value must be an object.');
+  }
+  return parsed as GeneratedCarouselPayload;
+};
+
+interface GenerateMutationResult {
+  payload: GeneratedCarouselPayload;
+  repo: NormalizedGitHubRepo;
+  signal: AbortSignal;
+}
+
+export default function AutoGeneratorPage() {
+  const [repoUrl, setRepoUrl] = useState<string>(() => readStorage(AUTO_STORAGE_KEYS.repoUrl, ''));
+  const [pillar, setPillar] = useState<string>(() => readStorage(AUTO_STORAGE_KEYS.pillar, DEFAULT_PILLAR));
+  const [tone, setTone] = useState<string>(() => readStorage(AUTO_STORAGE_KEYS.tone, DEFAULT_TONE));
+  const [handle, setHandle] = useState<string>(() => readStorage(AUTO_STORAGE_KEYS.handle, '@golang_verse'));
+  const [headerTheme, setHeaderTheme] = useState<string>(() => readStorage(AUTO_STORAGE_KEYS.headerTheme, 'classic'));
+  const [customFileName, setCustomFileName] = useState<string>(() => readStorage(AUTO_STORAGE_KEYS.customFileName, ''));
+
+  const [jsonInput, setJsonInput] = useState<string>(() => readStorage(AUTO_STORAGE_KEYS.jsonInput, ''));
+  const [data, setData] = useState<GeneratedCarouselPayload | null>(() => {
+    const saved = readStorage(AUTO_STORAGE_KEYS.jsonInput, '');
+    if (!saved.trim()) return null;
+    try {
+      return parseCarouselObject(saved);
+    } catch {
+      return null;
+    }
+  });
+
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [jsonError, setJsonError] = useState<string | null>(() => {
+    const saved = readStorage(AUTO_STORAGE_KEYS.jsonInput, '');
+    if (!saved.trim()) return null;
+    try {
+      parseCarouselObject(saved);
+      return null;
+    } catch (err: unknown) {
+      return err instanceof Error ? err.message : 'Invalid JSON.';
+    }
+  });
+
+  const [isJsonCopied, setIsJsonCopied] = useState(false);
+  const [isCaptionCopied, setIsCaptionCopied] = useState(false);
+  const [copyError, setCopyError] = useState<string | null>(null);
+
+  const [isScalingActive, setIsScalingActive] = useState(true);
+  const [viewMode, setViewMode] = useState<'grid' | 'simulator'>('grid');
+  const [mobileTab, setMobileTab] = useState<'editor' | 'preview'>('editor');
+  const [activeSlide, setActiveSlide] = useState(1);
+
+  const [isExporting, setIsExporting] = useState(false);
+  const [isExported, setIsExported] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
+
+  const abortControllerRef = useRef<AbortController | null>(null);
+  const latestJsonInputRef = useRef(jsonInput);
+  const touchStartX = useRef<number | null>(null);
+  const apiBaseUrl = getInstaApiBaseUrl();
+
+  const generateMutation = useMutation<GenerateMutationResult, Error, GenerateCarouselJsonParams>({
+    mutationFn: async (params) => {
+      abortControllerRef.current?.abort();
+      const controller = new AbortController();
+      abortControllerRef.current = controller;
+
+      const { payload, repo } = await fetchGeneratedCarouselJson(params, {
+        signal: controller.signal,
+      });
+
+      return { payload, repo, signal: controller.signal };
+    },
+    onSuccess: ({ payload, repo, signal }) => {
+      if (signal.aborted) return;
+
+      const formatted = JSON.stringify(payload, null, 2);
+      latestJsonInputRef.current = formatted;
+      writeStorage(AUTO_STORAGE_KEYS.jsonInput, formatted);
+      setJsonInput(formatted);
+      setData(payload);
+      setJsonError(null);
+      setActiveSlide(1);
+      setStatusMessage(`Generated slide data for ${repo.topic}.`);
+      setMobileTab('preview');
+    },
+    onSettled: () => {
+      abortControllerRef.current = null;
+    },
+  });
+
+  const isGenerating = generateMutation.isPending;
+  const rawMutationError = generateMutation.error;
+  const apiError =
+    rawMutationError && !isAbortError(rawMutationError)
+      ? rawMutationError.message || 'Failed to generate carousel JSON.'
+      : null;
+  const apiErrorCode =
+    rawMutationError instanceof InstaApiError ? rawMutationError.code : null;
+
+  useEffect(() => {
+    latestJsonInputRef.current = jsonInput;
+  }, [jsonInput]);
+
+  // Persist Auto-Generate page state separately from Classic Studio
+  useEffect(() => writeStorage(AUTO_STORAGE_KEYS.handle, handle), [handle]);
+  useEffect(() => writeStorage(AUTO_STORAGE_KEYS.headerTheme, headerTheme), [headerTheme]);
+  useEffect(() => writeStorage(AUTO_STORAGE_KEYS.customFileName, customFileName), [customFileName]);
+  useEffect(() => writeStorage(AUTO_STORAGE_KEYS.repoUrl, repoUrl), [repoUrl]);
+  useEffect(() => writeStorage(AUTO_STORAGE_KEYS.pillar, pillar), [pillar]);
+  useEffect(() => writeStorage(AUTO_STORAGE_KEYS.tone, tone), [tone]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      writeStorage(AUTO_STORAGE_KEYS.jsonInput, jsonInput);
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [jsonInput]);
+
+  // Flush the latest draft on unmount so quick route switches never drop edits
+  useEffect(() => {
+    return () => {
+      writeStorage(AUTO_STORAGE_KEYS.jsonInput, latestJsonInputRef.current);
+      abortControllerRef.current?.abort();
+    };
+  }, []);
+
+  // Keyboard navigation in Instagram Swiper mode
+  useEffect(() => {
+    if (viewMode !== 'simulator' || !data) return;
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName?.toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || target?.isContentEditable) {
+        return;
+      }
+      if (e.key === 'ArrowLeft') {
+        setActiveSlide((prev) => Math.max(1, prev - 1));
+      } else if (e.key === 'ArrowRight') {
+        setActiveSlide((prev) => Math.min(TOTAL_SLIDES, prev + 1));
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [viewMode, data]);
+
+  const handleGenerate = (e?: FormEvent<HTMLFormElement>) => {
+    e?.preventDefault();
+    setStatusMessage(null);
+    generateMutation.mutate({
+      repoInput: repoUrl,
+      pillar,
+      tone,
+    });
+  };
+
+  const handleCancelGenerate = () => {
+    abortControllerRef.current?.abort();
+    abortControllerRef.current = null;
+    generateMutation.reset();
+    setStatusMessage('Generation cancelled.');
+  };
+
+  const handleJsonInputChange = (e: ChangeEvent<HTMLTextAreaElement>) => {
+    const value = e.target.value;
+    setJsonInput(value);
+    if (!value.trim()) {
+      setData(null);
+      setJsonError(null);
+      return;
+    }
+    try {
+      const parsed = parseCarouselObject(value);
+      setData(parsed);
+      setJsonError(null);
+    } catch (err: unknown) {
+      setJsonError(err instanceof Error ? err.message : 'Invalid JSON.');
+    }
+  };
+
+  const handleRepairJson = () => {
+    try {
+      const repaired = jsonrepair(jsonInput);
+      const parsed = parseCarouselObject(repaired);
+      setJsonInput(JSON.stringify(parsed, null, 2));
+      setData(parsed);
+      setJsonError(null);
+    } catch (err: unknown) {
+      setJsonError(err instanceof Error ? `Repair failed: ${err.message}` : 'Unable to repair JSON.');
+    }
+  };
+
+  const handleClearJson = () => {
+    if (!jsonInput.trim()) return;
+    if (window.confirm('Clear the generated Slide Data (JSON) and preview?')) {
+      latestJsonInputRef.current = '';
+      writeStorage(AUTO_STORAGE_KEYS.jsonInput, '');
+      setJsonInput('');
+      setData(null);
+      setJsonError(null);
+      setStatusMessage(null);
+      generateMutation.reset();
+    }
+  };
+
+  const copyText = (text: string, onSuccess: () => void) => {
+    setCopyError(null);
+    if (!navigator.clipboard?.writeText) {
+      setCopyError('Clipboard API is unavailable in this browser context.');
+      return;
+    }
+    navigator.clipboard.writeText(text).then(onSuccess).catch((err: unknown) => {
+      console.error('Failed to copy text:', err);
+      setCopyError('Could not copy to clipboard. Check browser permissions.');
+    });
+  };
+
+  const handleCopyJson = () => {
+    if (!jsonInput.trim()) return;
+    copyText(jsonInput, () => {
+      setIsJsonCopied(true);
+      window.setTimeout(() => setIsJsonCopied(false), 2000);
+    });
+  };
+
+  const safeCaption = typeof data?.caption === 'string' ? data.caption.trim() : '';
+
+  const formattedHashtags = Array.isArray(data?.hashtags)
+    ? data.hashtags
+        .filter((tag): tag is string => typeof tag === 'string' && tag.trim().length > 0)
+        .map((tag) => {
+          const trimmed = tag.trim();
+          return trimmed.startsWith('#') ? trimmed : `#${trimmed}`;
+        })
+        .join(' ')
+    : '';
+
+  const handleCopyCaption = () => {
+    const parts = [safeCaption, formattedHashtags].filter(Boolean);
+    if (parts.length === 0) return;
+    copyText(parts.join('\n\n'), () => {
+      setIsCaptionCopied(true);
+      window.setTimeout(() => setIsCaptionCopied(false), 2000);
+    });
+  };
+
+  const resolveBaseFileName = useCallback((): string => {
+    if (customFileName.trim()) return customFileName.trim();
+    return data?.slide1?.repo || data?.topic || 'carousel';
+  }, [customFileName, data?.slide1?.repo, data?.topic]);
+
+  const exportSlideByIndex = useCallback(async (slideIndex: number): Promise<boolean> => {
+    try {
+      return await exportSlideElementAsPng({
+        slideIndex,
+        baseFileName: resolveBaseFileName(),
+      });
+    } catch (err: unknown) {
+      console.error(`Error exporting slide ${slideIndex}`, err);
+      const message = err instanceof Error ? err.message : 'Unknown export error.';
+      setExportError(`Failed to export slide ${slideIndex}: ${message}`);
+      return false;
+    }
+  }, [resolveBaseFileName]);
+
+  const exportSingleSlide = useCallback((slideIndex: number) => {
+    if (isExporting || !data) return;
+    setExportError(null);
+    void exportSlideByIndex(slideIndex);
+  }, [data, exportSlideByIndex, isExporting]);
+
+  const exportAllSlides = useCallback(async () => {
+    if (isExporting || !data) return;
+    setExportError(null);
+    setIsExporting(true);
+    let completedCount = 0;
+
+    try {
+      for (let slideIndex = 1; slideIndex <= TOTAL_SLIDES; slideIndex++) {
+        const ok = await exportSlideByIndex(slideIndex);
+        if (ok) completedCount++;
+        await new Promise((resolve) => window.setTimeout(resolve, 150));
+      }
+
+      if (completedCount === TOTAL_SLIDES) {
+        setIsExported(true);
+        window.setTimeout(() => setIsExported(false), 2000);
+      }
+    } finally {
+      setIsExporting(false);
+    }
+  }, [data, exportSlideByIndex, isExporting]);
+
+  const handleTouchStart = (e: TouchEvent<HTMLDivElement>) => {
+    if (viewMode !== 'simulator') return;
+    touchStartX.current = e.touches[0]?.clientX ?? null;
+  };
+
+  const handleTouchEnd = (e: TouchEvent<HTMLDivElement>) => {
+    if (viewMode !== 'simulator' || touchStartX.current === null) return;
+    const endX = e.changedTouches[0]?.clientX;
+    if (typeof endX === 'number') {
+      const deltaX = endX - touchStartX.current;
+      if (deltaX < -50) {
+        setActiveSlide((prev) => Math.min(TOTAL_SLIDES, prev + 1));
+      } else if (deltaX > 50) {
+        setActiveSlide((prev) => Math.max(1, prev - 1));
+      }
+    }
+    touchStartX.current = null;
+  };
+
+  const isSlideHidden = (num: number) => viewMode === 'simulator' && activeSlide !== num;
+  const exportLabel = isExporting ? 'Exporting…' : isExported ? 'Downloaded!' : 'Export Slides (PNG)';
+
+  return (
+    <div className="auto-page-shell">
+      <header className="auto-page-header">
+        <div className="logo-container">
+          <div className="logo-badge auto-logo-badge">AUTO-GEN</div>
+          <h1 className="app-title">Auto Carousel Generator</h1>
+        </div>
+
+        <div className="header-actions">
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={exportAllSlides}
+            disabled={isExporting || !data}
+          >
+            {isExporting ? (
+              <Loader2 size={16} className="auto-icon-spin" aria-hidden="true" />
+            ) : isExported ? (
+              <Check size={16} aria-hidden="true" />
+            ) : (
+              <Download size={16} aria-hidden="true" />
+            )}
+            <span>{exportLabel}</span>
+          </button>
+        </div>
+      </header>
+
+      <div className="mobile-tabs" role="tablist" aria-label="Auto generator view">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mobileTab === 'editor'}
+          className={`mobile-tab-btn ${mobileTab === 'editor' ? 'active' : ''}`}
+          onClick={() => setMobileTab('editor')}
+        >
+          Generator
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mobileTab === 'preview'}
+          className={`mobile-tab-btn ${mobileTab === 'preview' ? 'active' : ''}`}
+          onClick={() => setMobileTab('preview')}
+        >
+          Preview
+        </button>
+      </div>
+
+      <div className="main-container" data-mobile-tab={mobileTab}>
+        <aside className="editor-panel" aria-label="Auto Carousel Generator Controls">
+          <form className="auto-generator-card" onSubmit={handleGenerate} noValidate>
+            <label className="section-title auto-section-accent" htmlFor="auto-repo-url-input">
+              GitHub Repository URL
+            </label>
+            <input
+              type="text"
+              id="auto-repo-url-input"
+              className={`channel-handle-input ${apiErrorCode === 'VALIDATION' ? 'auto-input-error' : ''}`}
+              value={repoUrl}
+              onChange={(e) => {
+                setRepoUrl(e.target.value);
+                if (generateMutation.error) {
+                  generateMutation.reset();
+                }
+              }}
+              placeholder="https://github.com/spf13/cobra"
+              autoComplete="off"
+              aria-describedby="auto-repo-hint"
+              aria-invalid={apiErrorCode === 'VALIDATION'}
+            />
+            <p id="auto-repo-hint" className="auto-field-hint">
+              Accepts full GitHub URLs or <code>owner/repo</code> shorthand.
+            </p>
+
+            <div className="auto-options-grid">
+              <div className="panel-section">
+                <label className="section-title" htmlFor="auto-pillar-input">Pillar</label>
+                <input
+                  type="text"
+                  id="auto-pillar-input"
+                  list="auto-pillar-options"
+                  className="channel-handle-input"
+                  value={pillar}
+                  onChange={(e) => setPillar(e.target.value)}
+                  placeholder="Go Bites"
+                />
+                <datalist id="auto-pillar-options">
+                  {PILLAR_SUGGESTIONS.map((item) => (
+                    <option key={item} value={item} />
+                  ))}
+                </datalist>
+              </div>
+
+              <div className="panel-section">
+                <label className="section-title" htmlFor="auto-tone-select">Tone</label>
+                <select
+                  id="auto-tone-select"
+                  className="channel-handle-input channel-handle-input--select"
+                  value={tone}
+                  onChange={(e) => setTone(e.target.value)}
+                >
+                  {TONE_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="auto-action-row">
+              <button
+                type="submit"
+                id="btn-generate-json"
+                className="btn btn-primary auto-generate-btn"
+                disabled={isGenerating}
+                aria-busy={isGenerating}
+              >
+                {isGenerating ? (
+                  <>
+                    <Loader2 size={16} className="auto-icon-spin" aria-hidden="true" />
+                    Generating…
+                  </>
+                ) : (
+                  <>
+                    <Sparkles size={16} aria-hidden="true" />
+                    Generate JSON
+                  </>
+                )}
+              </button>
+              {isGenerating && (
+                <button
+                  type="button"
+                  id="btn-cancel-generate"
+                  className="btn"
+                  onClick={handleCancelGenerate}
+                >
+                  <X size={14} aria-hidden="true" />
+                  Cancel
+                </button>
+              )}
+            </div>
+
+            {apiError && (
+              <div role="alert" className="auto-status-error">
+                {apiError}
+              </div>
+            )}
+            {statusMessage && !apiError && (
+              <div role="status" aria-live="polite" className="auto-status-ok">
+                {statusMessage}
+              </div>
+            )}
+          </form>
+
+          <div className="panel-section">
+            <label className="section-title" htmlFor="auto-handle-input">Developer Handle</label>
+            <input
+              type="text"
+              id="auto-handle-input"
+              className="channel-handle-input"
+              value={handle}
+              onChange={(e) => setHandle(e.target.value)}
+              placeholder="@golang_verse…"
+              autoComplete="off"
+            />
+          </div>
+
+          <div className="panel-section">
+            <label className="section-title" htmlFor="auto-header-theme-select">Header Theme Style</label>
+            <select
+              id="auto-header-theme-select"
+              className="channel-handle-input channel-handle-input--select"
+              value={headerTheme}
+              onChange={(e) => setHeaderTheme(e.target.value)}
+            >
+              <option value="classic">Classic Dark Pill</option>
+              <option value="cyber-glass">Cyber-Glass Floating Island</option>
+              <option value="terminal">Command-Line Prompt</option>
+              <option value="brutalist">Neo-Brutalist Border</option>
+              <option value="minimal-nav">Minimalist IDE Navbar</option>
+            </select>
+          </div>
+
+          <div className="panel-section">
+            <label className="section-title" htmlFor="auto-filename-input">Custom Export Filename (Optional)</label>
+            <input
+              type="text"
+              id="auto-filename-input"
+              className="channel-handle-input"
+              value={customFileName}
+              onChange={(e) => setCustomFileName(e.target.value)}
+              placeholder="e.g. cobra_carousel"
+              autoComplete="off"
+            />
+          </div>
+
+          <div className="panel-section">
+            <div className="panel-label-row">
+              <label className="section-title" htmlFor="auto-json-input">Slide Data (JSON)</label>
+              <div className="auto-inline-actions">
+                {jsonError && <span className="json-warning-text">Invalid JSON</span>}
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={handleCopyJson}
+                  disabled={!jsonInput.trim()}
+                >
+                  {isJsonCopied ? <Check size={12} aria-hidden="true" /> : <Copy size={12} aria-hidden="true" />}
+                  {isJsonCopied ? 'Copied!' : 'Copy'}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={handleClearJson}
+                  disabled={!jsonInput.trim()}
+                >
+                  <Trash2 size={12} aria-hidden="true" />
+                  Clear
+                </button>
+              </div>
+            </div>
+            <textarea
+              id="auto-json-input"
+              className={`textarea-json ${jsonError ? 'has-error' : ''}`}
+              spellCheck={false}
+              value={jsonInput}
+              onChange={handleJsonInputChange}
+              placeholder="Click Generate JSON above or paste slide JSON here…"
+              aria-invalid={Boolean(jsonError)}
+            />
+            {jsonError && (
+              <div role="alert" className="json-error-box">
+                <span>Error: {jsonError}</span>
+                <button type="button" className="btn btn-sm" onClick={handleRepairJson}>
+                  <Wrench size={12} aria-hidden="true" />
+                  Auto-Repair JSON
+                </button>
+              </div>
+            )}
+            {copyError && <div role="alert" className="copy-error-text">{copyError}</div>}
+          </div>
+
+          {(safeCaption || formattedHashtags) && (
+            <div className="auto-meta-card">
+              <div className="panel-label-row">
+                <span className="section-title">Caption &amp; Hashtags</span>
+                <button type="button" className="btn btn-sm" onClick={handleCopyCaption}>
+                  {isCaptionCopied ? <Check size={12} aria-hidden="true" /> : <Copy size={12} aria-hidden="true" />}
+                  {isCaptionCopied ? 'Copied!' : 'Copy Post Text'}
+                </button>
+              </div>
+              {safeCaption && <p className="auto-caption-text">{safeCaption}</p>}
+              {formattedHashtags && <p className="auto-hashtags-text">{formattedHashtags}</p>}
+            </div>
+          )}
+
+          <div className="editor-footer">
+            Connected API: <code className="auto-api-badge">{apiBaseUrl}</code>
+          </div>
+        </aside>
+
+        <main className="preview-area">
+          {exportError && (
+            <div role="alert" className="alert-banner">
+              <span>{exportError}</span>
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => setExportError(null)}
+                aria-label="Dismiss export error"
+              >
+                <X size={14} aria-hidden="true" />
+              </button>
+            </div>
+          )}
+
+          <div className="preview-header">
+            <div className="preview-title">Slides Preview (5 Slide System)</div>
+
+            <div className="view-mode-selector">
+              <button
+                type="button"
+                className={`btn-toggle ${viewMode === 'grid' ? 'active' : ''}`}
+                onClick={() => setViewMode('grid')}
+              >
+                Grid View
+              </button>
+              <button
+                type="button"
+                className={`btn-toggle ${viewMode === 'simulator' ? 'active' : ''}`}
+                onClick={() => setViewMode('simulator')}
+              >
+                Instagram Swiper
+              </button>
+            </div>
+
+            <div className="view-controls">
+              <select
+                id="auto-download-single-select"
+                className="btn-select"
+                aria-label="Download single slide"
+                disabled={isExporting || !data}
+                onChange={(e) => {
+                  if (e.target.value) {
+                    exportSingleSlide(parseInt(e.target.value, 10));
+                    e.target.value = '';
+                  }
+                }}
+              >
+                <option value="">Download Single Slide (PNG)…</option>
+                <option value="1">Slide 1 (GitHub Repo Card)</option>
+                <option value="2">Slide 2 (Problem &amp; Solution)</option>
+                <option value="3">Slide 3 (Simplicity: Before / After)</option>
+                <option value="4">Slide 4 (Integration Highlights)</option>
+                <option value="5">Slide 5 (Get Started &amp; CTAs)</option>
+              </select>
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => setIsScalingActive((prev) => !prev)}
+                disabled={!data}
+              >
+                {isScalingActive ? 'Toggle Actual Size (1080×1080)' : 'Toggle Fit to Screen'}
+              </button>
+            </div>
+          </div>
+
+          {!data ? (
+            <div className="auto-empty-state">
+              <div className="auto-empty-badge">insta-api • /api/v1/carousels/json</div>
+              <h2 className="auto-empty-title">Ready to generate your carousel</h2>
+              <p className="auto-empty-desc">
+                Enter a GitHub repository URL in the Generator panel and click{' '}
+                <strong>Generate JSON</strong>. The generated payload will automatically populate{' '}
+                <strong>Slide Data (JSON)</strong> and render all 5 slides here.
+              </p>
+            </div>
+          ) : (
+            <>
+              {viewMode === 'simulator' && (
+                <div className="simulator-navigation">
+                  <button
+                    type="button"
+                    className="btn-nav"
+                    disabled={activeSlide === 1}
+                    onClick={() => setActiveSlide((prev) => Math.max(1, prev - 1))}
+                  >
+                    <ChevronLeft size={16} aria-hidden="true" />
+                    Prev
+                  </button>
+                  <div className="simulator-center">
+                    <span className="simulator-indicator">
+                      Slide {activeSlide} of {TOTAL_SLIDES}
+                    </span>
+                    <div className="simulator-dots" role="tablist" aria-label="Slide selector">
+                      {Array.from({ length: TOTAL_SLIDES }, (_, idx) => {
+                        const num = idx + 1;
+                        return (
+                          <button
+                            key={num}
+                            type="button"
+                            role="tab"
+                            aria-selected={activeSlide === num}
+                            aria-label={`Go to slide ${num}`}
+                            className={`simulator-dot ${activeSlide === num ? 'active' : ''}`}
+                            onClick={() => setActiveSlide(num)}
+                          />
+                        );
+                      })}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn-nav"
+                    disabled={activeSlide === TOTAL_SLIDES}
+                    onClick={() => setActiveSlide((prev) => Math.min(TOTAL_SLIDES, prev + 1))}
+                  >
+                    Next
+                    <ChevronRight size={16} aria-hidden="true" />
+                  </button>
+                </div>
+              )}
+
+              <ErrorBoundary resetKey={data}>
+                <div
+                  className={`carousel-grid ${viewMode === 'simulator' ? 'simulator-layout' : ''} ${!isScalingActive ? 'actual-size-grid' : ''}`}
+                  id="auto-carousel-container"
+                  onTouchStart={handleTouchStart}
+                  onTouchEnd={handleTouchEnd}
+                >
+                  <div
+                    className={`slide-slot ${isSlideHidden(1) ? 'hidden-slide' : ''}`}
+                    aria-hidden={isSlideHidden(1) || undefined}
+                    inert={isSlideHidden(1)}
+                  >
+                    <Slide1
+                      slideData={data.slide1}
+                      headerTheme={headerTheme}
+                      handle={handle}
+                      isScalingActive={isScalingActive}
+                      exportSingleSlide={exportSingleSlide}
+                    />
+                  </div>
+
+                  <div
+                    className={`slide-slot ${isSlideHidden(2) ? 'hidden-slide' : ''}`}
+                    aria-hidden={isSlideHidden(2) || undefined}
+                    inert={isSlideHidden(2)}
+                  >
+                    <Slide2
+                      slideData={data.slide2}
+                      handle={handle}
+                      isScalingActive={isScalingActive}
+                      exportSingleSlide={exportSingleSlide}
+                    />
+                  </div>
+
+                  <div
+                    className={`slide-slot ${isSlideHidden(3) ? 'hidden-slide' : ''}`}
+                    aria-hidden={isSlideHidden(3) || undefined}
+                    inert={isSlideHidden(3)}
+                  >
+                    <Slide3
+                      slideData={data.slide3}
+                      handle={handle}
+                      isScalingActive={isScalingActive}
+                      exportSingleSlide={exportSingleSlide}
+                    />
+                  </div>
+
+                  <div
+                    className={`slide-slot ${isSlideHidden(4) ? 'hidden-slide' : ''}`}
+                    aria-hidden={isSlideHidden(4) || undefined}
+                    inert={isSlideHidden(4)}
+                  >
+                    <Slide4
+                      slideData={data.slide4}
+                      handle={handle}
+                      isScalingActive={isScalingActive}
+                      exportSingleSlide={exportSingleSlide}
+                    />
+                  </div>
+
+                  <div
+                    className={`slide-slot ${isSlideHidden(5) ? 'hidden-slide' : ''}`}
+                    aria-hidden={isSlideHidden(5) || undefined}
+                    inert={isSlideHidden(5)}
+                  >
+                    <Slide5
+                      slideData={data.slide5}
+                      handle={handle}
+                      isScalingActive={isScalingActive}
+                      exportSingleSlide={exportSingleSlide}
+                    />
+                  </div>
+                </div>
+              </ErrorBoundary>
+            </>
+          )}
+        </main>
+      </div>
+    </div>
+  );
+}

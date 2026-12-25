@@ -30,16 +30,18 @@ public class CodeValidationService {
         if (slide3 != null) {
             String before = cleanAndFormat(slide3.beforeCode(), isGo, "slide3.beforeCode", warnings);
             String after = cleanAndFormat(slide3.afterCode(), isGo, "slide3.afterCode", warnings);
-            slide3 = new CarouselData.Slide3(
-                    slide3.headline(), before, after, slide3.takeaway(), slide3.backgroundImage());
+            slide3 = slide3.toBuilder()
+                    .beforeCode(before)
+                    .afterCode(after)
+                    .build();
         }
 
         CarouselData.Slide5 slide5 = data.slide5();
         if (slide5 != null) {
             String setup = cleanAndFormat(slide5.minimalSetup(), isGo, "slide5.minimalSetup", warnings);
-            slide5 = new CarouselData.Slide5(
-                    slide5.headline(), slide5.quickstart(), setup,
-                    slide5.resources(), slide5.ctas(), slide5.backgroundImage());
+            slide5 = slide5.toBuilder()
+                    .minimalSetup(setup)
+                    .build();
         }
 
         CarouselData updated = data.toBuilder().slide3(slide3).slide5(slide5).build();
