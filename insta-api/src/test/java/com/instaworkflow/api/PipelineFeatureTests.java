@@ -125,14 +125,21 @@ class PipelineFeatureTests {
 
     @Test
     void jobRecoveryMarksInFlightJobsAsFailed() {
-        Job stuck = new Job("stuck-repo", JobStatus.RENDERING);
-        stuck = jobRepository.save(stuck);
+        Job stuckRender = new Job("stuck-repo", JobStatus.RENDERING);
+        stuckRender = jobRepository.save(stuckRender);
+
+        Job stuckPublish = new Job("stuck-publish", JobStatus.PUBLISHING);
+        stuckPublish = jobRepository.save(stuckPublish);
 
         jobRecoveryService.recoverInterruptedJobs();
 
-        Job reloaded = jobRepository.findById(stuck.getId()).orElseThrow();
-        assertThat(reloaded.getStatus()).isEqualTo(JobStatus.FAILED);
-        assertThat(reloaded.getErrorMessage()).contains("Interrupted by server restart");
+        Job reloadedRender = jobRepository.findById(stuckRender.getId()).orElseThrow();
+        assertThat(reloadedRender.getStatus()).isEqualTo(JobStatus.FAILED);
+        assertThat(reloadedRender.getErrorMessage()).isEqualTo("Interrupted by server restart while in RENDERING");
+
+        Job reloadedPublish = jobRepository.findById(stuckPublish.getId()).orElseThrow();
+        assertThat(reloadedPublish.getStatus()).isEqualTo(JobStatus.PUBLISH_FAILED);
+        assertThat(reloadedPublish.getErrorMessage()).isEqualTo("Interrupted by server restart while in PUBLISHING");
     }
 
     @Test

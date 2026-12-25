@@ -40,23 +40,51 @@ public class PublisherScheduler {
         log.info("Found {} approved jobs ready for publishing", readyJobs.size());
 
         for (Job job : readyJobs) {
-            try {
-                if (publisherService.isDryRun()) {
-                    publisherService.publishCarousel(job);
-                    jobEventService.publish(
-                            job.getId(),
-                            JobStatus.APPROVED,
-                            "Dry-run validated (instagram.dry-run=true); media_publish skipped");
-                    continue;
-                }
-                updateJobStatus(job, JobStatus.PUBLISHING, "Publishing carousel to Instagram");
+            publishJob(job, false);
+        }
+    }
+
+    public Job publishJob(Job job) {
+        return publishJob(job, true);
+    }
+
+    public Job publishJob(Job job, boolean throwIfAlreadyClaimed) {
+        try {
+            if (publisherService.isDryRun()) {
                 publisherService.publishCarousel(job);
-                updateJobStatus(job, JobStatus.PUBLISHED, "Published to Instagram");
-            } catch (Exception e) {
-                log.error("Failed to publish job {}: {}", job.getId(), e.getMessage(), e);
-                job.setErrorMessage(e.getMessage());
-                updateJobStatus(job, JobStatus.PUBLISH_FAILED, e.getMessage());
+                jobEventService.publish(
+                        job.getId(),
+                        JobStatus.APPROVED,
+                        "Dry-run validated (instagram.dry-run=true); media_publish skipped");
+                return job;
             }
+            int claimed = jobRepository.transitionStatus(job.getId(), JobStatus.APPROVED, JobStatus.PUBLISHING);
+            if (claimed == 0) {
+                if (throwIfAlreadyClaimed) {
+                    throw new IllegalStateException(
+                            "Job " + job.getId() + " is already publishing or no longer APPROVED");
+                }
+                log.info("Skipping job {}: already claimed by another publisher", job.getId());
+                return job;
+            }
+            job.setStatus(JobStatus.PUBLISHING);
+            jobEventService.publish(job.getId(), JobStatus.PUBLISHING, "Publishing carousel to Instagram");
+            publisherService.publishCarousel(job);
+            updateJobStatus(job, JobStatus.PUBLISHED, "Published to Instagram");
+            return job;
+        } catch (IllegalStateException conflict) {
+            if (throwIfAlreadyClaimed && job.getStatus() == JobStatus.APPROVED) {
+                throw conflict;
+            }
+            log.error("Failed to publish job {}: {}", job.getId(), conflict.getMessage(), conflict);
+            job.setErrorMessage(conflict.getMessage());
+            updateJobStatus(job, JobStatus.PUBLISH_FAILED, conflict.getMessage());
+            return job;
+        } catch (Exception e) {
+            log.error("Failed to publish job {}: {}", job.getId(), e.getMessage(), e);
+            job.setErrorMessage(e.getMessage());
+            updateJobStatus(job, JobStatus.PUBLISH_FAILED, e.getMessage());
+            return job;
         }
     }
 

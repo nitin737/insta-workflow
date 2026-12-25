@@ -40,6 +40,7 @@ public class GenerationService {
     private final JobEventService jobEventService;
     private final CodeValidationService codeValidationService;
     private final NotificationService notificationService;
+    private final PublisherScheduler publisherScheduler;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     @Autowired
@@ -50,7 +51,8 @@ public class GenerationService {
             GitHubMetadataService gitHubMetadataService,
             JobEventService jobEventService,
             CodeValidationService codeValidationService,
-            NotificationService notificationService) {
+            NotificationService notificationService,
+            PublisherScheduler publisherScheduler) {
         this.chatModel = chatModel;
         this.renderingService = renderingService;
         this.jobRepository = jobRepository;
@@ -58,6 +60,7 @@ public class GenerationService {
         this.jobEventService = jobEventService;
         this.codeValidationService = codeValidationService;
         this.notificationService = notificationService;
+        this.publisherScheduler = publisherScheduler;
     }
 
     public Job submitGenerationAsync(final GenerationRequest request) {
@@ -115,6 +118,50 @@ public class GenerationService {
         }
         updateJobStatus(job, JobStatus.APPROVED, "Job approved for publishing");
         return jobRepository.save(job);
+    }
+
+    public Job publishNow(UUID jobId) {
+        return publishNow(getJob(jobId));
+    }
+
+    public Job publishNow(UUID jobId, Long tenantId) {
+        return publishNow(getJob(jobId, tenantId));
+    }
+
+    private Job publishNow(Job job) {
+        if (job.getStatus() != JobStatus.APPROVED) {
+            throw new IllegalStateException(
+                    "Job must be APPROVED before publishing now, current status: " + job.getStatus());
+        }
+        return publisherScheduler.publishJob(job);
+    }
+
+    public Job retryJob(UUID jobId, boolean resetContainer) {
+        return retryJob(getJob(jobId), resetContainer);
+    }
+
+    public Job retryJob(UUID jobId, Long tenantId, boolean resetContainer) {
+        return retryJob(getJob(jobId, tenantId), resetContainer);
+    }
+
+    private Job retryJob(Job job, boolean resetContainer) {
+        if (job.getStatus() != JobStatus.PUBLISH_FAILED) {
+            throw new IllegalStateException(
+                    "Job must be PUBLISH_FAILED before retrying, current status: " + job.getStatus());
+        }
+        job.setErrorMessage(null);
+        if (resetContainer) {
+            job.setInstagramContainerId(null);
+        }
+        job.setStatus(JobStatus.APPROVED);
+        Job saved = jobRepository.save(job);
+        jobEventService.publish(
+                saved.getId(),
+                JobStatus.APPROVED,
+                resetContainer
+                        ? "Job reset for publish retry (container cleared)"
+                        : "Job queued for publish retry");
+        return saved;
     }
 
     private Job createInitialJob(GenerationRequest request, Long tenantId) {

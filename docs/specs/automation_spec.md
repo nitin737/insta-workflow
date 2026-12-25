@@ -71,8 +71,10 @@ Implemented in `insta-api` (Spring Boot 4.1.0, Java 21, port `8081`) using Sprin
 - **Carousel Endpoints** (`GenerationController`, `/api/v1`):
   - `GET /api/v1/carousels` (lists top 20 recent jobs)
   - `POST /api/v1/carousels` (`202 Accepted` async by default, or `200 OK` with `?sync=true`)
-  - `GET /api/v1/carousels/{jobId}` (job status, `imageUrls`, `pdfUrl`, `caption`, `hashtags`, `carouselJson`, `qaScore`, `qaNotes`, `scheduledAt`, `errorMessage`)
+  - `GET /api/v1/carousels/{jobId}` (job status, `imageUrls`, `pdfUrl`, `caption`, `hashtags`, `carouselJson`, `qaScore`, `qaNotes`, `scheduledAt`, `errorMessage`, `instagramContainerId`, `instagramMediaId`, `dryRun`)
   - `POST /api/v1/carousels/{jobId}/approve` (approval gate + optional `scheduledAt`)
+  - `POST /api/v1/carousels/{jobId}/publish-now` (immediate publish trigger for `APPROVED` jobs; atomically claims `APPROVED -> PUBLISHING`, returns `409 Conflict` otherwise)
+  - `POST /api/v1/carousels/{jobId}/retry?resetContainer=false` (resets `PUBLISH_FAILED -> APPROVED`, clears `errorMessage`, optionally clears `instagramContainerId`, returns `409 Conflict` otherwise)
   - `GET /api/v1/carousels/{jobId}/events` (SSE real-time status stream)
   - `GET /api/v1/carousels/json` (preview generated `CarouselData` JSON without rendering/persisting)
 - **Discovery Endpoints** (`DiscoveryController`, `/api/v1/discovery`):
