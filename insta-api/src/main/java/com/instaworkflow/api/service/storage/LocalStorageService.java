@@ -21,6 +21,12 @@ public class LocalStorageService implements StorageService {
         return writeFile(pdfBytes, fileName + ".pdf");
     }
 
+    @Override
+    public void deleteImage(String fileName) throws Exception {
+        Path outputPath = Paths.get("output").resolve(fileName + ".png");
+        Files.deleteIfExists(outputPath);
+    }
+
     private String writeFile(byte[] bytes, String fullName) throws Exception {
         Path outputDir = Paths.get("output");
         if (!Files.exists(outputDir)) {

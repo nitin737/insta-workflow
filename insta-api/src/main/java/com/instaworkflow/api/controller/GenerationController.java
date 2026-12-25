@@ -11,6 +11,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.time.LocalDateTime;
@@ -58,6 +59,27 @@ public class GenerationController {
         }
         Job job = generationService.submitGenerationAsync(request, DEFAULT_TENANT_ID);
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(CarouselResponse.from(job, dryRun));
+    }
+
+    @PostMapping(value = "/carousels/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<?> uploadCarousel(
+            @RequestParam(value = "files", required = false) List<MultipartFile> files,
+            @RequestParam(value = "topic", required = false) String topic,
+            @RequestParam(value = "caption", required = false) String caption,
+            @RequestParam(value = "hashtags", required = false) String hashtags,
+            @RequestParam(value = "scheduledAt", required = false) String scheduledAt,
+            @RequestParam(value = "approveImmediately", defaultValue = "false") boolean approveImmediately) {
+        try {
+            Job job = generationService.createUploadedJob(
+                    files, topic, caption, hashtags, scheduledAt, approveImmediately, DEFAULT_TENANT_ID);
+            return ResponseEntity.status(HttpStatus.CREATED)
+                    .body(CarouselResponse.from(job, instagramProperties.isDryRun()));
+        } catch (IllegalArgumentException ex) {
+            return ResponseEntity.badRequest().body(Map.of("error", ex.getMessage()));
+        } catch (IllegalStateException ex) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(Map.of("error", ex.getMessage()));
+        }
     }
 
     @GetMapping("/carousels/{jobId}")

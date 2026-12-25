@@ -24,6 +24,7 @@ import {
 import AspectRatioToggle from '../components/AspectRatioToggle';
 import ErrorBoundary from '../components/ErrorBoundary';
 import ExportBundleButtons from '../components/ExportBundleButtons';
+import PublishToInstagramAction from '../components/PublishToInstagramAction';
 import TabbedSlideEditor from '../components/TabbedSlideEditor';
 import Slide1 from '../components/Slides/Slide1';
 import Slide2 from '../components/Slides/Slide2';
@@ -476,6 +477,14 @@ export default function AutoGeneratorPage() {
 
   const isSlideHidden = (num: number) => viewMode === 'simulator' && activeSlide !== num;
 
+  const defaultPublishTopic =
+    data?.topic ||
+    (data?.slide1?.owner && data?.slide1?.repo
+      ? `${data.slide1.owner}/${data.slide1.repo}`
+      : '') ||
+    repoUrl.trim() ||
+    'carousel';
+
   return (
     <div className="auto-page-shell">
       <header className="auto-page-header">
@@ -484,12 +493,22 @@ export default function AutoGeneratorPage() {
           <h1 className="app-title">Auto Carousel Generator</h1>
         </div>
 
-        <ExportBundleButtons
-          onExportBundle={handleExportBundle}
-          exportingFormat={exportingFormat}
-          exportedFormat={exportedFormat}
-          disabled={!data || isSingleExporting}
-        />
+        <div className="header-actions">
+          <PublishToInstagramAction
+            defaultTopic={defaultPublishTopic}
+            defaultCaption={safeCaption}
+            defaultHashtags={formattedHashtags}
+            aspectRatio={aspectRatio}
+            baseFileName={resolveBaseFileName()}
+            disabled={!data || isExporting || Boolean(jsonError)}
+          />
+          <ExportBundleButtons
+            onExportBundle={handleExportBundle}
+            exportingFormat={exportingFormat}
+            exportedFormat={exportedFormat}
+            disabled={!data || isSingleExporting}
+          />
+        </div>
       </header>
 
       <div className="mobile-tabs" role="tablist" aria-label="Auto generator view">

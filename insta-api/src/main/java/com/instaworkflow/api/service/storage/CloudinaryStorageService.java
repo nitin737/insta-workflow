@@ -30,4 +30,9 @@ public class CloudinaryStorageService implements StorageService {
                 ObjectUtils.asMap("public_id", fileName + ".pdf", "resource_type", "raw"));
         return (String) uploadResult.get("secure_url");
     }
+
+    @Override
+    public void deleteImage(String fileName) throws Exception {
+        cloudinary.uploader().destroy(fileName, ObjectUtils.emptyMap());
+    }
 }

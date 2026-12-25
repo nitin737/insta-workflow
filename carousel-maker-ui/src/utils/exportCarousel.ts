@@ -305,6 +305,48 @@ export const exportSlideElementAsPng = async ({
   return true;
 };
 
+export interface CapturedSlidePng {
+  slideIndex: number;
+  blob: Blob;
+  fileName: string;
+}
+
+export interface CaptureSlidePngBlobsOptions {
+  baseFileName: string;
+  totalSlides?: number;
+  width?: number;
+  height?: number;
+  date?: Date;
+  captureSlide?: CaptureSlideFn;
+}
+
+export const captureSlidePngBlobs = async ({
+  baseFileName,
+  totalSlides = TOTAL_SLIDES,
+  width = DEFAULT_SLIDE_WIDTH,
+  height = DEFAULT_SLIDE_HEIGHT,
+  date = new Date(),
+  captureSlide = captureSlideElementCanvas,
+}: CaptureSlidePngBlobsOptions): Promise<CapturedSlidePng[]> => {
+  const captured = await captureAllSlideCanvases(totalSlides, width, height, captureSlide);
+  const slides: CapturedSlidePng[] = [];
+
+  for (const item of captured) {
+    try {
+      const blob = await canvasToPngBlob(item.canvas);
+      slides.push({
+        slideIndex: item.slideIndex,
+        blob,
+        fileName: buildSlideFileName(baseFileName, item.slideIndex, date),
+      });
+    } catch (err: unknown) {
+      throw formatSlideExportError(item.slideIndex, err);
+    }
+  }
+
+  return slides;
+};
+
 export const exportCarouselAsZip = async ({
   baseFileName,
   caption,
