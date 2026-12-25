@@ -1,9 +1,19 @@
 import type { CarouselData } from '../types/carousel';
+import {
+  isKnownJobStatus,
+  normalizeScheduledAtInput,
+  type CarouselJob,
+  type JobStatus,
+} from '../utils/queueHelpers.ts';
+
+export type { CarouselJob, JobStatus };
 
 export const DEFAULT_INSTA_API_BASE_URL = 'http://localhost:8081';
 export const DEFAULT_PILLAR = 'Go Bites';
 export const DEFAULT_TONE = 'educational';
 export const DEFAULT_REQUEST_TIMEOUT_MS = 90_000;
+export const DEFAULT_QUEUE_TIMEOUT_MS = 30_000;
+export const DEFAULT_PUBLISH_TIMEOUT_MS = 120_000;
 
 export interface GeneratedCarouselPayload extends CarouselData {
   caption?: string;
@@ -342,4 +352,264 @@ export const fetchGeneratedCarouselJson = async (
       options.signal.removeEventListener('abort', handleCallerAbort);
     }
   }
+};
+
+export interface QueueRequestOptions {
+  baseUrl?: string;
+  signal?: AbortSignal;
+  timeoutMs?: number;
+  fetchImpl?: typeof fetch;
+}
+
+const requestInstaApiJson = async (
+  url: string,
+  init: RequestInit,
+  options: QueueRequestOptions = {},
+  defaultTimeoutMs = DEFAULT_QUEUE_TIMEOUT_MS,
+): Promise<{ data: unknown; status: number }> => {
+  const baseUrl = getInstaApiBaseUrl(options.baseUrl);
+  const fetchFn = options.fetchImpl ?? fetch;
+  const timeoutMs = options.timeoutMs ?? defaultTimeoutMs;
+
+  const controller = new AbortController();
+  let timedOut = false;
+
+  const handleCallerAbort = () => controller.abort();
+  if (options.signal) {
+    if (options.signal.aborted) {
+      controller.abort();
+    } else {
+      options.signal.addEventListener('abort', handleCallerAbort, { once: true });
+    }
+  }
+
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeoutMs);
+
+  try {
+    let response: Response;
+    try {
+      response = await fetchFn(url, {
+        ...init,
+        headers: {
+          Accept: 'application/json',
+          ...(init.headers ?? {}),
+        },
+        signal: controller.signal,
+      });
+    } catch (err: unknown) {
+      if (timedOut) {
+        throw new InstaApiError(
+          `Request timed out after ${Math.round(timeoutMs / 1000)}s while waiting for insta-api.`,
+          'TIMEOUT',
+        );
+      }
+      if (options.signal?.aborted || isAbortError(err)) {
+        throw err;
+      }
+      const message = err instanceof Error ? err.message : 'Network failure';
+      throw new InstaApiError(
+        `Could not reach insta-api at ${baseUrl}. Make sure the backend is running. (${message})`,
+        'NETWORK',
+      );
+    }
+
+    if (!response.ok) {
+      const errorMessage = await extractErrorMessage(response);
+      throw new InstaApiError(errorMessage, 'HTTP', response.status);
+    }
+
+    try {
+      const data: unknown = await response.json();
+      return { data, status: response.status };
+    } catch (err: unknown) {
+      if (timedOut) {
+        throw new InstaApiError(
+          `Request timed out after ${Math.round(timeoutMs / 1000)}s while reading response from insta-api.`,
+          'TIMEOUT',
+        );
+      }
+      if (options.signal?.aborted || isAbortError(err)) {
+        throw err;
+      }
+      throw new InstaApiError(
+        'API returned invalid JSON that could not be parsed.',
+        'INVALID_RESPONSE',
+        response.status,
+      );
+    }
+  } finally {
+    clearTimeout(timer);
+    if (options.signal) {
+      options.signal.removeEventListener('abort', handleCallerAbort);
+    }
+  }
+};
+
+const asOptionalString = (value: unknown): string | null =>
+  typeof value === 'string' ? value : null;
+
+const asOptionalNumber = (value: unknown): number | null =>
+  typeof value === 'number' && Number.isFinite(value) ? value : null;
+
+export const validateCarouselJob = (raw: unknown): CarouselJob => {
+  if (!isPlainObject(raw)) {
+    throw new InstaApiError(
+      'API returned an unexpected job entry: expected an object.',
+      'INVALID_RESPONSE',
+    );
+  }
+
+  const jobId = typeof raw.jobId === 'string' ? raw.jobId.trim() : '';
+  if (!jobId) {
+    throw new InstaApiError(
+      'API returned a job without a valid jobId.',
+      'INVALID_RESPONSE',
+    );
+  }
+
+  const rawStatus = typeof raw.status === 'string' ? raw.status.trim() : '';
+  if (!rawStatus || !isKnownJobStatus(rawStatus)) {
+    throw new InstaApiError(
+      `API returned an unrecognized job status: ${JSON.stringify(raw.status)}.`,
+      'INVALID_RESPONSE',
+    );
+  }
+
+  if (typeof raw.dryRun !== 'boolean') {
+    throw new InstaApiError(
+      'API returned a job without a boolean dryRun flag.',
+      'INVALID_RESPONSE',
+    );
+  }
+
+  let imageUrls: string[] = [];
+  if (raw.imageUrls !== undefined && raw.imageUrls !== null) {
+    if (!Array.isArray(raw.imageUrls) || raw.imageUrls.some((item) => typeof item !== 'string')) {
+      throw new InstaApiError(
+        'API returned a job with an invalid imageUrls list.',
+        'INVALID_RESPONSE',
+      );
+    }
+    imageUrls = raw.imageUrls;
+  }
+
+  return {
+    jobId,
+    status: rawStatus,
+    imageUrls,
+    pdfUrl: asOptionalString(raw.pdfUrl),
+    tenantId: asOptionalNumber(raw.tenantId),
+    topic: typeof raw.topic === 'string' ? raw.topic : '',
+    caption: asOptionalString(raw.caption),
+    hashtags: asOptionalString(raw.hashtags),
+    carouselJson: asOptionalString(raw.carouselJson),
+    qaScore: asOptionalNumber(raw.qaScore),
+    qaNotes: asOptionalString(raw.qaNotes),
+    scheduledAt: asOptionalString(raw.scheduledAt),
+    errorMessage: asOptionalString(raw.errorMessage),
+    instagramContainerId: asOptionalString(raw.instagramContainerId),
+    instagramMediaId: asOptionalString(raw.instagramMediaId),
+    dryRun: raw.dryRun,
+  };
+};
+
+export const validateCarouselJobList = (raw: unknown): CarouselJob[] => {
+  if (!Array.isArray(raw)) {
+    throw new InstaApiError(
+      'API returned an unexpected queue response: expected a JSON array.',
+      'INVALID_RESPONSE',
+    );
+  }
+  return raw.map((item) => validateCarouselJob(item));
+};
+
+const requireJobId = (jobId: string): string => {
+  const trimmed = jobId.trim();
+  if (!trimmed) {
+    throw new InstaApiError('Job ID is required.', 'VALIDATION');
+  }
+  return encodeURIComponent(trimmed);
+};
+
+export const fetchCarouselJobs = async (
+  options: QueueRequestOptions = {},
+): Promise<CarouselJob[]> => {
+  const baseUrl = getInstaApiBaseUrl(options.baseUrl);
+  const { data } = await requestInstaApiJson(
+    `${baseUrl}/api/v1/carousels`,
+    { method: 'GET' },
+    options,
+    DEFAULT_QUEUE_TIMEOUT_MS,
+  );
+  return validateCarouselJobList(data);
+};
+
+export const approveCarouselJob = async (
+  jobId: string,
+  scheduledAt?: string | null,
+  options: QueueRequestOptions = {},
+): Promise<CarouselJob> => {
+  const encodedId = requireJobId(jobId);
+  let normalizedSchedule: string | null = null;
+  if (typeof scheduledAt === 'string') {
+    try {
+      normalizedSchedule = normalizeScheduledAtInput(scheduledAt);
+    } catch (err: unknown) {
+      throw new InstaApiError(
+        err instanceof Error ? err.message : 'Invalid schedule timestamp.',
+        'VALIDATION',
+      );
+    }
+  }
+
+  const baseUrl = getInstaApiBaseUrl(options.baseUrl);
+  const { data } = await requestInstaApiJson(
+    `${baseUrl}/api/v1/carousels/${encodedId}/approve`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(normalizedSchedule ? { scheduledAt: normalizedSchedule } : {}),
+    },
+    options,
+    DEFAULT_QUEUE_TIMEOUT_MS,
+  );
+  return validateCarouselJob(data);
+};
+
+export const publishCarouselJobNow = async (
+  jobId: string,
+  options: QueueRequestOptions = {},
+): Promise<CarouselJob> => {
+  const encodedId = requireJobId(jobId);
+  const baseUrl = getInstaApiBaseUrl(options.baseUrl);
+  const { data } = await requestInstaApiJson(
+    `${baseUrl}/api/v1/carousels/${encodedId}/publish-now`,
+    { method: 'POST' },
+    options,
+    DEFAULT_PUBLISH_TIMEOUT_MS,
+  );
+  return validateCarouselJob(data);
+};
+
+export const retryCarouselJob = async (
+  jobId: string,
+  retryOptions: { resetContainer?: boolean } = {},
+  options: QueueRequestOptions = {},
+): Promise<CarouselJob> => {
+  const encodedId = requireJobId(jobId);
+  const baseUrl = getInstaApiBaseUrl(options.baseUrl);
+  const url = new URL(`${baseUrl}/api/v1/carousels/${encodedId}/retry`);
+  if (retryOptions.resetContainer) {
+    url.searchParams.set('resetContainer', 'true');
+  }
+  const { data } = await requestInstaApiJson(
+    url.toString(),
+    { method: 'POST' },
+    options,
+    DEFAULT_QUEUE_TIMEOUT_MS,
+  );
+  return validateCarouselJob(data);
 };

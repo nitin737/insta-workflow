@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import './index.css';
 import './styles/auto-generator.css';
+import './styles/queue.css';
 import AppRouter from './AppRouter';
 
 const queryClient = new QueryClient({
