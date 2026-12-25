@@ -123,10 +123,16 @@ export default function TabbedSlideEditor({
   headerActions,
   copyError,
 }: TabbedSlideEditorProps) {
-  const [switchBlockedMessage, setSwitchBlockedMessage] = useState<string | null>(null);
-  const [localGuardError, setLocalGuardError] = useState<string | null>(null);
+  const [blockedSnapshot, setBlockedSnapshot] = useState<{
+    input: string;
+    error: string | null;
+    message: string;
+  } | null>(null);
 
-  const effectiveError = jsonError ?? localGuardError;
+  const activeBlockedSnapshot =
+    blockedSnapshot !== null && blockedSnapshot.input === jsonInput ? blockedSnapshot : null;
+  const effectiveError = jsonError ?? activeBlockedSnapshot?.error ?? null;
+  const switchBlockedMessage = activeBlockedSnapshot?.message ?? null;
   const currentTab = SLIDE_TABS[activeSlideTab - 1] ?? SLIDE_TABS[0];
   const fieldId = (name: string) => `${idPrefix}-${name}`;
 
@@ -135,24 +141,28 @@ export default function TabbedSlideEditor({
     if (nextMode === 'form') {
       const check = validateSwitchToFormMode(jsonInput, jsonError);
       if (!check.allowed) {
-        setLocalGuardError(check.error);
-        setSwitchBlockedMessage('Fix or auto-repair JSON before switching to Form mode.');
+        setBlockedSnapshot({
+          input: jsonInput,
+          error: check.error,
+          message: 'Fix or auto-repair JSON before switching to Form mode.',
+        });
         return;
       }
     }
-    setSwitchBlockedMessage(null);
-    setLocalGuardError(null);
+    setBlockedSnapshot(null);
     onEditorModeChange(nextMode);
   };
 
   const handleTabKeyDown = (e: KeyboardEvent<HTMLButtonElement>, index: number) => {
     if (e.key === 'ArrowRight') {
       e.preventDefault();
+      e.stopPropagation();
       const next = SLIDE_TABS[(index + 1) % SLIDE_TABS.length];
       onActiveSlideTabChange(next.num);
       document.getElementById(fieldId(`slide-tab-${next.num}`))?.focus();
     } else if (e.key === 'ArrowLeft') {
       e.preventDefault();
+      e.stopPropagation();
       const prev = SLIDE_TABS[(index - 1 + SLIDE_TABS.length) % SLIDE_TABS.length];
       onActiveSlideTabChange(prev.num);
       document.getElementById(fieldId(`slide-tab-${prev.num}`))?.focus();
@@ -163,7 +173,11 @@ export default function TabbedSlideEditor({
     onDataChange(updateSlideField(data, slideKey, field, value));
   };
 
-  const setNumber = (slideKey: SlideKey, field: string, raw: string) => {
+  const setNumber = (slideKey: SlideKey, field: string, e: ChangeEvent<HTMLInputElement>) => {
+    if (e.target.validity.badInput) {
+      return;
+    }
+    const raw = e.target.value;
     if (!raw.trim()) {
       onDataChange(updateSlideField(data, slideKey, field, undefined));
       return;
@@ -175,14 +189,12 @@ export default function TabbedSlideEditor({
   };
 
   const handleRepairClick = () => {
-    setSwitchBlockedMessage(null);
-    setLocalGuardError(null);
+    setBlockedSnapshot(null);
     onRepairJson();
   };
 
   const handleRawJsonChange = (e: ChangeEvent<HTMLTextAreaElement>) => {
-    setSwitchBlockedMessage(null);
-    setLocalGuardError(null);
+    setBlockedSnapshot(null);
     onJsonInputChange(e);
   };
 
@@ -308,7 +320,7 @@ export default function TabbedSlideEditor({
               step="1"
               className="channel-handle-input form-input-compact"
               value={getNumberFieldInput(s1, 'watchers')}
-              onChange={(e) => setNumber('slide1', 'watchers', e.target.value)}
+              onChange={(e) => setNumber('slide1', 'watchers', e)}
               placeholder="364"
             />
           </div>
@@ -321,7 +333,7 @@ export default function TabbedSlideEditor({
               step="1"
               className="channel-handle-input form-input-compact"
               value={getNumberFieldInput(s1, 'forks')}
-              onChange={(e) => setNumber('slide1', 'forks', e.target.value)}
+              onChange={(e) => setNumber('slide1', 'forks', e)}
               placeholder="3154"
             />
           </div>
@@ -334,7 +346,7 @@ export default function TabbedSlideEditor({
               step="1"
               className="channel-handle-input form-input-compact"
               value={getNumberFieldInput(s1, 'contributorsCount')}
-              onChange={(e) => setNumber('slide1', 'contributorsCount', e.target.value)}
+              onChange={(e) => setNumber('slide1', 'contributorsCount', e)}
               placeholder="280"
             />
           </div>
@@ -390,7 +402,7 @@ export default function TabbedSlideEditor({
               step="0.1"
               className="channel-handle-input form-input-compact"
               value={getNumberFieldInput(s1, 'langGoPct')}
-              onChange={(e) => setNumber('slide1', 'langGoPct', e.target.value)}
+              onChange={(e) => setNumber('slide1', 'langGoPct', e)}
               placeholder="98.7"
             />
           </div>
@@ -404,7 +416,7 @@ export default function TabbedSlideEditor({
               step="0.1"
               className="channel-handle-input form-input-compact"
               value={getNumberFieldInput(s1, 'langOtherPct')}
-              onChange={(e) => setNumber('slide1', 'langOtherPct', e.target.value)}
+              onChange={(e) => setNumber('slide1', 'langOtherPct', e)}
               placeholder="1.3"
             />
           </div>

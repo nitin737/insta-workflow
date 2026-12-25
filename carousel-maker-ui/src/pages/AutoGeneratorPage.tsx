@@ -328,7 +328,7 @@ export default function AutoGeneratorPage() {
 
   const handleClearJson = () => {
     if (!jsonInput.trim()) return;
-    if (window.confirm('Clear the generated Slide Data (JSON) and preview?')) {
+    if (window.confirm('Clear the generated slide content and preview?')) {
       latestJsonInputRef.current = '';
       writeStorage(AUTO_STORAGE_KEYS.jsonInput, '');
       setJsonInput('');
@@ -771,7 +771,7 @@ export default function AutoGeneratorPage() {
               <p className="auto-empty-desc">
                 Enter a GitHub repository URL in the Generator panel and click{' '}
                 <strong>Generate JSON</strong>. The generated payload will automatically populate{' '}
-                <strong>Slide Data (JSON)</strong> and render all 5 slides here.
+                <strong>Slide Content</strong> (<strong>Form</strong> / <strong>Raw JSON</strong>) and render all 5 slides here.
               </p>
             </div>
           ) : (
