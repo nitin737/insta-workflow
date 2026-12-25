@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, type ChangeEvent } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef, type ChangeEvent, type TouchEvent } from 'react';
 import html2canvas from 'html2canvas';
 import { jsonrepair } from 'jsonrepair';
 
@@ -53,9 +53,8 @@ const writeStorage = (key: string, value: string): void => {
   }
 };
 
-const parseCarouselJson = (raw: string): CarouselData => {
-  const repaired = jsonrepair(raw);
-  const parsed: unknown = JSON.parse(repaired);
+const parseStrictCarouselJson = (raw: string): CarouselData => {
+  const parsed: unknown = JSON.parse(raw);
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
     throw new Error('Root JSON value must be an object.');
   }
@@ -66,6 +65,15 @@ const sanitizeFilePart = (value: string): string =>
   value.replace(/[/\\?%*:|"<>\s]+/g, '_').toLowerCase();
 
 const typedPresets: Record<string, CarouselData> = presets;
+
+const PRESET_OPTIONS = Object.entries(typedPresets).map(([key, preset]) => {
+  const title = preset.slide1?.bigTitle || key;
+  const shortDesc = preset.slide1?.repo ? `${preset.slide1.owner}/${preset.slide1.repo}` : '';
+  return {
+    key,
+    label: shortDesc ? `${title} — ${shortDesc}` : title,
+  };
+});
 
 export default function App() {
   const [selectedPreset, setSelectedPreset] = useState<string>(() => {
@@ -82,7 +90,7 @@ export default function App() {
     const saved = readStorage(STORAGE_KEYS.jsonInput, '');
     if (saved) {
       try {
-        return parseCarouselJson(saved);
+        return parseStrictCarouselJson(saved);
       } catch {
         return presets.cobra;
       }
@@ -91,11 +99,13 @@ export default function App() {
   });
 
   const [isPromptCopied, setIsPromptCopied] = useState(false);
+  const [copyError, setCopyError] = useState<string | null>(null);
   const [handle, setHandle] = useState<string>(() => readStorage(STORAGE_KEYS.handle, '@golang_verse'));
   const [repoLink, setRepoLink] = useState('');
   const [headerTheme, setHeaderTheme] = useState<string>(() => readStorage(STORAGE_KEYS.headerTheme, 'classic'));
   const [isScalingActive, setIsScalingActive] = useState(true);
   const [viewMode, setViewMode] = useState<'grid' | 'simulator'>('grid');
+  const [mobileTab, setMobileTab] = useState<'editor' | 'preview'>('preview');
   const [activeSlide, setActiveSlide] = useState(1);
   const [jsonError, setJsonError] = useState<string | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
@@ -103,12 +113,28 @@ export default function App() {
   const [isExporting, setIsExporting] = useState(false);
   const [isExported, setIsExported] = useState(false);
 
-  // Persist user preferences and draft JSON
+  const touchStartX = useRef<number | null>(null);
+
+  const isDirty = useMemo(() => {
+    const presetJson = typedPresets[selectedPreset]
+      ? JSON.stringify(typedPresets[selectedPreset], null, 2)
+      : '';
+    return jsonInput !== presetJson;
+  }, [jsonInput, selectedPreset]);
+
+  // Persist user preferences
   useEffect(() => writeStorage(STORAGE_KEYS.handle, handle), [handle]);
   useEffect(() => writeStorage(STORAGE_KEYS.headerTheme, headerTheme), [headerTheme]);
   useEffect(() => writeStorage(STORAGE_KEYS.customFileName, customFileName), [customFileName]);
   useEffect(() => writeStorage(STORAGE_KEYS.selectedPreset, selectedPreset), [selectedPreset]);
-  useEffect(() => writeStorage(STORAGE_KEYS.jsonInput, jsonInput), [jsonInput]);
+
+  // Debounce draft JSON persistence to avoid thrashing localStorage on every keystroke
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      writeStorage(STORAGE_KEYS.jsonInput, jsonInput);
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [jsonInput]);
 
   // Keyboard navigation in Instagram Swiper mode
   useEffect(() => {
@@ -135,7 +161,7 @@ export default function App() {
     const value = e.target.value;
     setJsonInput(value);
     try {
-      const parsed = parseCarouselJson(value);
+      const parsed = parseStrictCarouselJson(value);
       setData(parsed);
       setJsonError(null);
     } catch (err: unknown) {
@@ -143,14 +169,39 @@ export default function App() {
     }
   };
 
+  const handleRepairJson = () => {
+    try {
+      const repaired = jsonrepair(jsonInput);
+      const parsed = parseStrictCarouselJson(repaired);
+      const formatted = JSON.stringify(parsed, null, 2);
+      setJsonInput(formatted);
+      setData(parsed);
+      setJsonError(null);
+    } catch (err: unknown) {
+      setJsonError(err instanceof Error ? `Repair failed: ${err.message}` : 'Unable to repair JSON.');
+    }
+  };
+
+  const applyPreset = (presetKey: string) => {
+    const presetData = typedPresets[presetKey];
+    if (!presetData) return;
+    setSelectedPreset(presetKey);
+    setJsonInput(JSON.stringify(presetData, null, 2));
+    setData(presetData);
+    setJsonError(null);
+  };
+
   const handlePresetChange = (e: ChangeEvent<HTMLSelectElement>) => {
     const presetKey = e.target.value;
-    setSelectedPreset(presetKey);
-    const presetData = typedPresets[presetKey];
-    if (presetData) {
-      setJsonInput(JSON.stringify(presetData, null, 2));
-      setData(presetData);
-      setJsonError(null);
+    if (isDirty && !window.confirm('Replace your current JSON edits with this preset?')) {
+      return;
+    }
+    applyPreset(presetKey);
+  };
+
+  const handleResetPreset = () => {
+    if (!isDirty || window.confirm('Reset editor back to the selected preset defaults?')) {
+      applyPreset(selectedPreset);
     }
   };
 
@@ -159,12 +210,18 @@ export default function App() {
   };
 
   const copyPromptToClipboard = () => {
+    setCopyError(null);
     const textToCopy = generateSystemPrompt(repoLink);
+    if (!navigator.clipboard?.writeText) {
+      setCopyError('Clipboard API is unavailable in this browser context.');
+      return;
+    }
     navigator.clipboard.writeText(textToCopy).then(() => {
       setIsPromptCopied(true);
-      setTimeout(() => setIsPromptCopied(false), 2000);
+      window.setTimeout(() => setIsPromptCopied(false), 2000);
     }).catch((err: unknown) => {
       console.error('Failed to copy text:', err);
+      setCopyError('Could not copy prompt. Check clipboard permissions.');
     });
   };
 
@@ -173,11 +230,11 @@ export default function App() {
     const el = document.getElementById(id);
     if (!el) return false;
 
-    const wrapper = el.parentElement;
-    const hadFocused = wrapper?.classList.contains('focused') ?? false;
-    wrapper?.classList.remove('focused');
-
     try {
+      if (document.fonts?.ready) {
+        await document.fonts.ready;
+      }
+
       const canvas = await html2canvas(el, {
         scale: 1,
         useCORS: true,
@@ -186,8 +243,16 @@ export default function App() {
         height: 1080,
         onclone: (clonedDoc) => {
           const clonedEl = clonedDoc.getElementById(id);
-          if (clonedEl?.parentElement) {
-            clonedEl.parentElement.classList.add('actual-size');
+          const clonedWrap = clonedEl?.parentElement;
+          const clonedSlot = clonedWrap?.closest('.slide-slot') as HTMLElement | null;
+          if (clonedSlot) {
+            clonedSlot.classList.remove('hidden-slide');
+            clonedSlot.style.position = 'static';
+            clonedSlot.style.visibility = 'visible';
+          }
+          if (clonedWrap) {
+            clonedWrap.classList.add('actual-size');
+            clonedWrap.style.transform = 'scale(1)';
           }
         },
       });
@@ -212,10 +277,6 @@ export default function App() {
       const message = err instanceof Error ? err.message : 'Unknown export error.';
       setExportError(`Failed to export slide ${slideIndex}: ${message}`);
       return false;
-    } finally {
-      if (hadFocused && wrapper) {
-        wrapper.classList.add('focused');
-      }
     }
   }, [customFileName, data.slide1?.repo, data.topic]);
 
@@ -235,18 +296,38 @@ export default function App() {
       for (let slideIndex = 1; slideIndex <= TOTAL_SLIDES; slideIndex++) {
         const ok = await exportSlideByIndex(slideIndex);
         if (ok) completedCount++;
-        // Brief pause between downloads to reduce browser throttling
-        await new Promise((resolve) => setTimeout(resolve, 150));
+        await new Promise((resolve) => window.setTimeout(resolve, 150));
       }
 
       if (completedCount === TOTAL_SLIDES) {
         setIsExported(true);
-        setTimeout(() => setIsExported(false), 2000);
+        window.setTimeout(() => setIsExported(false), 2000);
       }
     } finally {
       setIsExporting(false);
     }
   }, [exportSlideByIndex, isExporting]);
+
+  const handleTouchStart = (e: TouchEvent<HTMLDivElement>) => {
+    if (viewMode !== 'simulator') return;
+    touchStartX.current = e.touches[0]?.clientX ?? null;
+  };
+
+  const handleTouchEnd = (e: TouchEvent<HTMLDivElement>) => {
+    if (viewMode !== 'simulator' || touchStartX.current === null) return;
+    const endX = e.changedTouches[0]?.clientX;
+    if (typeof endX === 'number') {
+      const deltaX = endX - touchStartX.current;
+      if (deltaX < -50) {
+        setActiveSlide((prev) => Math.min(TOTAL_SLIDES, prev + 1));
+      } else if (deltaX > 50) {
+        setActiveSlide((prev) => Math.max(1, prev - 1));
+      }
+    }
+    touchStartX.current = null;
+  };
+
+  const isSlideHidden = (num: number) => viewMode === 'simulator' && activeSlide !== num;
 
   return (
     <>
@@ -256,46 +337,56 @@ export default function App() {
         isExported={isExported}
       />
 
-      <div className="main-container">
+      <div className="mobile-tabs" role="tablist" aria-label="Workspace view">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mobileTab === 'editor'}
+          className={`mobile-tab-btn ${mobileTab === 'editor' ? 'active' : ''}`}
+          onClick={() => setMobileTab('editor')}
+        >
+          Editor
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mobileTab === 'preview'}
+          className={`mobile-tab-btn ${mobileTab === 'preview' ? 'active' : ''}`}
+          onClick={() => setMobileTab('preview')}
+        >
+          Preview
+        </button>
+      </div>
+
+      <div className="main-container" data-mobile-tab={mobileTab}>
         <EditorPanel
           copyPromptToClipboard={copyPromptToClipboard}
           isPromptCopied={isPromptCopied}
+          copyError={copyError}
           handle={handle}
           setHandle={setHandle}
           repoLink={repoLink}
           setRepoLink={setRepoLink}
+          presetOptions={PRESET_OPTIONS}
           selectedPreset={selectedPreset}
           handlePresetChange={handlePresetChange}
+          onResetPreset={handleResetPreset}
           headerTheme={headerTheme}
           setHeaderTheme={setHeaderTheme}
           jsonInput={jsonInput}
           handleJsonInputChange={handleJsonInputChange}
+          onRepairJson={handleRepairJson}
           jsonError={jsonError}
           customFileName={customFileName}
           setCustomFileName={setCustomFileName}
         />
 
-        <div className="preview-area">
+        <main className="preview-area">
           {exportError && (
-            <div
-              role="alert"
-              style={{
-                width: '100%',
-                maxWidth: '1200px',
-                padding: '12px 16px',
-                borderRadius: '8px',
-                border: '1px solid rgba(239, 68, 68, 0.4)',
-                backgroundColor: 'rgba(239, 68, 68, 0.12)',
-                color: '#fecaca',
-                fontFamily: 'var(--font-mono)',
-                fontSize: '0.85rem',
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-              }}
-            >
+            <div role="alert" className="alert-banner">
               <span>{exportError}</span>
               <button
+                type="button"
                 className="btn btn-sm"
                 onClick={() => setExportError(null)}
                 aria-label="Dismiss export error"
@@ -310,12 +401,14 @@ export default function App() {
 
             <div className="view-mode-selector">
               <button
+                type="button"
                 className={`btn-toggle ${viewMode === 'grid' ? 'active' : ''}`}
                 onClick={() => setViewMode('grid')}
               >
                 Grid View
               </button>
               <button
+                type="button"
                 className={`btn-toggle ${viewMode === 'simulator' ? 'active' : ''}`}
                 onClick={() => setViewMode('simulator')}
               >
@@ -323,22 +416,12 @@ export default function App() {
               </button>
             </div>
 
-            <div className="view-controls" style={{ gap: '12px' }}>
+            <div className="view-controls">
               <select
                 id="download-single-select"
-                className="btn"
+                className="btn-select"
                 aria-label="Download single slide"
                 disabled={isExporting}
-                style={{
-                  backgroundColor: 'var(--color-secondary)',
-                  color: 'var(--color-neutral-bright)',
-                  fontFamily: 'var(--font-headings)',
-                  padding: '8px 12px',
-                  cursor: isExporting ? 'not-allowed' : 'pointer',
-                  border: '1px solid rgba(255,255,255,0.1)',
-                  borderRadius: 'var(--rounded-sm)',
-                  fontSize: '0.9rem',
-                }}
                 onChange={(e) => {
                   if (e.target.value) {
                     exportSingleSlide(parseInt(e.target.value, 10));
@@ -346,48 +429,73 @@ export default function App() {
                   }
                 }}
               >
-                <option value="">📥 Download Single Slide (PNG)…</option>
+                <option value="">Download Single Slide (PNG)…</option>
                 <option value="1">Slide 1 (GitHub Repo Card)</option>
                 <option value="2">Slide 2 (Problem &amp; Solution)</option>
                 <option value="3">Slide 3 (Simplicity: Before / After)</option>
                 <option value="4">Slide 4 (Integration Highlights)</option>
                 <option value="5">Slide 5 (Get Started &amp; CTAs)</option>
               </select>
-              <button className="btn btn-sm" id="btn-scale-toggle" onClick={toggleScaling}>
-                {isScalingActive ? (
-                  <><span>🔍</span> Toggle Actual Size (1080x1080)</>
-                ) : (
-                  <><span>📱</span> Toggle Fit to Screen</>
-                )}
+              <button type="button" className="btn btn-sm" id="btn-scale-toggle" onClick={toggleScaling}>
+                {isScalingActive ? 'Toggle Actual Size (1080×1080)' : 'Toggle Fit to Screen'}
               </button>
             </div>
           </div>
 
-          {viewMode === 'simulator' ? (
+          {viewMode === 'simulator' && (
             <div className="simulator-navigation">
               <button
+                type="button"
                 className="btn-nav"
                 disabled={activeSlide === 1}
                 onClick={() => setActiveSlide((prev) => Math.max(1, prev - 1))}
               >
-                <span>←</span> Prev Slide
+                ← Prev
               </button>
-              <span className="simulator-indicator">
-                Slide {activeSlide} of {TOTAL_SLIDES}
-              </span>
+              <div className="simulator-center">
+                <span className="simulator-indicator">
+                  Slide {activeSlide} of {TOTAL_SLIDES}
+                </span>
+                <div className="simulator-dots" role="tablist" aria-label="Slide selector">
+                  {Array.from({ length: TOTAL_SLIDES }, (_, idx) => {
+                    const num = idx + 1;
+                    return (
+                      <button
+                        key={num}
+                        type="button"
+                        role="tab"
+                        aria-selected={activeSlide === num}
+                        aria-label={`Go to slide ${num}`}
+                        className={`simulator-dot ${activeSlide === num ? 'active' : ''}`}
+                        onClick={() => setActiveSlide(num)}
+                      />
+                    );
+                  })}
+                </div>
+              </div>
               <button
+                type="button"
                 className="btn-nav"
                 disabled={activeSlide === TOTAL_SLIDES}
                 onClick={() => setActiveSlide((prev) => Math.min(TOTAL_SLIDES, prev + 1))}
               >
-                Next Slide <span>→</span>
+                Next →
               </button>
             </div>
-          ) : null}
+          )}
 
-          <ErrorBoundary key={jsonInput}>
-            <div className={`carousel-grid ${viewMode === 'simulator' ? 'simulator-layout' : 'grid-layout'}`} id="carousel-container">
-              <div className={`slide-slot ${viewMode === 'simulator' && activeSlide !== 1 ? 'hidden-slide' : ''}`}>
+          <ErrorBoundary resetKey={data}>
+            <div
+              className={`carousel-grid ${viewMode === 'simulator' ? 'simulator-layout' : ''} ${!isScalingActive ? 'actual-size-grid' : ''}`}
+              id="carousel-container"
+              onTouchStart={handleTouchStart}
+              onTouchEnd={handleTouchEnd}
+            >
+              <div
+                className={`slide-slot ${isSlideHidden(1) ? 'hidden-slide' : ''}`}
+                aria-hidden={isSlideHidden(1) || undefined}
+                inert={isSlideHidden(1)}
+              >
                 <Slide1
                   slideData={data.slide1}
                   headerTheme={headerTheme}
@@ -397,7 +505,11 @@ export default function App() {
                 />
               </div>
 
-              <div className={`slide-slot ${viewMode === 'simulator' && activeSlide !== 2 ? 'hidden-slide' : ''}`}>
+              <div
+                className={`slide-slot ${isSlideHidden(2) ? 'hidden-slide' : ''}`}
+                aria-hidden={isSlideHidden(2) || undefined}
+                inert={isSlideHidden(2)}
+              >
                 <Slide2
                   slideData={data.slide2}
                   handle={handle}
@@ -406,7 +518,11 @@ export default function App() {
                 />
               </div>
 
-              <div className={`slide-slot ${viewMode === 'simulator' && activeSlide !== 3 ? 'hidden-slide' : ''}`}>
+              <div
+                className={`slide-slot ${isSlideHidden(3) ? 'hidden-slide' : ''}`}
+                aria-hidden={isSlideHidden(3) || undefined}
+                inert={isSlideHidden(3)}
+              >
                 <Slide3
                   slideData={data.slide3}
                   handle={handle}
@@ -415,7 +531,11 @@ export default function App() {
                 />
               </div>
 
-              <div className={`slide-slot ${viewMode === 'simulator' && activeSlide !== 4 ? 'hidden-slide' : ''}`}>
+              <div
+                className={`slide-slot ${isSlideHidden(4) ? 'hidden-slide' : ''}`}
+                aria-hidden={isSlideHidden(4) || undefined}
+                inert={isSlideHidden(4)}
+              >
                 <Slide4
                   slideData={data.slide4}
                   handle={handle}
@@ -424,7 +544,11 @@ export default function App() {
                 />
               </div>
 
-              <div className={`slide-slot ${viewMode === 'simulator' && activeSlide !== 5 ? 'hidden-slide' : ''}`}>
+              <div
+                className={`slide-slot ${isSlideHidden(5) ? 'hidden-slide' : ''}`}
+                aria-hidden={isSlideHidden(5) || undefined}
+                inert={isSlideHidden(5)}
+              >
                 <Slide5
                   slideData={data.slide5}
                   handle={handle}
@@ -434,7 +558,7 @@ export default function App() {
               </div>
             </div>
           </ErrorBoundary>
-        </div>
+        </main>
       </div>
     </>
   );

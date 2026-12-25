@@ -27,17 +27,14 @@ export default function Slide3({
       handle={handle}
       footerAction="Swipe →"
     >
-      <div className="s3-content" style={{ display: 'flex', flexDirection: 'column', gap: '24px', flex: 1, justifyContent: 'center' }}>
-        <div className="s3-heading-row">
-          <h2 className="s3-heading-title">{headline}</h2>
-        </div>
+      <div className="slide-content">
+        <h2 className="s3-heading-title">{headline}</h2>
 
         {beforeCode && (
           <CodeBlock
             code={beforeCode}
             label="BEFORE (Manual)"
-            labelColor="#ef4444"
-            style={{ opacity: 0.8, border: '1px dashed #ef4444' }}
+            variant="before"
           />
         )}
 
@@ -45,15 +42,18 @@ export default function Slide3({
           <CodeBlock
             code={afterCode}
             label="AFTER (With Library)"
-            labelColor="#00ADD8"
-            style={{ border: '1px solid #00ADD8', boxShadow: '0 0 20px rgba(0, 173, 216, 0.2)' }}
+            variant="after"
           />
         )}
 
         {takeaway && (
-          <div className="s3-dev-experience" style={{ marginTop: '16px', background: 'rgba(255,255,255,0.05)', padding: '20px', borderRadius: '12px' }}>
-            <span className="s3-dev-exp-icon">💡</span>
-            <span className="s3-dev-exp-text" style={{ fontSize: '1.2rem', lineHeight: '1.5' }}>{takeaway}</span>
+          <div className="s3-dev-experience">
+            <svg className="s3-dev-exp-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              <path d="M9 18h6" />
+              <path d="M10 22h4" />
+              <path d="M12 2a7 7 0 0 0-4 12.74V17h8v-2.26A7 7 0 0 0 12 2z" />
+            </svg>
+            <span className="s3-dev-exp-text">{takeaway}</span>
           </div>
         )}
       </div>

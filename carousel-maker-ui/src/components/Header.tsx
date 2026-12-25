@@ -17,12 +17,12 @@ export default function Header({ exportAllSlides, isExporting, isExported }: Hea
 
       <div className="header-actions">
         <button
+          type="button"
           className="btn btn-primary"
           onClick={exportAllSlides}
           disabled={isExporting}
-          style={{ transition: 'all 0.3s ease', opacity: isExporting ? 0.7 : 1 }}
         >
-          <span>{icon}</span> {label}
+          <span aria-hidden="true">{icon}</span> {label}
         </button>
       </div>
     </header>

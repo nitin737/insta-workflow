@@ -29,19 +29,17 @@ export default function Slide2({
       <div className="s2-glow-red" />
       <div className="s2-glow-cyan" />
 
-      <div className="s2-content">
-        <div className="s2-heading-row">
-          <h2 className="s2-heading-title">{headline}</h2>
-        </div>
+      <div className="slide-content">
+        <h2 className="s2-heading-title">{headline}</h2>
 
         <div className="s2-compare-stack">
           <div className="s2-card s2-card--before">
             <div className="s2-card-accent s2-card-accent--before"></div>
             <div className="s2-card-header">
-              <div className="s2-card-icon s2-card-icon--before">⚠️</div>
+              <div className="s2-card-icon s2-card-icon--before" aria-hidden="true">!</div>
               <span className="s2-card-label s2-card-label--before">THE PAIN</span>
             </div>
-            <div className="s2-point-text" style={{ marginTop: '4px', color: 'rgba(248, 250, 252, 0.85)' }}>{pain}</div>
+            <div className="s2-point-text">{pain}</div>
           </div>
 
           <div className="s2-divider">
@@ -53,19 +51,21 @@ export default function Slide2({
           <div className="s2-card s2-card--after">
             <div className="s2-card-accent s2-card-accent--after"></div>
             <div className="s2-card-header">
-              <div className="s2-card-icon s2-card-icon--after">✨</div>
+              <div className="s2-card-icon s2-card-icon--after" aria-hidden="true">✦</div>
               <span className="s2-card-label s2-card-label--after">THE CURE</span>
             </div>
-            <div className="s2-point-text" style={{ marginTop: '4px', color: 'rgba(248, 250, 252, 0.85)' }}>{cure}</div>
+            <div className="s2-point-text">{cure}</div>
 
-            <ul className="s2-checkpoint-list" style={{ marginTop: '16px' }}>
-              {features.map((pt, i) => (
-                <li key={i} className="s2-checkpoint-item" style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                  <span className="s2-checkpoint-icon">✅</span>
-                  <span className="s2-checkpoint-text" style={{ fontSize: '1.1rem', color: '#cbd5e1' }}>{pt}</span>
-                </li>
-              ))}
-            </ul>
+            {features.length > 0 && (
+              <ul className="s2-checkpoint-list">
+                {features.map((pt, i) => (
+                  <li key={i} className="s2-checkpoint-item">
+                    <span className="s2-checkpoint-icon" aria-hidden="true">✓</span>
+                    <span className="s2-checkpoint-text">{pt}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
         </div>
       </div>

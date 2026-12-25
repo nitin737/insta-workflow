@@ -102,7 +102,7 @@ export const presets = {
         "High-performance browser engine designed for instant terminal rendering, offering Go-driven CLI scraping and automated dashboard integrations.",
       tags: ["go", "golang", "terminal", "chromium", "tui", "browser"],
       license: "BSD-3-Clause",
-      activity: "Activity",
+      activity: "Active",
       watchers: 93,
       forks: 572,
       latestRelease: "v0.0.3 Latest",
