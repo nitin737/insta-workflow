@@ -28,7 +28,7 @@ baseline_revision: "39d6a169612d5a5969b5e4261149003129bc430c"
 
 ## Verification Commands
 
-- `.\gradlew.bat test` (in `insta-api/`, post-fix): `BUILD SUCCESSFUL in 46s` — **26 tests, 0 failures, 0 errors, 0 skipped** (`InstaApiApplicationTests`: 1, `InstagramPublisherServiceTests`: 18, `PipelineFeatureTests`: 7).
+- `.\gradlew.bat test` (in `insta-api/`, post-fix): `BUILD SUCCESSFUL in 42s` — **27 tests, 0 failures, 0 errors, 0 skipped** (`InstaApiApplicationTests`: 1, `InstagramPublisherServiceTests`: 19, `PipelineFeatureTests`: 7).
 - `docker compose --env-file .env.example config --quiet`: exited `0`.
 - **NOT VERIFIED (live external):** Meta Graph API `v25.0` live endpoint acceptance and Resilience4j `@Retry` AOP proxying under Spring Boot `4.1.0` + `resilience4j-spring-boot3:2.2.0` (verified in Story 2 live testing).
 
@@ -41,9 +41,12 @@ baseline_revision: "39d6a169612d5a5969b5e4261149003129bc430c"
   3. **[Low]** Unused `Environment` field in `InstagramPublisherServiceTests.java` and redundant `TooManyRequests` catch block in `InstagramPublisherService.java` — removed both.
 - **Rejected findings:** None.
 - **Informational notes (carried forward to Story 2 live testing):**
-  - Pre-existing URI template expansion hazard in `InstagramPublisherService.createCarouselContainer` if `caption` contains `{...}` (e.g., Go/Rust braces).
   - Keeping dry-run jobs in `APPROVED` means `PublisherScheduler` re-logs `[DRY RUN]` every 60s while `SCHEDULING_ENABLED=true` and `INSTAGRAM_DRY_RUN=true`.
   - Verify Resilience4j `@Retry` proxy behavior under Spring Boot `4.1.0` during Story 2.
+
+## Follow-ups (Resolved)
+
+- **Pre-existing URI template expansion hazard in `InstagramPublisherService`:** Switched all four `uriBuilder` calls (`waitForContainerReady`, `createItemContainer`, `createCarouselContainer`, `publishContainer`) to parameterized query placeholders (`queryParam(..., "{param}")` + `build(Map.of(...))`) so braces (`{...}`), `&`, and `#` in captions or query values are percent-encoded safely. Reproduced failure first (`IllegalArgumentException` on caption with braces), then re-verified with `createCarouselContainerSafelyEncodesBracesAndSpecialCharsInCaption` and full `.\gradlew.bat test` (`27/27` pass).
 
 ## Notes
 

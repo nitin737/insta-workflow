@@ -187,8 +187,10 @@ public class InstagramPublisherService {
                     .uri(uriBuilder -> uriBuilder
                             .path("/{containerId}")
                             .queryParam("fields", "status_code")
-                            .queryParam("access_token", accessToken)
-                            .build(containerId))
+                            .queryParam("access_token", "{accessToken}")
+                            .build(Map.of(
+                                    "containerId", containerId,
+                                    "accessToken", accessToken)))
                     .retrieve()
                     .body(Map.class);
 
@@ -228,10 +230,13 @@ public class InstagramPublisherService {
         var response = restClient.post()
                 .uri(uriBuilder -> uriBuilder
                         .path("/{accountId}/media")
-                        .queryParam("image_url", imageUrl)
+                        .queryParam("image_url", "{imageUrl}")
                         .queryParam("is_carousel_item", "true")
-                        .queryParam("access_token", accessToken)
-                        .build(accountId))
+                        .queryParam("access_token", "{accessToken}")
+                        .build(Map.of(
+                                "accountId", accountId,
+                                "imageUrl", imageUrl,
+                                "accessToken", accessToken)))
                 .retrieve()
                 .body(Map.class);
 
@@ -249,10 +254,14 @@ public class InstagramPublisherService {
                 .uri(uriBuilder -> uriBuilder
                         .path("/{accountId}/media")
                         .queryParam("media_type", "CAROUSEL")
-                        .queryParam("children", childrenStr)
-                        .queryParam("caption", caption)
-                        .queryParam("access_token", accessToken)
-                        .build(accountId))
+                        .queryParam("children", "{children}")
+                        .queryParam("caption", "{caption}")
+                        .queryParam("access_token", "{accessToken}")
+                        .build(Map.of(
+                                "accountId", accountId,
+                                "children", childrenStr,
+                                "caption", caption,
+                                "accessToken", accessToken)))
                 .retrieve()
                 .body(Map.class);
 
@@ -267,9 +276,12 @@ public class InstagramPublisherService {
         var response = restClient.post()
                 .uri(uriBuilder -> uriBuilder
                         .path("/{accountId}/media_publish")
-                        .queryParam("creation_id", creationId)
-                        .queryParam("access_token", accessToken)
-                        .build(accountId))
+                        .queryParam("creation_id", "{creationId}")
+                        .queryParam("access_token", "{accessToken}")
+                        .build(Map.of(
+                                "accountId", accountId,
+                                "creationId", creationId,
+                                "accessToken", accessToken)))
                 .retrieve()
                 .body(Map.class);
 

@@ -239,6 +239,44 @@ class InstagramPublisherServiceTests {
     }
 
     @Test
+    void createCarouselContainerSafelyEncodesBracesAndSpecialCharsInCaption() {
+        Job job = createJob(List.of("https://res.cloudinary.com/demo/slide1.png"));
+        job.setCaption("Go tip: func main() { fmt.Println(\"a&b\") }");
+        job.setHashtags("golang,cli");
+
+        server.expect(requestTo(containsString("/" + ACCOUNT_ID + "/media?image_url=")))
+                .andExpect(method(HttpMethod.POST))
+                .andRespond(withSuccess("{\"id\":\"item-1\"}", MediaType.APPLICATION_JSON));
+        server.expect(requestTo(containsString("/item-1?fields=status_code")))
+                .andExpect(method(HttpMethod.GET))
+                .andRespond(withSuccess("{\"status_code\":\"FINISHED\"}", MediaType.APPLICATION_JSON));
+        server.expect(req -> {
+                    String rawQuery = req.getURI().getRawQuery();
+                    assertThat(rawQuery)
+                            .isNotNull()
+                            .contains("media_type=CAROUSEL")
+                            .contains("%7B")
+                            .contains("%7D")
+                            .contains("%26")
+                            .contains("%23golang");
+                })
+                .andExpect(method(HttpMethod.POST))
+                .andRespond(withSuccess("{\"id\":\"carousel-braces\"}", MediaType.APPLICATION_JSON));
+        server.expect(requestTo(containsString("/carousel-braces?fields=status_code")))
+                .andExpect(method(HttpMethod.GET))
+                .andRespond(withSuccess("{\"status_code\":\"FINISHED\"}", MediaType.APPLICATION_JSON));
+        server.expect(requestTo(containsString("/" + ACCOUNT_ID + "/media_publish?creation_id=carousel-braces")))
+                .andExpect(method(HttpMethod.POST))
+                .andRespond(withSuccess("{\"id\":\"media-braces\"}", MediaType.APPLICATION_JSON));
+
+        service.publishCarousel(job);
+
+        server.verify();
+        assertThat(job.getInstagramContainerId()).isEqualTo("carousel-braces");
+        assertThat(job.getInstagramMediaId()).isEqualTo("media-braces");
+    }
+
+    @Test
     void req17_childContainerErrorAbortsWithoutCreatingParentOrPublishing() {
         Job job = createJob(List.of("https://res.cloudinary.com/demo/slide1.png"));
 
