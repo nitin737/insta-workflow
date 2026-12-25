@@ -7,7 +7,12 @@ import org.springframework.context.annotation.Configuration;
 @ConfigurationProperties(prefix = "instagram")
 public class InstagramProperties {
 
-    private String apiUrl;
+    public static final String DEFAULT_API_URL = "https://graph.facebook.com/v25.0";
+
+    private String apiUrl = DEFAULT_API_URL;
+    private boolean dryRun = true;
+    private int pollMaxAttempts = 10;
+    private long pollIntervalMs = 1500L;
     private Account account = new Account();
     private Access access = new Access();
 
@@ -17,6 +22,30 @@ public class InstagramProperties {
 
     public void setApiUrl(String apiUrl) {
         this.apiUrl = apiUrl;
+    }
+
+    public boolean isDryRun() {
+        return dryRun;
+    }
+
+    public void setDryRun(boolean dryRun) {
+        this.dryRun = dryRun;
+    }
+
+    public int getPollMaxAttempts() {
+        return pollMaxAttempts;
+    }
+
+    public void setPollMaxAttempts(int pollMaxAttempts) {
+        this.pollMaxAttempts = pollMaxAttempts;
+    }
+
+    public long getPollIntervalMs() {
+        return pollIntervalMs;
+    }
+
+    public void setPollIntervalMs(long pollIntervalMs) {
+        this.pollIntervalMs = pollIntervalMs;
     }
 
     public Account getAccount() {

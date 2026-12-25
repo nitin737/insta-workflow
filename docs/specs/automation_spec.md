@@ -30,14 +30,14 @@ The system is divided into **4 Core Services**, a centralized **Auth Service**, 
                                           │ Planned: Bearer JWT (RS256)
 ┌─────────────────────────────────────────▼────────────────────────────────────────┐
 │              SCHEDULERS & JOB STATE MACHINE (in insta-api)                       │
-│   (app.scheduling.enabled=false by default: Publisher 60s | Discovery M/W/F 8AM  │
+│   (SCHEDULING_ENABLED=false by default: Publisher 60s | Discovery M/W/F 8AM      │
 │    | Analytics hourly | Startup recovery via JobRecoveryService)                 │
 └───────────────┬──────────────────┬──────────────────┬──────────────────────────┘
                 │                  │                  │
                 ▼                  ▼                  ▼
 ┌───────────────────────┐ ┌─────────────────┐ ┌─────────────────────────────────┐
 │   1. Content Gen      │ │  2. Rendering   │ │  3. Publishing & Analytics      │
-│  (Gemini + GitHub     │──▶ (React SSR     │──▶ (Instagram Graph API v19.0 +   │
+│  (Gemini + GitHub     │──▶ (React SSR     │──▶ (Instagram Graph API v25.0 +   │
 │   Grounding + Valid.) │    Sidecar +      │    PostgreSQL post_insights +     │
 │  Input: Topic/Pillar  │    Playwright)    │    80/20 Pillar Recommender)      │
 │  Output: 5-Slide JSON │  Output: PNGs+PDF │  Output: Live Post + Insights     │
@@ -57,7 +57,7 @@ The system is divided into **4 Core Services**, a centralized **Auth Service**, 
 3. **RENDERING** – HTML SSR (or Thymeleaf `v1` fallback) + Playwright screenshots (+ PDF export & optional `VisionQaService` check) + parallel storage upload.
 4. **COMPLETED** – Artifacts saved; optional webhook notification sent (`NotificationService`).
 5. **APPROVED** – Human approval gate passed (`POST /api/v1/carousels/{jobId}/approve`), optionally with `scheduledAt`.
-6. **PUBLISHING → PUBLISHED** – Published to Instagram Graph API v19.0 by `PublisherScheduler` (when `app.scheduling.enabled=true`).
+6. **PUBLISHING → PUBLISHED** – Published to Instagram Graph API v25.0 by `PublisherScheduler` (when `SCHEDULING_ENABLED=true` and `INSTAGRAM_DRY_RUN=false`; in dry-run mode jobs remain `APPROVED` and `media_publish` is never called).
 7. **FAILED / PUBLISH_FAILED** – Terminal error states (also assigned by `JobRecoveryService` to in-flight jobs interrupted by a server restart).
 
 ---
@@ -135,22 +135,20 @@ Instagram does not allow direct binary uploads; it requires **public URLs**.
   ```
   *Response*: `carousel_container_id`.
 
-- **Step 3: Poll Readiness & Publish**:
-  - Poll `GET /{containerId}?fields=status_code` up to 5 times (1.5s interval) until `FINISHED` or `PUBLISHED` (throws on `ERROR` / `EXPIRED`).
-  - Publish:
-  ```http
-  POST /<ig-user-id>/media_publish
-  {
-    "creation_id": "carousel_container_id"
-  }
-  ```
-- **Scheduling & Resilience**: `InstagramPublisherService` targets Graph API `v19.0` (`https://graph.facebook.com/v19.0`) with Resilience4j `@Retry(name = "instagram")` (3 attempts, 10s initial wait, 2× exponential backoff on `429 TooManyRequests`). `PublisherScheduler` polls every 60s for `APPROVED` jobs whose `scheduledAt` is null or in the past. All `@Scheduled` tasks (`PublisherScheduler`, `GitHubDiscoveryService` cron `0 0 8 * * MON,WED,FRI` gated by `app.discovery.enabled=false`, and hourly `AnalyticsService` gated by `app.analytics.enabled=false`) are inactive unless `app.scheduling.enabled=true` (`SchedulerConfig`).
+- **Pre-flight & Dry-Run Safety**: Before calling Meta, `InstagramPublisherService` validates every `imageUrls` entry is a valid public `https://` URI (`USE_CLOUDINARY=true` required for live publishing). When `instagram.dry-run=true` (`INSTAGRAM_DRY_RUN=true`, the default), it validates URLs and builds the caption, logs the dry-run payload, and skips `media_publish` while `PublisherScheduler` keeps the job in `APPROVED`.
+- **Container Creation, Strict Polling & Idempotent Retry**:
+  - If `job.instagramContainerId` is empty, it creates each item container, polls **every child item container's** `status_code` until `FINISHED` or `PUBLISHED`, creates the parent `CAROUSEL` container, and persists `instagramContainerId` immediately via `JobRepository.save` before polling/publishing.
+  - On retry when `instagramContainerId` is already persisted, it skips container creation and resumes from the stored container ID.
+  - Polling fails loudly on `ERROR`, `EXPIRED`, missing status timeout, or HTTP/network exceptions (never swallowing errors or proceeding to `media_publish`).
+- **Token-Expiry Diagnostics**: On HTTP `401`/`403` or Meta `OAuthException` (e.g., code `190`), `InstagramPublisherService` logs an explicit warning to refresh `INSTAGRAM_ACCESS_TOKEN`.
+- **Scheduling & Resilience**: `InstagramPublisherService` targets configurable `INSTAGRAM_API_URL` (default `https://graph.facebook.com/v25.0`) with Resilience4j `@Retry(name = "instagram")` (3 attempts, 10s initial wait, 2× exponential backoff on `429 TooManyRequests`). `PublisherScheduler` polls every 60s for `APPROVED` jobs whose `scheduledAt` is null or in the past. All `@Scheduled` tasks (`PublisherScheduler`, `GitHubDiscoveryService` cron `0 0 8 * * MON,WED,FRI` gated by `app.discovery.enabled=false`, and hourly `AnalyticsService` gated by `app.analytics.enabled=false`) are inactive unless `SCHEDULING_ENABLED=true` (`SchedulerConfig`).
+- See `docs/instagram-publishing-setup.md` for full env-var configuration, dry-run validation, and live unattended setup.
 
 ---
 
 ### D. Analytics & Feedback Loop Module
 
-- **Data Collection**: When `app.scheduling.enabled=true` and `app.analytics.enabled=true` (both default `false`), `AnalyticsService` polls every hour (`fixedDelay = 3600000`) and hits Graph API `/{media_id}/insights?metric=impressions,reach,saved,shares` for `PUBLISHED` jobs. Manual entries can also be posted via `POST /api/v1/analytics/insights`.
+- **Data Collection**: When `SCHEDULING_ENABLED=true` and `app.analytics.enabled=true` (both default `false`), `AnalyticsService` polls every hour (`fixedDelay = 3600000`) and hits Graph API `/{media_id}/insights?metric=impressions,reach,saved,shares` for `PUBLISHED` jobs. Manual entries can also be posted via `POST /api/v1/analytics/insights`.
 - **Store**: JPA entity `PostInsight` mapped to PostgreSQL table `post_insights`:
   - `id` (UUID), `jobId` (UUID), `instagramMediaId`, `pillar`, `tone`
   - `impressions`, `reach`, `saved`, `shares`, `likes`, `comments`

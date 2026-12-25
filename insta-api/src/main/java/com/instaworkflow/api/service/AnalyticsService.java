@@ -42,9 +42,9 @@ public class AnalyticsService {
         this.instagramProperties = instagramProperties;
         this.enabled = enabled;
         this.restClient = RestClient.builder()
-                .baseUrl(instagramProperties.getApiUrl() != null
-                        ? instagramProperties.getApiUrl()
-                        : "https://graph.facebook.com/v19.0")
+                .baseUrl(instagramProperties.getApiUrl() != null && !instagramProperties.getApiUrl().isBlank()
+                        ? instagramProperties.getApiUrl().trim()
+                        : InstagramProperties.DEFAULT_API_URL)
                 .build();
     }
 

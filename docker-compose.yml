@@ -57,6 +57,15 @@ services:
       - GEMINI_API_KEY=${GEMINI_API_KEY}
       - RENDERER_URL=${RENDERER_URL:-http://renderer:3001}
       - AUTH_JWKS_URI=${AUTH_JWKS_URI:-http://auth-service:8083/.well-known/jwks.json}
+      - SCHEDULING_ENABLED=${SCHEDULING_ENABLED:-false}
+      - USE_CLOUDINARY=${USE_CLOUDINARY:-false}
+      - CLOUDINARY_CLOUD_NAME=${CLOUDINARY_CLOUD_NAME:-}
+      - CLOUDINARY_API_KEY=${CLOUDINARY_API_KEY:-}
+      - CLOUDINARY_API_SECRET=${CLOUDINARY_API_SECRET:-}
+      - INSTAGRAM_API_URL=${INSTAGRAM_API_URL:-https://graph.facebook.com/v25.0}
+      - INSTAGRAM_DRY_RUN=${INSTAGRAM_DRY_RUN:-true}
+      - INSTAGRAM_ACCOUNT_ID=${INSTAGRAM_ACCOUNT_ID:-}
+      - INSTAGRAM_ACCESS_TOKEN=${INSTAGRAM_ACCESS_TOKEN:-}
     depends_on:
       postgres:
         condition: service_healthy
