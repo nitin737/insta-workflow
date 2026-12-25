@@ -1,32 +1,20 @@
-import React from 'react';
 import SlideWrapper from './SlideWrapper';
-import { PrismLight as SyntaxHighlighter } from 'react-syntax-highlighter';
-import go from 'react-syntax-highlighter/dist/esm/languages/prism/go';
-import { vscDarkPlus } from 'react-syntax-highlighter/dist/esm/styles/prism';
+import CodeBlock from './CodeBlock';
+import type { BaseSlideProps, Slide3Data } from '../../types/carousel';
 
-SyntaxHighlighter.registerLanguage('go', go);
-
-export interface Slide3Props {
-  slideData?: any;
-  headerTheme?: string;
-  handle?: string;
-  isScalingActive: boolean;
-  exportSingleSlide: (slideNumber: number) => void;
-}
+export type Slide3Props = BaseSlideProps<Slide3Data>;
 
 export default function Slide3({
-
   slideData,
   handle,
   isScalingActive,
-  exportSingleSlide
-
+  exportSingleSlide,
 }: Slide3Props) {
-  const headline = slideData?.headline || "";
-  const beforeCode = slideData?.beforeCode || "";
-  const afterCode = slideData?.afterCode || "";
-  const takeaway = slideData?.takeaway || "";
-  const backgroundImage = slideData?.backgroundImage || "/background.png";
+  const headline = slideData?.headline || '';
+  const beforeCode = slideData?.beforeCode || '';
+  const afterCode = slideData?.afterCode || '';
+  const takeaway = slideData?.takeaway || '';
+  const backgroundImage = slideData?.backgroundImage || '/background.png';
 
   return (
     <SlideWrapper
@@ -45,25 +33,21 @@ export default function Slide3({
         </div>
 
         {beforeCode && (
-          <div className="code-block" style={{ opacity: 0.8, border: '1px dashed #ef4444' }}>
-            <div className="code-block-header">
-              <div className="code-tab" style={{ color: '#ef4444' }}>BEFORE (Manual)</div>
-            </div>
-            <SyntaxHighlighter language="go" style={vscDarkPlus} customStyle={{ margin: 0, background: 'transparent', padding: '16px', fontSize: '0.9rem' }}>
-              {beforeCode}
-            </SyntaxHighlighter>
-          </div>
+          <CodeBlock
+            code={beforeCode}
+            label="BEFORE (Manual)"
+            labelColor="#ef4444"
+            style={{ opacity: 0.8, border: '1px dashed #ef4444' }}
+          />
         )}
 
         {afterCode && (
-          <div className="code-block" style={{ border: '1px solid #00ADD8', boxShadow: '0 0 20px rgba(0, 173, 216, 0.2)' }}>
-            <div className="code-block-header">
-              <div className="code-tab" style={{ color: '#00ADD8' }}>AFTER (With Library)</div>
-            </div>
-            <SyntaxHighlighter language="go" style={vscDarkPlus} customStyle={{ margin: 0, background: 'transparent', padding: '16px', fontSize: '0.9rem' }}>
-              {afterCode}
-            </SyntaxHighlighter>
-          </div>
+          <CodeBlock
+            code={afterCode}
+            label="AFTER (With Library)"
+            labelColor="#00ADD8"
+            style={{ border: '1px solid #00ADD8', boxShadow: '0 0 20px rgba(0, 173, 216, 0.2)' }}
+          />
         )}
 
         {takeaway && (

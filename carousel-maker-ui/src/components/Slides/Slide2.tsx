@@ -1,27 +1,19 @@
-import React from 'react';
 import SlideWrapper from './SlideWrapper';
+import type { BaseSlideProps, Slide2Data } from '../../types/carousel';
 
-export interface Slide2Props {
-  slideData?: any;
-  headerTheme?: string;
-  handle?: string;
-  isScalingActive: boolean;
-  exportSingleSlide: (slideNumber: number) => void;
-}
+export type Slide2Props = BaseSlideProps<Slide2Data>;
 
 export default function Slide2({
-
   slideData,
   handle,
   isScalingActive,
-  exportSingleSlide
-
+  exportSingleSlide,
 }: Slide2Props) {
-  const headline = slideData?.headline || "";
-  const pain = slideData?.pain || "";
-  const cure = slideData?.cure || "";
+  const headline = slideData?.headline || '';
+  const pain = slideData?.pain || '';
+  const cure = slideData?.cure || '';
   const features = Array.isArray(slideData?.features) ? slideData.features : [];
-  const backgroundImage = slideData?.backgroundImage || "/background.png";
+  const backgroundImage = slideData?.backgroundImage || '/background.png';
 
   return (
     <SlideWrapper
@@ -43,7 +35,6 @@ export default function Slide2({
         </div>
 
         <div className="s2-compare-stack">
-          {/* THE PAIN */}
           <div className="s2-card s2-card--before">
             <div className="s2-card-accent s2-card-accent--before"></div>
             <div className="s2-card-header">
@@ -59,7 +50,6 @@ export default function Slide2({
             <div className="s2-divider-line"></div>
           </div>
 
-          {/* THE CURE */}
           <div className="s2-card s2-card--after">
             <div className="s2-card-accent s2-card-accent--after"></div>
             <div className="s2-card-header">
@@ -67,9 +57,9 @@ export default function Slide2({
               <span className="s2-card-label s2-card-label--after">THE CURE</span>
             </div>
             <div className="s2-point-text" style={{ marginTop: '4px', color: 'rgba(248, 250, 252, 0.85)' }}>{cure}</div>
-            
+
             <ul className="s2-checkpoint-list" style={{ marginTop: '16px' }}>
-              {features.map((pt: any, i: number) => (
+              {features.map((pt, i) => (
                 <li key={i} className="s2-checkpoint-item" style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
                   <span className="s2-checkpoint-icon">✅</span>
                   <span className="s2-checkpoint-text" style={{ fontSize: '1.1rem', color: '#cbd5e1' }}>{pt}</span>

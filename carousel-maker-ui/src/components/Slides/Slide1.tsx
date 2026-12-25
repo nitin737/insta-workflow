@@ -1,46 +1,43 @@
-import React from 'react';
 import SlideWrapper from './SlideWrapper';
+import type { BaseSlideProps, Slide1Data } from '../../types/carousel';
 
-export interface Slide1Props {
-  slideData?: any;
-  headerTheme?: string;
-  handle?: string;
-  isScalingActive: boolean;
-  exportSingleSlide: (slideNumber: number) => void;
-}
+export type Slide1Props = BaseSlideProps<Slide1Data>;
+
+const clamp = (value: unknown, min: number, max: number, fallback: number): number => {
+  const num = typeof value === 'number' ? value : Number(value);
+  if (!Number.isFinite(num)) return fallback;
+  return Math.min(max, Math.max(min, num));
+};
 
 export default function Slide1({
-
   slideData,
   headerTheme,
   handle,
   isScalingActive,
-  exportSingleSlide
-
+  exportSingleSlide,
 }: Slide1Props) {
-  // --- Repo Identity ---
   const {
-    owner = "owner",
-    repo = "repo",
-    stars = "0.0k",
-    // --- Content ---
-    bigTitle = "Repository",
-    highlightedText: highlight = "Go (golang)",
-    description = "",
-    // --- Stats ---
+    owner = 'owner',
+    repo = 'repo',
+    stars = '0.0k',
+    bigTitle = 'Repository',
+    highlightedText = 'Go (golang)',
+    description = '',
     watchers = 0,
     forks = 0,
-    latestRelease = "Latest",
-    // --- Contributors ---
+    latestRelease = 'Latest',
     contributorsCount = 7,
-    // --- Language ---
     langGoPct = 90.0,
     langOtherPct = 10.0,
-    // --- Appearance ---
-    backgroundImage = "/slide1-bg.jpg",
+    backgroundImage = '/slide1-bg.jpg',
   } = slideData ?? {};
 
-  // Github header depending on styling theme
+  const safeDescription = typeof description === 'string' ? description : String(description ?? '');
+  const safeHighlight = typeof highlightedText === 'string' ? highlightedText : '';
+  const safeContributors = Math.floor(clamp(contributorsCount, 0, 999999, 0));
+  const safeGoPct = clamp(langGoPct, 0, 100, 0);
+  const safeOtherPct = clamp(langOtherPct, 0, 100, 0);
+
   const renderGithubHeader = () => {
     if (headerTheme === 'terminal') {
       return (
@@ -79,36 +76,35 @@ export default function Slide1({
           <span className="github-pill-repo-name">{repo}</span>
           <span className="github-pill-public-badge">Public</span>
         </div>
-        <div className="github-pill-right">
-          <button className="github-btn-star">
+        <div className="github-pill-right" aria-hidden="true">
+          <span className="github-btn-star">
             <svg viewBox="0 0 16 16" version="1.1" width="20" height="20" fill="currentColor" aria-hidden="true">
               <path fillRule="evenodd" d="M8 .25a.75.75 0 01.673.418l1.882 3.815 4.21.612a.75.75 0 01.416 1.279l-3.046 2.97.719 4.192a.75.75 0 01-1.088.791L8 12.347l-3.766 1.98a.75.75 0 01-1.088-.79l.72-4.194L.818 6.374a.75.75 0 01.416-1.28l4.21-.611L7.327.668A.75.75 0 018 .25zm0 2.445L6.615 5.5a.75.75 0 01-.564.41l-3.097.45 2.24 2.184a.75.75 0 01.216.664l-.528 3.084 2.769-1.456a.75.75 0 01.698 0l2.77 1.456-.53-3.084a.75.75 0 01.216-.664l2.24-2.183-3.096-.45a.75.75 0 01-.564-.41L8 2.694z"></path>
             </svg>
             <span>Star</span>
             <span className="github-star-count">{stars}</span>
-          </button>
-          <button className="github-btn-arrow" aria-label="Toggle details">
+          </span>
+          <span className="github-btn-arrow">
             <svg viewBox="0 0 16 16" version="1.1" width="16" height="16" fill="currentColor" aria-hidden="true">
               <path d="M4.427 7.427l3.396 3.396a.25.25 0 00.354 0l3.396-3.396A.25.25 0 0011.396 7H4.604a.25.25 0 00-.177.427z"></path>
             </svg>
-          </button>
+          </span>
         </div>
       </div>
     );
   };
 
-  // Highlights specific word in slide description
   const renderSlide1Description = () => {
-    const trimmedHighlight = highlight.trim();
+    const trimmedHighlight = safeHighlight.trim();
     if (!trimmedHighlight) {
-      return description;
+      return safeDescription;
     }
-    if (description.toLowerCase().includes(trimmedHighlight.toLowerCase())) {
+    if (safeDescription.toLowerCase().includes(trimmedHighlight.toLowerCase())) {
       const regex = new RegExp(`(${trimmedHighlight.replace(/[-/\\^$*+?.()|[\]{}]/g, '\\$&')})`, 'gi');
-      const parts = description.split(regex);
+      const parts = safeDescription.split(regex);
       return (
         <>
-          {parts.map((part: string, i: number) =>
+          {parts.map((part, i) =>
             part.toLowerCase() === trimmedHighlight.toLowerCase() ? (
               <span key={i} className="github-description-highlight">{part}</span>
             ) : part
@@ -118,21 +114,20 @@ export default function Slide1({
     }
     return (
       <>
-        <span className="github-description-highlight">{trimmedHighlight}</span> {description}
+        <span className="github-description-highlight">{trimmedHighlight}</span> {safeDescription}
       </>
     );
   };
 
-  // Generates contributor avatar stack
   const renderAvatars = () => {
     const avatarUrls = [
-      "https://avatars.githubusercontent.com/u/1?v=4",     // mojombo (bearded man)
-      "https://avatars.githubusercontent.com/u/583231?v=4", // octocat (black cat)
-      "https://avatars.githubusercontent.com/u/2?v=4",      // defunkt (profile picture)
-      "https://avatars.githubusercontent.com/u/3?v=4",      // pjhyett (profile picture)
+      'https://avatars.githubusercontent.com/u/1?v=4',
+      'https://avatars.githubusercontent.com/u/583231?v=4',
+      'https://avatars.githubusercontent.com/u/2?v=4',
+      'https://avatars.githubusercontent.com/u/3?v=4',
     ];
 
-    const showCount = Math.min(4, contributorsCount);
+    const showCount = Math.min(4, safeContributors);
     const avatars = [];
     for (let i = 0; i < showCount; i++) {
       avatars.push(
@@ -141,14 +136,15 @@ export default function Slide1({
           className="github-avatar"
           src={avatarUrls[i % avatarUrls.length]}
           alt={`Contributor ${i + 1}`}
+          crossOrigin="anonymous"
         />
       );
     }
 
-    if (contributorsCount > 4) {
+    if (safeContributors > 4) {
       avatars.push(
         <div key="more" className="github-contributors-more">
-          +{contributorsCount - 4}
+          +{safeContributors - 4}
         </div>
       );
     }
@@ -183,11 +179,6 @@ export default function Slide1({
           {renderSlide1Description()}
         </div>
 
-        {/* About — secondary description from preset */}
-        {/* {about && (
-          <p className="github-about-text">{about}</p>
-        )} */}
-
         <div className="github-stats-grid">
           <div className="github-stat-card">
             <span className="stat-card-icon" aria-hidden="true">👁️</span>
@@ -201,37 +192,34 @@ export default function Slide1({
             <span className="stat-card-icon" aria-hidden="true">🏷️</span>
             <span className="stat-card-text">release: {latestRelease}</span>
           </div>
-
         </div>
       </div>
       <div className="github-language-horizontal-bar">
         <div className="language-bar-track">
-          <div className="language-bar-fill go" style={{ width: `${langGoPct}%` }}></div>
-          <div className="language-bar-fill other" style={{ width: `${langOtherPct}%` }}></div>
+          <div className="language-bar-fill go" style={{ width: `${safeGoPct}%` }}></div>
+          <div className="language-bar-fill other" style={{ width: `${safeOtherPct}%` }}></div>
         </div>
         <div className="language-bar-labels">
           <span className="label-go">
             <span className="indicator go" aria-hidden="true"></span>
-            Go {langGoPct}%
+            Go {safeGoPct}%
           </span>
           <span className="label-other">
             <span className="indicator other" aria-hidden="true"></span>
-            Other {langOtherPct}%
+            Other {safeOtherPct}%
           </span>
         </div>
       </div>
       <div className="github-contributors-container">
         <div className="contributors-header">
-
           <div className="github-contributors-label">
             <span>Contributors</span>
-            <span className="github-contributors-badge">{contributorsCount}</span>
+            <span className="github-contributors-badge">{safeContributors}</span>
           </div>
         </div>
         <div className="github-avatar-row">
           {renderAvatars()}
         </div>
-
       </div>
     </SlideWrapper>
   );

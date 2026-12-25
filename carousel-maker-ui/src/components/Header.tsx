@@ -1,11 +1,13 @@
-import React from 'react';
-
 interface HeaderProps {
   exportAllSlides: () => void;
+  isExporting: boolean;
   isExported: boolean;
 }
 
-export default function Header({ exportAllSlides, isExported }: HeaderProps) {
+export default function Header({ exportAllSlides, isExporting, isExported }: HeaderProps) {
+  const icon = isExporting ? '⏳' : isExported ? '✅' : '📥';
+  const label = isExporting ? 'Exporting…' : isExported ? 'Downloaded!' : 'Export Slides (PNG)';
+
   return (
     <header>
       <div className="logo-container">
@@ -14,12 +16,13 @@ export default function Header({ exportAllSlides, isExported }: HeaderProps) {
       </div>
 
       <div className="header-actions">
-        <button 
-          className="btn btn-primary" 
+        <button
+          className="btn btn-primary"
           onClick={exportAllSlides}
-          style={{ transition: 'all 0.3s ease' }}
+          disabled={isExporting}
+          style={{ transition: 'all 0.3s ease', opacity: isExporting ? 0.7 : 1 }}
         >
-          <span>{isExported ? '✅' : '📥'}</span> {isExported ? 'Downloaded!' : 'Export Slides (PNG)'}
+          <span>{icon}</span> {label}
         </button>
       </div>
     </header>

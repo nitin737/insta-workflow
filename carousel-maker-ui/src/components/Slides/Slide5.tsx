@@ -1,33 +1,21 @@
-import React from 'react';
 import SlideWrapper from './SlideWrapper';
-import { PrismLight as SyntaxHighlighter } from 'react-syntax-highlighter';
-import go from 'react-syntax-highlighter/dist/esm/languages/prism/go';
-import { vscDarkPlus } from 'react-syntax-highlighter/dist/esm/styles/prism';
+import CodeBlock from './CodeBlock';
+import type { BaseSlideProps, Slide5Data } from '../../types/carousel';
 
-SyntaxHighlighter.registerLanguage('go', go);
-
-export interface Slide5Props {
-  slideData?: any;
-  headerTheme?: string;
-  handle?: string;
-  isScalingActive: boolean;
-  exportSingleSlide: (slideNumber: number) => void;
-}
+export type Slide5Props = BaseSlideProps<Slide5Data>;
 
 export default function Slide5({
-
   slideData,
   handle,
   isScalingActive,
-  exportSingleSlide
-
+  exportSingleSlide,
 }: Slide5Props) {
-  const headline = slideData?.headline || "Add This to Your Go.mod Today.";
-  const quickstart = slideData?.quickstart || "";
-  const minimalSetup = slideData?.minimalSetup || "";
+  const headline = slideData?.headline || 'Add This to Your Go.mod Today.';
+  const quickstart = slideData?.quickstart || '';
+  const minimalSetup = slideData?.minimalSetup || '';
   const resources = Array.isArray(slideData?.resources) ? slideData.resources : [];
   const ctas = Array.isArray(slideData?.ctas) ? slideData.ctas : [];
-  const backgroundImage = slideData?.backgroundImage || "/background.png";
+  const backgroundImage = slideData?.backgroundImage || '/background.png';
 
   return (
     <SlideWrapper
@@ -48,35 +36,29 @@ export default function Slide5({
           {headline}
         </h2>
 
-        {/* Quickstart */}
         {quickstart && (
           <div className="code-block" style={{ background: '#0d1117', border: '1px solid #30363d', padding: '16px', borderRadius: '8px' }}>
             <code style={{ color: '#58a6ff', fontFamily: 'var(--font-mono)' }}>$ {quickstart}</code>
           </div>
         )}
 
-        {/* Minimal Setup Code Block */}
         {minimalSetup && (
-          <div className="code-block" style={{ marginTop: '10px' }}>
-            <div className="code-block-header">
-              <div className="code-tab">main.go</div>
-            </div>
-            <SyntaxHighlighter language="go" style={vscDarkPlus} customStyle={{ margin: 0, background: 'transparent', padding: '16px', fontSize: '0.9rem' }}>
-              {minimalSetup}
-            </SyntaxHighlighter>
-          </div>
+          <CodeBlock
+            code={minimalSetup}
+            label="main.go"
+            style={{ marginTop: '10px' }}
+          />
         )}
 
-        {/* Resources & CTAs */}
         <div style={{ display: 'flex', gap: '20px', marginTop: '12px' }}>
           {resources.length > 0 && (
             <div className="s5-resources" style={{ flex: 1, padding: '20px', background: 'rgba(255,255,255,0.03)', borderRadius: '12px' }}>
               <div style={{ marginBottom: '12px', color: '#cbd5e1', fontWeight: 600, fontSize: '1.2rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Resources</div>
-              {resources.map((res: any, i: number) => (
+              {resources.map((res, i) => (
                 <div key={i} className="s5-resource-item" style={{ marginBottom: '8px' }}>
                   <span className="s5-resource-icon">📖</span>
-                  <span className="s5-resource-label" style={{ color: '#f8fafc', fontWeight: 500, marginRight: '8px' }}>{res.label}:</span>
-                  <span className="s5-resource-url" style={{ color: '#00ADD8' }}>{res.url}</span>
+                  <span className="s5-resource-label" style={{ color: '#f8fafc', fontWeight: 500, marginRight: '8px' }}>{res?.label}:</span>
+                  <span className="s5-resource-url" style={{ color: '#00ADD8' }}>{res?.url}</span>
                 </div>
               ))}
             </div>
@@ -84,10 +66,10 @@ export default function Slide5({
           {ctas.length > 0 && (
             <div className="s5-resources" style={{ flex: 1, padding: '20px', background: 'rgba(255,255,255,0.03)', borderRadius: '12px' }}>
               <div style={{ marginBottom: '12px', color: '#cbd5e1', fontWeight: 600, fontSize: '1.2rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Next Steps</div>
-              {ctas.map((cta: any, i: number) => (
+              {ctas.map((cta, i) => (
                 <div key={i} className="s5-resource-item" style={{ marginBottom: '8px' }}>
-                  <span className="s5-resource-icon">{cta.icon}</span>
-                  <span style={{ color: '#cbd5e1', fontSize: '1.05rem' }}>{cta.text}</span>
+                  <span className="s5-resource-icon">{cta?.icon}</span>
+                  <span style={{ color: '#cbd5e1', fontSize: '1.05rem' }}>{cta?.text}</span>
                 </div>
               ))}
             </div>

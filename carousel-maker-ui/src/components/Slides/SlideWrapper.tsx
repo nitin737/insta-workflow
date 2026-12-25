@@ -48,8 +48,8 @@ export default function SlideWrapper({
       <button 
         className="slide-download-btn" 
         onClick={() => exportSingleSlide(slideNumber)} 
-        title={`Download Slide ${slideNumber} as JPEG`}
-        aria-label={`Download Slide ${slideNumber} as JPEG`}
+        title={`Download Slide ${slideNumber} as PNG`}
+        aria-label={`Download Slide ${slideNumber} as PNG`}
       >
         <svg 
           viewBox="0 0 24 24" 
@@ -69,7 +69,7 @@ export default function SlideWrapper({
       <div 
         className="slide-inner" 
         id={`slide-${slideNumber}`} 
-        style={{ backgroundImage: `url('${resolvedBackground}')` }}
+        style={resolvedBackground ? { backgroundImage: `url('${resolvedBackground}')` } : undefined}
       >
         {showHeader && (
           <div className="slide-header">
