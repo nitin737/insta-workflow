@@ -25,13 +25,13 @@ services:
       postgres:
         condition: service_healthy
 
-  renderer:
-    build:
-      context: ./renderer
-      dockerfile: Dockerfile
-    pull_policy: build
-    ports:
-      - "${RENDERER_PORT:-3001}:3001"
+  # renderer:
+  #   build:
+  #     context: ./renderer
+  #     dockerfile: Dockerfile
+  #   pull_policy: build
+  #   ports:
+  #     - "${RENDERER_PORT:-3001}:3001"
 
   carousel-maker-ui:
     build:
@@ -60,8 +60,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-      renderer:
-        condition: service_started
+      # renderer:
+      #   condition: service_started
       auth-service:
         condition: service_started
 
