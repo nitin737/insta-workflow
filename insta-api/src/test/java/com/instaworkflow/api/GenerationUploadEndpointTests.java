@@ -1,5 +1,8 @@
 package com.instaworkflow.api;
 
+import com.cloudinary.Cloudinary;
+import com.cloudinary.Uploader;
+import com.cloudinary.utils.ObjectUtils;
 import com.instaworkflow.api.config.InstagramProperties;
 import com.instaworkflow.api.controller.GenerationController;
 import com.instaworkflow.api.entity.Job;
@@ -12,7 +15,10 @@ import com.instaworkflow.api.service.JobEventService;
 import com.instaworkflow.api.service.NotificationService;
 import com.instaworkflow.api.service.PublisherScheduler;
 import com.instaworkflow.api.service.RenderingService;
+import com.instaworkflow.api.service.storage.CloudinaryStorageService;
+import com.instaworkflow.api.service.storage.LocalStorageService;
 import com.instaworkflow.api.service.storage.StorageService;
+import jakarta.servlet.MultipartConfigElement;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.chat.model.ChatModel;
@@ -20,12 +26,17 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.util.Base64;
+import java.util.Properties;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -33,6 +44,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -44,6 +56,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest
+@TestPropertySource(properties = {
+        "spring.servlet.multipart.max-file-size=15MB",
+        "spring.servlet.multipart.max-request-size=60MB"
+})
 class GenerationUploadEndpointTests {
 
     // Minimal valid 1x1 transparent PNG
@@ -52,6 +68,9 @@ class GenerationUploadEndpointTests {
 
     @Autowired
     private JobRepository jobRepository;
+
+    @Autowired
+    private MultipartConfigElement multipartConfigElement;
 
     private StorageService storageService;
     private JobEventService jobEventService;
@@ -266,7 +285,98 @@ class GenerationUploadEndpointTests {
                 .andExpect(jsonPath("$.error").value(org.hamcrest.Matchers.containsString("Failed to upload slide 2")));
 
         assertThat(jobRepository.count()).isEqualTo(countBefore);
+        verify(storageService).deleteImage(contains("_slide_1"));
+        verify(storageService, never()).deleteImage(contains("_slide_2"));
+        verify(storageService, never()).deleteImage(contains("_slide_3"));
         verify(storageService, never()).saveImage(any(byte[].class), contains("_slide_3"));
         verifyNoInteractions(jobEventService);
+    }
+
+    @Test
+    void req14_cleanupFailureDoesNotMaskPrimaryUploadError() throws Exception {
+        long countBefore = jobRepository.count();
+        when(storageService.saveImage(any(byte[].class), contains("_slide_1")))
+                .thenReturn("https://res.cloudinary.com/demo/image/upload/slide1.png");
+        when(storageService.saveImage(any(byte[].class), contains("_slide_2")))
+                .thenThrow(new RuntimeException("Cloudinary 503"));
+        doThrow(new RuntimeException("Destroy timeout"))
+                .when(storageService).deleteImage(contains("_slide_1"));
+
+        mockMvc.perform(multipart("/api/v1/carousels/upload")
+                        .file(validPng(1))
+                        .file(validPng(2))
+                        .param("topic", "cleanup-fail"))
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.error").value(org.hamcrest.Matchers.containsString("Failed to upload slide 2: Cloudinary 503")));
+
+        assertThat(jobRepository.count()).isEqualTo(countBefore);
+        verify(storageService).deleteImage(contains("_slide_1"));
+        verifyNoInteractions(jobEventService);
+    }
+
+    @Test
+    void req14_storageDeleteHooksRemoveLocalAndCloudinaryAssets() throws Exception {
+        LocalStorageService localStorage = new LocalStorageService();
+        String key = "cleanup_test_" + UUID.randomUUID().toString().substring(0, 8);
+        String savedPath = localStorage.saveImage(VALID_PNG_BYTES, key);
+        try {
+            assertThat(Files.exists(Path.of(savedPath))).isTrue();
+            localStorage.deleteImage(key);
+            assertThat(Files.exists(Path.of(savedPath))).isFalse();
+        } finally {
+            Files.deleteIfExists(Path.of(savedPath));
+        }
+
+        Cloudinary cloudinary = mock(Cloudinary.class);
+        Uploader uploader = mock(Uploader.class);
+        when(cloudinary.uploader()).thenReturn(uploader);
+        CloudinaryStorageService cloudinaryStorage = new CloudinaryStorageService(cloudinary);
+        cloudinaryStorage.deleteImage("studio_demo_slide_1");
+        verify(uploader).destroy("studio_demo_slide_1", ObjectUtils.emptyMap());
+    }
+
+    @Test
+    void req14_jobSaveFailureCleansUpUploadedSlides() throws Exception {
+        JobRepository failingRepo = mock(JobRepository.class);
+        when(failingRepo.save(any(Job.class))).thenThrow(new RuntimeException("DB unavailable"));
+        StorageService cleanupStorage = mock(StorageService.class);
+        when(cleanupStorage.saveImage(any(byte[].class), anyString()))
+                .thenAnswer(inv -> "https://res.cloudinary.com/demo/image/upload/" + inv.getArgument(1) + ".png");
+
+        GenerationService failingService = new GenerationService(
+                mock(ChatModel.class),
+                mock(RenderingService.class),
+                cleanupStorage,
+                failingRepo,
+                mock(GitHubMetadataService.class),
+                mock(JobEventService.class),
+                mock(CodeValidationService.class),
+                mock(NotificationService.class),
+                mock(PublisherScheduler.class));
+
+        MockMultipartFile png1 = validPng(1);
+        MockMultipartFile png2 = validPng(2);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> failingService.createUploadedJob(
+                        java.util.List.of(png1, png2), "db-fail", null, null, null, false, 1L))
+                .isInstanceOf(RuntimeException.class)
+                .hasMessageContaining("DB unavailable");
+
+        verify(cleanupStorage).deleteImage(contains("_slide_1"));
+        verify(cleanupStorage).deleteImage(contains("_slide_2"));
+    }
+
+    @Test
+    void req14_springMultipartConfigBindsConfiguredUploadLimits() throws Exception {
+        assertThat(multipartConfigElement.getMaxFileSize()).isEqualTo(15L * 1024 * 1024);
+        assertThat(multipartConfigElement.getMaxRequestSize()).isEqualTo(60L * 1024 * 1024);
+
+        Properties mainProps = new Properties();
+        try (InputStream in = Files.newInputStream(Path.of("src/main/resources/application.properties"))) {
+            mainProps.load(in);
+        }
+        assertThat(mainProps.getProperty("spring.servlet.multipart.max-file-size"))
+                .isEqualTo("${MAX_UPLOAD_FILE_SIZE:15MB}");
+        assertThat(mainProps.getProperty("spring.servlet.multipart.max-request-size"))
+                .isEqualTo("${MAX_UPLOAD_REQUEST_SIZE:60MB}");
     }
 }

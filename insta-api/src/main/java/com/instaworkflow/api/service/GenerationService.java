@@ -209,17 +209,20 @@ public class GenerationService {
         String prefix = "studio_" + safeTopic + "_" + UUID.randomUUID().toString().substring(0, 8);
 
         List<String> imageUrls = new ArrayList<>(validatedPngs.size());
+        List<String> uploadedFileNames = new ArrayList<>(validatedPngs.size());
         for (int i = 0; i < validatedPngs.size(); i++) {
             int slideNum = i + 1;
             String fileName = prefix + "_slide_" + slideNum;
             try {
                 String url = storageService.saveImage(validatedPngs.get(i), fileName);
+                uploadedFileNames.add(fileName);
                 if (url == null || url.isBlank()) {
                     throw new IllegalStateException("Storage returned an empty URL for slide " + slideNum + ".");
                 }
                 imageUrls.add(url);
             } catch (Exception ex) {
                 log.error("Failed to upload slide {} for topic '{}': {}", slideNum, cleanTopic, ex.getMessage(), ex);
+                cleanupUploadedSlides(uploadedFileNames);
                 throw new IllegalStateException(
                         "Failed to upload slide " + slideNum + ": " + (ex.getMessage() != null ? ex.getMessage() : "storage error"),
                         ex);
@@ -233,7 +236,14 @@ public class GenerationService {
         job.setHashtags(normalizedHashtags);
         job.setScheduledAt(parsedScheduledAt);
         job.setImageUrls(imageUrls);
-        Job saved = jobRepository.save(job);
+        Job saved;
+        try {
+            saved = jobRepository.save(job);
+        } catch (RuntimeException ex) {
+            log.error("Failed to persist uploaded job for topic '{}': {}", cleanTopic, ex.getMessage(), ex);
+            cleanupUploadedSlides(uploadedFileNames);
+            throw ex;
+        }
         jobEventService.publish(
                 saved.getId(),
                 initialStatus,
@@ -243,6 +253,17 @@ public class GenerationService {
         log.info("Created uploaded job {} (status={}, slides={}, tenantId={})",
                 saved.getId(), initialStatus, imageUrls.size(), tenantId);
         return saved;
+    }
+
+    private void cleanupUploadedSlides(List<String> uploadedFileNames) {
+        for (String fileName : uploadedFileNames) {
+            try {
+                storageService.deleteImage(fileName);
+            } catch (Exception cleanupEx) {
+                log.warn("Best-effort cleanup failed for uploaded slide '{}': {}",
+                        fileName, cleanupEx.getMessage());
+            }
+        }
     }
 
     private List<byte[]> validateAndReadPngFiles(List<MultipartFile> files) {

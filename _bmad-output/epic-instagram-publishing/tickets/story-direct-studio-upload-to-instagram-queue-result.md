@@ -24,14 +24,14 @@ baseline_revision: "49e6b6c55ebac9ddcf2961f8289cf4fab70983f4"
 
 ## Verification Commands
 
-- `.\gradlew.bat test` (in `insta-api/`, post-fix): `BUILD SUCCESSFUL in 1m 47s` — **44 tests, 0 failures, 0 errors, 0 skipped** (`GenerationPublishEndpointsTests`: 9, `GenerationUploadEndpointTests`: 8, `InstaApiApplicationTests`: 1, `InstagramPublisherServiceTests`: 19, `PipelineFeatureTests`: 7).
+- `.\gradlew.bat test` (in `insta-api/`, post-fix): `BUILD SUCCESSFUL in 1m 39s` — **48 tests, 0 failures, 0 errors, 0 skipped** (`GenerationPublishEndpointsTests`: 9, `GenerationUploadEndpointTests`: 12, `InstaApiApplicationTests`: 1, `InstagramPublisherServiceTests`: 19, `PipelineFeatureTests`: 7).
 - `node --test tests/*.test.ts` (in `carousel-maker-ui/`, post-fix): exit `0` — **73 tests, 23 suites, 73 pass, 0 fail, 0 skipped**.
 - `.\node_modules\.bin\tsc.cmd --noEmit` (in `carousel-maker-ui/`, post-fix): exit `0`.
 - `npm run lint` (in `carousel-maker-ui/`, post-fix): exit `0` — **0 warnings, 0 errors** across 35 files (`oxlint`).
 - `npm run build` (in `carousel-maker-ui/`, post-fix): exit `0` — built in `2.33s`.
 - `docker compose --env-file .env.example config --quiet` (post-fix): exit `0`.
 - Headless Chrome CDP (`verify_upload_browser.mjs` against built `dist/` with mocked `localhost:8081` API, post-fix): exit `0` — `isBodyChild: true`, `coversNav: true`, `nestedActions: 0`, 5× `1080×1080` on `/` `1:1`, HTTP `400` inline error + submit restore, 5× `1080×1350` on `/` `4:5` linked to `#/queue?jobId=job-studio-2`, 5× `1080×1350` on `/#/auto` `4:5`, `0` console errors, `0` page errors.
-- **NOT VERIFIED (live external/servlet):** Live `carousel-maker-ui` upload against a running `insta-api` + Cloudinary (`USE_CLOUDINARY=true`) instance, and Spring Boot auto-configured `MultipartConfigElement` limit enforcement (controller tests use `MockMvcBuilders.standaloneSetup`).
+- **NOT VERIFIED (live external):** Live `carousel-maker-ui` upload against a running `insta-api` + Cloudinary (`USE_CLOUDINARY=true`) instance, and an actual HTTP/servlet upload exceeding `MAX_UPLOAD_FILE_SIZE` / `MAX_UPLOAD_REQUEST_SIZE` (`GenerationUploadEndpointTests` verifies main `application.properties` strings and Spring `MultipartConfigElement` byte binding via `@TestPropertySource`).
 
 ## Review
 
@@ -42,7 +42,7 @@ baseline_revision: "49e6b6c55ebac9ddcf2961f8289cf4fab70983f4"
   3. **[Low]** `GenerationService.parseStrictScheduledAt` silently stripped timezone offsets instead of rejecting them — tightened to `LocalDateTime.parse` only to match the frontend contract (+ test case rejecting `2026-12-28T09:30:00Z`).
   4. **[Low]** `MAX_UPLOAD_FILE_SIZE` / `MAX_UPLOAD_REQUEST_SIZE` were undocumented in `.env.example` and `docker-compose.yml` — added and wired both (`docker compose config --quiet` passed).
   5. **[Info]** Fixed `"1 slides"` pluralization in `PublishToInstagramAction.tsx`.
-  6. **[Low — out of scope / optional follow-up]** Partial storage upload failure aborts without persisting a `Job` row (REQ-16), leaving earlier uploaded slides in Cloudinary or `./output/` because `StorageService` has no `delete` method.
+  6. **[Low — resolved in follow-up]** Added best-effort `StorageService.deleteImage(String fileName)` default hook with `CloudinaryStorageService` (`uploader().destroy`) and `LocalStorageService` (`Files.deleteIfExists`) implementations, called by `GenerationService.cleanupUploadedSlides` on both mid-batch `saveImage` failure (including blank/null URL) and `jobRepository.save(job)` failure without masking the primary exception. Focused read-only re-review verified clean (`48/48` tests passing).
 
 ## Notes
 
