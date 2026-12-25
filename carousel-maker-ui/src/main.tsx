@@ -5,6 +5,7 @@ import './index.css';
 import './styles/auto-generator.css';
 import './styles/queue.css';
 import './styles/publish-modal.css';
+import './styles/drafts.css';
 import AppRouter from './AppRouter';
 
 const queryClient = new QueryClient({

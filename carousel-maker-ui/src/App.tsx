@@ -39,6 +39,14 @@ import EditorPanel from './components/EditorPanel';
 import ErrorBoundary from './components/ErrorBoundary';
 import AspectRatioToggle from './components/AspectRatioToggle';
 import PublishToInstagramAction from './components/PublishToInstagramAction';
+import DraftLibraryBar from './components/DraftLibraryBar';
+import { useDraftLibrary } from './hooks/useDraftLibrary';
+import {
+  computeDraftSignature,
+  deriveDefaultDraftName,
+  type CarouselDraft,
+  type DraftWorkspaceSnapshot,
+} from './utils/draftStore';
 
 // Slides
 import Slide1 from './components/Slides/Slide1';
@@ -55,6 +63,7 @@ const STORAGE_KEYS = {
   jsonInput: 'carousel-maker-ui:jsonInput',
   aspectRatio: 'carousel-maker-ui:aspectRatio',
   editorMode: 'carousel-maker-ui:editorMode',
+  activeDraftId: 'carousel-maker-ui:activeDraftId',
 } as const;
 
 const readStorage = (key: string, fallback: string): string => {
@@ -152,22 +161,57 @@ export default function App() {
 
   const isExporting = exportingFormat !== null || isSingleExporting;
   const exportedTimerRef = useRef<number | null>(null);
+  const latestJsonInputRef = useRef(jsonInput);
   const touchStartX = useRef<number | null>(null);
+
+  const draftLibrary = useDraftLibrary({
+    routeSource: 'classic',
+    activeDraftStorageKey: STORAGE_KEYS.activeDraftId,
+  });
+
+  useEffect(() => {
+    latestJsonInputRef.current = jsonInput;
+  }, [jsonInput]);
 
   useEffect(() => {
     return () => {
+      writeStorage(STORAGE_KEYS.jsonInput, latestJsonInputRef.current);
       if (exportedTimerRef.current !== null) {
         window.clearTimeout(exportedTimerRef.current);
       }
     };
   }, []);
 
+  const currentSnapshot = useMemo<DraftWorkspaceSnapshot>(
+    () => ({
+      data,
+      aspectRatio,
+      handle,
+      headerTheme,
+      customFileName,
+    }),
+    [aspectRatio, customFileName, data, handle, headerTheme],
+  );
+
   const isDirty = useMemo(() => {
+    if (jsonError) return true;
+    if (draftLibrary.activeDraft) {
+      return (
+        computeDraftSignature(currentSnapshot) !==
+        computeDraftSignature({
+          data: draftLibrary.activeDraft.data,
+          aspectRatio: draftLibrary.activeDraft.aspectRatio,
+          handle: draftLibrary.activeDraft.handle,
+          headerTheme: draftLibrary.activeDraft.headerTheme,
+          customFileName: draftLibrary.activeDraft.customFileName,
+        })
+      );
+    }
     const presetJson = typedPresets[selectedPreset]
       ? JSON.stringify(typedPresets[selectedPreset], null, 2)
       : '';
     return jsonInput !== presetJson;
-  }, [jsonInput, selectedPreset]);
+  }, [currentSnapshot, draftLibrary.activeDraft, jsonError, jsonInput, selectedPreset]);
 
   // Persist user preferences
   useEffect(() => writeStorage(STORAGE_KEYS.handle, handle), [handle]);
@@ -252,6 +296,42 @@ export default function App() {
     setData(presetData);
     setHashtagsText(formatHashtags(presetData.hashtags));
     setJsonError(null);
+    draftLibrary.clearActiveDraft();
+  };
+
+  const handleOpenDraft = async (draft: CarouselDraft): Promise<boolean> => {
+    if (
+      isDirty &&
+      !window.confirm('Replace your current unsaved changes with this saved draft?')
+    ) {
+      return false;
+    }
+    const loaded = await draftLibrary.openDraftById(draft.id);
+    if (!loaded) return false;
+    const formatted = JSON.stringify(loaded.data, null, 2);
+    latestJsonInputRef.current = formatted;
+    writeStorage(STORAGE_KEYS.jsonInput, formatted);
+    setData(loaded.data);
+    setJsonInput(formatted);
+    setHashtagsText(formatHashtags(loaded.data.hashtags));
+    setAspectRatio(loaded.aspectRatio);
+    setHandle(loaded.handle);
+    setHeaderTheme(loaded.headerTheme);
+    setCustomFileName(loaded.customFileName ?? '');
+    setJsonError(null);
+    setActiveSlide(1);
+    setMobileTab('preview');
+    return true;
+  };
+
+  const handleSaveActiveDraft = async () => {
+    if (jsonError) return;
+    await draftLibrary.updateActiveDraft(currentSnapshot);
+  };
+
+  const handleSaveAsNewDraft = async (name: string) => {
+    if (jsonError) return;
+    await draftLibrary.createNewDraft(name, currentSnapshot);
   };
 
   const handleCaptionChange = (value: string) => {
@@ -507,6 +587,30 @@ export default function App() {
           isCaptionCopied={isCaptionCopied}
           captionCopyError={captionCopyError}
           hasCaptionContent={Boolean(combinedPostText)}
+          draftLibrarySlot={
+            <DraftLibraryBar
+              drafts={draftLibrary.drafts}
+              activeDraft={draftLibrary.activeDraft}
+              isDirty={isDirty}
+              isLoading={draftLibrary.isLoading}
+              isSaving={draftLibrary.isSaving}
+              storeError={draftLibrary.storeError}
+              isCorrupt={draftLibrary.isCorrupt}
+              statusNotice={draftLibrary.statusNotice}
+              hasJsonError={Boolean(jsonError)}
+              hasValidData={!jsonError}
+              defaultDraftName={deriveDefaultDraftName({
+                data,
+                fallback: selectedPreset,
+              })}
+              onSave={handleSaveActiveDraft}
+              onSaveAsNew={handleSaveAsNewDraft}
+              onOpenDraft={handleOpenDraft}
+              onRefresh={draftLibrary.refreshDrafts}
+              onResetCorruptStore={draftLibrary.resetCorruptStore}
+              onDismissError={draftLibrary.clearStoreError}
+            />
+          }
         />
 
         <main className="preview-area">

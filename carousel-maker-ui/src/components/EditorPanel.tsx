@@ -1,4 +1,4 @@
-import type { ChangeEvent } from 'react';
+import type { ChangeEvent, ReactNode } from 'react';
 import { Check, Copy } from 'lucide-react';
 import type { CarouselData } from '../types/carousel';
 import type { EditorMode, SlideNumber } from '../utils/slideFormHelpers';
@@ -43,6 +43,7 @@ interface EditorPanelProps {
   isCaptionCopied: boolean;
   captionCopyError: string | null;
   hasCaptionContent: boolean;
+  draftLibrarySlot?: ReactNode;
 }
 
 export default function EditorPanel({
@@ -79,9 +80,12 @@ export default function EditorPanel({
   isCaptionCopied,
   captionCopyError,
   hasCaptionContent,
+  draftLibrarySlot,
 }: EditorPanelProps) {
   return (
     <aside className="editor-panel" aria-label="Carousel Editor">
+      {draftLibrarySlot}
+
       <div className="panel-section">
         <label className="section-title" htmlFor="handle-input">Developer Handle</label>
         <input
