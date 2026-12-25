@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 
 // Reused existing components (unmodified)
+import AspectRatioToggle from '../components/AspectRatioToggle';
 import ErrorBoundary from '../components/ErrorBoundary';
 import ExportBundleButtons from '../components/ExportBundleButtons';
 import TabbedSlideEditor from '../components/TabbedSlideEditor';
@@ -59,6 +60,14 @@ import {
   type SlideNumber,
 } from '../utils/slideFormHelpers';
 
+import {
+  DEFAULT_ASPECT_RATIO,
+  formatSlideDimensions,
+  getSlideDimensions,
+  parseAspectRatio,
+  type AspectRatio,
+} from '../utils/slideHelpers';
+
 const AUTO_STORAGE_KEYS = {
   handle: 'carousel-maker-ui:auto:handle',
   headerTheme: 'carousel-maker-ui:auto:headerTheme',
@@ -67,6 +76,7 @@ const AUTO_STORAGE_KEYS = {
   pillar: 'carousel-maker-ui:auto:pillar',
   tone: 'carousel-maker-ui:auto:tone',
   jsonInput: 'carousel-maker-ui:auto:jsonInput',
+  aspectRatio: 'carousel-maker-ui:auto:aspectRatio',
   editorMode: 'carousel-maker-ui:auto:editorMode',
 } as const;
 
@@ -116,6 +126,9 @@ export default function AutoGeneratorPage() {
   const [tone, setTone] = useState<string>(() => readStorage(AUTO_STORAGE_KEYS.tone, DEFAULT_TONE));
   const [handle, setHandle] = useState<string>(() => readStorage(AUTO_STORAGE_KEYS.handle, '@golang_verse'));
   const [headerTheme, setHeaderTheme] = useState<string>(() => readStorage(AUTO_STORAGE_KEYS.headerTheme, 'classic'));
+  const [aspectRatio, setAspectRatio] = useState<AspectRatio>(() =>
+    parseAspectRatio(readStorage(AUTO_STORAGE_KEYS.aspectRatio, DEFAULT_ASPECT_RATIO)),
+  );
   const [customFileName, setCustomFileName] = useState<string>(() => readStorage(AUTO_STORAGE_KEYS.customFileName, ''));
 
   const [jsonInput, setJsonInput] = useState<string>(() => readStorage(AUTO_STORAGE_KEYS.jsonInput, ''));
@@ -232,6 +245,7 @@ export default function AutoGeneratorPage() {
   useEffect(() => writeStorage(AUTO_STORAGE_KEYS.repoUrl, repoUrl), [repoUrl]);
   useEffect(() => writeStorage(AUTO_STORAGE_KEYS.pillar, pillar), [pillar]);
   useEffect(() => writeStorage(AUTO_STORAGE_KEYS.tone, tone), [tone]);
+  useEffect(() => writeStorage(AUTO_STORAGE_KEYS.aspectRatio, aspectRatio), [aspectRatio]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -377,6 +391,8 @@ export default function AutoGeneratorPage() {
     return data?.slide1?.repo || data?.topic || 'carousel';
   }, [customFileName, data?.slide1?.repo, data?.topic]);
 
+  const { width: slideWidth, height: slideHeight } = getSlideDimensions(aspectRatio);
+
   const exportSingleSlide = useCallback((slideIndex: number) => {
     if (isExporting || !data) return;
     setExportError(null);
@@ -384,6 +400,8 @@ export default function AutoGeneratorPage() {
     void exportSlideElementAsPng({
       slideIndex,
       baseFileName: resolveBaseFileName(),
+      width: slideWidth,
+      height: slideHeight,
     })
       .catch((err: unknown) => {
         console.error(`Error exporting slide ${slideIndex}`, err);
@@ -393,7 +411,7 @@ export default function AutoGeneratorPage() {
       .finally(() => {
         setIsSingleExporting(false);
       });
-  }, [data, isExporting, resolveBaseFileName]);
+  }, [data, isExporting, resolveBaseFileName, slideWidth, slideHeight]);
 
   const handleExportBundle = useCallback(async (format: ExportBundleFormat) => {
     if (isExporting || !data) return;
@@ -408,11 +426,15 @@ export default function AutoGeneratorPage() {
           caption: data.caption,
           hashtags: data.hashtags,
           totalSlides: TOTAL_SLIDES,
+          width: slideWidth,
+          height: slideHeight,
         });
       } else {
         await exportCarouselAsPdf({
           baseFileName: resolveBaseFileName(),
           totalSlides: TOTAL_SLIDES,
+          width: slideWidth,
+          height: slideHeight,
         });
       }
 
@@ -431,7 +453,7 @@ export default function AutoGeneratorPage() {
     } finally {
       setExportingFormat(null);
     }
-  }, [data, isExporting, resolveBaseFileName]);
+  }, [data, isExporting, resolveBaseFileName, slideWidth, slideHeight]);
 
   const handleTouchStart = (e: TouchEvent<HTMLDivElement>) => {
     if (viewMode !== 'simulator') return;
@@ -733,6 +755,12 @@ export default function AutoGeneratorPage() {
               </button>
             </div>
 
+            <AspectRatioToggle
+              value={aspectRatio}
+              onChange={setAspectRatio}
+              disabled={isExporting}
+            />
+
             <div className="view-controls">
               <select
                 id="auto-download-single-select"
@@ -759,7 +787,9 @@ export default function AutoGeneratorPage() {
                 onClick={() => setIsScalingActive((prev) => !prev)}
                 disabled={!data}
               >
-                {isScalingActive ? 'Toggle Actual Size (1080×1080)' : 'Toggle Fit to Screen'}
+                {isScalingActive
+                  ? `Toggle Actual Size (${formatSlideDimensions(aspectRatio)})`
+                  : 'Toggle Fit to Screen'}
               </button>
             </div>
           </div>
@@ -837,6 +867,7 @@ export default function AutoGeneratorPage() {
                       headerTheme={headerTheme}
                       handle={handle}
                       isScalingActive={isScalingActive}
+                      aspectRatio={aspectRatio}
                       exportSingleSlide={exportSingleSlide}
                     />
                   </div>
@@ -850,6 +881,7 @@ export default function AutoGeneratorPage() {
                       slideData={data.slide2}
                       handle={handle}
                       isScalingActive={isScalingActive}
+                      aspectRatio={aspectRatio}
                       exportSingleSlide={exportSingleSlide}
                     />
                   </div>
@@ -863,6 +895,7 @@ export default function AutoGeneratorPage() {
                       slideData={data.slide3}
                       handle={handle}
                       isScalingActive={isScalingActive}
+                      aspectRatio={aspectRatio}
                       exportSingleSlide={exportSingleSlide}
                     />
                   </div>
@@ -876,6 +909,7 @@ export default function AutoGeneratorPage() {
                       slideData={data.slide4}
                       handle={handle}
                       isScalingActive={isScalingActive}
+                      aspectRatio={aspectRatio}
                       exportSingleSlide={exportSingleSlide}
                     />
                   </div>
@@ -889,6 +923,7 @@ export default function AutoGeneratorPage() {
                       slideData={data.slide5}
                       handle={handle}
                       isScalingActive={isScalingActive}
+                      aspectRatio={aspectRatio}
                       exportSingleSlide={exportSingleSlide}
                     />
                   </div>

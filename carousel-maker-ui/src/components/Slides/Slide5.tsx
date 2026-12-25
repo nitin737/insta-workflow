@@ -9,6 +9,7 @@ export default function Slide5({
   slideData,
   handle,
   isScalingActive,
+  aspectRatio,
   exportSingleSlide,
 }: Slide5Props) {
   const headline = slideData?.headline || 'Get Started in Seconds.';
@@ -23,6 +24,7 @@ export default function Slide5({
     <SlideWrapper
       slideNumber={5}
       isScalingActive={isScalingActive}
+      aspectRatio={aspectRatio}
       exportSingleSlide={exportSingleSlide}
       backgroundImage={backgroundImage}
       badgeText="GET STARTED"

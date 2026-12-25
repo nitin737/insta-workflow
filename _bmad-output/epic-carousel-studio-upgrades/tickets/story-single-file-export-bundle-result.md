@@ -1,7 +1,7 @@
 ---
 title: "Export carousel as a single ZIP or PDF bundle"
 ticket: "1"
-status: built
+status: done
 interactive: true
 review: "medium"
 baseline_revision: "5d6010b1a8a27b022437b18930bd0a957a1d452d"
@@ -47,3 +47,11 @@ baseline_revision: "5d6010b1a8a27b022437b18930bd0a957a1d452d"
 ## Follow-ups (Resolved)
 
 - **Pre-existing overflow on `chromem-go` preset (`Slide 5`):** Trimmed `chromem-go.slide5` (`minimalSetup`, `resources` labels, and `ctas` copy) in `carousel-maker-ui/src/constants/presets.ts:241-257` to match `cobra`/`Carbonyl` length and re-verified `0` overflow badges across all three presets in live headless Chrome CDP (`node --test`, `tsc --noEmit`, `oxlint`, `vite build`, and live Auto-Generate export checks all exited `0`).
+
+## PM Sign-Off
+
+- **Date:** 2026-12-25
+- **Reviewer:** John (Product Manager)
+- **Decision:** Approved — `status: done`
+- **Basis:** `REQ-01`, `REQ-02`, `REQ-03`, `REQ-04`, `REQ-11`, `INV-1`–`INV-4`, and `OKR-1` all have recorded passing proof (`node --test` 38/38, `tsc --noEmit`, `oxlint` 0 warnings/errors, `vite build`, live headless Chrome CDP checks across Classic Studio & Auto-Generate, and 3 low-severity review fixes closed).
+- **Accepted non-blocking caveat:** Mobile header wrapping at `320px–375px` (`.header-actions` with two export buttons side-by-side) was not visually screenshot-checked; verify opportunistically when checking mobile layouts in Story 2/3.

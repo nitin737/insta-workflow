@@ -2,8 +2,12 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
+  DEFAULT_ASPECT_RATIO,
   detectCodeLanguage,
+  formatSlideDimensions,
+  getSlideDimensions,
   hasElementOverflow,
+  parseAspectRatio,
   resolveAvatarSlots,
   resolvePrimaryLanguageLabel,
   resolveSnippetMetadata,
@@ -152,5 +156,38 @@ describe('hasElementOverflow', () => {
       hasElementOverflow({ scrollHeight: 800, clientHeight: 800, scrollWidth: 955, clientWidth: 952 }),
       true
     );
+  });
+
+  it('detects overflow transition between 4:5 (1350px) and 1:1 (1080px) logical heights', () => {
+    // Simulated slide content height of 1050px fits comfortably in 1350px frame (content ~1140px)
+    // but overflows 1080px frame (content ~870px)
+    assert.equal(
+      hasElementOverflow({ scrollHeight: 1050, clientHeight: 1140, scrollWidth: 952, clientWidth: 952 }),
+      false
+    );
+    assert.equal(
+      hasElementOverflow({ scrollHeight: 1050, clientHeight: 870, scrollWidth: 952, clientWidth: 952 }),
+      true
+    );
+  });
+});
+
+describe('aspect ratio helpers', () => {
+  it('defaults to 1:1 and only accepts exact supported aspect ratio values', () => {
+    assert.equal(DEFAULT_ASPECT_RATIO, '1:1');
+    assert.equal(parseAspectRatio('1:1'), '1:1');
+    assert.equal(parseAspectRatio('4:5'), '4:5');
+
+    const rejectedValues = [' 4:5 ', '4:5\n', '16:9', '0.8', 'portrait', '', null, undefined, 45];
+    for (const value of rejectedValues) {
+      assert.equal(parseAspectRatio(value), '1:1', `expected fallback to 1:1 for ${String(value)}`);
+    }
+  });
+
+  it('returns exact dimensions and labels for 1:1 and 4:5', () => {
+    assert.deepEqual(getSlideDimensions('1:1'), { width: 1080, height: 1080 });
+    assert.deepEqual(getSlideDimensions('4:5'), { width: 1080, height: 1350 });
+    assert.equal(formatSlideDimensions('1:1'), '1080×1080');
+    assert.equal(formatSlideDimensions('4:5'), '1080×1350');
   });
 });

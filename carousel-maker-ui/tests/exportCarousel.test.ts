@@ -141,6 +141,27 @@ describe('exportCarouselAsZip', () => {
     assert.equal(entryNames.length, 5);
   });
 
+  it('REQ-06: forwards exact 4:5 (1080x1350) dimensions to ZIP capture', async () => {
+    const capturedSizes: Array<{ slideIndex: number; width: number; height: number }> = [];
+
+    await exportCarouselAsZip({
+      baseFileName: 'cobra',
+      width: 1080,
+      height: 1350,
+      date: FIXED_DATE,
+      captureSlide: async (opts) => {
+        capturedSizes.push(opts);
+        return createMockCanvas();
+      },
+      downloadBlob: () => {},
+    });
+
+    assert.deepEqual(
+      capturedSizes,
+      [1, 2, 3, 4, 5].map((slideIndex) => ({ slideIndex, width: 1080, height: 1350 })),
+    );
+  });
+
   it('REQ-03: aborts ZIP export on Slide 3 capture failure without downloading', async () => {
     const downloads: Array<{ blob: Blob; fileName: string }> = [];
     const visitedSlides: number[] = [];
@@ -231,6 +252,34 @@ describe('createPdfDocument and exportCarouselAsPdf', () => {
     const pdfBytes = await downloads[0].blob.text();
     assert.ok(pdfBytes.startsWith('%PDF-'));
     assert.equal((pdfBytes.match(/\/Type \/Page\b/g) ?? []).length, 5);
+  });
+
+  it('REQ-06: forwards exact 4:5 (1080x1350) dimensions to PDF capture and page sizing', async () => {
+    const capturedSizes: Array<{ slideIndex: number; width: number; height: number }> = [];
+    const downloads: Array<{ blob: Blob; fileName: string }> = [];
+
+    await exportCarouselAsPdf({
+      baseFileName: 'cobra',
+      width: 1080,
+      height: 1350,
+      date: FIXED_DATE,
+      captureSlide: async (opts) => {
+        capturedSizes.push(opts);
+        return createMockCanvas();
+      },
+      downloadBlob: (blob, fileName) => downloads.push({ blob, fileName }),
+    });
+
+    assert.deepEqual(
+      capturedSizes,
+      [1, 2, 3, 4, 5].map((slideIndex) => ({ slideIndex, width: 1080, height: 1350 })),
+    );
+    assert.equal(downloads.length, 1);
+    const pdfBytes = await downloads[0].blob.text();
+    assert.ok(pdfBytes.startsWith('%PDF-'));
+    assert.equal((pdfBytes.match(/\/Type \/Page\b/g) ?? []).length, 5);
+    // jsPDF writes MediaBox in points (1080px * 0.75 = 810pt, 1350px * 0.75 = 1012.5pt)
+    assert.equal((pdfBytes.match(/\/MediaBox \[0 0 810(?:\.0*)? 1012\.50*\]/g) ?? []).length, 5);
   });
 
   it('REQ-03: aborts PDF export on Slide 3 capture failure without downloading', async () => {

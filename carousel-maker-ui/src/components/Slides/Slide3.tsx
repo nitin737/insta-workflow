@@ -8,6 +8,7 @@ export default function Slide3({
   slideData,
   handle,
   isScalingActive,
+  aspectRatio,
   exportSingleSlide,
 }: Slide3Props) {
   const headline = slideData?.headline || '';
@@ -20,6 +21,7 @@ export default function Slide3({
     <SlideWrapper
       slideNumber={3}
       isScalingActive={isScalingActive}
+      aspectRatio={aspectRatio}
       exportSingleSlide={exportSingleSlide}
       backgroundImage={backgroundImage}
       badgeText="SIMPLICITY"

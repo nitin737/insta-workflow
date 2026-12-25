@@ -1,9 +1,15 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { hasElementOverflow } from '../../utils/slideHelpers';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import {
+  DEFAULT_ASPECT_RATIO,
+  getSlideDimensions,
+  hasElementOverflow,
+  type AspectRatio,
+} from '../../utils/slideHelpers';
 
 interface SlideWrapperProps {
   slideNumber: number;
   isScalingActive: boolean;
+  aspectRatio?: AspectRatio;
   exportSingleSlide: (slideNumber: number) => void;
   backgroundImage: string;
   showHeader?: boolean;
@@ -15,11 +21,10 @@ interface SlideWrapperProps {
   children?: ReactNode;
 }
 
-const SLIDE_SIZE = 1080;
-
 export default function SlideWrapper({
   slideNumber,
   isScalingActive,
+  aspectRatio = DEFAULT_ASPECT_RATIO,
   exportSingleSlide,
   backgroundImage,
   showHeader = true,
@@ -30,6 +35,7 @@ export default function SlideWrapper({
   totalSlides = 5,
   children,
 }: SlideWrapperProps) {
+  const { width: slideWidth, height: slideHeight } = getSlideDimensions(aspectRatio);
   const slotRef = useRef<HTMLDivElement>(null);
   const slideInnerRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(0.38);
@@ -45,7 +51,7 @@ export default function SlideWrapper({
     const updateScale = () => {
       const width = target.clientWidth;
       if (width > 0) {
-        setScale(Math.min(1, width / SLIDE_SIZE));
+        setScale(Math.min(1, width / slideWidth));
       }
     };
 
@@ -53,7 +59,7 @@ export default function SlideWrapper({
     const observer = new ResizeObserver(updateScale);
     observer.observe(target);
     return () => observer.disconnect();
-  }, [isScalingActive]);
+  }, [isScalingActive, slideWidth]);
 
   useEffect(() => {
     const slideEl = slideInnerRef.current;
@@ -90,7 +96,7 @@ export default function SlideWrapper({
       cancelAnimationFrame(rafId);
       observer.disconnect();
     };
-  }, [children, isScalingActive]);
+  }, [children, isScalingActive, slideWidth, slideHeight]);
 
   const resolvedBackground =
     backgroundImage && !/^(https?:|data:|\/)/.test(backgroundImage)
@@ -98,14 +104,22 @@ export default function SlideWrapper({
       : backgroundImage;
 
   const effectiveScale = isScalingActive ? scale : 1;
-  const frameSize = Math.round(SLIDE_SIZE * effectiveScale);
+  const frameWidth = Math.round(slideWidth * effectiveScale);
+  const frameHeight = Math.round(slideHeight * effectiveScale);
+  const frameStyle = {
+    width: `${frameWidth}px`,
+    height: `${frameHeight}px`,
+    '--slide-width': `${slideWidth}px`,
+    '--slide-height': `${slideHeight}px`,
+  } as CSSProperties;
 
   return (
     <div className="slide-card-shell">
       <div
         ref={slotRef}
         className={`slide-scale-frame ${!isScalingActive ? 'actual-size' : ''}`}
-        style={{ width: `${frameSize}px`, height: `${frameSize}px` }}
+        data-aspect-ratio={aspectRatio}
+        style={frameStyle}
       >
         <div
           className={`slide-wrapper ${!isScalingActive ? 'actual-size' : ''}`}
@@ -135,7 +149,7 @@ export default function SlideWrapper({
         </div>
       </div>
 
-      <div className="slide-toolbar" style={{ width: `${frameSize}px` }}>
+      <div className="slide-toolbar" style={{ width: `${frameWidth}px` }}>
         <div className="slide-toolbar-meta">
           <span className="slide-toolbar-label">Slide {slideNumber}</span>
           {isOverflowing && (

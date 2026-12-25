@@ -46,7 +46,7 @@ components:
   carousel-frame:
     backgroundColor: "{colors.primary}"
     width: "1080px"
-    height: "1080px" # Premium 1:1 Square aspect ratio
+    height: "1080px" # 1:1 Square (default) or 1350px for 4:5 Portrait mode
     padding: "{spacing.lg}"
   code-block:
     backgroundColor: "{colors.secondary}"

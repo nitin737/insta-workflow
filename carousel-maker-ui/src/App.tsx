@@ -25,10 +25,19 @@ import {
   type SlideNumber,
 } from './utils/slideFormHelpers';
 
+import {
+  DEFAULT_ASPECT_RATIO,
+  formatSlideDimensions,
+  getSlideDimensions,
+  parseAspectRatio,
+  type AspectRatio,
+} from './utils/slideHelpers';
+
 // Subcomponents
 import Header from './components/Header';
 import EditorPanel from './components/EditorPanel';
 import ErrorBoundary from './components/ErrorBoundary';
+import AspectRatioToggle from './components/AspectRatioToggle';
 
 // Slides
 import Slide1 from './components/Slides/Slide1';
@@ -43,6 +52,7 @@ const STORAGE_KEYS = {
   customFileName: 'carousel-maker-ui:customFileName',
   selectedPreset: 'carousel-maker-ui:selectedPreset',
   jsonInput: 'carousel-maker-ui:jsonInput',
+  aspectRatio: 'carousel-maker-ui:aspectRatio',
   editorMode: 'carousel-maker-ui:editorMode',
 } as const;
 
@@ -103,6 +113,9 @@ export default function App() {
   const [handle, setHandle] = useState<string>(() => readStorage(STORAGE_KEYS.handle, '@golang_verse'));
   const [repoLink, setRepoLink] = useState('');
   const [headerTheme, setHeaderTheme] = useState<string>(() => readStorage(STORAGE_KEYS.headerTheme, 'classic'));
+  const [aspectRatio, setAspectRatio] = useState<AspectRatio>(() =>
+    parseAspectRatio(readStorage(STORAGE_KEYS.aspectRatio, DEFAULT_ASPECT_RATIO)),
+  );
   const [jsonError, setJsonError] = useState<string | null>(() => {
     const saved = readStorage(STORAGE_KEYS.jsonInput, '');
     if (!saved.trim()) return null;
@@ -160,6 +173,7 @@ export default function App() {
   useEffect(() => writeStorage(STORAGE_KEYS.headerTheme, headerTheme), [headerTheme]);
   useEffect(() => writeStorage(STORAGE_KEYS.customFileName, customFileName), [customFileName]);
   useEffect(() => writeStorage(STORAGE_KEYS.selectedPreset, selectedPreset), [selectedPreset]);
+  useEffect(() => writeStorage(STORAGE_KEYS.aspectRatio, aspectRatio), [aspectRatio]);
 
   // Debounce draft JSON persistence to avoid thrashing localStorage on every keystroke
   useEffect(() => {
@@ -323,6 +337,8 @@ export default function App() {
     return data.slide1?.repo || data.topic || 'carousel';
   }, [customFileName, data.slide1?.repo, data.topic]);
 
+  const { width: slideWidth, height: slideHeight } = getSlideDimensions(aspectRatio);
+
   const exportSingleSlide = useCallback((slideIndex: number) => {
     if (isExporting) return;
     setExportError(null);
@@ -330,6 +346,8 @@ export default function App() {
     void exportSlideElementAsPng({
       slideIndex,
       baseFileName: resolveBaseFileName(),
+      width: slideWidth,
+      height: slideHeight,
     })
       .catch((err: unknown) => {
         console.error(`Error exporting slide ${slideIndex}`, err);
@@ -339,7 +357,7 @@ export default function App() {
       .finally(() => {
         setIsSingleExporting(false);
       });
-  }, [isExporting, resolveBaseFileName]);
+  }, [isExporting, resolveBaseFileName, slideWidth, slideHeight]);
 
   const handleExportBundle = useCallback(async (format: ExportBundleFormat) => {
     if (isExporting) return;
@@ -354,11 +372,15 @@ export default function App() {
           caption: data.caption,
           hashtags: data.hashtags,
           totalSlides: TOTAL_SLIDES,
+          width: slideWidth,
+          height: slideHeight,
         });
       } else {
         await exportCarouselAsPdf({
           baseFileName: resolveBaseFileName(),
           totalSlides: TOTAL_SLIDES,
+          width: slideWidth,
+          height: slideHeight,
         });
       }
 
@@ -377,7 +399,7 @@ export default function App() {
     } finally {
       setExportingFormat(null);
     }
-  }, [data.caption, data.hashtags, isExporting, resolveBaseFileName]);
+  }, [data.caption, data.hashtags, isExporting, resolveBaseFileName, slideWidth, slideHeight]);
 
   const handleTouchStart = (e: TouchEvent<HTMLDivElement>) => {
     if (viewMode !== 'simulator') return;
@@ -502,6 +524,12 @@ export default function App() {
               </button>
             </div>
 
+            <AspectRatioToggle
+              value={aspectRatio}
+              onChange={setAspectRatio}
+              disabled={isExporting}
+            />
+
             <div className="view-controls">
               <select
                 id="download-single-select"
@@ -523,7 +551,9 @@ export default function App() {
                 <option value="5">Slide 5 (Get Started &amp; CTAs)</option>
               </select>
               <button type="button" className="btn btn-sm" id="btn-scale-toggle" onClick={toggleScaling}>
-                {isScalingActive ? 'Toggle Actual Size (1080×1080)' : 'Toggle Fit to Screen'}
+                {isScalingActive
+                  ? `Toggle Actual Size (${formatSlideDimensions(aspectRatio)})`
+                  : 'Toggle Fit to Screen'}
               </button>
             </div>
           </div>
@@ -587,6 +617,7 @@ export default function App() {
                   headerTheme={headerTheme}
                   handle={handle}
                   isScalingActive={isScalingActive}
+                  aspectRatio={aspectRatio}
                   exportSingleSlide={exportSingleSlide}
                 />
               </div>
@@ -600,6 +631,7 @@ export default function App() {
                   slideData={data.slide2}
                   handle={handle}
                   isScalingActive={isScalingActive}
+                  aspectRatio={aspectRatio}
                   exportSingleSlide={exportSingleSlide}
                 />
               </div>
@@ -613,6 +645,7 @@ export default function App() {
                   slideData={data.slide3}
                   handle={handle}
                   isScalingActive={isScalingActive}
+                  aspectRatio={aspectRatio}
                   exportSingleSlide={exportSingleSlide}
                 />
               </div>
@@ -626,6 +659,7 @@ export default function App() {
                   slideData={data.slide4}
                   handle={handle}
                   isScalingActive={isScalingActive}
+                  aspectRatio={aspectRatio}
                   exportSingleSlide={exportSingleSlide}
                 />
               </div>
@@ -639,6 +673,7 @@ export default function App() {
                   slideData={data.slide5}
                   handle={handle}
                   isScalingActive={isScalingActive}
+                  aspectRatio={aspectRatio}
                   exportSingleSlide={exportSingleSlide}
                 />
               </div>
