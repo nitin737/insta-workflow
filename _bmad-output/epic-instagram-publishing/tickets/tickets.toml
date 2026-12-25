@@ -1,0 +1,96 @@
+next_id = 5
+
+[[entry]]
+id = 1
+type = "story"
+title = "Harden Instagram publisher with env wiring, container polling, idempotent retry, and dry-run mode"
+description = "Harden `insta-api` publishing with env-wired flags, HTTPS pre-flight validation, child/parent container polling, persisted container-ID retry, `instagram.dry-run` safety, token-expiry warnings, and `docs/instagram-publishing-setup.md` for S2 to consume."
+verify = "Run `insta-api` tests confirming non-HTTPS URLs abort pre-flight, child/parent polling errors fail loudly, retries reuse persisted `instagramContainerId`, and `INSTAGRAM_DRY_RUN=true` never calls `media_publish`."
+covers = ["REQ-01", "REQ-02", "REQ-03", "REQ-04", "REQ-05", "REQ-06", "REQ-17", "REQ-18"]
+okrs = ["OKR-1", "OKR-2"]
+invariants = ["INV-1", "INV-2", "INV-3", "INV-4"]
+context = [
+  "insta-api/src/main/java/com/instaworkflow/api/service/InstagramPublisherService.java",
+  "insta-api/src/main/java/com/instaworkflow/api/service/PublisherScheduler.java",
+  "insta-api/src/main/java/com/instaworkflow/api/config/InstagramProperties.java",
+  "insta-api/src/main/resources/application.properties",
+  "docker-compose.yml",
+  ".env.example",
+  "docs/cloudinary-setup.md",
+  "docs/specs/automation_spec.md"
+]
+after = []
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "Add publish-now and retry endpoints and prove one unattended live Instagram post"
+description = "Expose `publish-now`, `retry`, and observability fields in `insta-api` for S3's queue UI, then verify dry-run and one real scheduled post going live unattended on Instagram using the owner's live credentials."
+verify = "Call `publish-now` and `retry` via HTTP/tests (confirming `409` on invalid states), then let one scheduled `APPROVED` job publish unattended with `INSTAGRAM_DRY_RUN=false` and check off `docs/specs/TODO.md` Phase 3."
+covers = ["REQ-07", "REQ-08", "REQ-09", "REQ-10", "REQ-19", "REQ-20"]
+okrs = ["OKR-1", "OKR-2"]
+invariants = ["INV-1", "INV-2", "INV-3", "INV-4"]
+context = [
+  "insta-api/src/main/java/com/instaworkflow/api/controller/GenerationController.java",
+  "insta-api/src/main/java/com/instaworkflow/api/service/GenerationService.java",
+  "insta-api/src/main/java/com/instaworkflow/api/service/PublisherScheduler.java",
+  "insta-api/src/main/java/com/instaworkflow/api/entity/Job.java",
+  "docs/specs/TODO.md"
+]
+after = [1]
+hitl = true
+risk = "high"
+refine = true
+
+[[entry]]
+id = 3
+type = "story"
+title = "Build publish and schedule queue UI in carousel-maker-ui"
+description = "Add a `/queue` workspace (with `HashRouter` direct-path normalization) displaying `insta-api` jobs plus Approve/Schedule, Publish Now, and Retry actions for S4 to deep-link into."
+verify = "Open `/queue` and `/#/queue` against a running `insta-api` (or mocked fetch tests), verify job rows render accurately, approve with a schedule, trigger Publish Now and Retry, and confirm duplicate clicks are prevented and errors show inline."
+covers = ["REQ-11", "REQ-12", "REQ-13", "REQ-21"]
+okrs = ["OKR-3"]
+invariants = ["INV-4", "INV-5"]
+references = [
+  "design — carousel-maker-ui/DESIGN.md"
+]
+context = [
+  "carousel-maker-ui/DESIGN.md",
+  "carousel-maker-ui/src/AppRouter.tsx",
+  "carousel-maker-ui/src/services/instaApi.ts",
+  "insta-api/src/main/java/com/instaworkflow/api/controller/GenerationController.java"
+]
+after = [2]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 4
+type = "story"
+title = "Upload rendered Studio PNGs directly from carousel-maker-ui to Cloudinary and Instagram queue"
+description = "Add a multipart PNG upload endpoint in `insta-api` backed by `StorageService` and wire a Publish/Schedule action in Classic Studio and Auto-Generate that uploads 5 client-rendered PNGs (`1:1` or `4:5`) into `/#/queue`."
+verify = "From both `/` and `/auto` with `USE_CLOUDINARY=true`, trigger Publish/Schedule in `1:1` and `4:5`, confirm 5 HTTPS-backed PNGs + caption/hashtags land in `/#/queue`, and confirm invalid uploads return `400` and UI errors abort cleanly."
+covers = ["REQ-14", "REQ-15", "REQ-16", "REQ-22"]
+okrs = ["OKR-3"]
+invariants = ["INV-2", "INV-3", "INV-4", "INV-5"]
+references = [
+  "design — carousel-maker-ui/DESIGN.md"
+]
+context = [
+  "carousel-maker-ui/DESIGN.md",
+  "carousel-maker-ui/src/utils/exportCarousel.ts",
+  "carousel-maker-ui/src/services/instaApi.ts",
+  "carousel-maker-ui/src/App.tsx",
+  "carousel-maker-ui/src/pages/AutoGeneratorPage.tsx",
+  "insta-api/src/main/java/com/instaworkflow/api/controller/GenerationController.java",
+  "insta-api/src/main/java/com/instaworkflow/api/service/storage/StorageService.java",
+  "insta-api/src/main/java/com/instaworkflow/api/service/storage/CloudinaryStorageService.java"
+]
+after = [3]
+hitl = false
+risk = "medium"
+refine = true

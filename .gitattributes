@@ -1,4 +1,6 @@
+* text=auto eol=lf
 /mvnw text eol=lf
 gradlew text eol=lf
 *.sh text eol=lf
 *.cmd text eol=crlf
+*.bat text eol=crlf

@@ -38,6 +38,7 @@ import Header from './components/Header';
 import EditorPanel from './components/EditorPanel';
 import ErrorBoundary from './components/ErrorBoundary';
 import AspectRatioToggle from './components/AspectRatioToggle';
+import PublishToInstagramAction from './components/PublishToInstagramAction';
 
 // Slides
 import Slide1 from './components/Slides/Slide1';
@@ -422,6 +423,15 @@ export default function App() {
 
   const isSlideHidden = (num: number) => viewMode === 'simulator' && activeSlide !== num;
 
+  const defaultPublishTopic =
+    (data.slide1?.owner && data.slide1?.repo
+      ? `${data.slide1.owner}/${data.slide1.repo}`
+      : '') ||
+    data.topic ||
+    data.slide1?.repo ||
+    data.slide1?.bigTitle ||
+    selectedPreset;
+
   return (
     <>
       <Header
@@ -429,6 +439,16 @@ export default function App() {
         exportingFormat={exportingFormat}
         exportedFormat={exportedFormat}
         disabled={isSingleExporting}
+        publishAction={
+          <PublishToInstagramAction
+            defaultTopic={defaultPublishTopic}
+            defaultCaption={captionText}
+            defaultHashtags={hashtagsText}
+            aspectRatio={aspectRatio}
+            baseFileName={resolveBaseFileName()}
+            disabled={isExporting || Boolean(jsonError)}
+          />
+        }
       />
 
       <div className="mobile-tabs" role="tablist" aria-label="Workspace view">

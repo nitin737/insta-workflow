@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import ExportBundleButtons from './ExportBundleButtons';
 import type { ExportBundleFormat } from '../utils/exportCarousel';
 
@@ -6,6 +7,7 @@ interface HeaderProps {
   exportingFormat: ExportBundleFormat | null;
   exportedFormat: ExportBundleFormat | null;
   disabled?: boolean;
+  publishAction?: ReactNode;
 }
 
 export default function Header({
@@ -13,6 +15,7 @@ export default function Header({
   exportingFormat,
   exportedFormat,
   disabled = false,
+  publishAction,
 }: HeaderProps) {
   return (
     <header>
@@ -21,12 +24,15 @@ export default function Header({
         <h1 className="app-title">Instagram Carousel Builder</h1>
       </div>
 
-      <ExportBundleButtons
-        onExportBundle={onExportBundle}
-        exportingFormat={exportingFormat}
-        exportedFormat={exportedFormat}
-        disabled={disabled}
-      />
+      <div className="header-actions">
+        {publishAction}
+        <ExportBundleButtons
+          onExportBundle={onExportBundle}
+          exportingFormat={exportingFormat}
+          exportedFormat={exportedFormat}
+          disabled={disabled}
+        />
+      </div>
     </header>
   );
 }

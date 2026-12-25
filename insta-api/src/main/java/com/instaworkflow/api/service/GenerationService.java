@@ -6,6 +6,7 @@ import com.instaworkflow.api.dto.GenerationRequest;
 import com.instaworkflow.api.entity.Job;
 import com.instaworkflow.api.entity.JobStatus;
 import com.instaworkflow.api.repository.JobRepository;
+import com.instaworkflow.api.service.storage.StorageService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.model.ChatModel;
@@ -14,27 +15,38 @@ import org.springframework.ai.converter.BeanOutputConverter;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
+import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executors;
+import java.util.stream.Collectors;
 
 @Service
 public class GenerationService {
 
     private static final Logger log = LoggerFactory.getLogger(GenerationService.class);
+    public static final int MAX_UPLOAD_SLIDES = 10;
+    private static final byte[] PNG_SIGNATURE = new byte[]{
+            (byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A
+    };
 
     @Value("classpath:prompts/carousel-generation-prompt.st")
     private Resource promptResource;
 
     private final ChatModel chatModel;
     private final RenderingService renderingService;
+    private final StorageService storageService;
     private final JobRepository jobRepository;
     private final GitHubMetadataService gitHubMetadataService;
     private final JobEventService jobEventService;
@@ -47,6 +59,7 @@ public class GenerationService {
     public GenerationService(
             ChatModel chatModel,
             RenderingService renderingService,
+            StorageService storageService,
             JobRepository jobRepository,
             GitHubMetadataService gitHubMetadataService,
             JobEventService jobEventService,
@@ -55,6 +68,7 @@ public class GenerationService {
             PublisherScheduler publisherScheduler) {
         this.chatModel = chatModel;
         this.renderingService = renderingService;
+        this.storageService = storageService;
         this.jobRepository = jobRepository;
         this.gitHubMetadataService = gitHubMetadataService;
         this.jobEventService = jobEventService;
@@ -162,6 +176,161 @@ public class GenerationService {
                         ? "Job reset for publish retry (container cleared)"
                         : "Job queued for publish retry");
         return saved;
+    }
+
+    public Job createUploadedJob(
+            List<MultipartFile> files,
+            String topic,
+            String caption,
+            String hashtags,
+            String scheduledAt,
+            boolean approveImmediately,
+            Long tenantId) {
+        String cleanTopic = topic != null ? topic.trim() : "";
+        if (cleanTopic.isEmpty()) {
+            throw new IllegalArgumentException("Topic is required.");
+        }
+        if (files == null || files.isEmpty()) {
+            throw new IllegalArgumentException("At least 1 PNG file is required.");
+        }
+        if (files.size() > MAX_UPLOAD_SLIDES) {
+            throw new IllegalArgumentException("At most " + MAX_UPLOAD_SLIDES + " PNG files are allowed.");
+        }
+
+        LocalDateTime parsedScheduledAt = parseStrictScheduledAt(scheduledAt);
+        List<byte[]> validatedPngs = validateAndReadPngFiles(files);
+        String normalizedHashtags = normalizeHashtags(hashtags);
+        String cleanCaption = (caption != null && !caption.isBlank()) ? caption.trim() : null;
+
+        String safeTopic = cleanTopic.replaceAll("[^a-zA-Z0-9-_]", "").toLowerCase();
+        if (safeTopic.isBlank()) {
+            safeTopic = "carousel";
+        }
+        String prefix = "studio_" + safeTopic + "_" + UUID.randomUUID().toString().substring(0, 8);
+
+        List<String> imageUrls = new ArrayList<>(validatedPngs.size());
+        List<String> uploadedFileNames = new ArrayList<>(validatedPngs.size());
+        for (int i = 0; i < validatedPngs.size(); i++) {
+            int slideNum = i + 1;
+            String fileName = prefix + "_slide_" + slideNum;
+            try {
+                String url = storageService.saveImage(validatedPngs.get(i), fileName);
+                uploadedFileNames.add(fileName);
+                if (url == null || url.isBlank()) {
+                    throw new IllegalStateException("Storage returned an empty URL for slide " + slideNum + ".");
+                }
+                imageUrls.add(url);
+            } catch (Exception ex) {
+                log.error("Failed to upload slide {} for topic '{}': {}", slideNum, cleanTopic, ex.getMessage(), ex);
+                cleanupUploadedSlides(uploadedFileNames);
+                throw new IllegalStateException(
+                        "Failed to upload slide " + slideNum + ": " + (ex.getMessage() != null ? ex.getMessage() : "storage error"),
+                        ex);
+            }
+        }
+
+        JobStatus initialStatus = approveImmediately ? JobStatus.APPROVED : JobStatus.COMPLETED;
+        Job job = new Job(cleanTopic, initialStatus);
+        job.setTenantId(tenantId);
+        job.setCaption(cleanCaption);
+        job.setHashtags(normalizedHashtags);
+        job.setScheduledAt(parsedScheduledAt);
+        job.setImageUrls(imageUrls);
+        Job saved;
+        try {
+            saved = jobRepository.save(job);
+        } catch (RuntimeException ex) {
+            log.error("Failed to persist uploaded job for topic '{}': {}", cleanTopic, ex.getMessage(), ex);
+            cleanupUploadedSlides(uploadedFileNames);
+            throw ex;
+        }
+        jobEventService.publish(
+                saved.getId(),
+                initialStatus,
+                approveImmediately
+                        ? "Uploaded " + imageUrls.size() + " slides and approved for publishing"
+                        : "Uploaded " + imageUrls.size() + " slides from Studio");
+        log.info("Created uploaded job {} (status={}, slides={}, tenantId={})",
+                saved.getId(), initialStatus, imageUrls.size(), tenantId);
+        return saved;
+    }
+
+    private void cleanupUploadedSlides(List<String> uploadedFileNames) {
+        for (String fileName : uploadedFileNames) {
+            try {
+                storageService.deleteImage(fileName);
+            } catch (Exception cleanupEx) {
+                log.warn("Best-effort cleanup failed for uploaded slide '{}': {}",
+                        fileName, cleanupEx.getMessage());
+            }
+        }
+    }
+
+    private List<byte[]> validateAndReadPngFiles(List<MultipartFile> files) {
+        List<byte[]> result = new ArrayList<>(files.size());
+        for (int i = 0; i < files.size(); i++) {
+            int slideNum = i + 1;
+            MultipartFile file = files.get(i);
+            if (file == null || file.isEmpty()) {
+                throw new IllegalArgumentException("Slide " + slideNum + " file is empty.");
+            }
+            String contentType = file.getContentType();
+            if (contentType != null && !contentType.isBlank()
+                    && !MediaType.IMAGE_PNG_VALUE.equalsIgnoreCase(contentType.trim())) {
+                throw new IllegalArgumentException(
+                        "Slide " + slideNum + " must be a PNG image (got content type '" + contentType + "').");
+            }
+            byte[] bytes;
+            try {
+                bytes = file.getBytes();
+            } catch (IOException ex) {
+                throw new IllegalArgumentException("Failed to read slide " + slideNum + " upload bytes.", ex);
+            }
+            if (!hasPngSignature(bytes)) {
+                throw new IllegalArgumentException("Slide " + slideNum + " is not a valid PNG file.");
+            }
+            result.add(bytes);
+        }
+        return result;
+    }
+
+    private static boolean hasPngSignature(byte[] bytes) {
+        if (bytes == null || bytes.length < PNG_SIGNATURE.length) {
+            return false;
+        }
+        for (int i = 0; i < PNG_SIGNATURE.length; i++) {
+            if (bytes[i] != PNG_SIGNATURE[i]) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static String normalizeHashtags(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        String joined = Arrays.stream(raw.split("[\\s,]+"))
+                .map(String::trim)
+                .map(tag -> tag.replaceFirst("^#+", ""))
+                .filter(tag -> !tag.isEmpty())
+                .collect(Collectors.joining(","));
+        return joined.isEmpty() ? null : joined;
+    }
+
+    private LocalDateTime parseStrictScheduledAt(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        String trimmed = raw.trim();
+        try {
+            return LocalDateTime.parse(trimmed);
+        } catch (Exception ex) {
+            throw new IllegalArgumentException(
+                    "Invalid scheduledAt timestamp '" + trimmed
+                            + "'. Use local ISO format without timezone offset (YYYY-MM-DDTHH:mm:ss).",
+                    ex);
+        }
     }
 
     private Job createInitialJob(GenerationRequest request, Long tenantId) {
