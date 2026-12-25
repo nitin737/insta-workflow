@@ -1,7 +1,7 @@
 ---
 title: "Toggle 4:5 portrait mode (1080×1350) for preview and export"
 ticket: "2"
-status: built
+status: done
 interactive: true
 review: "medium"
 baseline_revision: "b5c654103822c389c05b047857b1737ee4fccbb2"
@@ -42,3 +42,11 @@ baseline_revision: "b5c654103822c389c05b047857b1737ee4fccbb2"
 
 - Mobile `375×812` screenshot confirmed the Story 1 header buttons (`Export PDF` 166px, `Export ZIP` 165px) and the new `1:1 | 4:5` toggle (`343×39px`) wrap cleanly with zero overlap.
 - **Fixed mobile horizontal overflow (`carousel-maker-ui/src/index.css`):** Added `min-width: 0` on `.slide-slot` and `.slide-card-shell` and changed `@media (max-width: 1024px) .carousel-grid` from `grid-template-columns: 1fr` to `minmax(0, 1fr)` so `SlideWrapper`'s `ResizeObserver` shrinks frames below the initial `410px` (`0.38 × 1080`) scale on narrow screens. Re-verified with `node --test` (`43/43`), `tsc --noEmit`, `oxlint` (`0` warnings/errors), `vite build`, and live headless Chrome CDP screenshots: `375px` `1:1` (`scrollW=375`, frame `343×343`), `375px` `4:5` (`scrollW=375`, frame `343×429`), and `320px` `4:5` (`scrollW=320`, frame `288×360`).
+
+## PM Sign-Off
+
+- **Date:** 2026-12-25
+- **Reviewer:** John (Product Manager)
+- **Decision:** Approved — `status: done`
+- **Basis:** `REQ-05`, `REQ-06`, `REQ-07`, `INV-1`–`INV-4`, and `OKR-2` verified via unit tests, live headless Chrome CDP across Classic Studio & Auto-Generate, `375px`/`320px` mobile checks (also closing Story 1's mobile header wrapping caveat), `DESIGN.md` doc sync, and post-merge combined checks on `main` (`f2b1586`: `53/53` tests, `tsc --noEmit`, `oxlint` 0 warnings/errors, `vite build`).
+- **Accepted non-blocking caveat:** `captureSlideElementCanvas` `onclone` style mutations and `exportSlideElementAsPng` dimension forwarding are covered by live Chrome CDP rather than jsdom unit tests.

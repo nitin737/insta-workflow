@@ -1,7 +1,7 @@
 ---
 title: "Edit slides via tabbed visual form editor with raw JSON toggle"
 ticket: "3"
-status: built
+status: done
 interactive: true
 review: "medium"
 baseline_revision: "b5c654103822c389c05b047857b1737ee4fccbb2"
@@ -40,3 +40,11 @@ baseline_revision: "b5c654103822c389c05b047857b1737ee4fccbb2"
   4. Also guarded numeric `setNumber` against `e.target.validity.badInput` so incomplete numeric typing never deletes the field.
 - **Rejected findings:** None.
 - **Coverage note:** Isolated git worktree branch `feat/story-3-tabbed-form-editor` created from `b5c6541` so Story 2's uncommitted changes in the main working tree were never touched. Story 3 does not modify `src/types/carousel.ts`, `SlideWrapper.tsx`, `Slide1..5.tsx`, `exportCarousel.ts`, or `slideHelpers.ts`.
+
+## PM Sign-Off
+
+- **Date:** 2026-12-25
+- **Reviewer:** John (Product Manager)
+- **Decision:** Approved — `status: done`
+- **Basis:** `REQ-08`, `REQ-09`, `REQ-10`, `REQ-12`, `INV-2`–`INV-4`, and `OKR-3` verified via unit tests, live headless Chrome CDP (`verify_story3.mjs`), all medium-review findings fixed, and post-merge combined checks on `main` (`f2b1586`: `53/53` tests, `tsc --noEmit`, `oxlint` 0 warnings/errors, `vite build`).
+- **Post-merge note:** After `9a45148` resolved merge conflicts in `App.tsx` and `AutoGeneratorPage.tsx`, automated checks (`53/53` tests, `tsc`, `oxlint`, `vite build`) passed on `main` (`f2b1586`). A quick manual browser smoke test of `Form`/`Raw JSON` + `4:5` toggle together isn't recorded yet; worth doing once after pulling `main`.
