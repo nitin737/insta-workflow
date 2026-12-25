@@ -61,7 +61,7 @@ public sealed interface SlideBlock permits
 
     record DeepDiveGridSlide(
             String headline,
-            List<CarouselData.Slide4.Point> points,
+            List<SlidePoint> points,
             String backgroundImage) implements SlideBlock {
     }
 
@@ -83,8 +83,8 @@ public sealed interface SlideBlock permits
             String quickstart,
             String minimalSetup,
             String language,
-            List<CarouselData.Slide5.Resource> resources,
-            List<CarouselData.Slide5.Cta> ctas,
+            List<SlideResource> resources,
+            List<SlideCta> ctas,
             String backgroundImage) implements SlideBlock {
     }
 }
