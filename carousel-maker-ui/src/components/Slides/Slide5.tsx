@@ -1,6 +1,7 @@
 import SlideWrapper from './SlideWrapper';
 import CodeBlock from './CodeBlock';
 import type { BaseSlideProps, Slide5Data } from '../../types/carousel';
+import { resolveSnippetMetadata } from '../../utils/slideHelpers';
 
 export type Slide5Props = BaseSlideProps<Slide5Data>;
 
@@ -10,9 +11,10 @@ export default function Slide5({
   isScalingActive,
   exportSingleSlide,
 }: Slide5Props) {
-  const headline = slideData?.headline || 'Add This to Your Go.mod Today.';
+  const headline = slideData?.headline || 'Get Started in Seconds.';
   const quickstart = slideData?.quickstart || '';
   const minimalSetup = slideData?.minimalSetup || '';
+  const snippetMeta = resolveSnippetMetadata(minimalSetup);
   const resources = Array.isArray(slideData?.resources) ? slideData.resources : [];
   const ctas = Array.isArray(slideData?.ctas) ? slideData.ctas : [];
   const backgroundImage = slideData?.backgroundImage || '/background.png';
@@ -31,7 +33,7 @@ export default function Slide5({
       <div className="glow-accent-1"></div>
       <div className="glow-accent-2"></div>
 
-      <div className="slide-content">
+      <div className="slide-content s5-content">
         <h2 className="slide-title-h1 s5-headline">{headline}</h2>
 
         {quickstart && (
@@ -43,8 +45,7 @@ export default function Slide5({
         {minimalSetup && (
           <CodeBlock
             code={minimalSetup}
-            label="main.go"
-            language="go"
+            label={snippetMeta.label}
           />
         )}
 

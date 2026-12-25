@@ -13,6 +13,7 @@ export interface Slide1Data {
   forks?: number;
   latestRelease?: string;
   contributorsCount?: number;
+  contributorAvatars?: string[];
   langGoPct?: number;
   langOtherPct?: number;
   backgroundImage?: string;

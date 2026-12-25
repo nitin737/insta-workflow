@@ -625,84 +625,89 @@ h1.app-title {
   z-index: 20;
 }
 
-/* Per-slide download button (accessible on hover, focus, and touch) */
-.slide-download-btn {
-  position: absolute;
-  top: 28px;
-  right: 28px;
-  z-index: 50;
-  width: 96px;
-  height: 96px;
-  border-radius: 50%;
-  background: rgba(15, 23, 42, 0.8);
-  border: 3px solid rgba(255, 255, 255, 0.2);
-  color: var(--color-neutral-bright);
+/* Slide Card Shell & External Toolbar (never captured in PNG exports) */
+.slide-card-shell {
+  width: 100%;
   display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.slide-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  max-width: 100%;
+  min-height: 34px;
+}
+
+.slide-toolbar-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.slide-toolbar-label {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--color-neutral-muted);
+  white-space: nowrap;
+}
+
+.slide-overflow-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background-color: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  color: #fbbf24;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Per-slide download button (sits in external toolbar below preview) */
+.slide-download-btn {
+  display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 6px;
+  margin-left: auto;
+  padding: 5px 11px;
+  border-radius: var(--rounded-sm);
+  background: rgba(30, 41, 59, 0.9);
+  border: 1px solid var(--color-border-subtle);
+  color: var(--color-neutral-bright);
+  font-family: var(--font-headings);
+  font-size: 0.76rem;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
   cursor: pointer;
-  transition: opacity 0.25s ease, transform 0.25s ease, background 0.25s ease, box-shadow 0.25s ease;
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  opacity: 0;
-  transform: translateY(-10px) scale(0.92);
-  pointer-events: none;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
 }
 
-.slide-scale-frame:hover .slide-download-btn,
-.slide-scale-frame:focus-within .slide-download-btn,
+.slide-download-btn:hover,
 .slide-download-btn:focus-visible {
-  opacity: 1;
-  transform: translateY(0) scale(1);
-  pointer-events: auto;
-}
-
-.slide-download-btn:hover {
-  background: linear-gradient(135deg, var(--color-tertiary) 0%, var(--color-neon-ai) 100%);
-  color: var(--color-primary);
-  border-color: transparent;
-  box-shadow: 0 0 35px rgba(0, 173, 216, 0.5);
-  transform: scale(1.08);
+  background: rgba(0, 173, 216, 0.16);
+  border-color: var(--color-tertiary);
+  color: var(--color-tertiary);
+  box-shadow: 0 0 12px rgba(0, 173, 216, 0.22);
 }
 
 .slide-download-btn svg {
-  width: 40px;
-  height: 40px;
-}
-
-.slide-download-btn::after {
-  content: 'Download PNG';
-  position: absolute;
-  bottom: -60px;
-  right: 50%;
-  transform: translateX(50%);
-  background-color: var(--color-secondary);
-  color: var(--color-neutral-bright);
-  font-family: var(--font-headings);
-  font-size: 1.5rem;
-  font-weight: 600;
-  padding: 8px 18px;
-  border-radius: var(--rounded-sm);
-  white-space: nowrap;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.2s ease;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
-  border: 1.5px solid var(--color-border-subtle);
-}
-
-.slide-download-btn:hover::after,
-.slide-download-btn:focus-visible::after {
-  opacity: 1;
-}
-
-@media (hover: none) {
-  .slide-download-btn {
-    opacity: 0.92;
-    transform: translateY(0) scale(1);
-    pointer-events: auto;
-  }
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
 }
 
 /* Visual Background Accents (Neural Glow) */
@@ -868,6 +873,7 @@ h1.app-title {
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
   overflow: hidden;
   width: 100%;
+  flex-shrink: 0;
 }
 
 .code-block::before {
@@ -1178,6 +1184,7 @@ h1.app-title {
   z-index: 10;
   text-align: center;
   padding-right: 40px;
+  overflow: hidden;
 }
 
 .github-logo-title-row {
@@ -1352,6 +1359,15 @@ h1.app-title {
   justify-content: center;
 }
 
+.github-avatar-img {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid rgba(255, 255, 255, 0.14);
+  flex-shrink: 0;
+}
+
 .github-avatar-initials {
   width: 38px;
   height: 38px;
@@ -1500,6 +1516,7 @@ h1.app-title {
   gap: 14px;
   overflow: hidden;
   backdrop-filter: blur(12px);
+  flex-shrink: 0;
 }
 
 .s2-card-accent {
@@ -1710,6 +1727,10 @@ h1.app-title {
 /* ═══════════════════════════════════════════════
    SLIDE 5 — QUICKSTART & CTAS
 ═══════════════════════════════════════════════ */
+.s5-content {
+  gap: 16px;
+}
+
 .s5-headline {
   text-align: center;
 }
@@ -1717,13 +1738,12 @@ h1.app-title {
 .s5-quickstart {
   background: var(--color-code-bg);
   border: 1px solid var(--color-code-border);
-  padding: 16px 20px;
+  padding: 14px 18px;
   border-radius: 10px;
   font-family: var(--font-mono);
   font-size: 1.15rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .s5-quickstart code {
@@ -1741,11 +1761,11 @@ h1.app-title {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   background: var(--color-surface-glass);
   border: 1px solid var(--color-border-subtle);
   border-radius: 12px;
-  padding: 18px 20px;
+  padding: 14px 18px;
 }
 
 .s5-card-title {

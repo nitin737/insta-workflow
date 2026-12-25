@@ -3,20 +3,11 @@ import go from 'react-syntax-highlighter/dist/esm/languages/prism/go';
 import bash from 'react-syntax-highlighter/dist/esm/languages/prism/bash';
 import python from 'react-syntax-highlighter/dist/esm/languages/prism/python';
 import { vscDarkPlus } from 'react-syntax-highlighter/dist/esm/styles/prism';
+import { detectCodeLanguage } from '../../utils/slideHelpers';
 
 SyntaxHighlighter.registerLanguage('go', go);
 SyntaxHighlighter.registerLanguage('bash', bash);
 SyntaxHighlighter.registerLanguage('python', python);
-
-const detectLanguage = (code: string): string => {
-  if (/^\s*(pip|npm|go get|docker|curl|git)\b/m.test(code) || /^\s*#\s*(Heavy|Setup|Install)/m.test(code)) {
-    return 'bash';
-  }
-  if (/^\s*(def |from \w+ import )/m.test(code)) {
-    return 'python';
-  }
-  return 'go';
-};
 
 interface CodeBlockProps {
   code: string;
@@ -31,7 +22,7 @@ export default function CodeBlock({
   label,
   variant = 'default',
 }: CodeBlockProps) {
-  const resolvedLang = language ?? detectLanguage(code);
+  const resolvedLang = language ?? detectCodeLanguage(code);
   const blockClass =
     variant === 'before'
       ? 'code-block code-block--before'
