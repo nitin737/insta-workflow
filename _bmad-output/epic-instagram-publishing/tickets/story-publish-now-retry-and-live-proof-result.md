@@ -1,0 +1,37 @@
+---
+title: "Add publish-now and retry endpoints and prove one unattended live Instagram post"
+ticket: "2"
+status: in-progress
+interactive: true
+review: "medium"
+baseline_revision: "d899b2a08b50be2295cd76fa9100869e76805c61"
+---
+
+# Add publish-now and retry endpoints and prove one unattended live Instagram post — Result
+
+## Verification & AC Proof
+
+| ID | Implementation (file:line) | Executed Test / Command | Observed Result |
+| --- | --- | --- | --- |
+| REQ-07 | `GenerationController.java:78-86`, `GenerationService.java:123-137`, `PublisherScheduler.java:47-84` | `GenerationPublishEndpointsTests.req07_publishNowTransitionsApprovedJobThroughPublishingToPublished`, `req07_publishNowRecordsPublishFailedWhenPublisherThrows`, `req07_publishNowInDryRunLeavesJobApprovedAndEmitsDryRunEvent` | Passed: `APPROVED` triggers `PUBLISHING -> PUBLISHED` (or `PUBLISH_FAILED` with `errorMessage`), and dry-run keeps `APPROVED` with dry-run SSE event. |
+| REQ-19 | `JobRepository.java:32-38`, `PublisherScheduler.java:59-67`, `GenerationController.java:83-85` | `GenerationPublishEndpointsTests.req19_publishNowReturns409WhenJobIsNotApproved`, `req19_atomicClaimPreventsDoublePublishWhenJobAlreadyClaimed`, `req19_publishNowReturns409WhenClaimFailsAgainstConcurrentUpdate` | Passed: non-`APPROVED` returns HTTP `409 Conflict`; atomic `UPDATE` claim returns `1` once and `0` on second claim, returning `409` on concurrent claim loss. |
+| REQ-08 | `GenerationController.java:88-98`, `GenerationService.java:139-165` | `GenerationPublishEndpointsTests.req08_retryTransitionsFailedJobToApprovedAndHonorsResetContainer` | Passed: `PUBLISH_FAILED -> APPROVED` clears `errorMessage`, keeps `instagramContainerId` by default, and clears it with `?resetContainer=true` (single `save`). |
+| REQ-20 | `GenerationService.java:148-151`, `GenerationController.java:95-97` | `GenerationPublishEndpointsTests.req20_retryReturns409WhenJobIsNotPublishFailed` | Passed: non-`PUBLISH_FAILED` returns HTTP `409 Conflict` with JSON `{"error": ...}`. |
+| REQ-10 | `GenerationController.java:109-146`, `DiscoveryController.java:16-36` | `GenerationPublishEndpointsTests.req10_getEndpointsExposeObservabilityFieldsAndGlobalDryRunFlag` | Passed: `GET /api/v1/carousels` and `GET /api/v1/carousels/{jobId}` return `instagramContainerId`, `instagramMediaId`, `dryRun` (global `instagram.dry-run`), `errorMessage`, and `scheduledAt`. |
+| REQ-09 | `PublisherScheduler.java` (`@Scheduled(fixedDelay = 60000)`), `docs/specs/TODO.md` | **NOT VERIFIED (`hitl: true`)** | Pending owner's live dry-run pass followed by live unattended scheduled Instagram post with `SCHEDULING_ENABLED=true`, `USE_CLOUDINARY=true`, and `INSTAGRAM_DRY_RUN=false`, then checking off Phase 3 in `docs/specs/TODO.md`. |
+| INV-1..4 | `PublisherScheduler.java:51-58`, `docker-compose.yml` | Unit tests + diff inspection | Dry-run never calls `media_publish`; `auth-service` and disabled `renderer` untouched; no secrets committed. |
+
+## Verification Commands
+
+- `.\gradlew.bat test` (in `insta-api/`, post-fix): `BUILD SUCCESSFUL in 44s` — **36 tests, 0 failures, 0 errors, 0 skipped** (`GenerationPublishEndpointsTests`: 9, `InstaApiApplicationTests`: 1, `InstagramPublisherServiceTests`: 19, `PipelineFeatureTests`: 7).
+- **NOT VERIFIED (pending `hitl`):** `REQ-09` unattended live Instagram post (`docs/specs/TODO.md` Phase 3 remains unchecked until verified), full Spring MVC + PostgreSQL runtime serialization, and Resilience4j `@Retry` AOP proxying under Spring Boot `4.1.0`.
+
+## Review
+
+- **Level:** `medium` (fresh read-only `research` subagent; session model fallback, no custom `review_model` set).
+- **Verdict:** 0 Critical/High; **1 Medium** and **1 Low** confirmed and fixed in one pass (0 rejected):
+  1. **[Medium]** Unsynchronized `APPROVED -> PUBLISHING` transition allowed a double-publish race between `publish-now` and `PublisherScheduler` (or concurrent `publish-now` calls) — added atomic conditional `JobRepository.transitionStatus(...)` claim returning `409 Conflict` on `publish-now` or skipping in scheduler when already claimed (+ real H2 atomic claim & race tests).
+  2. **[Low]** `docs/specs/automation_spec.md` §3.A omitted `publish-now`, `retry`, and new `CarouselResponse` fields — updated §3.A to match.
+  3. Also removed redundant second `jobRepository.save()` in `GenerationService.retryJob` and added `req07_publishNowInDryRunLeavesJobApprovedAndEmitsDryRunEvent`.
+- **Separate pre-existing defect (out of scope, untouched):** `JobRecoveryService.java:33-36` calls `job.setStatus(target)` before building `"Interrupted by server restart while in " + job.getStatus()`, logging the target status instead of the interrupted status.
+- **Info notes:** Synchronous `publish-now` can hold the HTTP request open during retries/polling; `DiscoveryController`'s updated 2-arg `CarouselResponse.from` mapping is verified by compilation rather than a dedicated controller test.
