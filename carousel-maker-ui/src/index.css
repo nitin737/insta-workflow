@@ -358,6 +358,231 @@ h1.app-title {
   line-height: 1.4;
 }
 
+/* Tabbed Slide Form Editor */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.tabbed-slide-editor {
+  gap: 10px;
+}
+
+.tabbed-editor-header {
+  flex-wrap: wrap;
+}
+
+.editor-mode-toggle {
+  width: 100%;
+}
+
+.editor-mode-btn {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.form-editor-shell {
+  background-color: rgba(7, 10, 16, 0.55);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--rounded-sm);
+  overflow: hidden;
+}
+
+.slide-form-tabs {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  background-color: rgba(30, 41, 59, 0.55);
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.slide-form-tab {
+  appearance: none;
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  color: var(--color-neutral-muted);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 10px 6px;
+  cursor: pointer;
+  transition: color 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.slide-form-tab:hover {
+  color: var(--color-neutral-bright);
+  background-color: rgba(255, 255, 255, 0.04);
+}
+
+.slide-form-tab.active {
+  color: var(--color-tertiary);
+  background-color: rgba(0, 173, 216, 0.1);
+  border-bottom-color: var(--color-tertiary);
+}
+
+.slide-form-panel {
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: 520px;
+  overflow-y: auto;
+}
+
+.slide-form-panel-title {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--color-tertiary);
+}
+
+.form-fields-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.form-row-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.form-row-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.form-input-compact {
+  padding: 8px 10px;
+  font-size: 0.8rem;
+}
+
+.form-textarea-compact {
+  padding: 8px 10px;
+  font-size: 0.8rem;
+  line-height: 1.4;
+  resize: vertical;
+  min-height: 58px;
+}
+
+.form-code-textarea {
+  padding: 10px;
+  font-size: 0.76rem;
+  line-height: 1.45;
+  background-color: var(--color-code-bg);
+  border-color: var(--color-code-border);
+  color: var(--color-code-accent);
+  resize: vertical;
+  min-height: 92px;
+}
+
+.form-list-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 4px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.form-list-rows,
+.form-card-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.form-list-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.form-cta-row {
+  align-items: stretch;
+}
+
+.form-cta-icon-input {
+  width: 52px;
+  flex-shrink: 0;
+  text-align: center;
+}
+
+.form-item-card {
+  background-color: rgba(30, 41, 59, 0.38);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--rounded-sm);
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.form-item-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.form-item-index {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--color-neutral-muted);
+  text-transform: uppercase;
+}
+
+.form-add-btn {
+  padding: 4px 8px;
+  font-size: 0.74rem;
+  gap: 4px;
+}
+
+.form-remove-btn {
+  padding: 6px 8px;
+  flex-shrink: 0;
+  color: var(--color-neutral-muted);
+}
+
+.form-remove-btn:hover:not(:disabled) {
+  color: #fca5a5;
+  border-color: rgba(239, 68, 68, 0.5);
+  background-color: rgba(239, 68, 68, 0.12);
+}
+
+.form-empty-list {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  color: var(--color-neutral-muted);
+  font-style: italic;
+}
+
+.raw-json-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
 .help-banner {
   background-color: rgba(0, 173, 216, 0.05);
   border: 1px dashed rgba(0, 173, 216, 0.25);

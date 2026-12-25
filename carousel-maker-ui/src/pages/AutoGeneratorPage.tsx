@@ -17,13 +17,13 @@ import {
   Loader2,
   Sparkles,
   Trash2,
-  Wrench,
   X,
 } from 'lucide-react';
 
 // Reused existing components (unmodified)
 import ErrorBoundary from '../components/ErrorBoundary';
 import ExportBundleButtons from '../components/ExportBundleButtons';
+import TabbedSlideEditor from '../components/TabbedSlideEditor';
 import Slide1 from '../components/Slides/Slide1';
 import Slide2 from '../components/Slides/Slide2';
 import Slide3 from '../components/Slides/Slide3';
@@ -51,6 +51,13 @@ import {
   formatHashtags,
   type ExportBundleFormat,
 } from '../utils/exportCarousel';
+import {
+  DEFAULT_EDITOR_MODE,
+  parseEditorMode,
+  parseStrictCarouselObject,
+  type EditorMode,
+  type SlideNumber,
+} from '../utils/slideFormHelpers';
 
 const AUTO_STORAGE_KEYS = {
   handle: 'carousel-maker-ui:auto:handle',
@@ -60,6 +67,7 @@ const AUTO_STORAGE_KEYS = {
   pillar: 'carousel-maker-ui:auto:pillar',
   tone: 'carousel-maker-ui:auto:tone',
   jsonInput: 'carousel-maker-ui:auto:jsonInput',
+  editorMode: 'carousel-maker-ui:auto:editorMode',
 } as const;
 
 const PILLAR_SUGGESTIONS = [
@@ -93,13 +101,8 @@ const writeStorage = (key: string, value: string): void => {
   }
 };
 
-const parseCarouselObject = (raw: string): GeneratedCarouselPayload => {
-  const parsed: unknown = JSON.parse(raw);
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-    throw new Error('Root JSON value must be an object.');
-  }
-  return parsed as GeneratedCarouselPayload;
-};
+const parseCarouselObject = (raw: string): GeneratedCarouselPayload =>
+  parseStrictCarouselObject(raw) as GeneratedCarouselPayload;
 
 interface GenerateMutationResult {
   payload: GeneratedCarouselPayload;
@@ -137,6 +140,18 @@ export default function AutoGeneratorPage() {
       return err instanceof Error ? err.message : 'Invalid JSON.';
     }
   });
+  const [editorMode, setEditorMode] = useState<EditorMode>(() => {
+    const saved = readStorage(AUTO_STORAGE_KEYS.jsonInput, '');
+    if (saved.trim()) {
+      try {
+        parseCarouselObject(saved);
+      } catch {
+        return 'json';
+      }
+    }
+    return parseEditorMode(readStorage(AUTO_STORAGE_KEYS.editorMode, DEFAULT_EDITOR_MODE));
+  });
+  const [activeSlideTab, setActiveSlideTab] = useState<SlideNumber>(1);
 
   const [isJsonCopied, setIsJsonCopied] = useState(false);
   const [isCaptionCopied, setIsCaptionCopied] = useState(false);
@@ -269,6 +284,17 @@ export default function AutoGeneratorPage() {
     abortControllerRef.current = null;
     generateMutation.reset();
     setStatusMessage('Generation cancelled.');
+  };
+
+  const handleEditorModeChange = (mode: EditorMode) => {
+    setEditorMode(mode);
+    writeStorage(AUTO_STORAGE_KEYS.editorMode, mode);
+  };
+
+  const handleDataChange = (nextData: GeneratedCarouselPayload) => {
+    setData(nextData);
+    setJsonInput(JSON.stringify(nextData, null, 2));
+    setJsonError(null);
   };
 
   const handleJsonInputChange = (e: ChangeEvent<HTMLTextAreaElement>) => {
@@ -614,11 +640,23 @@ export default function AutoGeneratorPage() {
             />
           </div>
 
-          <div className="panel-section">
-            <div className="panel-label-row">
-              <label className="section-title" htmlFor="auto-json-input">Slide Data (JSON)</label>
-              <div className="auto-inline-actions">
-                {jsonError && <span className="json-warning-text">Invalid JSON</span>}
+          <TabbedSlideEditor
+            idPrefix="auto"
+            jsonTextareaId="auto-json-input"
+            editorMode={editorMode}
+            onEditorModeChange={handleEditorModeChange}
+            activeSlideTab={activeSlideTab}
+            onActiveSlideTabChange={setActiveSlideTab}
+            data={data}
+            onDataChange={handleDataChange}
+            jsonInput={jsonInput}
+            onJsonInputChange={handleJsonInputChange}
+            onRepairJson={handleRepairJson}
+            jsonError={jsonError}
+            jsonPlaceholder="Click Generate JSON above or paste slide JSON here…"
+            copyError={copyError}
+            headerActions={
+              <>
                 <button
                   type="button"
                   className="btn btn-sm"
@@ -637,28 +675,9 @@ export default function AutoGeneratorPage() {
                   <Trash2 size={12} aria-hidden="true" />
                   Clear
                 </button>
-              </div>
-            </div>
-            <textarea
-              id="auto-json-input"
-              className={`textarea-json ${jsonError ? 'has-error' : ''}`}
-              spellCheck={false}
-              value={jsonInput}
-              onChange={handleJsonInputChange}
-              placeholder="Click Generate JSON above or paste slide JSON here…"
-              aria-invalid={Boolean(jsonError)}
-            />
-            {jsonError && (
-              <div role="alert" className="json-error-box">
-                <span>Error: {jsonError}</span>
-                <button type="button" className="btn btn-sm" onClick={handleRepairJson}>
-                  <Wrench size={12} aria-hidden="true" />
-                  Auto-Repair JSON
-                </button>
-              </div>
-            )}
-            {copyError && <div role="alert" className="copy-error-text">{copyError}</div>}
-          </div>
+              </>
+            }
+          />
 
           {(safeCaption || formattedHashtags) && (
             <div className="auto-meta-card">
