@@ -1,0 +1,66 @@
+# Draft epic breakdown for initiative-carousel-studio-mvp
+# Table order is build order. `id` is permanent, never reused.
+# next_id = 7
+
+[[epic]]
+id = 1
+slug = "epic-saved-drafts-library"
+title = "Saved drafts and carousel library"
+description = "Creators save, name, search, duplicate, reopen, and delete multiple carousel drafts across Classic Studio and Auto-Generate without overwriting work. Exposes the shared workspace persistence schema (brand-kit slot, variable-length deck support, and draft import contract) consumed by E02, E03, and E04."
+covers = ["CAP-1"]
+okrs = ["OKR-1"]
+after = []
+
+[[epic]]
+id = 2
+slug = "epic-reusable-brand-kits"
+title = "Reusable brand kits"
+description = "Creators manage named brand profiles (handle, avatar/logo, accent palette, typography, background, default CTA footer) and apply them across previews and exports. Exposes brand-kit styling tokens consumed by E03's polymorphic slide layouts."
+covers = ["CAP-5"]
+okrs = ["OKR-5"]
+after = [{ epic = 1, needs = "workspace persistence schema for attaching a brand kit to saved drafts" }]
+
+[[epic]]
+id = 3
+slug = "epic-variable-deck-composer"
+title = "Variable-length deck and layout composer"
+description = "Creators add, remove, duplicate, reorder, preview, and export variable-length carousels using the 6 polymorphic SlideBlock types while keeping legacy 5-slide JSON compatible. Establishes the unified slide schema consumed when E04 reopens job JSON in Studio."
+covers = ["CAP-4"]
+okrs = ["OKR-4"]
+after = [
+  { epic = 1, needs = "multi-draft persistence contract for variable-length slide decks" },
+  { epic = 2, needs = "brand kit styling tokens so polymorphic slide layouts inherit active branding" }
+]
+
+[[epic]]
+id = 4
+slug = "epic-job-pipeline-sse-review"
+title = "Backend job pipeline and SSE review"
+description = "Creators trigger async insta-api generation jobs, stream live SSE status updates, inspect QA scores and PDF links in /queue, and reopen job JSON in Studio as an editable draft. Owns and exposes the extended /queue workspace, AppRouter nav entry, and shared instaApi helpers consumed by E05 and E06."
+covers = ["CAP-2"]
+okrs = ["OKR-2"]
+after = [
+  { epic = 1, needs = "draft library import contract when reopening a job's carouselJson in Studio" },
+  { epic = 3, needs = "unified slide schema (SlideBlock + legacy 5-slide) so Studio reopens and brands any job payload cleanly" }
+]
+
+[[epic]]
+id = 5
+slug = "epic-content-calendar-views"
+title = "Content calendar and scheduling views"
+description = "Creators view, filter, group (deriving Scheduled from APPROVED + scheduledAt), and reschedule queued, approved, published, and failed posts across a calendar and timeline built on /queue. Leaves the shared AppRouter and instaApi extensions ready for E06."
+covers = ["CAP-3"]
+okrs = ["OKR-3"]
+after = [{ epic = 4, needs = "live SSE job status updates, extended /queue workspace, and shared instaApi helpers" }]
+
+[[epic]]
+id = 6
+slug = "epic-discovery-analytics-dashboard"
+title = "Topic discovery and performance analytics dashboard"
+description = "Creators trigger GitHub repo discovery (202 Accepted, queues async jobs immediately) and view pillar engagement metrics and recommended pillars from insta-api inside carousel-maker-ui to guide Auto-Generate topics."
+covers = ["CAP-6"]
+okrs = ["OKR-6"]
+after = [
+  { epic = 4, needs = "async job submission and /queue refresh contract for discovered repos" },
+  { epic = 5, needs = "completed /queue, AppRouter.tsx, and instaApi.ts changes to avoid parallel merge collisions" }
+]

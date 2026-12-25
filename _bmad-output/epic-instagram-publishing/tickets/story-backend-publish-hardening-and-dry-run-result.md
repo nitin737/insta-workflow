@@ -1,7 +1,7 @@
 ---
 title: "Harden Instagram publisher with env wiring, container polling, idempotent retry, and dry-run mode"
 ticket: "1"
-status: built
+status: done
 interactive: true
 review: "medium"
 baseline_revision: "39d6a169612d5a5969b5e4261149003129bc430c"
@@ -25,6 +25,8 @@ baseline_revision: "39d6a169612d5a5969b5e4261149003129bc430c"
 | INV-2 | `InstagramPublisherService.java:69,129-158` | `req02_*` tests (11 invalid URL cases) | Non-HTTPS URLs fail before any Meta call. |
 | INV-3 | `.env.example`, `docker-compose.yml`, `docs/instagram-publishing-setup.md` | Diff inspection | No real credentials committed or hardcoded. |
 | INV-4 | `docker-compose.yml:28-34` | Diff inspection | `renderer` remains commented out; no `auth-service` JWT/RBAC wiring added. |
+| OKR-1 | See REQ-01, REQ-05 rows above | `req01_*`, `req05_dryRunSkipsMetaCallsAndSchedulerLeavesJobApproved` | Story 1 slice verified (env wiring + dry-run scheduled flow); live unattended post proved in Story 2. |
+| OKR-2 | See REQ-02, REQ-03, REQ-04, REQ-05, REQ-17, REQ-18 rows above | `.\gradlew.bat test` (`27/27` pass) | Story 1 slice verified (HTTPS guard, child/parent polling, idempotent container/media resume, dry-run, token-expiry warning). |
 
 ## Verification Commands
 

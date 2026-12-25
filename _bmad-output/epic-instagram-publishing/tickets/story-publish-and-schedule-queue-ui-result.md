@@ -1,7 +1,7 @@
 ---
 title: "Build publish and schedule queue UI in carousel-maker-ui"
 ticket: "3"
-status: built
+status: done
 interactive: true
 review: "medium"
 baseline_revision: "51bc3ab796277939cb0b58dc3a75fb8032fdef73"
@@ -18,7 +18,8 @@ baseline_revision: "51bc3ab796277939cb0b58dc3a75fb8032fdef73"
 | REQ-13 | `carousel-maker-ui/src/services/instaApi.ts:568-601`, `carousel-maker-ui/src/pages/QueuePage.tsx:52-53,103-142,166-195,462-510`, `carousel-maker-ui/src/utils/queueHelpers.ts:184-215` | `tests/queueHelpers.test.ts` (`classifyPublishOutcome`, `publish-now`, `retry`); headless Chrome CDP | Passed: rapid double-click on **Publish Now** sent 1 POST (`inFlightJobsRef` + `disabled`), HTTP 200 `PUBLISH_FAILED` routed to inline error alert (not green notice), default **Retry** sent `/retry`, and **Reset Container** toggle sent `/retry?resetContainer=true`. |
 | REQ-21 | `carousel-maker-ui/src/pages/QueuePage.tsx:130-132,262-276,396-409` | `tests/queueHelpers.test.ts` (HTTP `409`, `NETWORK`); headless Chrome CDP (`409` + HTTP 200 `PUBLISH_FAILED`) | Passed: inline error rendered per job without discarding the 5 loaded rows; empty `.queue-job-list` omitted on initial load failure. |
 | INV-4 | `docker-compose.yml`, `insta-api/` | `git diff --stat 51bc3ab796277939cb0b58dc3a75fb8032fdef73` | Passed: zero changes to `insta-api`, `auth-service`, or disabled `renderer`. |
-| INV-5 | `carousel-maker-ui/src/App.tsx`, `carousel-maker-ui/src/pages/AutoGeneratorPage.tsx`, `carousel-maker-ui/tests/instaApi.test.ts` | `node --test tests/*.test.ts` (`67/67`), headless Chrome navigation to `/` and `/auto` | Passed: existing routes, `localStorage` keys, `fetchGeneratedCarouselJson`, and PNG/ZIP/PDF exports remain intact with `0` console/page errors. |
+| INV-5 | `carousel-maker-ui/src/App.tsx`, `carousel-maker-ui/src/pages/AutoGeneratorPage.tsx`, `carousel-maker-ui/tests/instaApi.test.ts` | `node --test tests/*.test.ts` (`67/67`), headless Chrome navigation to `/` and `/auto` | Existing routes, `localStorage` keys, `fetchGeneratedCarouselJson`, and PNG/ZIP/PDF exports remain intact with `0` console/page errors. |
+| OKR-3 | See REQ-11, REQ-12, REQ-13, REQ-21 rows above | `node --test` (`67/67`), `tsc --noEmit`, `oxlint`, `vite build`, mocked CDP, owner live test (`2026-12-25`) | Verified: `/queue` lists/approves/schedules/publishes/retries with inline errors; owner confirmed Story 3 tested live and looks good (`2026-12-25`). |
 
 ## Verification Commands
 
@@ -27,7 +28,7 @@ baseline_revision: "51bc3ab796277939cb0b58dc3a75fb8032fdef73"
 - `npm run lint` (in `carousel-maker-ui/`, post-fix): exit `0` — **0 warnings, 0 errors** across 33 files (`oxlint`).
 - `npm run build` (in `carousel-maker-ui/`, post-fix): exit `0` — built in `1.71s`.
 - Headless Chrome CDP (`verify_queue_browser.mjs` against built `dist/` with mocked `localhost:8081` API, post-fix): exit `0` — **0 console errors, 0 page errors**.
-- **NOT VERIFIED (live external/Docker):** Live `carousel-maker-ui` against a running `insta-api` + PostgreSQL instance, and Docker nginx container build/probe of `http://localhost:3000/queue` (nginx fallback verified by inspection of `carousel-maker-ui/nginx.conf` and `Dockerfile`).
+- **Owner-verified live (`2026-12-25`):** User confirmed Story 3 (`/queue`) has been tested and looks good (previously unverified against live `insta-api` + PostgreSQL / Docker `nginx`).
 
 ## Review
 

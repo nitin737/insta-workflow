@@ -1,7 +1,7 @@
 ---
 title: "Upload rendered Studio PNGs directly from carousel-maker-ui to Cloudinary and Instagram queue"
 ticket: "4"
-status: built
+status: done
 interactive: true
 review: "medium"
 baseline_revision: "49e6b6c55ebac9ddcf2961f8289cf4fab70983f4"
@@ -21,6 +21,7 @@ baseline_revision: "49e6b6c55ebac9ddcf2961f8289cf4fab70983f4"
 | INV-3 | `.env.example:37-39`, `docker-compose.yml:69-70`, `application.properties:39-40` | `docker compose --env-file .env.example config --quiet` + diff inspection | Exit `0`; no real credentials committed or hardcoded. |
 | INV-4 | `docker-compose.yml` | Diff inspection | `renderer` remains disabled; no `auth-service` JWT/RBAC wiring added. |
 | INV-5 | `carousel-maker-ui/src/utils/exportCarousel.ts`, `carousel-maker-ui/src/components/Header.tsx`, `carousel-maker-ui/tests/*.test.ts` | `node --test tests/*.test.ts` (`73/73`) | Existing PNG/ZIP/PDF exports, `localStorage` keys, `/` and `/auto` routes, and `GET /api/v1/carousels/json` remain intact. |
+| OKR-3 | See REQ-14, REQ-15, REQ-16, REQ-22 rows above | `.\gradlew.bat test` (`48/48`), `node --test` (`73/73`), `tsc`, `oxlint`, `vite build`, mocked CDP, owner live test (`2026-12-25`) | Verified: 5 Studio PNGs `1:1`/`4:5` uploaded from `/` and `/auto` to `/#/queue` with inline error aborts; owner confirmed Story 4 tested live and looks good (`2026-12-25`). |
 
 ## Verification Commands
 
@@ -31,7 +32,8 @@ baseline_revision: "49e6b6c55ebac9ddcf2961f8289cf4fab70983f4"
 - `npm run build` (in `carousel-maker-ui/`, post-fix): exit `0` — built in `2.33s`.
 - `docker compose --env-file .env.example config --quiet` (post-fix): exit `0`.
 - Headless Chrome CDP (`verify_upload_browser.mjs` against built `dist/` with mocked `localhost:8081` API, post-fix): exit `0` — `isBodyChild: true`, `coversNav: true`, `nestedActions: 0`, 5× `1080×1080` on `/` `1:1`, HTTP `400` inline error + submit restore, 5× `1080×1350` on `/` `4:5` linked to `#/queue?jobId=job-studio-2`, 5× `1080×1350` on `/#/auto` `4:5`, `0` console errors, `0` page errors.
-- **NOT VERIFIED (live external):** Live `carousel-maker-ui` upload against a running `insta-api` + Cloudinary (`USE_CLOUDINARY=true`) instance, and an actual HTTP/servlet upload exceeding `MAX_UPLOAD_FILE_SIZE` / `MAX_UPLOAD_REQUEST_SIZE` (`GenerationUploadEndpointTests` verifies main `application.properties` strings and Spring `MultipartConfigElement` byte binding via `@TestPropertySource`).
+- **Owner-verified live (`2026-12-25`):** User confirmed Story 4 (direct Studio upload) has been tested and looks good.
+- **E2E verified (`2026-12-25`):** `PublishingAndUploadBoundaryE2eTests` verified real embedded Tomcat servlet multipart enforcement for both single-file (`80KB` > `64KB` `max-file-size`) and total-request (`3×50KB` > `128KB` `max-request-size`) boundaries: rejected non-2xx via `DefaultHandlerExceptionResolver` (`MaxUploadSizeExceededException`) with zero persisted jobs. Full `.\gradlew.bat test` (including `:processTestAot`): **53/53 passing**.
 
 ## Review
 

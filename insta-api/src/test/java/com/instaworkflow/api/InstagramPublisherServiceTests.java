@@ -16,6 +16,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.slf4j.LoggerFactory;
+import io.github.resilience4j.common.retry.configuration.CommonRetryConfigurationProperties;
+import org.springframework.boot.context.properties.bind.Binder;
+import org.springframework.boot.context.properties.source.MapConfigurationPropertySource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpMethod;
@@ -109,7 +112,17 @@ class InstagramPublisherServiceTests {
         }
         assertThat(mainProps.getProperty("app.scheduling.enabled")).isEqualTo("${SCHEDULING_ENABLED:false}");
         assertThat(mainProps.getProperty("app.render.use-cloudinary")).isEqualTo("${USE_CLOUDINARY:false}");
-        assertThat(mainProps.getProperty("instagram.api.url")).isEqualTo("${INSTAGRAM_API_URL:" + BASE_URL + "}");
+        assertThat(mainProps.getProperty("instagram.api-url")).isEqualTo("${INSTAGRAM_API_URL:" + BASE_URL + "}");
+        assertThat(mainProps.getProperty("resilience4j.retry.instances.instagram.retry-exceptions"))
+                .isEqualTo("org.springframework.web.client.HttpClientErrorException$TooManyRequests");
+
+        // Verify main application.properties binds cleanly (test application.properties shadows it)
+        var mainSource = new MapConfigurationPropertySource(mainProps);
+        mainSource.put("INSTAGRAM_API_URL", "http://127.0.0.1:9999");
+        var binder = new Binder(mainSource);
+        var boundRetryProps = binder.bind("resilience4j.retry", CommonRetryConfigurationProperties.class).get();
+        assertThat(boundRetryProps.getInstances().get("instagram").getRetryExceptions())
+                .containsExactly(HttpClientErrorException.TooManyRequests.class);
         assertThat(mainProps.getProperty("instagram.dry-run")).isEqualTo("${INSTAGRAM_DRY_RUN:true}");
     }
 
