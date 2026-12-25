@@ -22,7 +22,7 @@ baseline_revision: "5d6010b1a8a27b022437b18930bd0a957a1d452d"
 | INV-1 | `carousel-maker-ui/src/utils/exportCarousel.ts:144-187` | Code inspection + live `1080×1080` PNG/ZIP/PDF checks | `captureSlideElementCanvas` targets `#slide-N` only, excluding `.slide-toolbar`. |
 | INV-2 | `carousel-maker-ui/src/components/ExportBundleButtons.tsx`, `carousel-maker-ui/src/components/Header.tsx`, `carousel-maker-ui/src/pages/AutoGeneratorPage.tsx` | Code inspection + live Classic Studio & Auto-Generate CDP checks | Both routes share `ExportBundleButtons` and `exportCarousel.ts`; `insta-api` is unmodified. |
 | INV-3 | `carousel-maker-ui/src/utils/exportCarousel.ts:34-38`, `carousel-maker-ui/src/App.tsx:33-39` | `node --test` + live filename verification | `#slide-1`..`#slide-5` IDs, `localStorage` keys, and single-slide filename pattern (`<base>_slide_<n>_<DD-MM-YYYY>.png`) preserved. |
-| INV-4 | `carousel-maker-ui/src/constants/presets.ts` (untouched) | `npm run lint` (`oxlint`) + live preset overflow check | `oxlint` passed with `0` warnings and `0` errors. Live overflow badges: `cobra` = `0`, `Carbonyl` = `0`, `chromem-go` = `1` (`Slide 5`, pre-existing). |
+| INV-4 | `carousel-maker-ui/src/constants/presets.ts:241-257` | `npm run lint` (`oxlint`) + live preset overflow check | `oxlint` passed with `0` warnings and `0` errors. Live overflow badges after trimming `chromem-go` Slide 5: `cobra` = `0`, `Carbonyl` = `0`, `chromem-go` = `0`. |
 | OKR-1 | `carousel-maker-ui/src/utils/exportCarousel.ts`, `carousel-maker-ui/src/components/ExportBundleButtons.tsx` | Live headless Chrome CDP on `vite preview` | 1 `.zip` download (5 PNGs + `caption.txt`) and 1 5-page `.pdf` download per action on both routes with `0` console/page errors. |
 
 ## Verification Commands
@@ -44,6 +44,6 @@ baseline_revision: "5d6010b1a8a27b022437b18930bd0a957a1d452d"
 - **Rejected findings:** None.
 - **Coverage note:** Mobile header wrapping (`320px–375px` with two buttons side-by-side in `.header-actions`) was not visually screenshot-checked.
 
-## Follow-ups (Not Edited)
+## Follow-ups (Resolved)
 
-- **Pre-existing overflow on `chromem-go` preset (`Slide 5`):** During live headless Chrome CDP inspection at `800×600`, `chromem-go` displayed 1 overflow badge (`Slide 5`). `presets.ts` was left untouched because it is outside this ticket's scope.
+- **Pre-existing overflow on `chromem-go` preset (`Slide 5`):** Trimmed `chromem-go.slide5` (`minimalSetup`, `resources` labels, and `ctas` copy) in `carousel-maker-ui/src/constants/presets.ts:241-257` to match `cobra`/`Carbonyl` length and re-verified `0` overflow badges across all three presets in live headless Chrome CDP (`node --test`, `tsc --noEmit`, `oxlint`, `vite build`, and live Auto-Generate export checks all exited `0`).
