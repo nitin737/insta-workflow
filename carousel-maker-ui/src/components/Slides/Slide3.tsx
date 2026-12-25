@@ -1,32 +1,20 @@
-import React from 'react';
 import SlideWrapper from './SlideWrapper';
-import { PrismLight as SyntaxHighlighter } from 'react-syntax-highlighter';
-import go from 'react-syntax-highlighter/dist/esm/languages/prism/go';
-import { vscDarkPlus } from 'react-syntax-highlighter/dist/esm/styles/prism';
+import CodeBlock from './CodeBlock';
+import type { BaseSlideProps, Slide3Data } from '../../types/carousel';
 
-SyntaxHighlighter.registerLanguage('go', go);
-
-export interface Slide3Props {
-  slideData?: any;
-  headerTheme?: string;
-  handle?: string;
-  isScalingActive: boolean;
-  exportSingleSlide: (slideNumber: number) => void;
-}
+export type Slide3Props = BaseSlideProps<Slide3Data>;
 
 export default function Slide3({
-
   slideData,
   handle,
   isScalingActive,
-  exportSingleSlide
-
+  exportSingleSlide,
 }: Slide3Props) {
-  const headline = slideData?.headline || "";
-  const beforeCode = slideData?.beforeCode || "";
-  const afterCode = slideData?.afterCode || "";
-  const takeaway = slideData?.takeaway || "";
-  const backgroundImage = slideData?.backgroundImage || "/background.png";
+  const headline = slideData?.headline || '';
+  const beforeCode = slideData?.beforeCode || '';
+  const afterCode = slideData?.afterCode || '';
+  const takeaway = slideData?.takeaway || '';
+  const backgroundImage = slideData?.backgroundImage || '/background.png';
 
   return (
     <SlideWrapper
@@ -39,37 +27,33 @@ export default function Slide3({
       handle={handle}
       footerAction="Swipe →"
     >
-      <div className="s3-content" style={{ display: 'flex', flexDirection: 'column', gap: '24px', flex: 1, justifyContent: 'center' }}>
-        <div className="s3-heading-row">
-          <h2 className="s3-heading-title">{headline}</h2>
-        </div>
+      <div className="slide-content">
+        <h2 className="s3-heading-title">{headline}</h2>
 
         {beforeCode && (
-          <div className="code-block" style={{ opacity: 0.8, border: '1px dashed #ef4444' }}>
-            <div className="code-block-header">
-              <div className="code-tab" style={{ color: '#ef4444' }}>BEFORE (Manual)</div>
-            </div>
-            <SyntaxHighlighter language="go" style={vscDarkPlus} customStyle={{ margin: 0, background: 'transparent', padding: '16px', fontSize: '0.9rem' }}>
-              {beforeCode}
-            </SyntaxHighlighter>
-          </div>
+          <CodeBlock
+            code={beforeCode}
+            label="BEFORE (Manual)"
+            variant="before"
+          />
         )}
 
         {afterCode && (
-          <div className="code-block" style={{ border: '1px solid #00ADD8', boxShadow: '0 0 20px rgba(0, 173, 216, 0.2)' }}>
-            <div className="code-block-header">
-              <div className="code-tab" style={{ color: '#00ADD8' }}>AFTER (With Library)</div>
-            </div>
-            <SyntaxHighlighter language="go" style={vscDarkPlus} customStyle={{ margin: 0, background: 'transparent', padding: '16px', fontSize: '0.9rem' }}>
-              {afterCode}
-            </SyntaxHighlighter>
-          </div>
+          <CodeBlock
+            code={afterCode}
+            label="AFTER (With Library)"
+            variant="after"
+          />
         )}
 
         {takeaway && (
-          <div className="s3-dev-experience" style={{ marginTop: '16px', background: 'rgba(255,255,255,0.05)', padding: '20px', borderRadius: '12px' }}>
-            <span className="s3-dev-exp-icon">💡</span>
-            <span className="s3-dev-exp-text" style={{ fontSize: '1.2rem', lineHeight: '1.5' }}>{takeaway}</span>
+          <div className="s3-dev-experience">
+            <svg className="s3-dev-exp-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              <path d="M9 18h6" />
+              <path d="M10 22h4" />
+              <path d="M12 2a7 7 0 0 0-4 12.74V17h8v-2.26A7 7 0 0 0 12 2z" />
+            </svg>
+            <span className="s3-dev-exp-text">{takeaway}</span>
           </div>
         )}
       </div>
