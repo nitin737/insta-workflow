@@ -1,0 +1,2615 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Carousel Studio MVP — /insights Interactive UX Concept (E06)</title>
+  <style>
+    /*
+      Governing Design & Planning Artifacts:
+      - carousel-maker-ui/DESIGN.md (Go-AI Tech Neon tokens v0.2.0-alpha)
+      - _bmad-output/initiative-carousel-studio-mvp/mockups/carousel-studio-mvp-prototype.html (E02 · E03 · E05 companion)
+      - _bmad-output/initiative-carousel-studio-mvp/tickets/epic-discovery-analytics-dashboard/epic-discovery-analytics-dashboard.md (E06-REQ-01..08, OKR-6, INV-1/2/4/5)
+      - Real Backend Contracts Grounded Verbatim:
+        * GET  /api/v1/analytics/summary -> { totalSamples, avgEngagementByPillar, avgEngagementByTone, recommendedPillar }
+        * AnalyticsService.computeEngagementScore(reach, saved, shares, likes, comments)
+          = round(((saved*3 + shares*4 + likes + comments*2) / max(reach,1)) * 10000) / 100
+        * AnalyticsService.recommendNextPillar() -> 80% exploit top avg pillar, 20% random explore
+        * GET  /api/v1/discovery/preview?pillar=...&tone=...&limit=... -> [{ fullName, sourceUrl, language, alreadyCovered }]
+        * POST /api/v1/discovery/trigger?pillar=...&tone=...&limit=... -> 202 Accepted CarouselResponse[]
+      - Boundary Fidelity: Discovery preview shows ONLY fullName, sourceUrl, language, alreadyCovered (no extra per-repo star/README calls).
+      - Prototype Note: Zero external CDN requests; offline-safe system font fallbacks.
+    */
+
+    :root {
+      /* DESIGN.md verbatim tokens */
+      --color-primary: #0B0F19;
+      --color-secondary: #1E293B;
+      --color-tertiary: #00ADD8;
+      --color-neon-ai: #8B5CF6;
+      --color-neutral-bright: #F8FAFC;
+      --color-neutral-muted: #94A3B8;
+
+      /* Workspace shell tokens */
+      --bg-void: #05070C;
+      --bg-nav: #070A12;
+      --bg-card-solid: #111827;
+      --bg-glass: rgba(255, 255, 255, 0.04);
+      --border-subtle: rgba(255, 255, 255, 0.09);
+      --border-strong: rgba(148, 163, 184, 0.28);
+      --text-secondary: #CBD5E1;
+      --color-code-bg: #0D1117;
+      --color-code-border: #30363D;
+
+      /* Semantic status tokens */
+      --status-warning: #FBBF24;
+      --status-warning-bg: rgba(251, 191, 36, 0.12);
+      --status-info: #00ADD8;
+      --status-info-bg: rgba(0, 173, 216, 0.12);
+      --status-scheduled: #A78BFA;
+      --status-scheduled-bg: rgba(139, 92, 246, 0.14);
+      --status-success: #34D399;
+      --status-success-bg: rgba(16, 185, 129, 0.12);
+      --status-danger: #F87171;
+      --status-danger-bg: rgba(239, 68, 68, 0.13);
+      --status-neutral-bg: rgba(148, 163, 184, 0.12);
+
+      --font-headings: 'Space Grotesk', 'Segoe UI', system-ui, -apple-system, sans-serif;
+      --font-mono: 'JetBrains Mono', 'Cascadia Code', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+      --rounded-sm: 6px;
+      --rounded-md: 12px;
+      --rounded-full: 9999px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      height: 100%;
+      background: #030508;
+      color: var(--color-neutral-bright);
+      font-family: var(--font-headings);
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--color-tertiary);
+      outline-offset: 2px;
+    }
+
+    button, input, select {
+      font-family: inherit;
+      color: inherit;
+    }
+
+    a {
+      color: var(--color-tertiary);
+      text-decoration: none;
+    }
+    a:hover { text-decoration: underline; }
+
+    /* ================================================================
+       PROTOTYPE HARNESS BAR (MOCKUP ONLY — NOT PRODUCT CHROME)
+       ================================================================ */
+    .proto-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 16px;
+      background: #0f172a;
+      border-bottom: 1px dashed rgba(139, 92, 246, 0.45);
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      z-index: 60;
+      flex-shrink: 0;
+    }
+
+    .proto-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .proto-label {
+      color: #c4b5fd;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      font-weight: 600;
+      margin-right: 4px;
+    }
+
+    .proto-chip {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      color: var(--text-secondary);
+      padding: 4px 9px;
+      border-radius: 5px;
+      cursor: pointer;
+      font-size: 0.71rem;
+      transition: all 0.15s ease;
+    }
+    .proto-chip:hover { border-color: var(--color-tertiary); color: var(--color-neutral-bright); }
+    .proto-chip.active {
+      background: rgba(0, 173, 216, 0.18);
+      border-color: var(--color-tertiary);
+      color: #e0f7fc;
+      font-weight: 600;
+    }
+    .proto-chip.active-violet {
+      background: rgba(139, 92, 246, 0.22);
+      border-color: var(--color-neon-ai);
+      color: #ede9fe;
+      font-weight: 600;
+    }
+    .proto-link {
+      color: var(--color-neutral-muted);
+      font-size: 0.71rem;
+      padding: 4px 8px;
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      border-radius: 5px;
+    }
+    .proto-link:hover { color: var(--color-neutral-bright); border-color: var(--color-tertiary); text-decoration: none; }
+
+    /* ================================================================
+       VIEWPORT STAGE (DESKTOP VS MOBILE 390px)
+       ================================================================ */
+    .viewport-stage {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      background: var(--bg-void);
+      overflow: hidden;
+    }
+
+    .viewport-stage.is-mobile {
+      align-items: center;
+      padding: 18px 12px;
+      overflow-y: auto;
+      background: radial-gradient(circle at top, #111827 0%, #030508 65%);
+    }
+
+    .app-shell {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      min-height: 0;
+      width: 100%;
+      background: var(--bg-void);
+      overflow: hidden;
+    }
+
+    .viewport-stage.is-mobile .app-shell {
+      width: 390px;
+      max-width: 100%;
+      height: 812px;
+      flex: none;
+      border-radius: 30px;
+      border: 8px solid #1e293b;
+      box-shadow: 0 28px 60px rgba(0, 0, 0, 0.75), 0 0 0 1px rgba(255,255,255,0.08);
+      overflow: hidden;
+    }
+
+    /* ================================================================
+       APP ROUTER NAV (mirrors carousel-maker-ui/src/AppRouter.tsx)
+       ================================================================ */
+    .route-nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 0 20px;
+      min-height: 46px;
+      background: var(--bg-nav);
+      border-bottom: 1px solid var(--border-subtle);
+      flex-shrink: 0;
+      flex-wrap: wrap;
+    }
+
+    .route-nav-left {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .route-nav-brand {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--color-neutral-muted);
+      font-weight: 600;
+    }
+
+    .route-nav-links {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      overflow-x: auto;
+    }
+
+    .route-nav-link {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid transparent;
+      color: var(--color-neutral-muted);
+      padding: 12px 12px;
+      font-size: 0.82rem;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: color 0.15s ease, border-color 0.15s ease;
+    }
+    .route-nav-link:hover { color: var(--color-neutral-bright); }
+    .route-nav-link.active {
+      color: var(--color-tertiary);
+      border-bottom-color: var(--color-tertiary);
+    }
+
+    .nav-queue-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 18px;
+      height: 18px;
+      padding: 0 5px;
+      border-radius: var(--rounded-full);
+      background: var(--color-tertiary);
+      color: #041016;
+      font-family: var(--font-mono);
+      font-size: 0.64rem;
+      font-weight: 700;
+      animation: popIn 0.25s cubic-bezier(0.22, 1.35, 0.36, 1);
+    }
+
+    .nav-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .kbd-hint {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      color: var(--color-neutral-muted);
+    }
+    .kbd {
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: var(--text-secondary);
+      font-size: 0.62rem;
+    }
+
+    .active-kit-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 4px 10px;
+      border-radius: var(--rounded-full);
+      background: var(--bg-glass);
+      border: 1px solid var(--border-subtle);
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .swatch-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    /* ================================================================
+       PAGE HEADER & BUTTONS
+       ================================================================ */
+    .app-header {
+      background: linear-gradient(180deg, rgba(11, 15, 25, 0.98) 0%, rgba(11, 15, 25, 0.92) 100%);
+      border-bottom: 1px solid var(--color-secondary);
+      padding: 13px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      flex-shrink: 0;
+    }
+
+    .logo-container {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .logo-badge {
+      background: linear-gradient(135deg, var(--color-tertiary) 0%, var(--color-neon-ai) 100%);
+      color: var(--color-primary);
+      font-weight: 700;
+      padding: 4px 9px;
+      border-radius: var(--rounded-sm);
+      font-size: 0.76rem;
+      letter-spacing: 0.06em;
+      font-family: var(--font-mono);
+    }
+
+    .app-title {
+      font-size: 1.08rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--color-neutral-bright);
+    }
+
+    .header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      background: var(--color-secondary);
+      color: var(--color-neutral-bright);
+      border: 1px solid var(--border-subtle);
+      padding: 7px 12px;
+      border-radius: var(--rounded-sm);
+      cursor: pointer;
+      font-size: 0.8rem;
+      font-weight: 500;
+      min-height: 36px;
+      white-space: nowrap;
+      transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .btn:hover:not(:disabled) {
+      border-color: var(--color-tertiary);
+      background: #263449;
+    }
+    .btn:active:not(:disabled) { transform: translateY(1px); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .btn-primary {
+      background: var(--color-tertiary);
+      color: #041016;
+      border-color: var(--color-tertiary);
+      font-weight: 700;
+    }
+    .btn-primary:hover:not(:disabled) {
+      background: #1bc2ea;
+      border-color: #1bc2ea;
+      box-shadow: 0 0 18px rgba(0, 173, 216, 0.28);
+    }
+
+    .btn-violet {
+      background: rgba(139, 92, 246, 0.2);
+      border-color: rgba(139, 92, 246, 0.58);
+      color: #ede9fe;
+      font-weight: 600;
+    }
+    .btn-violet:hover:not(:disabled) {
+      background: rgba(139, 92, 246, 0.34);
+      border-color: var(--color-neon-ai);
+      box-shadow: 0 0 18px rgba(139, 92, 246, 0.26);
+    }
+
+    .btn-ghost {
+      background: transparent;
+      border-color: var(--border-subtle);
+      color: var(--text-secondary);
+    }
+    .btn-ghost:hover:not(:disabled) {
+      background: var(--bg-glass);
+      border-color: var(--border-strong);
+      color: var(--color-neutral-bright);
+    }
+
+    .btn-sm { padding: 5px 10px; font-size: 0.74rem; min-height: 30px; }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 8px;
+      border-radius: 5px;
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+    .badge-cyan { background: var(--status-info-bg); color: var(--color-tertiary); border: 1px solid rgba(0,173,216,0.34); }
+    .badge-violet { background: var(--status-scheduled-bg); color: var(--status-scheduled); border: 1px solid rgba(139,92,246,0.38); }
+    .badge-amber { background: var(--status-warning-bg); color: var(--status-warning); border: 1px solid rgba(251,191,36,0.35); }
+    .badge-green { background: var(--status-success-bg); color: var(--status-success); border: 1px solid rgba(16,185,129,0.35); }
+    .badge-red { background: var(--status-danger-bg); color: var(--status-danger); border: 1px solid rgba(239,68,68,0.38); }
+    .badge-neutral { background: var(--status-neutral-bg); color: var(--text-secondary); border: 1px solid var(--border-subtle); }
+
+    .api-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--status-success);
+      box-shadow: 0 0 8px rgba(52, 211, 153, 0.7);
+      display: inline-block;
+      animation: pulseDot 2.4s ease-in-out infinite;
+    }
+    .api-dot.offline {
+      background: var(--status-danger);
+      box-shadow: 0 0 8px rgba(248, 113, 113, 0.7);
+      animation: none;
+    }
+
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.55; transform: scale(0.92); }
+    }
+    @keyframes popIn {
+      0% { transform: scale(0.5); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    @keyframes fadeSlideUp {
+      0% { opacity: 0; transform: translateY(6px); }
+      100% { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes scanSweep {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(220%); }
+    }
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+    .spin { display: inline-block; animation: spin 0.7s linear infinite; }
+
+    /* ================================================================
+       MAIN BLUEPRINT CANVAS
+       ================================================================ */
+    .insights-scroll {
+      flex: 1;
+      overflow-y: auto;
+      background:
+        radial-gradient(circle at 12% 0%, rgba(0, 173, 216, 0.08), transparent 36%),
+        radial-gradient(circle at 88% 10%, rgba(139, 92, 246, 0.08), transparent 34%),
+        radial-gradient(rgba(148, 163, 184, 0.09) 1px, transparent 1px),
+        var(--bg-void);
+      background-size: auto, auto, 24px 24px, auto;
+    }
+
+    .insights-main {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 20px 24px 40px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      animation: fadeSlideUp 0.25s ease;
+    }
+
+    /* Inline recovery & confirmation banners */
+    .inline-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 15px;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      line-height: 1.45;
+      flex-wrap: wrap;
+      animation: fadeSlideUp 0.2s ease;
+    }
+    .inline-banner-error {
+      background: rgba(239, 68, 68, 0.12);
+      border: 1px solid rgba(248, 113, 113, 0.5);
+      color: #fecaca;
+    }
+    .inline-banner-success {
+      background: rgba(16, 185, 129, 0.11);
+      border: 1px solid rgba(52, 211, 153, 0.45);
+      color: #d1fae5;
+    }
+    .inline-banner-info {
+      background: rgba(0, 173, 216, 0.09);
+      border: 1px solid rgba(0, 173, 216, 0.35);
+      color: #e0f7fc;
+    }
+    .inline-banner-body {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      flex: 1;
+      min-width: 220px;
+    }
+    .inline-banner-title {
+      font-weight: 600;
+      color: var(--color-neutral-bright);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .inline-banner-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* ================================================================
+       ROW 1: HERO COMMAND DECK (BANDIT SPOTLIGHT + KPI RING STRIP)
+       ================================================================ */
+    .hero-grid {
+      display: grid;
+      grid-template-columns: minmax(340px, 1.55fr) repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .spotlight-card {
+      position: relative;
+      overflow: hidden;
+      background: linear-gradient(135deg, rgba(0, 173, 216, 0.15) 0%, rgba(11, 15, 25, 0.96) 62%, #111827 100%);
+      border: 1px solid rgba(0, 173, 216, 0.48);
+      border-radius: 12px;
+      padding: 16px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 12px 32px rgba(0, 0, 0, 0.32);
+    }
+
+    .spotlight-card::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: radial-gradient(circle at 90% 10%, rgba(0, 173, 216, 0.14), transparent 45%);
+    }
+
+    .spotlight-left {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .spotlight-eyebrow {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-family: var(--font-mono);
+      font-size: 0.67rem;
+      text-transform: uppercase;
+      letter-spacing: 0.09em;
+      color: #7dd3fc;
+      font-weight: 600;
+    }
+
+    .spotlight-title {
+      font-size: 1.7rem;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      color: var(--color-neutral-bright);
+      line-height: 1.08;
+    }
+
+    .spotlight-sub {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--text-secondary);
+      line-height: 1.4;
+    }
+
+    .spotlight-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 2px;
+    }
+
+    .roll-history {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      margin-top: 2px;
+      font-family: var(--font-mono);
+      font-size: 0.65rem;
+      color: var(--color-neutral-muted);
+    }
+    .roll-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      display: inline-block;
+      transition: transform 0.2s ease;
+    }
+    .roll-dot.exploit { background: var(--color-tertiary); box-shadow: 0 0 6px rgba(0, 173, 216, 0.55); }
+    .roll-dot.explore { background: var(--status-warning); box-shadow: 0 0 6px rgba(251, 191, 36, 0.55); }
+
+    .ring-wrap {
+      position: relative;
+      z-index: 1;
+      width: 88px;
+      height: 88px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .ring-center {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      font-family: var(--font-mono);
+    }
+    .ring-pct {
+      font-size: 0.96rem;
+      font-weight: 700;
+      color: var(--color-neutral-bright);
+      line-height: 1;
+    }
+    .ring-lbl {
+      font-size: 0.56rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--color-neutral-muted);
+      margin-top: 2px;
+    }
+
+    .stat-card {
+      background: rgba(17, 24, 39, 0.92);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      padding: 15px 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+      min-width: 0;
+      transition: border-color 0.15s ease;
+    }
+    .stat-card:hover { border-color: var(--border-strong); }
+
+    .stat-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .stat-label {
+      font-family: var(--font-mono);
+      font-size: 0.67rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--color-neutral-muted);
+      font-weight: 600;
+    }
+
+    .stat-value {
+      font-size: 1.85rem;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      color: var(--color-neutral-bright);
+      line-height: 1.05;
+    }
+
+    .stat-value-sm {
+      font-size: 1.2rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--color-neutral-bright);
+      line-height: 1.2;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .stat-sub {
+      font-family: var(--font-mono);
+      font-size: 0.69rem;
+      color: var(--color-neutral-muted);
+      line-height: 1.38;
+    }
+
+    .link-btn {
+      background: transparent;
+      border: none;
+      color: var(--color-tertiary);
+      font-family: var(--font-mono);
+      font-size: 0.67rem;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 0;
+      text-decoration: underline;
+      text-decoration-color: rgba(0, 173, 216, 0.35);
+      text-underline-offset: 3px;
+    }
+    .link-btn:hover { color: #7dd3fc; text-decoration-color: #7dd3fc; }
+
+    /* ================================================================
+       ROW 2: ENGAGEMENT BREAKDOWNS (BARS OR RADIAL VIEW)
+       ================================================================ */
+    .section-header {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .section-eyebrow {
+      font-family: var(--font-mono);
+      font-size: 0.67rem;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--color-neutral-muted);
+      font-weight: 600;
+    }
+    .section-heading {
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: var(--color-neutral-bright);
+      margin-top: 2px;
+      letter-spacing: -0.01em;
+    }
+
+    .segmented {
+      display: inline-flex;
+      background: var(--bg-nav);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--rounded-sm);
+      padding: 2px;
+    }
+    .seg-btn {
+      background: transparent;
+      border: none;
+      color: var(--color-neutral-muted);
+      padding: 4px 10px;
+      border-radius: 4px;
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .seg-btn.active {
+      background: var(--color-secondary);
+      color: var(--color-tertiary);
+      font-weight: 600;
+    }
+
+    .breakdown-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .panel-card {
+      background: rgba(11, 15, 25, 0.94);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      min-width: 0;
+    }
+    .panel-card.cyan-accent { border-top: 2px solid rgba(0, 173, 216, 0.7); }
+    .panel-card.violet-accent { border-top: 2px solid rgba(139, 92, 246, 0.7); }
+
+    .panel-card-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .bar-list {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .bar-row {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 10px 11px;
+      border-radius: 8px;
+      background: rgba(17, 24, 39, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      cursor: pointer;
+      text-align: left;
+      width: 100%;
+      transition: border-color 0.15s ease, background 0.15s ease, transform 0.12s ease;
+    }
+    .bar-row:hover {
+      border-color: var(--border-strong);
+      background: rgba(30, 41, 59, 0.65);
+      transform: translateX(2px);
+    }
+    .bar-row.selected-cyan {
+      border-color: rgba(0, 173, 216, 0.7);
+      background: rgba(0, 173, 216, 0.1);
+    }
+    .bar-row.selected-violet {
+      border-color: rgba(139, 92, 246, 0.7);
+      background: rgba(139, 92, 246, 0.11);
+    }
+
+    .bar-row-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .bar-name {
+      font-size: 0.87rem;
+      font-weight: 600;
+      color: var(--color-neutral-bright);
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+    }
+
+    .bar-rank {
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      color: var(--color-neutral-muted);
+      min-width: 18px;
+    }
+
+    .bar-score-wrap {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      font-family: var(--font-mono);
+    }
+    .bar-score {
+      font-size: 0.86rem;
+      font-weight: 700;
+      color: var(--color-neutral-bright);
+    }
+    .bar-delta {
+      font-size: 0.66rem;
+      color: var(--color-neutral-muted);
+    }
+
+    .bar-track {
+      height: 8px;
+      border-radius: var(--rounded-full);
+      background: #070A12;
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      border-radius: var(--rounded-full);
+      transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .bar-fill-cyan { background: linear-gradient(90deg, #006684 0%, #00ADD8 100%); }
+    .bar-fill-violet { background: linear-gradient(90deg, #5b21b6 0%, #8B5CF6 100%); }
+
+    /* Radial Tile Grid (alternate chart mode) */
+    .radial-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .radial-tile {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 12px;
+      border-radius: 9px;
+      background: rgba(17, 24, 39, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.15s ease;
+    }
+    .radial-tile:hover { border-color: var(--border-strong); background: rgba(30, 41, 59, 0.6); }
+    .radial-tile.selected-cyan { border-color: rgba(0, 173, 216, 0.7); background: rgba(0, 173, 216, 0.1); }
+    .radial-tile.selected-violet { border-color: rgba(139, 92, 246, 0.7); background: rgba(139, 92, 246, 0.11); }
+
+    .mini-ring {
+      position: relative;
+      width: 52px;
+      height: 52px;
+      flex-shrink: 0;
+    }
+    .mini-ring-val {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--color-neutral-bright);
+    }
+
+    .panel-footnote {
+      font-family: var(--font-mono);
+      font-size: 0.69rem;
+      color: var(--color-neutral-muted);
+      line-height: 1.45;
+      padding-top: 8px;
+      border-top: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    /* ================================================================
+       ROW 3: GITHUB DISCOVERY RADAR WORKBENCH
+       ================================================================ */
+    .discovery-card {
+      position: relative;
+      overflow: hidden;
+      background: rgba(11, 15, 25, 0.96);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 15px;
+    }
+
+    .scan-line {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 2px;
+      overflow: hidden;
+      pointer-events: none;
+    }
+    .scan-line.scanning::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 45%;
+      height: 100%;
+      background: linear-gradient(90deg, transparent, var(--color-tertiary), transparent);
+      animation: scanSweep 0.75s linear infinite;
+    }
+
+    .lang-quick-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .lang-pills {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .lang-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(17, 24, 39, 0.9);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--rounded-full);
+      padding: 5px 11px;
+      font-family: var(--font-mono);
+      font-size: 0.71rem;
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .lang-pill:hover { border-color: var(--color-tertiary); color: var(--color-neutral-bright); }
+    .lang-pill.active {
+      background: rgba(0, 173, 216, 0.16);
+      border-color: var(--color-tertiary);
+      color: #e0f7fc;
+      font-weight: 600;
+    }
+
+    .discovery-controls {
+      display: grid;
+      grid-template-columns: minmax(180px, 1.35fr) minmax(150px, 1fr) 88px auto auto;
+      gap: 10px;
+      align-items: end;
+      background: var(--bg-card-solid);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      border-radius: 10px;
+      padding: 13px 14px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      min-width: 0;
+    }
+    .field label {
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--color-neutral-muted);
+      font-weight: 600;
+    }
+    .input, .select {
+      width: 100%;
+      background: var(--bg-nav);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--rounded-sm);
+      padding: 8px 10px;
+      font-size: 0.84rem;
+      color: var(--color-neutral-bright);
+      min-height: 36px;
+    }
+    .input:focus, .select:focus {
+      outline: none;
+      border-color: var(--color-tertiary);
+    }
+
+    .endpoint-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 8px 12px;
+      background: var(--color-code-bg);
+      border: 1px solid var(--color-code-border);
+      border-radius: var(--rounded-sm);
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--text-secondary);
+      overflow-x: auto;
+    }
+    .endpoint-bar code {
+      color: #7dd3fc;
+      white-space: nowrap;
+    }
+
+    /* Coverage Meter */
+    .coverage-bar-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .coverage-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-family: var(--font-mono);
+      font-size: 0.71rem;
+      color: var(--color-neutral-muted);
+    }
+    .coverage-track {
+      display: flex;
+      height: 6px;
+      border-radius: var(--rounded-full);
+      overflow: hidden;
+      background: #070A12;
+      gap: 2px;
+    }
+    .coverage-seg-new { background: var(--status-success); transition: width 0.3s ease; }
+    .coverage-seg-cov { background: rgba(251, 191, 36, 0.7); transition: width 0.3s ease; }
+
+    /* Candidate cards */
+    .candidate-list {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .candidate-card {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px;
+      background: rgba(17, 24, 39, 0.88);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      transition: border-color 0.15s ease, transform 0.12s ease, background 0.15s ease;
+    }
+    .candidate-card:hover {
+      border-color: rgba(0, 173, 216, 0.45);
+      background: rgba(24, 34, 53, 0.9);
+      transform: translateY(-1px);
+    }
+    .candidate-card.is-covered {
+      border-color: rgba(251, 191, 36, 0.25);
+      background: rgba(17, 24, 39, 0.56);
+    }
+    .candidate-card.is-covered:hover { border-color: rgba(251, 191, 36, 0.48); }
+
+    .candidate-top {
+      display: flex;
+      align-items: flex-start;
+      gap: 11px;
+    }
+
+    .lang-tile {
+      width: 40px;
+      height: 40px;
+      border-radius: 9px;
+      background: var(--color-secondary);
+      border: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--color-tertiary);
+      flex-shrink: 0;
+    }
+
+    .candidate-info {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .candidate-fullname {
+      font-family: var(--font-mono);
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: var(--color-neutral-bright);
+      word-break: break-word;
+    }
+
+    .candidate-url {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      color: var(--color-neutral-muted);
+      word-break: break-all;
+    }
+
+    .candidate-badges {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-top: 2px;
+    }
+
+    .candidate-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-top: 10px;
+      border-top: 1px solid rgba(255, 255, 255, 0.06);
+      flex-wrap: wrap;
+    }
+
+    .candidate-hint {
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      color: var(--color-neutral-muted);
+    }
+
+    .queue-topics {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 4px;
+    }
+    .topic-chip {
+      font-family: var(--font-mono);
+      font-size: 0.71rem;
+      padding: 2px 8px;
+      border-radius: 4px;
+      background: rgba(16, 185, 129, 0.16);
+      border: 1px solid rgba(52, 211, 153, 0.42);
+      color: #a7f3d0;
+    }
+
+    /* Empty & Loading States */
+    .state-card {
+      background: var(--bg-card-solid);
+      border: 1px dashed var(--border-strong);
+      border-radius: 10px;
+      padding: 28px 20px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+    .state-card h3 { font-size: 1rem; font-weight: 600; color: var(--color-neutral-bright); }
+    .state-card p { font-size: 0.83rem; color: var(--color-neutral-muted); max-width: 540px; line-height: 1.5; }
+
+    .skeleton {
+      background: linear-gradient(90deg, rgba(30,41,59,0.5) 25%, rgba(51,65,85,0.85) 50%, rgba(30,41,59,0.5) 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.35s infinite linear;
+      border-radius: 6px;
+    }
+    @keyframes shimmer {
+      0% { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
+
+    /* Contract Legend */
+    .contract-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 14px;
+      padding: 12px 14px;
+      background: rgba(11, 15, 25, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: 8px;
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      color: var(--color-neutral-muted);
+    }
+    .contract-strip strong { color: var(--text-secondary); }
+
+    /* ================================================================
+       DRAWER (DIFF-STYLE /auto HANDOFF · /queue · SCORE CALCULATOR)
+       ================================================================ */
+    .drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(3, 5, 8, 0.74);
+      z-index: 90;
+      display: none;
+      justify-content: flex-end;
+    }
+    .drawer-backdrop.open { display: flex; }
+
+    .drawer-panel {
+      width: 450px;
+      max-width: 100%;
+      height: 100%;
+      background: var(--color-primary);
+      border-left: 1px solid var(--border-strong);
+      display: flex;
+      flex-direction: column;
+      box-shadow: -20px 0 54px rgba(0, 0, 0, 0.66);
+      animation: slideInRight 0.2s ease;
+    }
+    @keyframes slideInRight {
+      0% { transform: translateX(28px); opacity: 0.7; }
+      100% { transform: translateX(0); opacity: 1; }
+    }
+
+    .drawer-head {
+      padding: 16px 18px;
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--bg-nav);
+    }
+
+    .drawer-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .drawer-footer {
+      padding: 14px 18px;
+      border-top: 1px solid var(--border-subtle);
+      background: var(--bg-nav);
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* IDE Diff Block for /auto handoff */
+    .diff-box {
+      background: var(--color-code-bg);
+      border: 1px solid var(--color-code-border);
+      border-radius: 8px;
+      overflow: hidden;
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      line-height: 1.55;
+    }
+    .diff-head {
+      padding: 7px 12px;
+      background: rgba(255, 255, 255, 0.04);
+      border-bottom: 1px solid var(--color-code-border);
+      color: var(--color-neutral-muted);
+      font-size: 0.68rem;
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .diff-line {
+      padding: 3px 12px;
+      display: flex;
+      gap: 10px;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .diff-line.add { background: rgba(16, 185, 129, 0.12); color: #a7f3d0; }
+    .diff-line.del { background: rgba(239, 68, 68, 0.1); color: #fca5a5; opacity: 0.85; }
+    .diff-line.ctx { color: var(--color-neutral-muted); }
+    .diff-line.keep { background: rgba(0, 173, 216, 0.08); color: #bae6fd; }
+    .diff-sign { opacity: 0.75; flex-shrink: 0; width: 10px; }
+
+    /* Score calculator sliders */
+    .calc-result {
+      background: linear-gradient(135deg, rgba(0, 173, 216, 0.14), #111827);
+      border: 1px solid rgba(0, 173, 216, 0.45);
+      border-radius: 10px;
+      padding: 16px;
+      text-align: center;
+    }
+    .calc-score {
+      font-size: 2.3rem;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      color: #e0f7fc;
+      line-height: 1.05;
+    }
+    .slider-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .slider-top {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      color: var(--text-secondary);
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--color-tertiary);
+      cursor: pointer;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #0f172a;
+      border: 1px solid var(--color-tertiary);
+      color: #e0f7fc;
+      padding: 9px 16px;
+      border-radius: 8px;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6);
+      z-index: 120;
+      display: none;
+      max-width: calc(100vw - 32px);
+      text-align: center;
+    }
+    .toast.open { display: block; animation: fadeSlideUp 0.16s ease; }
+
+    /* Mobile Adaptations (real narrow viewports & simulated 390px frame) */
+    .viewport-stage.is-mobile .route-nav { padding: 0 10px; gap: 4px; }
+    .viewport-stage.is-mobile .route-nav-brand,
+    .viewport-stage.is-mobile .kbd-hint,
+    .viewport-stage.is-mobile .active-kit-pill { display: none; }
+    .viewport-stage.is-mobile .route-nav-link { padding: 12px 8px; font-size: 0.75rem; min-height: 44px; }
+    .viewport-stage.is-mobile .app-header { padding: 12px 14px; }
+    .viewport-stage.is-mobile .insights-main { padding: 14px 12px 30px; gap: 16px; }
+    .viewport-stage.is-mobile .hero-grid { grid-template-columns: 1fr; }
+    .viewport-stage.is-mobile .spotlight-card { flex-direction: column; align-items: flex-start; }
+    .viewport-stage.is-mobile .breakdown-grid { grid-template-columns: 1fr; }
+    .viewport-stage.is-mobile .radial-grid { grid-template-columns: 1fr; }
+    .viewport-stage.is-mobile .discovery-controls { grid-template-columns: 1fr; }
+    .viewport-stage.is-mobile .candidate-list { grid-template-columns: 1fr; }
+    .viewport-stage.is-mobile .btn,
+    .viewport-stage.is-mobile .input,
+    .viewport-stage.is-mobile .select,
+    .viewport-stage.is-mobile .lang-pill { min-height: 44px; }
+    .viewport-stage.is-mobile .header-actions { width: 100%; }
+    .viewport-stage.is-mobile .header-actions .btn { flex: 1; }
+    .viewport-stage.is-mobile .endpoint-bar code { white-space: normal; word-break: break-all; }
+
+    @media (max-width: 1120px) {
+      .hero-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .discovery-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .kbd-hint { display: none; }
+    }
+    @media (max-width: 740px) {
+      .route-nav { padding: 0 10px; gap: 4px; }
+      .route-nav-brand, .active-kit-pill { display: none; }
+      .route-nav-link { min-height: 44px; padding: 12px 8px; font-size: 0.76rem; }
+      .hero-grid, .breakdown-grid, .candidate-list, .radial-grid, .discovery-controls { grid-template-columns: 1fr; }
+      .spotlight-card { flex-direction: column; align-items: flex-start; }
+      .btn, .input, .select, .lang-pill { min-height: 44px; }
+      .endpoint-bar code { white-space: normal; word-break: break-all; }
+    }
+  </style>
+</head>
+<body>
+  <!-- ================================================================
+       PROTOTYPE CONTROL BAR (MOCKUP ONLY — NOT PRODUCT CHROME)
+       ================================================================ -->
+  <div class="proto-bar" role="region" aria-label="Prototype Controls">
+    <div class="proto-group">
+      <span class="proto-label">Mockup:</span>
+      <span class="proto-chip active">E06 /insights · Creative</span>
+      <a class="proto-link" href="./carousel-studio-mvp-prototype.html">← E02 · E03 · E05 Prototype</a>
+    </div>
+
+    <div class="proto-group">
+      <span class="proto-label">State:</span>
+      <button class="proto-chip active-violet" data-state="populated" onclick="switchState('populated')">Populated</button>
+      <button class="proto-chip" data-state="empty-analytics" onclick="switchState('empty-analytics')">Empty Analytics</button>
+      <button class="proto-chip" data-state="empty-discovery" onclick="switchState('empty-discovery')">Empty Discovery</button>
+      <button class="proto-chip" data-state="loading" onclick="switchState('loading')">Loading</button>
+      <button class="proto-chip" data-state="error" onclick="switchState('error')">Error (INV-5)</button>
+    </div>
+
+    <div class="proto-group">
+      <span class="proto-label">Viewport:</span>
+      <button class="proto-chip active" data-vp="desktop" onclick="switchViewport('desktop')">Desktop</button>
+      <button class="proto-chip" data-vp="mobile" onclick="switchViewport('mobile')">Mobile 390px</button>
+    </div>
+  </div>
+
+  <!-- ================================================================
+       APP SHELL
+       ================================================================ -->
+  <div class="viewport-stage" id="viewportStage">
+    <div class="app-shell">
+
+      <!-- Real AppRouter Navigation -->
+      <nav class="route-nav" aria-label="Workspace pages">
+        <div class="route-nav-left">
+          <span class="route-nav-brand">Workspace</span>
+          <div class="route-nav-links">
+            <button class="route-nav-link" onclick="showToast('Route / — Classic Studio (see E02/E03 prototype)')">Classic Studio</button>
+            <button class="route-nav-link" onclick="openAutoHandoff({ mode: 'manual' })">Auto-Generate (API)</button>
+            <button class="route-nav-link" onclick="openQueuePreview()">
+              <span>Publish Queue</span>
+              <span class="nav-queue-badge" id="navQueueBadge" style="display:none;">0</span>
+            </button>
+            <button class="route-nav-link active" aria-current="page">Insights</button>
+          </div>
+        </div>
+        <div class="nav-right">
+          <span class="kbd-hint" title="Keyboard shortcuts">
+            <span class="kbd">R</span> Refresh
+            <span class="kbd">P</span> Preview
+            <span class="kbd">G</span> /auto
+          </span>
+          <span class="active-kit-pill" title="Active Brand Kit">
+            <span class="swatch-dot" style="background: #00ADD8;"></span>
+            <span>@go.ai.daily</span>
+          </span>
+        </div>
+      </nav>
+
+      <!-- Page Header -->
+      <header class="app-header">
+        <div class="logo-container">
+          <span class="logo-badge">GO+AI</span>
+          <h1 class="app-title">Discovery &amp; Insights</h1>
+          <span class="badge badge-cyan">E06 · /insights</span>
+          <span class="badge badge-neutral">
+            <span class="api-dot" id="apiStatusDot"></span>
+            <span id="apiStatusText">insta-api · CORS OK</span>
+          </span>
+        </div>
+        <div class="header-actions">
+          <button class="btn btn-ghost btn-sm" onclick="openScoreCalculator()" title="Explore the exact AnalyticsService.computeEngagementScore formula">ƒx Score Formula</button>
+          <button class="btn" id="btnRefreshAnalytics" onclick="refreshAnalytics()">↻ Refresh</button>
+          <button class="btn btn-primary" id="btnHeaderUseRec" onclick="openAutoHandoff({ mode: 'recommended' })">Use Recommended →</button>
+        </div>
+      </header>
+
+      <!-- Main Scroll Canvas -->
+      <div class="insights-scroll">
+        <main class="insights-main" id="insightsMain" aria-live="polite"></main>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================================================================
+       SLIDE-OVER DRAWER (/auto DIFF · /queue · SCORE PLAYGROUND)
+       ================================================================ -->
+  <div class="drawer-backdrop" id="handoffDrawerBackdrop" role="dialog" aria-modal="true" aria-labelledby="drawerTitle" onclick="if(event.target===this) closeDrawer()">
+    <div class="drawer-panel">
+      <div class="drawer-head">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span class="badge badge-cyan" id="drawerBadge">/auto Handoff</span>
+          <h2 id="drawerTitle" style="font-size:0.98rem;font-weight:700;">Pre-fill Auto-Generate</h2>
+        </div>
+        <button class="btn btn-sm btn-ghost" onclick="closeDrawer()" aria-label="Close panel">✕</button>
+      </div>
+      <div class="drawer-body" id="drawerBody"></div>
+      <div class="drawer-footer" id="drawerFooter"></div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    /* ================================================================
+       GROUNDED MOCK DATA (mirrors AnalyticsService & GitHubDiscoveryService)
+       Candidate rows carry ONLY: fullName, sourceUrl, language, alreadyCovered
+       ================================================================ */
+    const DEFAULT_PILLARS = ['Go Bites', 'Rust Systems', 'AI Systems', 'DevOps'];
+    const AUTO_PILLAR_SUGGESTIONS = ['Go Bites', 'AI Tools', 'System Design', 'Open Source', 'Developer Productivity'];
+    const TONE_OPTIONS = [
+      { value: 'educational', label: 'Educational' },
+      { value: 'punchy', label: 'Punchy' },
+      { value: 'deep-dive', label: 'Deep Dive' },
+      { value: 'storytelling', label: 'Storytelling' },
+    ];
+    const LANG_SHORTCUTS = [
+      { lang: 'Go', pillar: 'Go Bites' },
+      { lang: 'Rust', pillar: 'Rust Systems' },
+      { lang: 'Python', pillar: 'AI Systems' },
+      { lang: 'Java', pillar: 'Java Systems' },
+    ];
+
+    const SAMPLE_ANALYTICS = {
+      totalSamples: 18,
+      avgEngagementByPillar: {
+        'Go Bites': 6.84,
+        'AI Systems': 5.92,
+        'Rust Systems': 5.18,
+        'DevOps': 4.41,
+      },
+      avgEngagementByTone: {
+        'educational': 6.42,
+        'deep-dive': 5.87,
+        'punchy': 5.14,
+        'storytelling': 4.65,
+      },
+      recommendedPillar: 'Go Bites',
+    };
+
+    const CANDIDATES_BY_LANGUAGE = {
+      Go: [
+        { fullName: 'spf13/cobra', sourceUrl: 'https://github.com/spf13/cobra', language: 'Go', alreadyCovered: true },
+        { fullName: 'charmbracelet/bubbletea', sourceUrl: 'https://github.com/charmbracelet/bubbletea', language: 'Go', alreadyCovered: false },
+        { fullName: 'uber-go/zap', sourceUrl: 'https://github.com/uber-go/zap', language: 'Go', alreadyCovered: false },
+        { fullName: 'go-chi/chi', sourceUrl: 'https://github.com/go-chi/chi', language: 'Go', alreadyCovered: true },
+        { fullName: 'nats-io/nats-server', sourceUrl: 'https://github.com/nats-io/nats-server', language: 'Go', alreadyCovered: false },
+      ],
+      Rust: [
+        { fullName: 'tokio-rs/tokio', sourceUrl: 'https://github.com/tokio-rs/tokio', language: 'Rust', alreadyCovered: true },
+        { fullName: 'astral-sh/uv', sourceUrl: 'https://github.com/astral-sh/uv', language: 'Rust', alreadyCovered: false },
+        { fullName: 'ratatui/ratatui', sourceUrl: 'https://github.com/ratatui/ratatui', language: 'Rust', alreadyCovered: false },
+        { fullName: 'BurntSushi/ripgrep', sourceUrl: 'https://github.com/BurntSushi/ripgrep', language: 'Rust', alreadyCovered: false },
+        { fullName: 'clap-rs/clap', sourceUrl: 'https://github.com/clap-rs/clap', language: 'Rust', alreadyCovered: true },
+      ],
+      Python: [
+        { fullName: 'pydantic/pydantic-ai', sourceUrl: 'https://github.com/pydantic/pydantic-ai', language: 'Python', alreadyCovered: false },
+        { fullName: 'vllm-project/vllm', sourceUrl: 'https://github.com/vllm-project/vllm', language: 'Python', alreadyCovered: true },
+        { fullName: 'fastapi/fastapi', sourceUrl: 'https://github.com/fastapi/fastapi', language: 'Python', alreadyCovered: false },
+        { fullName: 'run-llama/llama_index', sourceUrl: 'https://github.com/run-llama/llama_index', language: 'Python', alreadyCovered: false },
+        { fullName: 'langchain-ai/langgraph', sourceUrl: 'https://github.com/langchain-ai/langgraph', language: 'Python', alreadyCovered: false },
+      ],
+      Java: [
+        { fullName: 'spring-projects/spring-ai', sourceUrl: 'https://github.com/spring-projects/spring-ai', language: 'Java', alreadyCovered: false },
+        { fullName: 'quarkusio/quarkus', sourceUrl: 'https://github.com/quarkusio/quarkus', language: 'Java', alreadyCovered: false },
+        { fullName: 'junit-team/junit5', sourceUrl: 'https://github.com/junit-team/junit5', language: 'Java', alreadyCovered: true },
+      ],
+    };
+
+    /* ================================================================
+       STATE
+       ================================================================ */
+    let activeState = 'populated';
+    let activeViewport = 'desktop';
+    let chartMode = 'bars'; // 'bars' | 'radial'
+    let recommendedPillar = SAMPLE_ANALYTICS.recommendedPillar;
+    let lastRollMode = 'exploit'; // 'exploit' | 'explore'
+    let rollHistory = ['exploit', 'exploit', 'explore', 'exploit', 'exploit'];
+    let selectedPillar = 'Go Bites';
+    let selectedTone = 'educational';
+    let selectedLimit = 5;
+    let previewResults = CANDIDATES_BY_LANGUAGE.Go.slice(0, 5);
+    let lastPreviewUrl = 'GET /api/v1/discovery/preview?pillar=Go+Bites&tone=educational&limit=5';
+    let discoveryErrorKind = '502'; // '400' | '502' | '503' | 'network'
+    let queuedBatchResult = null;
+    let queuedTotalBadge = 0;
+    let isScanning = false;
+    let isRefreshing = false;
+
+    // Score formula playground values (matches AnalyticsService.computeEngagementScore)
+    let calcInputs = { reach: 2400, saved: 38, shares: 16, likes: 112, comments: 14 };
+
+    function esc(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function computeScore(reach, saved, shares, likes, comments) {
+      const weighted = saved * 3.0 + shares * 4.0 + likes + comments * 2.0;
+      return Math.round((weighted / Math.max(reach, 1)) * 10000.0) / 100.0;
+    }
+
+    function mapPillarToLanguage(pillar) {
+      const lower = String(pillar || '').toLowerCase();
+      if (lower.includes('rust')) return 'Rust';
+      if (lower.includes('ai') || lower.includes('python')) return 'Python';
+      if (lower.includes('java')) return 'Java';
+      return 'Go';
+    }
+
+    function buildPreviewQuery(pillar, tone, limit) {
+      const params = new URLSearchParams();
+      if (pillar.trim()) params.set('pillar', pillar.trim());
+      if (tone.trim()) params.set('tone', tone.trim());
+      params.set('limit', String(limit));
+      return `GET /api/v1/discovery/preview?${params.toString()}`;
+    }
+
+    function svgRing(size, stroke, pct, color, bg = 'rgba(255,255,255,0.08)') {
+      const r = (size - stroke) / 2;
+      const c = 2 * Math.PI * r;
+      const clamped = Math.max(0, Math.min(100, pct));
+      const offset = c * (1 - clamped / 100);
+      return `
+        <svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" style="transform:rotate(-90deg);display:block;" aria-hidden="true">
+          <circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="${bg}" stroke-width="${stroke}" />
+          <circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="${color}" stroke-width="${stroke}"
+                  stroke-linecap="round" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${offset.toFixed(1)}"
+                  style="transition:stroke-dashoffset 0.45s cubic-bezier(0.22,1,0.36,1);" />
+        </svg>
+      `;
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.add('open');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => t.classList.remove('open'), 3200);
+    }
+
+    function updateNavQueueBadge() {
+      const b = document.getElementById('navQueueBadge');
+      if (!b) return;
+      if (queuedTotalBadge > 0) {
+        b.style.display = 'inline-flex';
+        b.textContent = `+${queuedTotalBadge}`;
+      } else {
+        b.style.display = 'none';
+      }
+    }
+
+    function updateHeaderStatus() {
+      const dot = document.getElementById('apiStatusDot');
+      const txt = document.getElementById('apiStatusText');
+      const recBtn = document.getElementById('btnHeaderUseRec');
+
+      if (activeState === 'error') {
+        dot.classList.add('offline');
+        txt.textContent = 'insta-api · Unreachable';
+        recBtn.disabled = true;
+      } else if (activeState === 'empty-analytics') {
+        dot.classList.remove('offline');
+        txt.textContent = 'insta-api · 0 samples';
+        recBtn.disabled = true;
+      } else if (activeState === 'loading') {
+        dot.classList.remove('offline');
+        txt.textContent = 'insta-api · Fetching...';
+        recBtn.disabled = true;
+      } else {
+        dot.classList.remove('offline');
+        txt.textContent = 'insta-api · CORS OK';
+        recBtn.disabled = false;
+      }
+    }
+
+    function switchState(nextState) {
+      activeState = nextState;
+      document.querySelectorAll('[data-state]').forEach(btn => {
+        btn.classList.toggle('active-violet', btn.dataset.state === nextState);
+      });
+      if (nextState === 'empty-discovery') {
+        previewResults = [];
+      } else if (nextState === 'populated') {
+        const lang = mapPillarToLanguage(selectedPillar);
+        previewResults = (CANDIDATES_BY_LANGUAGE[lang] || CANDIDATES_BY_LANGUAGE.Go).slice(0, selectedLimit);
+      }
+      if (nextState !== 'populated') {
+        queuedBatchResult = null;
+      }
+      updateHeaderStatus();
+      render();
+    }
+
+    function switchViewport(vp) {
+      activeViewport = vp;
+      document.querySelectorAll('[data-vp]').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.vp === vp);
+      });
+      document.getElementById('viewportStage').classList.toggle('is-mobile', vp === 'mobile');
+    }
+
+    function setChartMode(mode) {
+      chartMode = mode;
+      render();
+    }
+
+    function rollBandit() {
+      const isExplore = Math.random() < 0.2;
+      if (isExplore) {
+        const pick = DEFAULT_PILLARS[Math.floor(Math.random() * DEFAULT_PILLARS.length)];
+        recommendedPillar = pick;
+        lastRollMode = 'explore';
+        rollHistory = [...rollHistory.slice(-7), 'explore'];
+        showToast(`20% Explore roll → "${pick}" (prevents local optima).`);
+      } else {
+        const top = topEntry(SAMPLE_ANALYTICS.avgEngagementByPillar)[0];
+        recommendedPillar = top;
+        lastRollMode = 'exploit';
+        rollHistory = [...rollHistory.slice(-7), 'exploit'];
+        showToast(`80% Exploit roll → "${top}" (highest avg engagement).`);
+      }
+      render();
+    }
+
+    function refreshAnalytics() {
+      if (isRefreshing) return;
+      isRefreshing = true;
+      const btn = document.getElementById('btnRefreshAnalytics');
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spin">↻</span> Refreshing...';
+      setTimeout(() => {
+        isRefreshing = false;
+        btn.disabled = false;
+        btn.textContent = '↻ Refresh';
+        if (activeState === 'error') {
+          showToast('Still unreachable — local drafts and Brand Kits preserved (INV-5).');
+        } else if (activeState === 'empty-analytics') {
+          showToast('Analytics refreshed — still 0 PostInsight samples captured.');
+        } else {
+          showToast('Analytics refreshed — 18 PostInsight samples synced.');
+        }
+      }, 550);
+    }
+
+    function selectBarPillar(pillarName) {
+      selectedPillar = pillarName;
+      runPreview({ silent: true });
+      const lang = mapPillarToLanguage(pillarName);
+      showToast(`Synced Discovery to "${pillarName}" (${lang} candidates).`);
+    }
+
+    function selectBarTone(toneKey) {
+      selectedTone = toneKey;
+      lastPreviewUrl = buildPreviewQuery(selectedPillar, selectedTone, selectedLimit);
+      render();
+      showToast(`Discovery tone set to "${toneKey}" — query updated.`);
+    }
+
+    function selectLangShortcut(pillarName) {
+      selectedPillar = pillarName;
+      runPreview();
+    }
+
+    function onPillarInputChange(val) {
+      selectedPillar = val;
+      lastPreviewUrl = buildPreviewQuery(selectedPillar, selectedTone, selectedLimit);
+      const el = document.getElementById('endpointPreviewCode');
+      if (el) el.textContent = lastPreviewUrl;
+    }
+
+    function onToneSelectChange(val) {
+      selectedTone = val;
+      lastPreviewUrl = buildPreviewQuery(selectedPillar, selectedTone, selectedLimit);
+      const el = document.getElementById('endpointPreviewCode');
+      if (el) el.textContent = lastPreviewUrl;
+    }
+
+    function onLimitChange(val) {
+      selectedLimit = Math.min(10, Math.max(1, Number(val) || 5));
+      lastPreviewUrl = buildPreviewQuery(selectedPillar, selectedTone, selectedLimit);
+      const el = document.getElementById('endpointPreviewCode');
+      if (el) el.textContent = lastPreviewUrl;
+    }
+
+    function setDiscoveryErrorKind(kind) {
+      discoveryErrorKind = kind;
+      render();
+    }
+
+    function runPreview(opts = {}) {
+      lastPreviewUrl = buildPreviewQuery(selectedPillar, selectedTone, selectedLimit);
+      queuedBatchResult = null;
+      if (activeState === 'error') {
+        showToast('Preview failed: insta-api unreachable. Local drafts are intact (INV-5).');
+        return;
+      }
+      if (activeState === 'empty-discovery') {
+        activeState = 'populated';
+        document.querySelectorAll('[data-state]').forEach(btn => {
+          btn.classList.toggle('active-violet', btn.dataset.state === 'populated');
+        });
+        updateHeaderStatus();
+      }
+      isScanning = true;
+      render();
+      setTimeout(() => {
+        isScanning = false;
+        const lang = mapPillarToLanguage(selectedPillar);
+        const pool = CANDIDATES_BY_LANGUAGE[lang] || CANDIDATES_BY_LANGUAGE.Go;
+        previewResults = pool.slice(0, selectedLimit);
+        render();
+        if (!opts.silent) {
+          showToast(`Previewed ${previewResults.length} ${lang} candidate(s) — 0 jobs queued.`);
+        }
+      }, opts.silent ? 180 : 320);
+    }
+
+    function triggerDiscoveryQueue() {
+      if (activeState === 'error') {
+        showToast('Queue failed: insta-api unreachable. Nothing was queued (INV-5).');
+        return;
+      }
+      const lang = mapPillarToLanguage(selectedPillar);
+      const pool = CANDIDATES_BY_LANGUAGE[lang] || CANDIDATES_BY_LANGUAGE.Go;
+      const uncovered = pool.filter(r => !r.alreadyCovered).slice(0, selectedLimit);
+      queuedBatchResult = {
+        count: uncovered.length,
+        topics: uncovered.map(r => r.fullName),
+        pillar: selectedPillar.trim() || 'Go Bites',
+        tone: selectedTone || 'educational',
+        dryRun: true,
+      };
+      queuedTotalBadge += uncovered.length;
+      updateNavQueueBadge();
+      render();
+      showToast(`202 Accepted — queued ${uncovered.length} uncovered repo job(s).`);
+    }
+
+    function openAutoHandoff({ mode, repoUrl }) {
+      const backdrop = document.getElementById('handoffDrawerBackdrop');
+      const badge = document.getElementById('drawerBadge');
+      const title = document.getElementById('drawerTitle');
+      const body = document.getElementById('drawerBody');
+      const footer = document.getElementById('drawerFooter');
+
+      const handoffPillar = mode === 'recommended' ? recommendedPillar : (selectedPillar.trim() || 'Go Bites');
+      const handoffTone = mode === 'candidate' ? selectedTone : 'educational';
+      const nextRepo = mode === 'candidate' ? (repoUrl || '') : null;
+
+      badge.className = 'badge badge-cyan';
+      badge.textContent = '/auto Diff Preview';
+      title.textContent = mode === 'recommended'
+        ? 'Pre-fill Recommended Pillar'
+        : mode === 'candidate'
+          ? 'Open Candidate in /auto'
+          : 'Auto-Generate (API)';
+
+      body.innerHTML = `
+        <div class="inline-banner inline-banner-info">
+          <div class="inline-banner-body">
+            <div class="inline-banner-title">Zero-Destruction Pre-fill (E06-REQ-05 / INV-5)</div>
+            <span>Only the targeted form fields patch on navigation. Your active slide JSON, unsaved edits, and Brand Kit stay untouched.</span>
+          </div>
+        </div>
+
+        <div class="diff-box">
+          <div class="diff-head">
+            <span>carousel-maker-ui/src/pages/AutoGeneratorPage.tsx</span>
+            <span>/auto state</span>
+          </div>
+          ${nextRepo ? `
+            <div class="diff-line del"><span class="diff-sign">-</span><span>repoUrl: ""</span></div>
+            <div class="diff-line add"><span class="diff-sign">+</span><span>repoUrl: "${esc(nextRepo)}"</span></div>
+          ` : `
+            <div class="diff-line ctx"><span class="diff-sign"> </span><span>repoUrl: (kept as-is)</span></div>
+          `}
+          <div class="diff-line del"><span class="diff-sign">-</span><span>pillar: "AI Tools"</span></div>
+          <div class="diff-line add"><span class="diff-sign">+</span><span>pillar: "${esc(handoffPillar)}"</span></div>
+          <div class="diff-line del"><span class="diff-sign">-</span><span>tone: "educational"</span></div>
+          <div class="diff-line add"><span class="diff-sign">+</span><span>tone: "${esc(handoffTone)}"</span></div>
+          <div class="diff-line keep"><span class="diff-sign">=</span><span>slide1..slide5 / slides[]: PRESERVED</span></div>
+          <div class="diff-line keep"><span class="diff-sign">=</span><span>activeDraft &amp; brandKit: PRESERVED</span></div>
+        </div>
+
+        <p style="font-family:var(--font-mono);font-size:0.71rem;color:var(--color-neutral-muted);line-height:1.5;">
+          ${mode === 'candidate'
+            ? 'GitHub stars, license, latest release, and README excerpt are fetched by <code>insta-api</code> only when you trigger Generate on <code>/auto</code>.'
+            : 'Free-text pillars work directly inside <code>#auto-pillar-input</code> even when they differ from default suggestions.'}
+        </p>
+      `;
+
+      footer.innerHTML = `
+        <button class="btn" onclick="closeDrawer()">Stay on /insights</button>
+        <button class="btn btn-primary" onclick="closeDrawer();showToast('Opened /#/auto with pre-filled inputs — unsaved draft preserved.');">Apply &amp; Open /auto →</button>
+      `;
+
+      backdrop.classList.add('open');
+    }
+
+    function openQueuePreview() {
+      const backdrop = document.getElementById('handoffDrawerBackdrop');
+      const badge = document.getElementById('drawerBadge');
+      const title = document.getElementById('drawerTitle');
+      const body = document.getElementById('drawerBody');
+      const footer = document.getElementById('drawerFooter');
+
+      badge.className = 'badge badge-violet';
+      badge.textContent = '/queue Handoff';
+      title.textContent = 'Publish Queue Destination';
+
+      const topicsHtml = queuedBatchResult && queuedBatchResult.topics.length
+        ? queuedBatchResult.topics.map(t => `<span class="topic-chip">${esc(t)}</span>`).join('')
+        : '<span style="font-family:var(--font-mono);font-size:0.73rem;color:var(--color-neutral-muted);">No new jobs queued in this session yet — click "Queue Batch (202)" to test.</span>';
+
+      body.innerHTML = `
+        <div class="diff-box">
+          <div class="diff-head">
+            <span>POST /api/v1/discovery/trigger</span>
+            <span>HTTP 202 Accepted</span>
+          </div>
+          <div class="diff-line ctx"><span class="diff-sign"> </span><span>route: "/#/queue"</span></div>
+          <div class="diff-line add"><span class="diff-sign">+</span><span>queuedThisSession: ${queuedTotalBadge}</span></div>
+          <div class="diff-line keep"><span class="diff-sign">=</span><span>pipeline: PENDING → GENERATING → RENDERING</span></div>
+        </div>
+        <div>
+          <div style="font-family:var(--font-mono);font-size:0.68rem;text-transform:uppercase;letter-spacing:0.08em;color:var(--color-neutral-muted);margin-bottom:6px;">Latest Queued Topics</div>
+          <div class="queue-topics">${topicsHtml}</div>
+        </div>
+        <p style="font-size:0.8rem;color:var(--color-neutral-muted);line-height:1.5;">
+          Track live SSE progress, review QA scores, reopen any carousel in Studio, or drag it onto the publishing calendar in <code>/queue</code>.
+        </p>
+      `;
+
+      footer.innerHTML = `
+        <button class="btn" onclick="closeDrawer()">Close</button>
+        <a class="btn btn-primary" href="./carousel-studio-mvp-prototype.html" onclick="closeDrawer()">Open E05 Queue Prototype →</a>
+      `;
+
+      backdrop.classList.add('open');
+    }
+
+    function openScoreCalculator() {
+      const backdrop = document.getElementById('handoffDrawerBackdrop');
+      const badge = document.getElementById('drawerBadge');
+      const title = document.getElementById('drawerTitle');
+      const body = document.getElementById('drawerBody');
+      const footer = document.getElementById('drawerFooter');
+
+      badge.className = 'badge badge-cyan';
+      badge.textContent = 'Backend Formula';
+      title.textContent = 'Engagement Score Playground';
+
+      const renderCalc = () => {
+        const { reach, saved, shares, likes, comments } = calcInputs;
+        const score = computeScore(reach, saved, shares, likes, comments);
+        const weighted = saved * 3 + shares * 4 + likes + comments * 2;
+        body.innerHTML = `
+          <div class="calc-result">
+            <div style="font-family:var(--font-mono);font-size:0.66rem;text-transform:uppercase;letter-spacing:0.08em;color:#7dd3fc;">Live engagementScore</div>
+            <div class="calc-score" id="calcScoreVal">${score.toFixed(2)}</div>
+            <div id="calcFormulaLine" style="font-family:var(--font-mono);font-size:0.69rem;color:var(--color-neutral-muted);margin-top:6px;">
+              (${saved}×3 + ${shares}×4 + ${likes} + ${comments}×2) / max(${reach}, 1) × 100 = ${weighted} / ${Math.max(reach, 1)} × 100
+            </div>
+          </div>
+          ${[
+            ['reach', 'Reach', 200, 10000, 100, reach],
+            ['saved', 'Saves (×3 weight)', 0, 200, 1, saved],
+            ['shares', 'Shares (×4 weight)', 0, 120, 1, shares],
+            ['likes', 'Likes (×1 weight)', 0, 600, 5, likes],
+            ['comments', 'Comments (×2 weight)', 0, 100, 1, comments],
+          ].map(([k, lbl, min, max, step, val]) => `
+            <div class="slider-row">
+              <div class="slider-top"><span>${lbl}</span><strong id="lbl-${k}">${val}</strong></div>
+              <input type="range" min="${min}" max="${max}" step="${step}" value="${val}"
+                     oninput="updateCalc('${k}', Number(this.value))" />
+            </div>
+          `).join('')}
+          <p class="panel-footnote">
+            Mirrors <code>AnalyticsService.computeEngagementScore()</code> verbatim — saves and shares drive the ranking most heavily.
+          </p>
+        `;
+      };
+
+      window.__renderCalc = renderCalc;
+      renderCalc();
+      footer.innerHTML = `<button class="btn btn-primary" onclick="closeDrawer()">Done</button>`;
+      backdrop.classList.add('open');
+    }
+
+    function updateCalc(key, val) {
+      calcInputs[key] = val;
+      const lbl = document.getElementById('lbl-' + key);
+      if (lbl) lbl.textContent = String(val);
+      const scoreEl = document.getElementById('calcScoreVal');
+      if (scoreEl) {
+        scoreEl.textContent = computeScore(
+          calcInputs.reach, calcInputs.saved, calcInputs.shares, calcInputs.likes, calcInputs.comments
+        ).toFixed(2);
+      }
+      const formulaEl = document.getElementById('calcFormulaLine');
+      if (formulaEl) {
+        const { reach, saved, shares, likes, comments } = calcInputs;
+        const weighted = saved * 3 + shares * 4 + likes + comments * 2;
+        formulaEl.textContent = `(${saved}×3 + ${shares}×4 + ${likes} + ${comments}×2) / max(${reach}, 1) × 100 = ${weighted} / ${Math.max(reach, 1)} × 100`;
+      }
+    }
+
+    function closeDrawer() {
+      document.getElementById('handoffDrawerBackdrop').classList.remove('open');
+    }
+
+    function topEntry(mapObj) {
+      const entries = Object.entries(mapObj || {});
+      if (!entries.length) return null;
+      return entries.reduce((best, cur) => (cur[1] > best[1] ? cur : best));
+    }
+
+    function renderSkeleton() {
+      return `
+        <div class="hero-grid">
+          ${Array.from({ length: 4 }).map(() => `
+            <div class="stat-card">
+              <div class="skeleton" style="height:10px;width:48%;"></div>
+              <div class="skeleton" style="height:34px;width:65%;"></div>
+              <div class="skeleton" style="height:10px;width:85%;"></div>
+            </div>
+          `).join('')}
+        </div>
+        <div class="breakdown-grid">
+          ${Array.from({ length: 2 }).map(() => `
+            <div class="panel-card">
+              <div class="skeleton" style="height:14px;width:42%;"></div>
+              <div class="skeleton" style="height:40px;width:100%;"></div>
+              <div class="skeleton" style="height:40px;width:100%;"></div>
+              <div class="skeleton" style="height:40px;width:100%;"></div>
+            </div>
+          `).join('')}
+        </div>
+        <div class="discovery-card">
+          <div class="skeleton" style="height:16px;width:30%;"></div>
+          <div class="skeleton" style="height:64px;width:100%;"></div>
+          <div class="candidate-list">
+            <div class="skeleton" style="height:104px;width:100%;"></div>
+            <div class="skeleton" style="height:104px;width:100%;"></div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderBreakdownPanel({ title, eyebrow, badgeLabel, badgeClass, accentClass, entries, colorHex, selectedValue, onSelectFn, footnote, isPillar }) {
+      const maxVal = Math.max(...entries.map(e => e[1]), 1);
+      const meanVal = entries.reduce((s, e) => s + e[1], 0) / Math.max(entries.length, 1);
+
+      const content = chartMode === 'bars'
+        ? `<div class="bar-list">
+            ${entries.map(([name, score], idx) => {
+              const pct = Math.round((score / maxVal) * 100);
+              const diff = score - meanVal;
+              const isRec = isPillar && name === recommendedPillar;
+              const isSel = isPillar
+                ? name.toLowerCase() === String(selectedValue).trim().toLowerCase()
+                : name === selectedValue;
+              const selClass = isSel ? (isPillar ? 'selected-cyan' : 'selected-violet') : '';
+              const fillClass = isPillar ? 'bar-fill-cyan' : 'bar-fill-violet';
+              const displayLabel = isPillar ? name : name.replace(/-/g, ' ');
+              return `
+                <button class="bar-row ${selClass}" onclick="${onSelectFn}('${esc(name)}')" title="Sync Discovery to ${esc(displayLabel)}">
+                  <div class="bar-row-top">
+                    <span class="bar-name">
+                      <span class="bar-rank">#${idx + 1}</span>
+                      <span style="${isPillar ? '' : 'text-transform:capitalize;'}">${esc(displayLabel)}</span>
+                      ${isRec ? '<span class="badge badge-cyan">Picked</span>' : ''}
+                      ${!isPillar && isSel ? '<span class="badge badge-violet">Active</span>' : ''}
+                    </span>
+                    <span class="bar-score-wrap">
+                      <span class="bar-score">${score.toFixed(2)}</span>
+                      <span class="bar-delta" style="color:${diff >= 0 ? 'var(--status-success)' : 'var(--color-neutral-muted)'};">${diff >= 0 ? '+' : ''}${diff.toFixed(2)}</span>
+                    </span>
+                  </div>
+                  <div class="bar-track"><div class="bar-fill ${fillClass}" style="width:${pct}%;"></div></div>
+                </button>
+              `;
+            }).join('')}
+          </div>`
+        : `<div class="radial-grid">
+            ${entries.map(([name, score]) => {
+              const pct = Math.round((score / maxVal) * 100);
+              const isSel = isPillar
+                ? name.toLowerCase() === String(selectedValue).trim().toLowerCase()
+                : name === selectedValue;
+              const selClass = isSel ? (isPillar ? 'selected-cyan' : 'selected-violet') : '';
+              const displayLabel = isPillar ? name : name.replace(/-/g, ' ');
+              return `
+                <button class="radial-tile ${selClass}" onclick="${onSelectFn}('${esc(name)}')">
+                  <div class="mini-ring">
+                    ${svgRing(52, 5, pct, colorHex)}
+                    <span class="mini-ring-val">${score.toFixed(1)}</span>
+                  </div>
+                  <div style="min-width:0;">
+                    <div style="font-size:0.86rem;font-weight:600;color:var(--color-neutral-bright);${isPillar ? '' : 'text-transform:capitalize;'}">${esc(displayLabel)}</div>
+                    <div style="font-family:var(--font-mono);font-size:0.66rem;color:var(--color-neutral-muted);">${pct}% of top</div>
+                  </div>
+                </button>
+              `;
+            }).join('')}
+          </div>`;
+
+      return `
+        <div class="panel-card ${accentClass}">
+          <div class="panel-card-head">
+            <div>
+              <div class="section-eyebrow">${eyebrow}</div>
+              <h2 class="section-heading">${title}</h2>
+            </div>
+            <span class="badge ${badgeClass}">${badgeLabel}</span>
+          </div>
+          ${content}
+          <p class="panel-footnote">${footnote}</p>
+        </div>
+      `;
+    }
+
+    function renderDiscoverySection({ forceEmpty = false, isError = false } = {}) {
+      const allPillarOptions = Array.from(new Set([...DEFAULT_PILLARS, ...AUTO_PILLAR_SUGGESTIONS]));
+      const lang = mapPillarToLanguage(selectedPillar);
+      const list = forceEmpty ? [] : previewResults;
+      const newCount = list.filter(c => !c.alreadyCovered).length;
+      const coveredCount = list.filter(c => c.alreadyCovered).length;
+      const newPct = list.length ? (newCount / list.length) * 100 : 0;
+      const covPct = list.length ? (coveredCount / list.length) * 100 : 0;
+
+      const batchBanner = queuedBatchResult ? `
+        <div class="inline-banner inline-banner-success">
+          <div class="inline-banner-body">
+            <div class="inline-banner-title">
+              <span>✓ ${queuedBatchResult.count} discovery job${queuedBatchResult.count === 1 ? '' : 's'} queued (HTTP 202 Accepted)</span>
+              ${queuedBatchResult.dryRun ? '<span class="badge badge-amber">Dry Run</span>' : ''}
+            </div>
+            <span>Pillar: <strong>${esc(queuedBatchResult.pillar)}</strong> · Tone: <strong>${esc(queuedBatchResult.tone)}</strong></span>
+            <div class="queue-topics">
+              ${queuedBatchResult.topics.map(t => `<span class="topic-chip">${esc(t)}</span>`).join('')}
+            </div>
+          </div>
+          <div class="inline-banner-actions">
+            <button class="btn btn-primary btn-sm" onclick="openQueuePreview()">View in /queue →</button>
+          </div>
+        </div>
+      ` : '';
+
+      let resultsBody = '';
+      if (isError) {
+        const errMeta = {
+          '400': {
+            title: "HTTP 400 Bad Request — Invalid 'limit'",
+            json: '{"error": "\'limit\' must be between 1 and 10."}',
+            hint: 'Choose a limit between 1 and 10 and retry preview.',
+          },
+          '502': {
+            title: 'HTTP 502 Bad Gateway — Upstream GitHub Failure',
+            json: '{"error": "GitHub discovery search failed: rate limit exceeded (HTTP 429)."}',
+            hint: 'Check server-side GITHUB_TOKEN or retry after GitHub rate limit resets.',
+          },
+          '503': {
+            title: 'HTTP 503 Service Unavailable — Discovery Disabled',
+            json: '{"error": "GitHub discovery is disabled."}',
+            hint: 'Set app.github.grounding-enabled=true on insta-api to enable discovery preview.',
+          },
+          'network': {
+            title: 'Network / CORS Error — insta-api Unreachable',
+            json: 'Failed to fetch http://localhost:8081/api/v1/discovery/preview',
+            hint: 'Ensure insta-api is running and DiscoveryController allows cross-origin requests.',
+          },
+        }[discoveryErrorKind] || { title: 'Preview Error', json: '{"error": "Request failed."}', hint: '' };
+
+        resultsBody = `
+          <div class="state-card" style="border-color:rgba(248,113,113,0.45);">
+            <div class="lang-pills" role="group" aria-label="Simulate discovery error contract" style="margin-bottom:4px;">
+              ${[['400','400 Limit'],['502','502 GitHub'],['503','503 Disabled'],['network','Network/CORS']].map(([k,lbl]) => `
+                <button class="lang-pill ${discoveryErrorKind === k ? 'active' : ''}" onclick="setDiscoveryErrorKind('${k}')">${lbl}</button>
+              `).join('')}
+            </div>
+            <h3>${esc(errMeta.title)}</h3>
+            <code style="background:var(--color-code-bg);border:1px solid var(--color-code-border);padding:5px 10px;border-radius:6px;font-family:var(--font-mono);font-size:0.74rem;color:#fecaca;">${esc(errMeta.json)}</code>
+            <p>${esc(errMeta.hint)} Local drafts and Brand Kits remain intact (INV-5).</p>
+            <button class="btn btn-primary" onclick="switchState('populated')">Retry Preview</button>
+          </div>
+        `;
+      } else if (list.length === 0) {
+        resultsBody = `
+          <div class="state-card">
+            <h3>No trending ${esc(lang)} repositories matched</h3>
+            <p><code>GET /api/v1/discovery/preview</code> returned <code>0</code> candidates for <code>language:${esc(lang)} stars:&gt;500</code> pushed in the last 14 days.</p>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;">
+              <button class="btn btn-primary" onclick="selectLangShortcut('Go Bites')">Try Go Bites</button>
+              <button class="btn" onclick="runPreview()">Retry Preview</button>
+            </div>
+          </div>
+        `;
+      } else {
+        resultsBody = `
+          <div class="coverage-bar-wrap">
+            <div class="coverage-meta">
+              <span><strong style="color:var(--color-neutral-bright);">${list.length}</strong> ${esc(lang)} candidate${list.length===1?'':'s'} · <span style="color:var(--status-success);">${newCount} ready to queue</span> · <span style="color:var(--status-warning);">${coveredCount} already covered</span></span>
+              <span>Read-only preview (no stars/README calls)</span>
+            </div>
+            <div class="coverage-track" aria-hidden="true">
+              <div class="coverage-seg-new" style="width:${newPct}%;"></div>
+              <div class="coverage-seg-cov" style="width:${covPct}%;"></div>
+            </div>
+          </div>
+          <div class="candidate-list">
+            ${list.map(repo => `
+              <article class="candidate-card ${repo.alreadyCovered ? 'is-covered' : ''}">
+                <div class="candidate-top">
+                  <div class="lang-tile">${esc((repo.language || 'Go').slice(0, 2).toUpperCase())}</div>
+                  <div class="candidate-info">
+                    <span class="candidate-fullname">${esc(repo.fullName)}</span>
+                    <a class="candidate-url" href="${esc(repo.sourceUrl)}" target="_blank" rel="noopener noreferrer">${esc(repo.sourceUrl)} ↗</a>
+                    <div class="candidate-badges">
+                      <span class="badge badge-neutral">${esc(repo.language)}</span>
+                      ${repo.alreadyCovered
+                        ? '<span class="badge badge-amber" title="Matches existing job topic (case-insensitive)">Already Covered</span>'
+                        : '<span class="badge badge-green">New Candidate</span>'}
+                    </div>
+                  </div>
+                </div>
+                <div class="candidate-footer">
+                  <span class="candidate-hint">${repo.alreadyCovered ? 'Skipped by batch queue' : 'Eligible for batch queue'}</span>
+                  <button class="btn ${repo.alreadyCovered ? 'btn-ghost' : 'btn-primary'} btn-sm"
+                          onclick="openAutoHandoff({ mode: 'candidate', repoUrl: '${esc(repo.sourceUrl)}' })">
+                    Open in /auto →
+                  </button>
+                </div>
+              </article>
+            `).join('')}
+          </div>
+        `;
+      }
+
+      return `
+        <section class="discovery-card" aria-labelledby="discoveryHeading">
+          <div class="scan-line ${isScanning ? 'scanning' : ''}"></div>
+
+          <div class="lang-quick-row">
+            <div>
+              <div class="section-eyebrow">GitHub Topic Discovery Radar · E06-REQ-03 / 06 / 07</div>
+              <h2 class="section-heading" id="discoveryHeading">Preview Trending Repositories &amp; Queue Batch Jobs</h2>
+            </div>
+            <div class="lang-pills" role="group" aria-label="Quick language presets">
+              ${LANG_SHORTCUTS.map(s => `
+                <button class="lang-pill ${lang === s.lang ? 'active' : ''}" onclick="selectLangShortcut('${s.pillar}')">
+                  ${esc(s.lang)}
+                </button>
+              `).join('')}
+            </div>
+          </div>
+
+          <div class="discovery-controls">
+            <div class="field">
+              <label for="discPillarInput">Pillar</label>
+              <input id="discPillarInput" class="input" list="discPillarList" value="${esc(selectedPillar)}" oninput="onPillarInputChange(this.value)" placeholder="Go Bites" />
+              <datalist id="discPillarList">
+                ${allPillarOptions.map(p => `<option value="${esc(p)}"></option>`).join('')}
+              </datalist>
+            </div>
+
+            <div class="field">
+              <label for="discToneSelect">Tone</label>
+              <select id="discToneSelect" class="select" onchange="onToneSelectChange(this.value)">
+                ${TONE_OPTIONS.map(t => `<option value="${esc(t.value)}" ${selectedTone === t.value ? 'selected' : ''}>${esc(t.label)}</option>`).join('')}
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="discLimitInput">Limit (1–10)</label>
+              <select id="discLimitInput" class="select" onchange="onLimitChange(this.value)">
+                ${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => `<option value="${n}" ${selectedLimit === n ? 'selected' : ''}>${n}</option>`).join('')}
+              </select>
+            </div>
+
+            <button class="btn" onclick="runPreview()" title="Read-only preview (0 jobs queued)">
+              ${isScanning ? '<span class="spin">↻</span> Scanning...' : 'Preview Candidates'}
+            </button>
+
+            <button class="btn btn-violet" onclick="triggerDiscoveryQueue()" title="POST /api/v1/discovery/trigger (202 Accepted)">
+              Queue Batch (202)
+            </button>
+          </div>
+
+          <div class="endpoint-bar">
+            <span><strong style="color:var(--color-neutral-bright);">GET</strong> <code id="endpointPreviewCode">${esc(lastPreviewUrl.replace(/^GET\s+/, ''))}</code></span>
+            <span style="color:var(--color-neutral-muted);">Batch POST sends pillar + tone + limit</span>
+          </div>
+
+          ${batchBanner}
+          ${resultsBody}
+        </section>
+      `;
+    }
+
+    function renderContractLegend() {
+      return `
+        <footer class="contract-strip" aria-label="Mockup contract mapping">
+          <span><strong>E06-REQ-01</strong> Wildcard CORS</span>
+          <span><strong>E06-REQ-02</strong> <code>avgEngagementByTone</code></span>
+          <span><strong>E06-REQ-03</strong> Read-only <code>/discovery/preview</code></span>
+          <span><strong>E06-REQ-04</strong> Summary &amp; refresh</span>
+          <span><strong>E06-REQ-05</strong> Safe recommended handoff</span>
+          <span><strong>E06-REQ-06</strong> <code>alreadyCovered</code> + /auto</span>
+          <span><strong>E06-REQ-07</strong> <code>202 Accepted</code> → /queue</span>
+          <span><strong>INV-5</strong> Local drafts &amp; Brand Kits preserved</span>
+        </footer>
+      `;
+    }
+
+    function render() {
+      const main = document.getElementById('insightsMain');
+
+      if (activeState === 'loading') {
+        main.innerHTML = renderSkeleton() + renderContractLegend();
+        return;
+      }
+
+      if (activeState === 'error') {
+        main.innerHTML = `
+          <div class="inline-banner inline-banner-error" role="alert">
+            <div class="inline-banner-body">
+              <div class="inline-banner-title">
+                <span>Could not reach insta-api at http://localhost:8081</span>
+                <span class="badge badge-red">E06-REQ-08 · INV-5</span>
+              </div>
+              <span>Analytics and discovery requests failed. Locally saved drafts and Brand Kits remain intact. Check that the backend is running and CORS is enabled on <code>AnalyticsController</code> and <code>DiscoveryController</code>.</span>
+            </div>
+            <div class="inline-banner-actions">
+              <button class="btn btn-primary btn-sm" onclick="switchState('populated')">Retry All</button>
+              <button class="btn btn-sm" onclick="showToast('Route / — Local drafts & Brand Kits remain intact.')">Back to Studio</button>
+            </div>
+          </div>
+
+          <div class="breakdown-grid">
+            <div class="panel-card cyan-accent">
+              <div class="section-eyebrow">Engagement by Pillar</div>
+              <div class="state-card" style="padding:20px;border-color:rgba(248,113,113,0.35);">
+                <h3>Analytics unavailable</h3>
+                <p>Retry once <code>GET /api/v1/analytics/summary</code> responds.</p>
+                <button class="btn btn-sm" onclick="switchState('populated')">Retry Analytics</button>
+              </div>
+            </div>
+            <div class="panel-card violet-accent">
+              <div class="section-eyebrow">Engagement by Tone</div>
+              <div class="state-card" style="padding:20px;border-color:rgba(248,113,113,0.35);">
+                <h3>Tone breakdown unavailable</h3>
+                <p>Waiting for <code>avgEngagementByTone</code> from <code>insta-api</code>.</p>
+                <button class="btn btn-sm" onclick="switchState('populated')">Retry Analytics</button>
+              </div>
+            </div>
+          </div>
+
+          ${renderDiscoverySection({ isError: true })}
+          ${renderContractLegend()}
+        `;
+        return;
+      }
+
+      if (activeState === 'empty-analytics') {
+        main.innerHTML = `
+          <section class="hero-grid">
+            <div class="spotlight-card">
+              <div class="spotlight-left">
+                <div class="spotlight-eyebrow"><span>Recommended Next Pillar</span><span class="badge badge-neutral">Explore Mode</span></div>
+                <div class="spotlight-title" style="color:var(--color-neutral-muted);">No insights yet</div>
+                <div class="spotlight-sub">Publish carousels and record reach/saves/shares to unlock weighted ranking.</div>
+                <div class="spotlight-actions">
+                  <button class="btn btn-primary btn-sm" onclick="document.getElementById('discPillarInput').focus()">Discover Topics ↓</button>
+                </div>
+              </div>
+              <div class="ring-wrap">
+                ${svgRing(88, 7, 0, '#00ADD8')}
+                <div class="ring-center"><span class="ring-pct">0</span><span class="ring-lbl">Samples</span></div>
+              </div>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">Total Samples</span>
+              <div class="stat-value">0</div>
+              <span class="stat-sub">No PostInsight records yet</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">Top Pillar Avg</span>
+              <div class="stat-value-sm" style="color:var(--color-neutral-muted);">—</div>
+              <span class="stat-sub">Awaiting first scored post</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">Top Tone Avg</span>
+              <div class="stat-value-sm" style="color:var(--color-neutral-muted);">—</div>
+              <span class="stat-sub">Blank tones auto-excluded</span>
+            </div>
+          </section>
+
+          <div class="state-card">
+            <h3>Start your feedback loop</h3>
+            <p>Once published posts log metrics via <code>POST /api/v1/analytics/insights</code> or the hourly collector, pillar and tone charts activate here. You can still preview trending GitHub repos below right now.</p>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;">
+              <button class="btn btn-primary" onclick="document.getElementById('discPillarInput').focus()">Preview GitHub Topics ↓</button>
+              <button class="btn" onclick="openScoreCalculator()">Try Score Formula</button>
+            </div>
+          </div>
+
+          ${renderDiscoverySection()}
+          ${renderContractLegend()}
+        `;
+        return;
+      }
+
+      const pillarEntries = Object.entries(SAMPLE_ANALYTICS.avgEngagementByPillar).sort((a, b) => b[1] - a[1]);
+      const toneEntries = Object.entries(SAMPLE_ANALYTICS.avgEngagementByTone).sort((a, b) => b[1] - a[1]);
+      const bestPillar = topEntry(SAMPLE_ANALYTICS.avgEngagementByPillar);
+      const bestTone = topEntry(SAMPLE_ANALYTICS.avgEngagementByTone);
+      const exploitPct = Math.round((rollHistory.filter(x => x === 'exploit').length / Math.max(rollHistory.length, 1)) * 100);
+
+      main.innerHTML = `
+        <!-- Row 1: Bandit Command Deck + KPIs -->
+        <section class="hero-grid" aria-label="Analytics summary">
+          <div class="spotlight-card">
+            <div class="spotlight-left">
+              <div class="spotlight-eyebrow">
+                <span>Recommended Next Pillar</span>
+                <span class="badge ${lastRollMode === 'explore' ? 'badge-amber' : 'badge-cyan'}">${lastRollMode === 'explore' ? '20% Explore' : '80% Exploit'}</span>
+              </div>
+              <div class="spotlight-title">${esc(recommendedPillar)}</div>
+              <div class="spotlight-sub">Epsilon-greedy pick from <code>AnalyticsService</code> · safe handoff keeps drafts intact</div>
+              <div class="spotlight-actions">
+                <button class="btn btn-primary btn-sm" onclick="openAutoHandoff({ mode: 'recommended' })">Open in /auto →</button>
+                <button class="btn btn-ghost btn-sm" onclick="rollBandit()" title="Simulate the 80% exploit / 20% explore bandit roll">🎲 Test Roll</button>
+              </div>
+              <div class="roll-history" title="Recent simulated rolls (cyan = exploit, amber = explore)">
+                <span>Rolls:</span>
+                ${rollHistory.map(r => `<span class="roll-dot ${r}"></span>`).join('')}
+              </div>
+            </div>
+            <div class="ring-wrap" title="Exploit rate across recent rolls">
+              ${svgRing(88, 7, exploitPct, lastRollMode === 'explore' ? '#FBBF24' : '#00ADD8')}
+              <div class="ring-center">
+                <span class="ring-pct">${exploitPct}%</span>
+                <span class="ring-lbl">Exploit</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="stat-card">
+            <div class="stat-top">
+              <span class="stat-label">Total Samples</span>
+              <button class="link-btn" onclick="openScoreCalculator()">Formula ƒx</button>
+            </div>
+            <div class="stat-value">${SAMPLE_ANALYTICS.totalSamples}</div>
+            <span class="stat-sub">Weighted by saves (×3), shares (×4), comments (×2), likes (×1)</span>
+          </div>
+
+          <div class="stat-card">
+            <span class="stat-label">Top Pillar Avg</span>
+            <div class="stat-value-sm">${esc(bestPillar[0])} · <span style="color:var(--color-tertiary);">${bestPillar[1].toFixed(2)}</span></div>
+            <span class="stat-sub">${pillarEntries.length} pillars tracked · click any row below to sync discovery</span>
+          </div>
+
+          <div class="stat-card">
+            <span class="stat-label">Top Tone Avg</span>
+            <div class="stat-value-sm" style="text-transform:capitalize;">${esc(bestTone[0].replace(/-/g, ' '))} · <span style="color:var(--status-scheduled);">${bestTone[1].toFixed(2)}</span></div>
+            <span class="stat-sub">${toneEntries.length} non-blank tones · Option B additive field</span>
+          </div>
+        </section>
+
+        <!-- Row 2: Performance Breakdowns -->
+        <section aria-label="Engagement breakdowns">
+          <div class="section-header" style="margin-bottom:10px;">
+            <div>
+              <div class="section-eyebrow">Performance Signals · Click any bar to sync Discovery</div>
+              <h2 class="section-heading">Pillar &amp; Tone Breakdowns</h2>
+            </div>
+            <div class="segmented" role="group" aria-label="Visualization mode">
+              <button class="seg-btn ${chartMode === 'bars' ? 'active' : ''}" onclick="setChartMode('bars')">Bars</button>
+              <button class="seg-btn ${chartMode === 'radial' ? 'active' : ''}" onclick="setChartMode('radial')">Radial</button>
+            </div>
+          </div>
+
+          <div class="breakdown-grid">
+            ${renderBreakdownPanel({
+              title: 'Engagement by Pillar',
+              eyebrow: 'avgEngagementByPillar · vs group mean',
+              badgeLabel: 'Baseline Field',
+              badgeClass: 'badge-cyan',
+              accentClass: 'cyan-accent',
+              entries: pillarEntries,
+              colorHex: '#00ADD8',
+              selectedValue: selectedPillar,
+              onSelectFn: 'selectBarPillar',
+              isPillar: true,
+              footnote: 'Source: <code>GET /api/v1/analytics/summary</code>. Free-text pillars are accepted on <code>/auto</code> even when they differ from default suggestions.',
+            })}
+
+            ${renderBreakdownPanel({
+              title: 'Engagement by Tone',
+              eyebrow: 'avgEngagementByTone · vs group mean',
+              badgeLabel: 'Option B · New',
+              badgeClass: 'badge-violet',
+              accentClass: 'violet-accent',
+              entries: toneEntries,
+              colorHex: '#8B5CF6',
+              selectedValue: selectedTone,
+              onSelectFn: 'selectBarTone',
+              isPillar: false,
+              footnote: 'Additive breakdown on <code>AnalyticsSummary</code> (E06-REQ-02). Entries with null or blank <code>tone</code> values are excluded automatically.',
+            })}
+          </div>
+        </section>
+
+        <!-- Row 3: GitHub Discovery Radar -->
+        ${renderDiscoverySection({ forceEmpty: activeState === 'empty-discovery' })}
+
+        ${renderContractLegend()}
+      `;
+    }
+
+    // Keyboard shortcuts (ignored while typing inside inputs/selects)
+    document.addEventListener('keydown', (e) => {
+      const tag = (e.target && e.target.tagName) || '';
+      if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+      if (e.key === 'Escape') { closeDrawer(); return; }
+      if (e.key.toLowerCase() === 'r') { refreshAnalytics(); }
+      if (e.key.toLowerCase() === 'p') { runPreview(); }
+      if (e.key.toLowerCase() === 'g' && activeState === 'populated') { openAutoHandoff({ mode: 'recommended' }); }
+    });
+
+    updateHeaderStatus();
+    render();
+  </script>
+</body>
+</html>

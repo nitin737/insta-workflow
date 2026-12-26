@@ -8,6 +8,8 @@ okrs: ["OKR-6"]
 invariants: ["INV-1", "INV-4", "INV-5"]
 context:
   - carousel-maker-ui/DESIGN.md
+  - _bmad-output/initiative-carousel-studio-mvp/mockups/carousel-studio-mvp-prototype.html
+  - _bmad-output/initiative-carousel-studio-mvp/mockups/insights-e06-prototype.html
   - _bmad-output/initiative-carousel-studio-mvp/tickets/epic-discovery-analytics-dashboard/api-design-discovery-analytics/api-design-discovery-analytics.md
   - insta-api/src/main/java/com/instaworkflow/api/controller/AnalyticsController.java
   - insta-api/src/main/java/com/instaworkflow/api/service/AnalyticsService.java
@@ -69,6 +71,8 @@ Verify: Run `./gradlew.bat test` in `insta-api` and `node --test`, `npx tsc --no
 - contract — `_bmad-output/initiative-carousel-studio-mvp/tickets/epic-discovery-analytics-dashboard/api-design-discovery-analytics/api-design-discovery-analytics.md`, section Errors and edge cases
 - design — `carousel-maker-ui/DESIGN.md`, section Colors
 - design — `carousel-maker-ui/DESIGN.md`, section Components
+- design — `_bmad-output/initiative-carousel-studio-mvp/mockups/carousel-studio-mvp-prototype.html` (`E06` Insights surface)
+- design — `_bmad-output/initiative-carousel-studio-mvp/mockups/insights-e06-prototype.html`
 - code — `insta-api/src/main/java/com/instaworkflow/api/controller/AnalyticsController.java`
 - code — `insta-api/src/main/java/com/instaworkflow/api/service/AnalyticsService.java`
 - code — `carousel-maker-ui/src/AppRouter.tsx`
@@ -78,5 +82,5 @@ Verify: Run `./gradlew.bat test` in `insta-api` and `node --test`, `npx tsc --no
 
 ## Notes
 
-- Decision: 2026-12-26 — Skipped a separate `ux-epic` mockup; `/insights` reuses `carousel-maker-ui/DESIGN.md` workspace tokens (`stat-card`, `inline-banner-error`, `route-nav`).
+- Decision: 2026-12-26 — Added interactive `/insights` mockups in `carousel-studio-mvp-prototype.html` (`E06` tab) and standalone `insights-e06-prototype.html`, aligned with `carousel-maker-ui/DESIGN.md` tokens (`stat-card`, `inline-banner-error`, `route-nav`) and `api-design-discovery-analytics.md`.
 - Risk rationale: `low` — additive response field and new client route with isolated failure handling and no destructive persistence changes.

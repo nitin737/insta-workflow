@@ -8,6 +8,8 @@ okrs: ["OKR-6"]
 invariants: ["INV-1", "INV-4", "INV-5"]
 context:
   - carousel-maker-ui/DESIGN.md
+  - _bmad-output/initiative-carousel-studio-mvp/mockups/carousel-studio-mvp-prototype.html
+  - _bmad-output/initiative-carousel-studio-mvp/mockups/insights-e06-prototype.html
   - _bmad-output/initiative-carousel-studio-mvp/tickets/epic-discovery-analytics-dashboard/api-design-discovery-analytics/api-design-discovery-analytics.md
   - insta-api/src/main/java/com/instaworkflow/api/controller/DiscoveryController.java
   - insta-api/src/main/java/com/instaworkflow/api/controller/GenerationController.java
@@ -75,6 +77,8 @@ Verify: Run `./gradlew.bat test` in `insta-api` and `node --test`, `npx tsc --no
 - contract — `_bmad-output/initiative-carousel-studio-mvp/tickets/epic-discovery-analytics-dashboard/api-design-discovery-analytics/api-design-discovery-analytics.md`, section Errors and edge cases
 - design — `carousel-maker-ui/DESIGN.md`, section Colors
 - design — `carousel-maker-ui/DESIGN.md`, section Components
+- design — `_bmad-output/initiative-carousel-studio-mvp/mockups/carousel-studio-mvp-prototype.html` (`E06` Insights surface)
+- design — `_bmad-output/initiative-carousel-studio-mvp/mockups/insights-e06-prototype.html`
 - code — `insta-api/src/main/java/com/instaworkflow/api/controller/DiscoveryController.java`
 - code — `insta-api/src/main/java/com/instaworkflow/api/service/GitHubDiscoveryService.java`
 - code — `insta-api/src/main/java/com/instaworkflow/api/service/GitHubMetadataService.java`
@@ -85,4 +89,4 @@ Verify: Run `./gradlew.bat test` in `insta-api` and `node --test`, `npx tsc --no
 ## Notes
 
 - Risk rationale: `medium` — introduces a new external HTTP integration error path (`502`/`503`) and triggers async job queueing into `insta-api` while preserving `POST /api/v1/discovery/trigger`'s existing fallback contract.
-- Note: Preview `minStars = 500` and 14-day recency window are settled by `api-design-discovery-analytics.md` (`status: final`).
+- Note: Preview `minStars = 500`, 14-day recency window, `limit` range `1..10` (default `5`), and `400`/`502`/`503` error envelopes are settled by `api-design-discovery-analytics.md` (`status: final`) and mirrored in the E06 mockups (`carousel-studio-mvp-prototype.html`, `insights-e06-prototype.html`).

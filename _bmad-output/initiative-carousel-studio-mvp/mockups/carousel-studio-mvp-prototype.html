@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Carousel Studio MVP — Interactive UX Prototype (E02 · E03 · E05)</title>
+  <title>Carousel Studio MVP — Interactive UX Prototype (E02 · E03 · E05 · E06)</title>
   <style>
     /*
       Governing Design & Planning Artifacts:
@@ -1449,6 +1449,376 @@
       .panel-col, .panel-col.right { border-right: none; border-left: none; border-bottom: 1px solid var(--border-subtle); }
       .cal-week-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
+
+    /* ================================================================
+       E06: DISCOVERY & INSIGHTS (/insights) — SCOPED STYLES
+       ================================================================ */
+    .nav-queue-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 17px;
+      height: 17px;
+      padding: 0 5px;
+      margin-left: 5px;
+      border-radius: 9999px;
+      background: var(--color-tertiary);
+      color: #041016;
+      font-family: var(--font-mono);
+      font-size: 0.62rem;
+      font-weight: 700;
+    }
+
+    .logo-badge.insights-badge {
+      background: linear-gradient(135deg, var(--color-tertiary) 0%, var(--color-neon-ai) 100%);
+    }
+
+    .e06-scroll {
+      flex: 1;
+      overflow-y: auto;
+      background:
+        radial-gradient(circle at 12% 0%, rgba(0, 173, 216, 0.08), transparent 36%),
+        radial-gradient(circle at 88% 10%, rgba(139, 92, 246, 0.08), transparent 34%),
+        radial-gradient(rgba(148, 163, 184, 0.09) 1px, transparent 1px),
+        var(--bg-void);
+      background-size: auto, auto, 24px 24px, auto;
+    }
+
+    .e06-main {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 20px 24px 36px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .e06-hero-grid {
+      display: grid;
+      grid-template-columns: minmax(320px, 1.55fr) repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .e06-spotlight {
+      position: relative;
+      overflow: hidden;
+      background: linear-gradient(135deg, rgba(0, 173, 216, 0.15) 0%, rgba(11, 15, 25, 0.96) 62%, #111827 100%);
+      border: 1px solid rgba(0, 173, 216, 0.48);
+      border-radius: 12px;
+      padding: 16px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .e06-spotlight-left {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .e06-eyebrow {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      text-transform: uppercase;
+      letter-spacing: 0.09em;
+      color: #7dd3fc;
+      font-weight: 600;
+    }
+
+    .e06-spotlight-title {
+      font-size: 1.55rem;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      color: var(--color-neutral-bright);
+      line-height: 1.1;
+    }
+
+    .e06-sub {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      color: var(--text-secondary);
+      line-height: 1.4;
+    }
+
+    .e06-roll-row {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-family: var(--font-mono);
+      font-size: 0.64rem;
+      color: var(--color-neutral-muted);
+    }
+    .e06-roll-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+    .e06-roll-dot.exploit { background: var(--color-tertiary); }
+    .e06-roll-dot.explore { background: var(--status-warning); }
+
+    .e06-ring-wrap {
+      position: relative;
+      width: 82px;
+      height: 82px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .e06-ring-center {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-mono);
+    }
+    .e06-ring-pct { font-size: 0.92rem; font-weight: 700; line-height: 1; }
+    .e06-ring-lbl { font-size: 0.54rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--color-neutral-muted); margin-top: 2px; }
+
+    .e06-stat-card {
+      background: rgba(17, 24, 39, 0.92);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+      min-width: 0;
+    }
+    .e06-stat-label {
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--color-neutral-muted);
+      font-weight: 600;
+    }
+    .e06-stat-value { font-size: 1.7rem; font-weight: 700; letter-spacing: -0.025em; line-height: 1.05; }
+    .e06-stat-value-sm { font-size: 1.12rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .e06-stat-sub { font-family: var(--font-mono); font-size: 0.68rem; color: var(--color-neutral-muted); line-height: 1.38; }
+
+    .e06-link-btn {
+      background: transparent;
+      border: none;
+      color: var(--color-tertiary);
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 0;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    .e06-sec-head {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+    .e06-sec-title { font-size: 1.02rem; font-weight: 700; margin-top: 2px; }
+
+    .e06-breakdown-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .e06-panel {
+      background: rgba(11, 15, 25, 0.94);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-width: 0;
+    }
+    .e06-panel.cyan-top { border-top: 2px solid rgba(0, 173, 216, 0.72); }
+    .e06-panel.violet-top { border-top: 2px solid rgba(139, 92, 246, 0.72); }
+
+    .e06-bar-list { display: flex; flex-direction: column; gap: 8px; }
+    .e06-bar-row {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 9px 11px;
+      border-radius: 8px;
+      background: rgba(17, 24, 39, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      cursor: pointer;
+      text-align: left;
+      width: 100%;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .e06-bar-row:hover { border-color: var(--border-strong); background: rgba(30, 41, 59, 0.65); }
+    .e06-bar-row.sel-cyan { border-color: rgba(0, 173, 216, 0.7); background: rgba(0, 173, 216, 0.1); }
+    .e06-bar-row.sel-violet { border-color: rgba(139, 92, 246, 0.7); background: rgba(139, 92, 246, 0.11); }
+    .e06-bar-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .e06-bar-name { font-size: 0.85rem; font-weight: 600; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .e06-bar-track { height: 7px; border-radius: 999px; background: #070A12; overflow: hidden; }
+    .e06-bar-fill { height: 100%; border-radius: 999px; transition: width 0.3s ease; }
+    .e06-fill-cyan { background: linear-gradient(90deg, #006684 0%, #00ADD8 100%); }
+    .e06-fill-violet { background: linear-gradient(90deg, #5b21b6 0%, #8B5CF6 100%); }
+
+    .e06-radial-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+    .e06-radial-tile {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 11px;
+      border-radius: 9px;
+      background: rgba(17, 24, 39, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      cursor: pointer;
+      text-align: left;
+    }
+    .e06-radial-tile.sel-cyan { border-color: rgba(0, 173, 216, 0.7); background: rgba(0, 173, 216, 0.1); }
+    .e06-radial-tile.sel-violet { border-color: rgba(139, 92, 246, 0.7); background: rgba(139, 92, 246, 0.11); }
+    .e06-mini-ring { position: relative; width: 50px; height: 50px; flex-shrink: 0; }
+    .e06-mini-val {
+      position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+      font-family: var(--font-mono); font-size: 0.7rem; font-weight: 700;
+    }
+
+    .e06-footnote {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      color: var(--color-neutral-muted);
+      line-height: 1.45;
+      padding-top: 8px;
+      border-top: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .e06-discovery {
+      position: relative;
+      overflow: hidden;
+      background: rgba(11, 15, 25, 0.96);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .e06-scan-line { position: absolute; top: 0; left: 0; right: 0; height: 2px; overflow: hidden; pointer-events: none; }
+    .e06-scan-line.scanning::before {
+      content: ''; position: absolute; top: 0; left: 0; width: 45%; height: 100%;
+      background: linear-gradient(90deg, transparent, var(--color-tertiary), transparent);
+      animation: e06Scan 0.7s linear infinite;
+    }
+    @keyframes e06Scan { 0% { transform: translateX(-100%); } 100% { transform: translateX(220%); } }
+
+    .e06-lang-pills { display: flex; gap: 6px; flex-wrap: wrap; }
+    .e06-lang-pill {
+      background: rgba(17, 24, 39, 0.9);
+      border: 1px solid var(--border-subtle);
+      border-radius: 999px;
+      padding: 4px 11px;
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      color: var(--text-secondary);
+      cursor: pointer;
+    }
+    .e06-lang-pill.active {
+      background: rgba(0, 173, 216, 0.16);
+      border-color: var(--color-tertiary);
+      color: #e0f7fc;
+      font-weight: 600;
+    }
+
+    .e06-controls {
+      display: grid;
+      grid-template-columns: minmax(170px, 1.35fr) minmax(140px, 1fr) 82px auto auto;
+      gap: 10px;
+      align-items: end;
+      background: var(--bg-card-solid);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      border-radius: 10px;
+      padding: 13px;
+    }
+
+    .e06-endpoint-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+      padding: 8px 12px; background: var(--color-code-bg); border: 1px solid var(--color-code-border);
+      border-radius: var(--rounded-sm); font-family: var(--font-mono); font-size: 0.71rem; color: var(--text-secondary);
+    }
+    .e06-endpoint-bar code { color: #7dd3fc; word-break: break-all; }
+
+    .e06-cov-track { display: flex; height: 6px; border-radius: 999px; overflow: hidden; background: #070A12; gap: 2px; }
+    .e06-cov-new { background: var(--status-success); transition: width 0.3s ease; }
+    .e06-cov-used { background: rgba(251, 191, 36, 0.7); transition: width 0.3s ease; }
+
+    .e06-cand-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .e06-cand-card {
+      display: flex; flex-direction: column; justify-content: space-between; gap: 10px;
+      padding: 13px; background: rgba(17, 24, 39, 0.88);
+      border: 1px solid var(--border-subtle); border-radius: 10px;
+    }
+    .e06-cand-card.covered { border-color: rgba(251, 191, 36, 0.25); background: rgba(17, 24, 39, 0.56); }
+    .e06-lang-tile {
+      width: 38px; height: 38px; border-radius: 8px; background: var(--color-secondary);
+      border: 1px solid var(--border-subtle); display: flex; align-items: center; justify-content: center;
+      font-family: var(--font-mono); font-size: 0.7rem; font-weight: 700; color: var(--color-tertiary); flex-shrink: 0;
+    }
+    .e06-topic-chip {
+      font-family: var(--font-mono); font-size: 0.7rem; padding: 2px 8px; border-radius: 4px;
+      background: rgba(16, 185, 129, 0.16); border: 1px solid rgba(52, 211, 153, 0.42); color: #a7f3d0;
+    }
+    .e06-diff-box {
+      background: var(--color-code-bg); border: 1px solid var(--color-code-border);
+      border-radius: 8px; overflow: hidden; font-family: var(--font-mono); font-size: 0.74rem; line-height: 1.5;
+    }
+    .e06-diff-head {
+      padding: 6px 11px; background: rgba(255,255,255,0.04); border-bottom: 1px solid var(--color-code-border);
+      color: var(--color-neutral-muted); font-size: 0.67rem; display: flex; justify-content: space-between; gap: 8px;
+    }
+    .e06-diff-line { padding: 3px 11px; display: flex; gap: 9px; white-space: pre-wrap; word-break: break-word; }
+    .e06-diff-line.add { background: rgba(16,185,129,0.12); color: #a7f3d0; }
+    .e06-diff-line.del { background: rgba(239,68,68,0.1); color: #fca5a5; opacity: 0.85; }
+    .e06-diff-line.keep { background: rgba(0,173,216,0.08); color: #bae6fd; }
+    .e06-diff-line.ctx { color: var(--color-neutral-muted); }
+
+    .e06-calc-box {
+      background: linear-gradient(135deg, rgba(0,173,216,0.14), #111827);
+      border: 1px solid rgba(0,173,216,0.45); border-radius: 10px; padding: 14px; text-align: center;
+    }
+    .e06-calc-score { font-size: 2.1rem; font-weight: 700; color: #e0f7fc; line-height: 1.08; }
+    .e06-slider-row { display: flex; flex-direction: column; gap: 3px; }
+    .e06-slider-top { display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: 0.72rem; color: var(--text-secondary); }
+    .e06-slider-row input[type="range"] { width: 100%; accent-color: var(--color-tertiary); cursor: pointer; }
+
+    .viewport-stage.is-mobile .e06-main { padding: 14px 12px 28px; }
+    .viewport-stage.is-mobile .e06-hero-grid,
+    .viewport-stage.is-mobile .e06-breakdown-grid,
+    .viewport-stage.is-mobile .e06-radial-grid,
+    .viewport-stage.is-mobile .e06-controls,
+    .viewport-stage.is-mobile .e06-cand-grid { grid-template-columns: 1fr; }
+    .viewport-stage.is-mobile .e06-spotlight { flex-direction: column; align-items: flex-start; }
+    .viewport-stage.is-mobile .e06-lang-pill { min-height: 40px; }
+
+    @media (max-width: 1120px) {
+      .e06-hero-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .e06-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 740px) {
+      .e06-hero-grid, .e06-breakdown-grid, .e06-radial-grid, .e06-controls, .e06-cand-grid { grid-template-columns: 1fr; }
+      .e06-spotlight { flex-direction: column; align-items: flex-start; }
+    }
   </style>
 </head>
 <body>
@@ -1461,6 +1831,7 @@
       <button class="proto-chip active" data-surface="e02" onclick="switchSurface('e02')">E02 Brand Kits</button>
       <button class="proto-chip" data-surface="e03" onclick="switchSurface('e03')">E03 Variable Deck</button>
       <button class="proto-chip" data-surface="e05" onclick="switchSurface('e05')">E05 Calendar &amp; Queue</button>
+      <button class="proto-chip" data-surface="e06" onclick="switchSurface('e06')">E06 Insights</button>
     </div>
 
     <div class="proto-group">
@@ -1492,7 +1863,8 @@
           <div class="route-nav-links">
             <button class="route-nav-link active" id="navClassic" onclick="switchSurface('e03')">Classic Studio</button>
             <button class="route-nav-link" id="navAuto" onclick="switchSurface('e02', 'auto')">Auto-Generate (API)</button>
-            <button class="route-nav-link" id="navQueue" onclick="switchSurface('e05')">Publish Queue</button>
+            <button class="route-nav-link" id="navQueue" onclick="switchSurface('e05')">Publish Queue<span class="nav-queue-badge" id="navQueueBadge" style="display:none;">0</span></button>
+            <button class="route-nav-link" id="navInsights" onclick="switchSurface('e06')">Insights</button>
           </div>
         </div>
         <button class="active-kit-pill" onclick="switchSurface('e02', 'kits')" title="Manage Brand Kits (E02)">
@@ -1623,7 +1995,44 @@
 
         <div class="queue-main" id="e05Main"></div>
       </section>
+
+      <!-- ============================================================
+           VIEW 4: E06 — TOPIC DISCOVERY & ANALYTICS (/insights)
+           ============================================================ -->
+      <section class="view-panel" id="view-e06">
+        <div class="app-header">
+          <div class="logo-container">
+            <span class="logo-badge insights-badge">GO+AI</span>
+            <h1 class="app-title">Discovery &amp; Insights</h1>
+            <span class="badge badge-cyan">E06 · /insights</span>
+            <span class="badge badge-neutral" id="e06ApiStatus">insta-api · CORS OK</span>
+          </div>
+          <div class="header-actions">
+            <button class="btn btn-ghost btn-sm" onclick="openE06ScoreCalc()">ƒx Score Formula</button>
+            <button class="btn btn-sm" id="e06RefreshBtn" onclick="e06RefreshAnalytics()">↻ Refresh</button>
+            <button class="btn btn-primary btn-sm" onclick="e06HandoffToAuto({ mode: 'recommended' })">Use Recommended in /auto →</button>
+          </div>
+        </div>
+        <div class="e06-scroll">
+          <div class="e06-main" id="e06Main"></div>
+        </div>
+      </section>
     </div>
+  </div>
+
+  <!-- E06 Slide-over Utility Drawer (Score Formula / Handoff Diff) -->
+  <div class="drawer-backdrop" id="e06DrawerBackdrop" onclick="if(event.target===this) closeE06Drawer()">
+    <aside class="drawer-panel" aria-label="Insights details">
+      <div class="drawer-head">
+        <div>
+          <div style="font-size:0.95rem;font-weight:700;" id="e06DrawerTitle">Details</div>
+          <div style="font-family:var(--font-mono);font-size:0.7rem;color:var(--color-neutral-muted);" id="e06DrawerSub"></div>
+        </div>
+        <button class="btn btn-sm btn-ghost" onclick="closeE06Drawer()" aria-label="Close drawer">✕</button>
+      </div>
+      <div class="drawer-body" id="e06DrawerBody"></div>
+      <div class="drawer-foot" id="e06DrawerFoot"></div>
+    </aside>
   </div>
 
   <!-- Slide-over Job Detail / Reschedule Drawer (E05) -->
@@ -1927,6 +2336,8 @@
       document.getElementById('navClassic').classList.toggle('active', surface === 'e03' || (surface === 'e02' && e02Tab === 'kits'));
       document.getElementById('navAuto').classList.toggle('active', surface === 'e02' && e02Tab === 'auto');
       document.getElementById('navQueue').classList.toggle('active', surface === 'e05');
+      const navIns = document.getElementById('navInsights');
+      if (navIns) navIns.classList.toggle('active', surface === 'e06');
 
       renderAll();
     }
@@ -2250,8 +2661,15 @@
 
       if (e02Tab === 'auto') {
         const kitOptions = brandKits.map(k => `<option value="${esc(k.id)}" ${k.id === activeKitId ? 'selected' : ''}>${esc(k.name)} (${esc(k.handle)})</option>`).join('');
+        const prefillNotice = e06AutoPrefillBanner ? `
+          <div class="inline-banner inline-banner-info">
+            <div><strong>Pre-filled from /insights:</strong> ${esc(e06AutoPrefillBanner)} — existing slide JSON &amp; unsaved drafts preserved (INV-5).</div>
+            <button class="btn btn-sm btn-ghost" onclick="e06AutoPrefillBanner='';renderE02();">Dismiss</button>
+          </div>
+        ` : '';
         left.innerHTML = `
           ${errorBanner}
+          ${prefillNotice}
           <div class="inline-banner inline-banner-info">
             <div><strong>/auto integration:</strong> Pick which Brand Kit attaches to the generated draft and export output when the job finishes.</div>
           </div>
@@ -2261,24 +2679,26 @@
           </div>
           <div class="field">
             <label for="autoTopic">Topic or GitHub Repo URL</label>
-            <input id="autoTopic" class="input" value="https://github.com/gofiber/fiber" />
+            <input id="autoTopic" class="input" value="${esc(autoFormState.repoUrl)}" oninput="autoFormState.repoUrl=this.value" />
           </div>
           <div class="field-row">
             <div class="field">
-              <label for="autoPillar">Pillar</label>
-              <select id="autoPillar" class="select">
-                <option>Go Tooling</option>
-                <option>AI Systems</option>
-                <option>System Design</option>
-                <option>Backend</option>
-              </select>
+              <label for="autoPillar">Pillar (free-text datalist)</label>
+              <input id="autoPillar" class="input" list="autoPillarSuggestions" value="${esc(autoFormState.pillar)}" oninput="autoFormState.pillar=this.value" />
+              <datalist id="autoPillarSuggestions">
+                <option value="Go Bites"></option>
+                <option value="Rust Systems"></option>
+                <option value="AI Systems"></option>
+                <option value="DevOps"></option>
+                <option value="AI Tools"></option>
+                <option value="System Design"></option>
+                <option value="Open Source"></option>
+              </datalist>
             </div>
             <div class="field">
               <label for="autoTone">Tone</label>
-              <select id="autoTone" class="select">
-                <option>Architect-minimal</option>
-                <option>Direct &amp; punchy</option>
-                <option>Tutorial step-by-step</option>
+              <select id="autoTone" class="select" onchange="autoFormState.tone=this.value">
+                ${[['educational','Educational'],['punchy','Punchy'],['deep-dive','Deep Dive'],['storytelling','Storytelling']].map(([v,lbl]) => `<option value="${v}" ${autoFormState.tone===v?'selected':''}>${lbl}</option>`).join('')}
               </select>
             </div>
           </div>
@@ -3011,11 +3431,526 @@
       main.innerHTML = headerControls + bodyHtml;
     }
 
+    /* ==================================================================
+       E06 — TOPIC DISCOVERY & ANALYTICS (/insights)
+       ================================================================== */
+    let autoFormState = {
+      repoUrl: 'https://github.com/gofiber/fiber',
+      pillar: 'Go Bites',
+      tone: 'educational',
+    };
+    let e06AutoPrefillBanner = '';
+    const E06_DEFAULT_PILLARS = ['Go Bites', 'Rust Systems', 'AI Systems', 'DevOps'];
+    const E06_TONES = [
+      { value: 'educational', label: 'Educational' },
+      { value: 'punchy', label: 'Punchy' },
+      { value: 'deep-dive', label: 'Deep Dive' },
+      { value: 'storytelling', label: 'Storytelling' },
+    ];
+    const E06_LANG_PRESETS = [
+      { lang: 'Go', pillar: 'Go Bites' },
+      { lang: 'Rust', pillar: 'Rust Systems' },
+      { lang: 'Python', pillar: 'AI Systems' },
+      { lang: 'Java', pillar: 'Java Systems' },
+    ];
+    const E06_ANALYTICS = {
+      totalSamples: 18,
+      avgEngagementByPillar: { 'Go Bites': 6.84, 'AI Systems': 5.92, 'Rust Systems': 5.18, 'DevOps': 4.41 },
+      avgEngagementByTone: { 'educational': 6.42, 'deep-dive': 5.87, 'punchy': 5.14, 'storytelling': 4.65 },
+      recommendedPillar: 'Go Bites',
+    };
+    const E06_CANDIDATES = {
+      Go: [
+        { fullName: 'spf13/cobra', sourceUrl: 'https://github.com/spf13/cobra', language: 'Go', alreadyCovered: true },
+        { fullName: 'charmbracelet/bubbletea', sourceUrl: 'https://github.com/charmbracelet/bubbletea', language: 'Go', alreadyCovered: false },
+        { fullName: 'uber-go/zap', sourceUrl: 'https://github.com/uber-go/zap', language: 'Go', alreadyCovered: false },
+        { fullName: 'go-chi/chi', sourceUrl: 'https://github.com/go-chi/chi', language: 'Go', alreadyCovered: true },
+        { fullName: 'nats-io/nats-server', sourceUrl: 'https://github.com/nats-io/nats-server', language: 'Go', alreadyCovered: false },
+      ],
+      Rust: [
+        { fullName: 'tokio-rs/tokio', sourceUrl: 'https://github.com/tokio-rs/tokio', language: 'Rust', alreadyCovered: true },
+        { fullName: 'astral-sh/uv', sourceUrl: 'https://github.com/astral-sh/uv', language: 'Rust', alreadyCovered: false },
+        { fullName: 'ratatui/ratatui', sourceUrl: 'https://github.com/ratatui/ratatui', language: 'Rust', alreadyCovered: false },
+        { fullName: 'BurntSushi/ripgrep', sourceUrl: 'https://github.com/BurntSushi/ripgrep', language: 'Rust', alreadyCovered: false },
+      ],
+      Python: [
+        { fullName: 'pydantic/pydantic-ai', sourceUrl: 'https://github.com/pydantic/pydantic-ai', language: 'Python', alreadyCovered: false },
+        { fullName: 'vllm-project/vllm', sourceUrl: 'https://github.com/vllm-project/vllm', language: 'Python', alreadyCovered: true },
+        { fullName: 'fastapi/fastapi', sourceUrl: 'https://github.com/fastapi/fastapi', language: 'Python', alreadyCovered: false },
+        { fullName: 'langchain-ai/langgraph', sourceUrl: 'https://github.com/langchain-ai/langgraph', language: 'Python', alreadyCovered: false },
+      ],
+      Java: [
+        { fullName: 'spring-projects/spring-ai', sourceUrl: 'https://github.com/spring-projects/spring-ai', language: 'Java', alreadyCovered: false },
+        { fullName: 'quarkusio/quarkus', sourceUrl: 'https://github.com/quarkusio/quarkus', language: 'Java', alreadyCovered: false },
+        { fullName: 'junit-team/junit5', sourceUrl: 'https://github.com/junit-team/junit5', language: 'Java', alreadyCovered: true },
+      ],
+    };
+
+    let e06ChartMode = 'bars'; // bars | radial
+    let e06Recommended = E06_ANALYTICS.recommendedPillar;
+    let e06LastRollMode = 'exploit';
+    let e06RollHistory = ['exploit', 'exploit', 'explore', 'exploit', 'exploit'];
+    let e06Pillar = 'Go Bites';
+    let e06Tone = 'educational';
+    let e06Limit = 5;
+    let e06PreviewList = E06_CANDIDATES.Go.slice(0, 5);
+    let e06ErrorKind = '502'; // '400' | '502' | '503' | 'network'
+    let e06LastQueued = null;
+    let e06QueuedBadge = 0;
+    let e06Scanning = false;
+    let e06Calc = { reach: 2400, saved: 38, shares: 16, likes: 112, comments: 14 };
+
+    function e06MapLang(pillar) {
+      const l = String(pillar || '').toLowerCase();
+      if (l.includes('rust')) return 'Rust';
+      if (l.includes('ai') || l.includes('python')) return 'Python';
+      if (l.includes('java')) return 'Java';
+      return 'Go';
+    }
+    function e06PreviewQuery() {
+      const p = new URLSearchParams();
+      if (e06Pillar.trim()) p.set('pillar', e06Pillar.trim());
+      if (e06Tone.trim()) p.set('tone', e06Tone.trim());
+      p.set('limit', String(e06Limit));
+      return `/api/v1/discovery/preview?${p.toString()}`;
+    }
+    function e06Score(r, s, sh, lk, c) {
+      return Math.round((((s * 3.0) + (sh * 4.0) + lk + (c * 2.0)) / Math.max(r, 1)) * 10000.0) / 100.0;
+    }
+    function e06RingSvg(size, stroke, pct, color) {
+      const rad = (size - stroke) / 2;
+      const circ = 2 * Math.PI * rad;
+      const clamped = Math.max(0, Math.min(100, pct));
+      const offset = circ * (1 - clamped / 100);
+      return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" style="transform:rotate(-90deg);display:block;" aria-hidden="true">
+        <circle cx="${size/2}" cy="${size/2}" r="${rad}" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="${stroke}" />
+        <circle cx="${size/2}" cy="${size/2}" r="${rad}" fill="none" stroke="${color}" stroke-width="${stroke}" stroke-linecap="round" stroke-dasharray="${circ.toFixed(1)}" stroke-dashoffset="${offset.toFixed(1)}" />
+      </svg>`;
+    }
+    function e06UpdateNavBadge() {
+      const el = document.getElementById('navQueueBadge');
+      if (!el) return;
+      el.style.display = e06QueuedBadge > 0 ? 'inline-flex' : 'none';
+      el.textContent = `+${e06QueuedBadge}`;
+    }
+    function e06RefreshAnalytics() {
+      const btn = document.getElementById('e06RefreshBtn');
+      if (btn) btn.textContent = '↻ Refreshing...';
+      setTimeout(() => {
+        if (btn) btn.textContent = '↻ Refresh';
+        if (activeState === 'error') showToast('Still unreachable — local drafts & Brand Kits preserved (INV-5).');
+        else if (activeState === 'empty') showToast('Analytics refreshed — 0 PostInsight samples captured.');
+        else showToast('Refreshed GET /api/v1/analytics/summary — 18 samples.');
+      }, 400);
+    }
+    function e06RollBandit() {
+      if (Math.random() < 0.2) {
+        const pick = E06_DEFAULT_PILLARS[Math.floor(Math.random() * E06_DEFAULT_PILLARS.length)];
+        e06Recommended = pick;
+        e06LastRollMode = 'explore';
+        e06RollHistory = [...e06RollHistory.slice(-7), 'explore'];
+        showToast(`20% Explore roll → "${pick}".`);
+      } else {
+        e06Recommended = 'Go Bites';
+        e06LastRollMode = 'exploit';
+        e06RollHistory = [...e06RollHistory.slice(-7), 'exploit'];
+        showToast('80% Exploit roll → "Go Bites" (top avg).');
+      }
+      renderE06();
+    }
+    function e06RunPreview(silent) {
+      e06LastQueued = null;
+      if (activeState === 'error') {
+        showToast('Preview failed: insta-api unreachable (INV-5).');
+        return;
+      }
+      e06Scanning = true;
+      renderE06();
+      setTimeout(() => {
+        e06Scanning = false;
+        const lang = e06MapLang(e06Pillar);
+        e06PreviewList = (E06_CANDIDATES[lang] || E06_CANDIDATES.Go).slice(0, e06Limit);
+        renderE06();
+        if (!silent) showToast(`Previewed ${e06PreviewList.length} ${lang} candidate(s) — 0 jobs queued.`);
+      }, silent ? 150 : 280);
+    }
+    function e06TriggerQueue() {
+      if (activeState === 'error') {
+        showToast('Queue failed: insta-api unreachable. Nothing queued (INV-5).');
+        return;
+      }
+      const lang = e06MapLang(e06Pillar);
+      const uncovered = (E06_CANDIDATES[lang] || E06_CANDIDATES.Go).filter(r => !r.alreadyCovered).slice(0, e06Limit);
+      uncovered.forEach((repo, idx) => {
+        jobs.unshift({
+          jobId: `job-disc-${Date.now()}-${idx}`,
+          topic: repo.fullName,
+          status: 'COMPLETED',
+          scheduledAt: '2026-12-25T18:30:00',
+          qaScore: 90,
+          qaNotes: `Discovered via E06 (${e06Pillar} · ${e06Tone}). Ready for review.`,
+          dryRun: true,
+          pillar: e06Pillar || 'Go Bites',
+          slideCount: 6,
+        });
+      });
+      e06QueuedBadge += uncovered.length;
+      e06UpdateNavBadge();
+      e06LastQueued = { count: uncovered.length, topics: uncovered.map(r => r.fullName), pillar: e06Pillar, tone: e06Tone };
+      renderE06();
+      renderE05();
+      showToast(`202 Accepted — pushed ${uncovered.length} job(s) into live /queue.`);
+    }
+    function e06HandoffToAuto({ mode, repoUrl }) {
+      const targetPillar = mode === 'recommended' ? e06Recommended : (e06Pillar.trim() || 'Go Bites');
+      const targetTone = mode === 'candidate' ? e06Tone : 'educational';
+      const nextRepo = mode === 'candidate' && repoUrl ? repoUrl : autoFormState.repoUrl;
+
+      document.getElementById('e06DrawerTitle').textContent = mode === 'recommended' ? 'Pre-fill Recommended Pillar' : 'Open Candidate in /auto';
+      document.getElementById('e06DrawerSub').textContent = 'Safe patch into E02 Auto-Generate (/auto)';
+      document.getElementById('e06DrawerBody').innerHTML = `
+        <div class="inline-banner inline-banner-info">
+          <div>Only the targeted inputs change. Active slides, drafts, and Brand Kit stay intact (E06-REQ-05 · INV-5).</div>
+        </div>
+        <div class="e06-diff-box">
+          <div class="e06-diff-head"><span>AutoGeneratorPage.tsx</span><span>/auto state</span></div>
+          ${mode === 'candidate'
+            ? `<div class="e06-diff-line del"><span>-</span><span>repoUrl: "${esc(autoFormState.repoUrl)}"</span></div>
+               <div class="e06-diff-line add"><span>+</span><span>repoUrl: "${esc(nextRepo)}"</span></div>`
+            : `<div class="e06-diff-line ctx"><span> </span><span>repoUrl: (kept as-is)</span></div>`}
+          <div class="e06-diff-line del"><span>-</span><span>pillar: "${esc(autoFormState.pillar)}"</span></div>
+          <div class="e06-diff-line add"><span>+</span><span>pillar: "${esc(targetPillar)}"</span></div>
+          <div class="e06-diff-line del"><span>-</span><span>tone: "${esc(autoFormState.tone)}"</span></div>
+          <div class="e06-diff-line add"><span>+</span><span>tone: "${esc(targetTone)}"</span></div>
+          <div class="e06-diff-line keep"><span>=</span><span>slide1..slide5 / slides[]: PRESERVED</span></div>
+        </div>
+      `;
+      window.__pendingAutoPatch = { repoUrl: nextRepo, pillar: targetPillar, tone: targetTone, mode };
+      document.getElementById('e06DrawerFoot').innerHTML = `
+        <button class="btn" onclick="closeE06Drawer()">Cancel</button>
+        <button class="btn btn-primary" onclick="e06CommitAutoHandoff()">Apply &amp; Open /auto →</button>
+      `;
+      document.getElementById('e06DrawerBackdrop').classList.add('open');
+    }
+    function e06CommitAutoHandoff() {
+      const p = window.__pendingAutoPatch;
+      if (!p) return;
+      autoFormState.repoUrl = p.repoUrl;
+      autoFormState.pillar = p.pillar;
+      autoFormState.tone = p.tone;
+      e06AutoPrefillBanner = p.mode === 'recommended'
+        ? `Recommended pillar "${p.pillar}" applied`
+        : `Candidate "${p.repoUrl.replace('https://github.com/','')}" applied (${p.pillar} · ${p.tone})`;
+      closeE06Drawer();
+      switchSurface('e02', 'auto');
+      showToast('Navigated to live /auto tab with pre-filled inputs.');
+    }
+    function openE06ScoreCalc() {
+      document.getElementById('e06DrawerTitle').textContent = 'Engagement Score Playground';
+      document.getElementById('e06DrawerSub').textContent = 'AnalyticsService.computeEngagementScore()';
+      const { reach, saved, shares, likes, comments } = e06Calc;
+      const weighted = saved * 3 + shares * 4 + likes + comments * 2;
+      document.getElementById('e06DrawerBody').innerHTML = `
+        <div class="e06-calc-box">
+          <div style="font-family:var(--font-mono);font-size:0.65rem;text-transform:uppercase;letter-spacing:0.08em;color:#7dd3fc;">Live engagementScore</div>
+          <div class="e06-calc-score" id="e06CalcVal">${e06Score(reach, saved, shares, likes, comments).toFixed(2)}</div>
+          <div id="e06CalcFormula" style="font-family:var(--font-mono);font-size:0.68rem;color:var(--color-neutral-muted);margin-top:6px;">
+            (${saved}×3 + ${shares}×4 + ${likes} + ${comments}×2) / max(${reach}, 1) × 100 = ${weighted} / ${Math.max(reach, 1)} × 100
+          </div>
+        </div>
+        ${[
+          ['reach','Reach',200,10000,100,reach],
+          ['saved','Saves (×3)',0,200,1,saved],
+          ['shares','Shares (×4)',0,120,1,shares],
+          ['likes','Likes (×1)',0,600,5,likes],
+          ['comments','Comments (×2)',0,100,1,comments],
+        ].map(([k,lbl,mn,mx,st,val]) => `
+          <div class="e06-slider-row">
+            <div class="e06-slider-top"><span>${lbl}</span><strong id="e06-lbl-${k}">${val}</strong></div>
+            <input type="range" min="${mn}" max="${mx}" step="${st}" value="${val}" oninput="e06UpdateCalc('${k}', Number(this.value))" />
+          </div>
+        `).join('')}
+      `;
+      document.getElementById('e06DrawerFoot').innerHTML = `<button class="btn btn-primary" onclick="closeE06Drawer()">Done</button>`;
+      document.getElementById('e06DrawerBackdrop').classList.add('open');
+    }
+    function e06UpdateCalc(key, val) {
+      e06Calc[key] = val;
+      const lbl = document.getElementById('e06-lbl-' + key);
+      if (lbl) lbl.textContent = String(val);
+      const { reach, saved, shares, likes, comments } = e06Calc;
+      const sc = document.getElementById('e06CalcVal');
+      if (sc) sc.textContent = e06Score(reach, saved, shares, likes, comments).toFixed(2);
+      const f = document.getElementById('e06CalcFormula');
+      if (f) {
+        const w = saved * 3 + shares * 4 + likes + comments * 2;
+        f.textContent = `(${saved}×3 + ${shares}×4 + ${likes} + ${comments}×2) / max(${reach}, 1) × 100 = ${w} / ${Math.max(reach, 1)} × 100`;
+      }
+    }
+    function closeE06Drawer() {
+      document.getElementById('e06DrawerBackdrop').classList.remove('open');
+    }
+
+    function renderE06Discovery(isError, forceEmpty) {
+      const lang = e06MapLang(e06Pillar);
+      const list = forceEmpty ? [] : e06PreviewList;
+      const newCnt = list.filter(c => !c.alreadyCovered).length;
+      const covCnt = list.filter(c => c.alreadyCovered).length;
+      const newPct = list.length ? (newCnt / list.length) * 100 : 0;
+      const covPct = list.length ? (covCnt / list.length) * 100 : 0;
+
+      const banner = e06LastQueued ? `
+        <div class="inline-banner inline-banner-info" style="border-color:rgba(52,211,153,0.45);background:rgba(16,185,129,0.1);color:#d1fae5;">
+          <div>
+            <strong>✓ ${e06LastQueued.count} job(s) queued (HTTP 202 Accepted)</strong> — pushed into live Publish Queue.<br/>
+            <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;">
+              ${e06LastQueued.topics.map(t => `<span class="e06-topic-chip">${esc(t)}</span>`).join('')}
+            </div>
+          </div>
+          <button class="btn btn-primary btn-sm" onclick="switchSurface('e05')">View in /queue →</button>
+        </div>
+      ` : '';
+
+      let body = '';
+      if (isError) {
+        const meta = {
+          '400': ['HTTP 400 — Invalid limit', '{"error": "\'limit\' must be between 1 and 10."}'],
+          '502': ['HTTP 502 — GitHub Upstream Failure', '{"error": "GitHub discovery search failed: rate limit exceeded."}'],
+          '503': ['HTTP 503 — Discovery Disabled', '{"error": "GitHub discovery is disabled."}'],
+          'network': ['Network / CORS Error', 'Failed to reach http://localhost:8081/api/v1/discovery/preview'],
+        }[e06ErrorKind] || ['Discovery Error', '{"error": "Request failed."}'];
+        body = `<div class="state-card" style="border-color:rgba(248,113,113,0.45);">
+          <div class="e06-lang-pills" style="margin-bottom:4px;">
+            ${[['400','400 Limit'],['502','502 GitHub'],['503','503 Disabled'],['network','Network/CORS']].map(([k,lbl]) => `<button class="e06-lang-pill ${e06ErrorKind===k?'active':''}" onclick="e06ErrorKind='${k}';renderE06();">${lbl}</button>`).join('')}
+          </div>
+          <h3>${esc(meta[0])}</h3>
+          <code style="background:var(--color-code-bg);border:1px solid var(--color-code-border);padding:4px 9px;border-radius:5px;font-family:var(--font-mono);font-size:0.72rem;color:#fecaca;">${esc(meta[1])}</code>
+          <p>Local drafts and Brand Kits remain intact (INV-5).</p>
+          <button class="btn btn-primary" onclick="switchState('populated')">Retry Preview</button>
+        </div>`;
+      } else if (list.length === 0) {
+        body = `<div class="state-card">
+          <h3>No trending ${esc(lang)} repositories matched</h3>
+          <p>Try another pillar or check GitHub API grounding settings.</p>
+          <button class="btn btn-primary" onclick="e06Pillar='Go Bites';e06RunPreview()">Try Go Bites</button>
+        </div>`;
+      } else {
+        body = `
+          <div style="display:flex;flex-direction:column;gap:6px;">
+            <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-family:var(--font-mono);font-size:0.7rem;color:var(--color-neutral-muted);">
+              <span><strong>${list.length}</strong> ${esc(lang)} candidate(s) · <span style="color:var(--status-success);">${newCnt} ready</span> · <span style="color:var(--status-warning);">${covCnt} covered</span></span>
+              <span>Read-only preview (no stars/README calls)</span>
+            </div>
+            <div class="e06-cov-track"><div class="e06-cov-new" style="width:${newPct}%;"></div><div class="e06-cov-used" style="width:${covPct}%;"></div></div>
+          </div>
+          <div class="e06-cand-grid">
+            ${list.map(repo => `
+              <div class="e06-cand-card ${repo.alreadyCovered ? 'covered' : ''}">
+                <div style="display:flex;align-items:flex-start;gap:10px;">
+                  <div class="e06-lang-tile">${esc(repo.language.slice(0,2).toUpperCase())}</div>
+                  <div style="min-width:0;flex:1;display:flex;flex-direction:column;gap:3px;">
+                    <strong style="font-family:var(--font-mono);font-size:0.86rem;word-break:break-word;">${esc(repo.fullName)}</strong>
+                    <a href="${esc(repo.sourceUrl)}" target="_blank" rel="noopener noreferrer" style="font-family:var(--font-mono);font-size:0.69rem;color:var(--color-neutral-muted);word-break:break-all;">${esc(repo.sourceUrl)} ↗</a>
+                    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:2px;">
+                      <span class="badge badge-neutral">${esc(repo.language)}</span>
+                      ${repo.alreadyCovered ? '<span class="badge badge-amber">Already Covered</span>' : '<span class="badge badge-green">New Candidate</span>'}
+                    </div>
+                  </div>
+                </div>
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,0.06);">
+                  <span style="font-family:var(--font-mono);font-size:0.65rem;color:var(--color-neutral-muted);">${repo.alreadyCovered ? 'Skipped by batch queue' : 'Eligible for batch'}</span>
+                  <button class="btn ${repo.alreadyCovered ? 'btn-ghost' : 'btn-primary'} btn-sm" onclick="e06HandoffToAuto({ mode: 'candidate', repoUrl: '${esc(repo.sourceUrl)}' })">Open in /auto →</button>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      }
+
+      return `
+        <section class="e06-discovery">
+          <div class="e06-scan-line ${e06Scanning ? 'scanning' : ''}"></div>
+          <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:10px;flex-wrap:wrap;">
+            <div>
+              <div class="e06-eyebrow" style="color:var(--color-neutral-muted);">GitHub Topic Discovery Radar · E06-REQ-03 / 06 / 07</div>
+              <h2 class="e06-sec-title">Preview Trending Repositories &amp; Queue Batch Jobs</h2>
+            </div>
+            <div class="e06-lang-pills">
+              ${E06_LANG_PRESETS.map(p => `<button class="e06-lang-pill ${lang===p.lang?'active':''}" onclick="e06Pillar='${p.pillar}';e06RunPreview();">${p.lang}</button>`).join('')}
+            </div>
+          </div>
+          <div class="e06-controls">
+            <div class="field">
+              <label for="e06PillarIn">Pillar</label>
+              <input id="e06PillarIn" class="input" list="e06PillarDL" value="${esc(e06Pillar)}" oninput="e06Pillar=this.value;document.getElementById('e06EpCode').textContent=e06PreviewQuery();" />
+              <datalist id="e06PillarDL">${E06_DEFAULT_PILLARS.map(p => `<option value="${esc(p)}"></option>`).join('')}</datalist>
+            </div>
+            <div class="field">
+              <label for="e06ToneSel">Tone</label>
+              <select id="e06ToneSel" class="select" onchange="e06Tone=this.value;document.getElementById('e06EpCode').textContent=e06PreviewQuery();">
+                ${E06_TONES.map(t => `<option value="${t.value}" ${e06Tone===t.value?'selected':''}>${t.label}</option>`).join('')}
+              </select>
+            </div>
+            <div class="field">
+              <label for="e06LimSel">Limit (1–10)</label>
+              <select id="e06LimSel" class="select" onchange="e06Limit=Math.min(10,Math.max(1,Number(this.value)||5));document.getElementById('e06EpCode').textContent=e06PreviewQuery();">
+                ${[1,2,3,4,5,6,7,8,9,10].map(n => `<option value="${n}" ${e06Limit===n?'selected':''}>${n}</option>`).join('')}
+              </select>
+            </div>
+            <button class="btn" onclick="e06RunPreview()">${e06Scanning ? 'Scanning...' : 'Preview Candidates'}</button>
+            <button class="btn btn-violet" onclick="e06TriggerQueue()">Queue Batch (202)</button>
+          </div>
+          <div class="e06-endpoint-bar">
+            <span><strong>GET</strong> <code id="e06EpCode">${esc(e06PreviewQuery())}</code></span>
+            <span style="color:var(--color-neutral-muted);">Batch POST adds live jobs to E05 /queue</span>
+          </div>
+          ${banner}
+          ${body}
+        </section>
+      `;
+    }
+
+    function renderE06() {
+      const container = document.getElementById('e06Main');
+      const statusEl = document.getElementById('e06ApiStatus');
+      if (!container) return;
+
+      if (statusEl) {
+        statusEl.textContent = activeState === 'error' ? 'insta-api · Unreachable' : activeState === 'loading' ? 'insta-api · Fetching...' : 'insta-api · CORS OK';
+      }
+
+      if (activeState === 'loading') {
+        container.innerHTML = `
+          <div class="e06-hero-grid">${Array.from({length:4}).map(()=>`<div class="e06-stat-card"><div class="skeleton" style="height:10px;width:50%;"></div><div class="skeleton" style="height:32px;width:65%;"></div><div class="skeleton" style="height:10px;width:85%;"></div></div>`).join('')}</div>
+          <div class="e06-breakdown-grid">${Array.from({length:2}).map(()=>`<div class="e06-panel"><div class="skeleton" style="height:14px;width:40%;"></div><div class="skeleton" style="height:38px;width:100%;"></div><div class="skeleton" style="height:38px;width:100%;"></div></div>`).join('')}</div>
+        `;
+        return;
+      }
+
+      if (activeState === 'error') {
+        container.innerHTML = `
+          <div class="inline-banner inline-banner-error">
+            <div><strong>Could not reach insta-api at http://localhost:8081</strong> — locally saved drafts and Brand Kits remain safe and unchanged (E06-REQ-08 · INV-5).</div>
+            <button class="btn btn-primary btn-sm" onclick="switchState('populated')">Retry All</button>
+          </div>
+          ${renderE06Discovery(true, false)}
+        `;
+        return;
+      }
+
+      if (activeState === 'empty') {
+        container.innerHTML = `
+          <div class="state-card">
+            <h3>No PostInsight samples captured yet</h3>
+            <p>Once published carousels log metrics via <code>POST /api/v1/analytics/insights</code> or the scheduled collector, pillar and tone charts appear here. Preview trending GitHub repos below in the meantime.</p>
+            <button class="btn btn-primary" onclick="openE06ScoreCalc()">Try Score Formula ƒx</button>
+          </div>
+          ${renderE06Discovery(false, true)}
+        `;
+        return;
+      }
+
+      const pillarEntries = Object.entries(E06_ANALYTICS.avgEngagementByPillar).sort((a,b) => b[1]-a[1]);
+      const toneEntries = Object.entries(E06_ANALYTICS.avgEngagementByTone).sort((a,b) => b[1]-a[1]);
+      const maxP = Math.max(...pillarEntries.map(e=>e[1]), 1);
+      const maxT = Math.max(...toneEntries.map(e=>e[1]), 1);
+      const meanP = pillarEntries.reduce((s,e)=>s+e[1],0)/pillarEntries.length;
+      const meanT = toneEntries.reduce((s,e)=>s+e[1],0)/toneEntries.length;
+      const exploitPct = Math.round((e06RollHistory.filter(r=>r==='exploit').length/e06RollHistory.length)*100);
+
+      const renderPanel = (title, eyebrow, badge, badgeCls, topCls, entries, maxV, meanV, color, selVal, isPillar, footnote) => `
+        <div class="e06-panel ${topCls}">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;">
+            <div><div class="e06-eyebrow" style="color:var(--color-neutral-muted);">${eyebrow}</div><h2 class="e06-sec-title">${title}</h2></div>
+            <span class="badge ${badgeCls}">${badge}</span>
+          </div>
+          ${e06ChartMode === 'bars'
+            ? `<div class="e06-bar-list">${entries.map(([k,v],idx) => {
+                const pct = Math.round((v/maxV)*100);
+                const d = v - meanV;
+                const sel = isPillar ? k.toLowerCase()===e06Pillar.trim().toLowerCase() : k===e06Tone;
+                return `<button class="e06-bar-row ${sel?(isPillar?'sel-cyan':'sel-violet'):''}" onclick="${isPillar?`e06Pillar='${esc(k)}';e06RunPreview(true);`:`e06Tone='${esc(k)}';renderE06();`}">
+                  <div class="e06-bar-top">
+                    <span class="e06-bar-name"><span style="font-family:var(--font-mono);font-size:0.65rem;color:var(--color-neutral-muted);">#${idx+1}</span><span style="${isPillar?'':'text-transform:capitalize;'}">${esc(k.replace(/-/g,' '))}</span>${isPillar&&k===e06Recommended?'<span class="badge badge-cyan">Picked</span>':''}</span>
+                    <span style="font-family:var(--font-mono);font-size:0.8rem;"><strong>${v.toFixed(2)}</strong> <span style="font-size:0.66rem;color:${d>=0?'var(--status-success)':'var(--color-neutral-muted)'};">${d>=0?'+':''}${d.toFixed(2)}</span></span>
+                  </div>
+                  <div class="e06-bar-track"><div class="e06-bar-fill ${isPillar?'e06-fill-cyan':'e06-fill-violet'}" style="width:${pct}%;"></div></div>
+                </button>`;
+              }).join('')}</div>`
+            : `<div class="e06-radial-grid">${entries.map(([k,v]) => {
+                const pct = Math.round((v/maxV)*100);
+                const sel = isPillar ? k.toLowerCase()===e06Pillar.trim().toLowerCase() : k===e06Tone;
+                return `<button class="e06-radial-tile ${sel?(isPillar?'sel-cyan':'sel-violet'):''}" onclick="${isPillar?`e06Pillar='${esc(k)}';e06RunPreview(true);`:`e06Tone='${esc(k)}';renderE06();`}">
+                  <div class="e06-mini-ring">${e06RingSvg(50,5,pct,color)}<span class="e06-mini-val">${v.toFixed(1)}</span></div>
+                  <div style="min-width:0;"><div style="font-size:0.83rem;font-weight:600;${isPillar?'':'text-transform:capitalize;'}">${esc(k.replace(/-/g,' '))}</div><div style="font-family:var(--font-mono);font-size:0.64rem;color:var(--color-neutral-muted);">${pct}% of top</div></div>
+                </button>`;
+              }).join('')}</div>`}
+          <p class="e06-footnote">${footnote}</p>
+        </div>
+      `;
+
+      container.innerHTML = `
+        <section class="e06-hero-grid">
+          <div class="e06-spotlight">
+            <div class="e06-spotlight-left">
+              <div class="e06-eyebrow"><span>Recommended Next Pillar</span><span class="badge ${e06LastRollMode==='explore'?'badge-amber':'badge-cyan'}">${e06LastRollMode==='explore'?'20% Explore':'80% Exploit'}</span></div>
+              <div class="e06-spotlight-title">${esc(e06Recommended)}</div>
+              <div class="e06-sub">Epsilon-greedy pick from <code>AnalyticsService</code></div>
+              <div style="display:flex;gap:7px;flex-wrap:wrap;margin-top:2px;">
+                <button class="btn btn-primary btn-sm" onclick="e06HandoffToAuto({ mode: 'recommended' })">Open in /auto →</button>
+                <button class="btn btn-ghost btn-sm" onclick="e06RollBandit()">🎲 Test Roll</button>
+              </div>
+              <div class="e06-roll-row"><span>Rolls:</span>${e06RollHistory.map(r=>`<span class="e06-roll-dot ${r}"></span>`).join('')}</div>
+            </div>
+            <div class="e06-ring-wrap">
+              ${e06RingSvg(82,6,exploitPct,e06LastRollMode==='explore'?'#FBBF24':'#00ADD8')}
+              <div class="e06-ring-center"><span class="e06-ring-pct">${exploitPct}%</span><span class="e06-ring-lbl">Exploit</span></div>
+            </div>
+          </div>
+
+          <div class="e06-stat-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;"><span class="e06-stat-label">Total Samples</span><button class="e06-link-btn" onclick="openE06ScoreCalc()">Formula ƒx</button></div>
+            <div class="e06-stat-value">${E06_ANALYTICS.totalSamples}</div>
+            <span class="e06-stat-sub">Saves ×3 · Shares ×4 · Comments ×2 · Likes ×1</span>
+          </div>
+
+          <div class="e06-stat-card">
+            <span class="e06-stat-label">Top Pillar Avg</span>
+            <div class="e06-stat-value-sm">${esc(pillarEntries[0][0])} · <span style="color:var(--color-tertiary);">${pillarEntries[0][1].toFixed(2)}</span></div>
+            <span class="e06-stat-sub">${pillarEntries.length} pillars tracked</span>
+          </div>
+
+          <div class="e06-stat-card">
+            <span class="e06-stat-label">Top Tone Avg</span>
+            <div class="e06-stat-value-sm" style="text-transform:capitalize;">${esc(toneEntries[0][0])} · <span style="color:var(--status-scheduled);">${toneEntries[0][1].toFixed(2)}</span></div>
+            <span class="e06-stat-sub">${toneEntries.length} non-blank tones ranked</span>
+          </div>
+        </section>
+
+        <section>
+          <div class="e06-sec-head">
+            <div><div class="e06-eyebrow" style="color:var(--color-neutral-muted);">Performance Signals · Click any row to sync Discovery</div><h2 class="e06-sec-title">Pillar &amp; Tone Breakdowns</h2></div>
+            <div class="ratio-toggle">
+              <button class="ratio-btn ${e06ChartMode==='bars'?'active':''}" onclick="e06ChartMode='bars';renderE06();">Bars</button>
+              <button class="ratio-btn ${e06ChartMode==='radial'?'active':''}" onclick="e06ChartMode='radial';renderE06();">Radial</button>
+            </div>
+          </div>
+          <div class="e06-breakdown-grid">
+            ${renderPanel('Engagement by Pillar','avgEngagementByPillar · vs mean','Baseline','badge-cyan','cyan-top',pillarEntries,maxP,meanP,'#00ADD8',e06Pillar,true,'Source: <code>GET /api/v1/analytics/summary</code>. Free-text pillars accepted on <code>/auto</code>.')}
+            ${renderPanel('Engagement by Tone','avgEngagementByTone · vs mean','Option B · New','badge-violet','violet-top',toneEntries,maxT,meanT,'#8B5CF6',e06Tone,false,'Additive field (E06-REQ-02). Null/blank tones excluded automatically.')}
+          </div>
+        </section>
+
+        ${renderE06Discovery(false, false)}
+      `;
+    }
+
     function renderAll() {
       applyBrandKitTokens();
       renderE02();
       renderE03();
       renderE05();
+      renderE06();
     }
 
     renderAll();

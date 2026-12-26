@@ -13,6 +13,8 @@ okrs = ["OKR-6"]
 invariants = ["INV-1", "INV-4", "INV-5"]
 context = [
   "carousel-maker-ui/DESIGN.md",
+  "_bmad-output/initiative-carousel-studio-mvp/mockups/carousel-studio-mvp-prototype.html",
+  "_bmad-output/initiative-carousel-studio-mvp/mockups/insights-e06-prototype.html",
   "_bmad-output/initiative-carousel-studio-mvp/tickets/epic-discovery-analytics-dashboard/api-design-discovery-analytics/api-design-discovery-analytics.md",
   "insta-api/src/main/java/com/instaworkflow/api/controller/AnalyticsController.java",
   "insta-api/src/main/java/com/instaworkflow/api/service/AnalyticsService.java",
@@ -25,6 +27,8 @@ context = [
 references = [
   "design — carousel-maker-ui/DESIGN.md, section Colors",
   "design — carousel-maker-ui/DESIGN.md, section Components",
+  "design — _bmad-output/initiative-carousel-studio-mvp/mockups/carousel-studio-mvp-prototype.html (E06 Insights surface)",
+  "design — _bmad-output/initiative-carousel-studio-mvp/mockups/insights-e06-prototype.html",
   "contract — _bmad-output/initiative-carousel-studio-mvp/tickets/epic-discovery-analytics-dashboard/api-design-discovery-analytics/api-design-discovery-analytics.md, section Resources, endpoints and events",
   "contract — _bmad-output/initiative-carousel-studio-mvp/tickets/epic-discovery-analytics-dashboard/api-design-discovery-analytics/api-design-discovery-analytics.md, section Errors and edge cases",
   "parent — _bmad-output/initiative-carousel-studio-mvp/tickets/epic-discovery-analytics-dashboard/epic-discovery-analytics-dashboard.md, section Requirements"
@@ -45,6 +49,8 @@ okrs = ["OKR-6"]
 invariants = ["INV-1", "INV-4", "INV-5"]
 context = [
   "carousel-maker-ui/DESIGN.md",
+  "_bmad-output/initiative-carousel-studio-mvp/mockups/carousel-studio-mvp-prototype.html",
+  "_bmad-output/initiative-carousel-studio-mvp/mockups/insights-e06-prototype.html",
   "_bmad-output/initiative-carousel-studio-mvp/tickets/epic-discovery-analytics-dashboard/api-design-discovery-analytics/api-design-discovery-analytics.md",
   "insta-api/src/main/java/com/instaworkflow/api/controller/DiscoveryController.java",
   "insta-api/src/main/java/com/instaworkflow/api/controller/GenerationController.java",
@@ -58,6 +64,8 @@ context = [
 references = [
   "design — carousel-maker-ui/DESIGN.md, section Colors",
   "design — carousel-maker-ui/DESIGN.md, section Components",
+  "design — _bmad-output/initiative-carousel-studio-mvp/mockups/carousel-studio-mvp-prototype.html (E06 Insights surface)",
+  "design — _bmad-output/initiative-carousel-studio-mvp/mockups/insights-e06-prototype.html",
   "contract — _bmad-output/initiative-carousel-studio-mvp/tickets/epic-discovery-analytics-dashboard/api-design-discovery-analytics/api-design-discovery-analytics.md, section Resources, endpoints and events",
   "contract — _bmad-output/initiative-carousel-studio-mvp/tickets/epic-discovery-analytics-dashboard/api-design-discovery-analytics/api-design-discovery-analytics.md, section Errors and edge cases",
   "parent — _bmad-output/initiative-carousel-studio-mvp/tickets/epic-discovery-analytics-dashboard/epic-discovery-analytics-dashboard.md, section Requirements"
