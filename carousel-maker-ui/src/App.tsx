@@ -43,6 +43,7 @@ import PublishToInstagramAction from './components/PublishToInstagramAction';
 import DraftLibraryBar from './components/DraftLibraryBar';
 import { useBrandKits } from './hooks/useBrandKits';
 import { useDraftLibrary } from './hooks/useDraftLibrary';
+import { useInstaApiStatus } from './hooks/useInstaApiStatus';
 import { DEFAULT_BRAND_KIT, DEFAULT_BRAND_KIT_ID, type BrandKit } from './utils/brandKitStore';
 import {
   computeDraftSignature,
@@ -177,6 +178,8 @@ export default function App() {
     activeKitStorageKey: STORAGE_KEYS.activeBrandKitId,
     draftBrandKitId: draftLibrary.activeDraft ? draftLibrary.activeDraft.brandKitId : undefined,
   });
+
+  const instaApiStatus = useInstaApiStatus();
 
   useEffect(() => {
     latestJsonInputRef.current = jsonInput;
@@ -662,6 +665,10 @@ export default function App() {
               storeError={brandKits.storeError}
               isCorrupt={brandKits.isCorrupt}
               statusNotice={brandKits.statusNotice}
+              apiOffline={instaApiStatus.isApiOffline}
+              isCheckingApi={instaApiStatus.isCheckingApi}
+              onRetryApi={() => void instaApiStatus.recheckApi()}
+              onDismissApiOffline={instaApiStatus.dismissApiOffline}
               onSelectKit={(id) => void handleSelectBrandKit(id)}
               onCreateKit={async (input) => {
                 const created = await brandKits.createKit(input);
@@ -679,6 +686,19 @@ export default function App() {
                 const updated = await brandKits.updateKit(id, input);
                 setHandle(updated.handle);
                 return updated;
+              }}
+              onDuplicateKit={brandKits.duplicateKit}
+              onDeleteKit={async (id) => {
+                const result = await brandKits.deleteKit(id);
+                if (draftLibrary.activeDraft?.brandKitId === result.deletedId) {
+                  await draftLibrary.attachBrandKitToActiveDraft(
+                    result.nextActiveKitId === DEFAULT_BRAND_KIT_ID ? null : result.nextActiveKitId,
+                  );
+                }
+                if (brandKits.activeKit.id === result.deletedId) {
+                  setHandle(result.nextActiveKit.handle);
+                }
+                return result;
               }}
               onResetCorruptStore={brandKits.resetCorruptStore}
               onDismissError={brandKits.clearStoreError}

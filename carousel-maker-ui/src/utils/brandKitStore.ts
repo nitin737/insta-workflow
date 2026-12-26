@@ -98,8 +98,63 @@ export interface BrandKitRepository {
   get(id: string): Promise<BrandKit | null>;
   create(input: CreateBrandKitInput): Promise<BrandKit>;
   update(id: string, input: UpdateBrandKitInput): Promise<BrandKit>;
+  duplicate(id: string): Promise<BrandKit>;
+  delete(id: string): Promise<void>;
   clearAll(): Promise<void>;
 }
+
+export interface ContrastEvaluation {
+  ratio: number;
+  formattedRatio: string;
+  passesAa: boolean;
+  label: string;
+}
+
+const linearizeSrgbChannel = (channel255: number): number => {
+  const srgb = channel255 / 255;
+  return srgb <= 0.03928 ? srgb / 12.92 : Math.pow((srgb + 0.055) / 1.055, 2.4);
+};
+
+export const computeRelativeLuminance = (hex: string): number | null => {
+  if (!isValidHexColor(hex)) return null;
+  const clean = hex.trim().slice(1);
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  return (
+    0.2126 * linearizeSrgbChannel(r) +
+    0.7152 * linearizeSrgbChannel(g) +
+    0.0722 * linearizeSrgbChannel(b)
+  );
+};
+
+export const computeContrastRatio = (
+  foregroundHex: string,
+  backgroundHex: string,
+): number | null => {
+  const l1 = computeRelativeLuminance(foregroundHex);
+  const l2 = computeRelativeLuminance(backgroundHex);
+  if (l1 === null || l2 === null) return null;
+  const lighter = Math.max(l1, l2);
+  const darker = Math.min(l1, l2);
+  return (lighter + 0.05) / (darker + 0.05);
+};
+
+export const evaluateContrastAa = (
+  accentHex: string,
+  bgHex: string,
+): ContrastEvaluation | null => {
+  const ratio = computeContrastRatio(accentHex, bgHex);
+  if (ratio === null) return null;
+  const passesAa = ratio >= 4.5;
+  const displayed = passesAa ? ratio : Math.floor(ratio * 100) / 100;
+  return {
+    ratio,
+    formattedRatio: `${displayed.toFixed(2)}:1`,
+    passesAa,
+    label: passesAa ? 'AA ✓' : 'Low (< 4.5:1)',
+  };
+};
 
 const HEX_COLOR_RE = /^#[0-9A-Fa-f]{6}$/;
 const VALID_BG_STYLES = new Set<BrandBgStyle>(['solid', 'grid', 'radial']);
@@ -284,6 +339,35 @@ export const buildNewBrandKitRecord = (
   }
 
   return record;
+};
+
+export const buildDuplicateBrandKitRecord = (
+  source: BrandKit,
+  options: { idFactory?: () => string; nowFactory?: () => string } = {},
+): BrandKit => {
+  const now = (options.nowFactory ?? (() => new Date().toISOString()))();
+  const id = (options.idFactory ?? generateBrandKitId)();
+  const copy: BrandKit = {
+    version: BRAND_KIT_SCHEMA_VERSION,
+    id,
+    name: `${source.name} (Copy)`,
+    handle: source.handle,
+    initials: source.initials,
+    accent: source.accent,
+    secondaryAccent: source.secondaryAccent,
+    bgHex: source.bgHex,
+    surfaceHex: source.surfaceHex,
+    bgStyle: source.bgStyle,
+    fontPair: source.fontPair,
+    ctaFooter: source.ctaFooter,
+    isDefault: false,
+    createdAt: now,
+    updatedAt: now,
+  };
+  if (source.logoDataUrl !== undefined) {
+    copy.logoDataUrl = source.logoDataUrl;
+  }
+  return copy;
 };
 
 export const applyBrandKitUpdate = (
@@ -606,6 +690,46 @@ export const createInMemoryBrandKitRepository = (
       return { ...updated };
     },
 
+    async duplicate(id: string) {
+      ensureAvailable();
+      let source: BrandKit;
+      if (id === DEFAULT_BRAND_KIT_ID && !store.has(id)) {
+        source = DEFAULT_BRAND_KIT;
+      } else if (store.has(id)) {
+        source = validateBrandKitRecord(store.get(id));
+      } else {
+        throw new BrandKitStoreError('NOT_FOUND', `Brand Kit "${id}" was not found.`);
+      }
+      const copy = buildDuplicateBrandKitRecord(source, {
+        idFactory: options.idFactory,
+        nowFactory: options.nowFactory,
+      });
+      ensureWritable();
+      store.set(copy.id, { ...copy });
+      return { ...copy };
+    },
+
+    async delete(id: string) {
+      ensureAvailable();
+      if (id === DEFAULT_BRAND_KIT_ID) {
+        throw new BrandKitStoreError(
+          'VALIDATION',
+          'The built-in Go-AI Tech Neon Brand Kit cannot be deleted.',
+        );
+      }
+      if (!store.has(id)) {
+        throw new BrandKitStoreError('NOT_FOUND', `Brand Kit "${id}" was not found.`);
+      }
+      if (store.size <= 1) {
+        throw new BrandKitStoreError(
+          'VALIDATION',
+          'At least one saved Brand Kit must remain.',
+        );
+      }
+      ensureWritable();
+      store.delete(id);
+    },
+
     async clearAll() {
       ensureAvailable();
       ensureWritable();
@@ -870,6 +994,200 @@ export const createIndexedDbBrandKitRepository = (
               // Ignore abort errors
             }
             fail(err, err instanceof BrandKitStoreError && err.code === 'CORRUPT' ? 'read' : 'write');
+          }
+        };
+      });
+    },
+
+    async duplicate(id: string) {
+      if (id === DEFAULT_BRAND_KIT_ID) {
+        const copy = buildDuplicateBrandKitRecord(DEFAULT_BRAND_KIT, {
+          idFactory: options.idFactory,
+          nowFactory: options.nowFactory,
+        });
+        await runWrite((store) => {
+          store.add(copy);
+        });
+        return { ...copy };
+      }
+
+      const db = await getDb();
+      return new Promise<BrandKit>((resolve, reject) => {
+        let tx: IDBTransaction;
+        try {
+          tx = db.transaction(storeName, 'readwrite');
+        } catch (err: unknown) {
+          reject(mapBrandKitStorageError(err, 'open'));
+          return;
+        }
+        let settled = false;
+        let copyRecord: BrandKit | null = null;
+        const fail = (err: unknown, context: 'read' | 'write' = 'write') => {
+          if (settled) return;
+          settled = true;
+          reject(mapBrandKitStorageError(err, context));
+        };
+        tx.oncomplete = () => {
+          if (settled) return;
+          settled = true;
+          if (!copyRecord) {
+            reject(new BrandKitStoreError('NOT_FOUND', `Brand Kit "${id}" was not found.`));
+            return;
+          }
+          resolve({ ...copyRecord });
+        };
+        tx.onerror = () => fail(tx.error, 'write');
+        tx.onabort = () => fail(tx.error ?? new Error('Transaction aborted.'), 'write');
+
+        let store: IDBObjectStore;
+        let getReq: IDBRequest<unknown>;
+        try {
+          store = tx.objectStore(storeName);
+          getReq = store.get(id);
+        } catch (err: unknown) {
+          try {
+            tx.abort();
+          } catch {
+            // Ignore abort errors
+          }
+          fail(err, 'write');
+          return;
+        }
+
+        getReq.onerror = () => {
+          try {
+            tx.abort();
+          } catch {
+            // Ignore abort errors
+          }
+          fail(getReq.error, 'read');
+        };
+
+        getReq.onsuccess = () => {
+          const raw = getReq.result;
+          if (raw === undefined || raw === null) {
+            settled = true;
+            try {
+              tx.abort();
+            } catch {
+              // Ignore abort errors
+            }
+            reject(new BrandKitStoreError('NOT_FOUND', `Brand Kit "${id}" was not found.`));
+            return;
+          }
+          try {
+            const source = validateBrandKitRecord(raw);
+            copyRecord = buildDuplicateBrandKitRecord(source, {
+              idFactory: options.idFactory,
+              nowFactory: options.nowFactory,
+            });
+            store.add(copyRecord);
+          } catch (err: unknown) {
+            try {
+              tx.abort();
+            } catch {
+              // Ignore abort errors
+            }
+            fail(err, err instanceof BrandKitStoreError && err.code === 'CORRUPT' ? 'read' : 'write');
+          }
+        };
+      });
+    },
+
+    async delete(id: string) {
+      if (id === DEFAULT_BRAND_KIT_ID) {
+        throw new BrandKitStoreError(
+          'VALIDATION',
+          'The built-in Go-AI Tech Neon Brand Kit cannot be deleted.',
+        );
+      }
+
+      const db = await getDb();
+      return new Promise<void>((resolve, reject) => {
+        let tx: IDBTransaction;
+        try {
+          tx = db.transaction(storeName, 'readwrite');
+        } catch (err: unknown) {
+          reject(mapBrandKitStorageError(err, 'open'));
+          return;
+        }
+        let settled = false;
+        const fail = (err: unknown, context: 'read' | 'write' = 'write') => {
+          if (settled) return;
+          settled = true;
+          reject(mapBrandKitStorageError(err, context));
+        };
+        tx.oncomplete = () => {
+          if (settled) return;
+          settled = true;
+          resolve();
+        };
+        tx.onerror = () => fail(tx.error, 'write');
+        tx.onabort = () => fail(tx.error ?? new Error('Transaction aborted.'), 'write');
+
+        let store: IDBObjectStore;
+        let getAllReq: IDBRequest<unknown[]>;
+        try {
+          store = tx.objectStore(storeName);
+          getAllReq = store.getAll();
+        } catch (err: unknown) {
+          try {
+            tx.abort();
+          } catch {
+            // Ignore abort errors
+          }
+          fail(err, 'write');
+          return;
+        }
+
+        getAllReq.onerror = () => {
+          try {
+            tx.abort();
+          } catch {
+            // Ignore abort errors
+          }
+          fail(getAllReq.error, 'read');
+        };
+
+        getAllReq.onsuccess = () => {
+          const all = Array.isArray(getAllReq.result) ? getAllReq.result : [];
+          const hasTarget = all.some(
+            (item) => item && typeof item === 'object' && 'id' in item && item.id === id,
+          );
+          if (!hasTarget) {
+            settled = true;
+            try {
+              tx.abort();
+            } catch {
+              // Ignore abort errors
+            }
+            reject(new BrandKitStoreError('NOT_FOUND', `Brand Kit "${id}" was not found.`));
+            return;
+          }
+          if (all.length <= 1) {
+            settled = true;
+            try {
+              tx.abort();
+            } catch {
+              // Ignore abort errors
+            }
+            reject(
+              new BrandKitStoreError(
+                'VALIDATION',
+                'At least one saved Brand Kit must remain.',
+              ),
+            );
+            return;
+          }
+          try {
+            store.delete(id);
+          } catch (err: unknown) {
+            try {
+              tx.abort();
+            } catch {
+              // Ignore abort errors
+            }
+            fail(err, 'write');
           }
         };
       });
