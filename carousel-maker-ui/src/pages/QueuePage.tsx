@@ -21,9 +21,20 @@ import {
   RotateCcw,
   Send,
   Sparkles,
+  Users,
   WifiOff,
   X,
 } from 'lucide-react';
+import { useInstagramAccounts } from '../context/InstagramAccountsContext';
+import { useBrandKits } from '../hooks/useBrandKits';
+import { DEFAULT_BRAND_KIT_ID } from '../utils/brandKitStore';
+import {
+  classifyJobAccountLabel,
+  formatAccountHandle,
+  getHealthStatusTone,
+  matchesLegacyGlobalFilter,
+  resolvePublishRoute,
+} from '../utils/instagramAccountHelpers';
 import {
   DEFAULT_PILLAR,
   DEFAULT_TONE,
@@ -123,7 +134,16 @@ export default function QueuePage() {
     highlightedJobIdFromUrl ? 'list' : 'month',
   );
   const [statusFilter, setStatusFilter] = useState<QueueFilterKey>('ALL');
+  const [accountFilter, setAccountFilter] = useState<string>('ALL'); // 'ALL' | 'LEGACY' | <account UUID>
   const [calYear, setCalYear] = useState<number>(() => today.getFullYear());
+  const {
+    accounts,
+    accountsById,
+    isLoading: isAccountsLoading,
+    isError: isAccountsError,
+    openAccountsModal,
+  } = useInstagramAccounts();
+  const brandKits = useBrandKits({ activeKitStorageKey: 'carousel-maker-ui:activeBrandKitId' });
   const [calMonth, setCalMonth] = useState<number>(() => today.getMonth());
   const [weekStartKey, setWeekStartKey] = useState<string>(() => getWeekStartKey(todayKey));
   const [focusedJobId, setFocusedJobId] = useState<string | null>(highlightedJobIdFromUrl);
@@ -144,16 +164,33 @@ export default function QueuePage() {
       : viewMode === 'month'
         ? monthGridRange
         : monthRange;
+  const backendAccountFilter =
+    accountFilter !== 'ALL' && accountFilter !== 'LEGACY' ? accountFilter : null;
   const activeQueryKey = useMemo(
-    () => [...QUEUE_QUERY_KEY_PREFIX, activeRange.from, activeRange.to] as const,
-    [activeRange.from, activeRange.to],
+    () =>
+      [...QUEUE_QUERY_KEY_PREFIX, activeRange.from, activeRange.to, backendAccountFilter ?? 'ALL'] as const,
+    [activeRange.from, activeRange.to, backendAccountFilter],
   );
+
+  // Auto-reset account filter if the selected account is removed from the registry (including last account)
+  useEffect(() => {
+    if (
+      backendAccountFilter &&
+      !isAccountsLoading &&
+      !isAccountsError &&
+      !accountsById.has(backendAccountFilter)
+    ) {
+      setAccountFilter('ALL');
+    }
+  }, [backendAccountFilter, isAccountsLoading, isAccountsError, accountsById]);
 
   const topicInputId = useId();
   const pillarInputId = useId();
   const toneSelectId = useId();
   const targetDateInputId = useId();
   const templateInputId = useId();
+  const brandKitSelectId = useId();
+  const igAccountSelectId = useId();
 
   const [pendingActions, setPendingActions] = useState<Record<string, QueueActionKind>>({});
   const [actionErrors, setActionErrors] = useState<Record<string, string>>({});
@@ -169,6 +206,8 @@ export default function QueuePage() {
   const [newTone, setNewTone] = useState(DEFAULT_TONE);
   const [newTargetDate, setNewTargetDate] = useState('');
   const [newTemplateName, setNewTemplateName] = useState('');
+  const [newBrandKitId, setNewBrandKitId] = useState('');
+  const [newExplicitAccountId, setNewExplicitAccountId] = useState('');
   const [isSubmittingJob, setIsSubmittingJob] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitNotice, setSubmitNotice] = useState<string | null>(null);
@@ -191,6 +230,7 @@ export default function QueuePage() {
       fetchCarouselJobs({
         from: activeRange.from,
         to: activeRange.to,
+        instagramAccountId: backendAccountFilter,
         signal,
       }),
   });
@@ -287,10 +327,34 @@ export default function QueuePage() {
     onTerminalStatus: handleTerminalStatus,
   });
 
-  const counts = useMemo(() => computeQueueFilterCounts(jobList), [jobList]);
+  const accountScopedJobs = useMemo(
+    () =>
+      accountFilter === 'LEGACY'
+        ? jobList.filter((job) => matchesLegacyGlobalFilter(job))
+        : jobList,
+    [jobList, accountFilter],
+  );
+  const counts = useMemo(() => computeQueueFilterCounts(accountScopedJobs), [accountScopedJobs]);
   const filteredJobs = useMemo(
-    () => jobList.filter((job) => matchesQueueFilter(job, statusFilter)),
-    [jobList, statusFilter],
+    () => accountScopedJobs.filter((job) => matchesQueueFilter(job, statusFilter)),
+    [accountScopedJobs, statusFilter],
+  );
+
+  const selectedNewBrandKit = useMemo(
+    () =>
+      newBrandKitId && newBrandKitId !== DEFAULT_BRAND_KIT_ID
+        ? brandKits.kits.find((k) => k.id === newBrandKitId) ?? null
+        : null,
+    [brandKits.kits, newBrandKitId],
+  );
+  const newJobRoute = useMemo(
+    () =>
+      resolvePublishRoute({
+        brandKit: selectedNewBrandKit,
+        explicitAccountId: newExplicitAccountId || null,
+        accounts,
+      }),
+    [selectedNewBrandKit, newExplicitAccountId, accounts],
   );
 
   const isViewingCurrentRange =
@@ -406,11 +470,19 @@ export default function QueuePage() {
         tone: newTone,
         targetDate: newTargetDate || null,
         templateName: newTemplateName || null,
+        brandKitId: newJobRoute.brandKitIdToSend,
+        instagramAccountId: newJobRoute.instagramAccountIdToSend,
+        mediaFormat: 'CAROUSEL',
       });
-      queryClient.setQueryData<CarouselJob[]>(activeQueryKey, (current) => {
-        if (!current) return [created];
-        return [created, ...current.filter((item) => item.jobId !== created.jobId)];
-      });
+      const matchesActiveAccountFilter =
+        (!backendAccountFilter || created.instagramAccountId === backendAccountFilter) &&
+        (accountFilter !== 'LEGACY' || matchesLegacyGlobalFilter(created));
+      if (matchesActiveAccountFilter) {
+        queryClient.setQueryData<CarouselJob[]>(activeQueryKey, (current) => {
+          if (!current) return [created];
+          return [created, ...current.filter((item) => item.jobId !== created.jobId)];
+        });
+      }
       void queryClient.invalidateQueries({ queryKey: QUEUE_QUERY_KEY_PREFIX });
       setNewTopic('');
       setNewTargetDate('');
@@ -622,6 +694,15 @@ export default function QueuePage() {
           <button
             type="button"
             className="btn btn-sm"
+            onClick={() => openAccountsModal()}
+            data-testid="btn-queue-manage-accounts"
+          >
+            <Users size={14} aria-hidden="true" />
+            Manage accounts
+          </button>
+          <button
+            type="button"
+            className="btn btn-sm"
             onClick={() => void refetch()}
             disabled={isFetching}
           >
@@ -788,7 +869,68 @@ export default function QueuePage() {
                 />
               </div>
 
-              <div className="queue-form-submit-wrap">
+              <div className="queue-form-field">
+                <label htmlFor={brandKitSelectId} className="queue-form-label">
+                  Brand Kit (optional)
+                </label>
+                <select
+                  id={brandKitSelectId}
+                  className="channel-handle-input channel-handle-input--select form-input-compact"
+                  value={newBrandKitId}
+                  onChange={(e) => {
+                    setNewBrandKitId(e.target.value);
+                    setNewExplicitAccountId('');
+                    if (submitError) setSubmitError(null);
+                  }}
+                  disabled={isSubmittingJob}
+                  data-testid="select-queue-brand-kit"
+                >
+                  <option value="">None (legacy global)</option>
+                  {brandKits.kits.map((kit) => (
+                    <option key={kit.id} value={kit.id}>
+                      {kit.name} ({kit.handle})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="queue-form-field">
+                <label htmlFor={igAccountSelectId} className="queue-form-label">
+                  Instagram Account {newJobRoute.isLockedByBrandKit ? '(locked by kit)' : '(optional)'}
+                </label>
+                <select
+                  id={igAccountSelectId}
+                  className="channel-handle-input channel-handle-input--select form-input-compact"
+                  value={
+                    newJobRoute.isLockedByBrandKit
+                      ? newJobRoute.instagramAccountIdToSend ?? ''
+                      : newExplicitAccountId
+                  }
+                  onChange={(e) => {
+                    setNewExplicitAccountId(e.target.value);
+                    if (submitError) setSubmitError(null);
+                  }}
+                  disabled={isSubmittingJob || newJobRoute.isLockedByBrandKit}
+                  data-testid="select-queue-ig-account"
+                >
+                  {!newJobRoute.isLockedByBrandKit && (
+                    <option value="">
+                      {selectedNewBrandKit ? 'None (unlinked — fails closed)' : 'Legacy global (env)'}
+                    </option>
+                  )}
+                  {accounts.map((acc) => (
+                    <option key={acc.id} value={acc.id}>
+                      {formatAccountHandle(acc.handle, acc.id)}
+                      {acc.status !== 'ACTIVE' ? ` (${acc.status.replace('_', ' ')})` : ''}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="queue-form-submit-wrap" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <span className="ig-format-chip" title="Only CAROUSEL format is supported in E02">
+                  Format: CAROUSEL
+                </span>
                 <button
                   type="submit"
                   className="btn btn-primary btn-sm queue-submit-job-btn"
@@ -810,6 +952,13 @@ export default function QueuePage() {
                 </button>
               </div>
             </div>
+
+            {newJobRoute.warning && (
+              <div className="ig-route-warning-box" role="alert" style={{ marginTop: 8 }}>
+                <AlertTriangle size={14} aria-hidden="true" />
+                <span>{newJobRoute.warning}</span>
+              </div>
+            )}
 
             {submitError && (
               <div role="alert" className="queue-action-error" data-testid="queue-submit-error">
@@ -855,6 +1004,50 @@ export default function QueuePage() {
                 </button>
               );
             })}
+          </div>
+
+          <div className="ig-account-filter-row" role="group" aria-label="Filter jobs by Instagram account">
+            <span className="ig-account-filter-label">Account:</span>
+            <div className="ig-account-filter-pills">
+              <button
+                type="button"
+                className={`queue-filter-pill${accountFilter === 'ALL' ? ' is-active' : ''}`}
+                aria-pressed={accountFilter === 'ALL'}
+                data-testid="queue-account-filter-all"
+                onClick={() => setAccountFilter('ALL')}
+              >
+                All
+              </button>
+              {accounts.map((acc) => {
+                const isActive = accountFilter === acc.id;
+                const tone = getHealthStatusTone(acc.status);
+                return (
+                  <button
+                    key={acc.id}
+                    type="button"
+                    className={`queue-filter-pill${isActive ? ' is-active' : ''}`}
+                    aria-pressed={isActive}
+                    title={`${formatAccountHandle(acc.handle)} (${acc.status})`}
+                    data-testid={`queue-account-filter-${acc.id}`}
+                    onClick={() => setAccountFilter(acc.id)}
+                  >
+                    <span className={`ig-status-dot ig-status-dot--sm ig-status-dot--${tone}`} />
+                    <span>{formatAccountHandle(acc.handle, acc.id)}</span>
+                  </button>
+                );
+              })}
+              <span className="ig-account-filter-sep" aria-hidden="true" />
+              <button
+                type="button"
+                className={`queue-filter-pill${accountFilter === 'LEGACY' ? ' is-active' : ''}`}
+                aria-pressed={accountFilter === 'LEGACY'}
+                title="Client-side filter over loaded range: jobs with neither brandKitId nor instagramAccountId"
+                data-testid="queue-account-filter-legacy"
+                onClick={() => setAccountFilter('LEGACY')}
+              >
+                Legacy global*
+              </button>
+            </div>
           </div>
 
           <div className="queue-range-toolbar">
@@ -970,6 +1163,16 @@ export default function QueuePage() {
                 : 'Try clearing the active status filter or jumping to another date range.'}
             </p>
             <div className="queue-empty-actions">
+              {accountFilter !== 'ALL' && (
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  data-testid="btn-show-all-accounts"
+                  onClick={() => setAccountFilter('ALL')}
+                >
+                  Show All Accounts
+                </button>
+              )}
               {statusFilter !== 'ALL' && (
                 <button
                   type="button"
@@ -1002,6 +1205,7 @@ export default function QueuePage() {
               weekRange={weekRange}
               todayKey={todayKey}
               highlightedJobId={highlightedJobId}
+              accountsById={accountsById}
               onSelectJob={handleSelectCalendarJob}
               onDropJobOnDate={handleDropJobOnDate}
             />
@@ -1083,6 +1287,29 @@ export default function QueuePage() {
                       </div>
 
                       <div className="queue-badges">
+                        {(() => {
+                          const accountBadge = classifyJobAccountLabel(job, accountsById);
+                          return (
+                            <>
+                              <span
+                                className={`ig-account-chip ig-account-chip--${accountBadge.kind}`}
+                                title={accountBadge.tooltip}
+                              >
+                                {accountBadge.status && (
+                                  <span
+                                    className={`ig-status-dot ig-status-dot--sm ig-status-dot--${getHealthStatusTone(
+                                      accountBadge.status,
+                                    )}`}
+                                  />
+                                )}
+                                {accountBadge.label}
+                              </span>
+                              <span className="ig-format-chip">
+                                {job.mediaFormat || 'CAROUSEL'}
+                              </span>
+                            </>
+                          );
+                        })()}
                         {isInFlight && streamState === 'live' && (
                           <span className="queue-sse-pill queue-sse-pill--live" data-testid="sse-live-pill">
                             <Radio size={11} aria-hidden="true" />

@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -8,13 +8,22 @@ import {
   CheckCircle2,
   Compass,
   ExternalLink,
+  KeyRound,
   Loader2,
   Play,
   Radar,
   RefreshCw,
   RotateCcw,
   Sparkles,
+  Users,
 } from 'lucide-react';
+import { useInstagramAccounts } from '../context/InstagramAccountsContext';
+import {
+  formatAccountHandle,
+  formatExpiryCountdown,
+  getHealthStatusTone,
+  splitAlertAccounts,
+} from '../utils/instagramAccountHelpers';
 import {
   DEFAULT_DISCOVERY_LIMIT,
   DEFAULT_PILLAR,
@@ -320,11 +329,38 @@ export default function InsightsPage() {
     status?: number;
   } | null>(null);
   const [queuedBatch, setQueuedBatch] = useState<CarouselJob[] | null>(null);
+  const [accountFilter, setAccountFilter] = useState<string>('ALL');
   const apiBaseUrl = getInstaApiBaseUrl();
+  const {
+    accounts,
+    accountsById,
+    isLoading: isAccountsLoading,
+    isError: isAccountsError,
+    openAccountsModal,
+  } = useInstagramAccounts();
+  const selectedAccountId = accountFilter !== 'ALL' ? accountFilter : null;
+  const selectedAccount = selectedAccountId ? accountsById.get(selectedAccountId) ?? null : null;
+  const { expired: expiredAccounts, expiringSoon: expiringSoonAccounts } = useMemo(
+    () => splitAlertAccounts(accounts),
+    [accounts],
+  );
+
+  // Reset filter cleanly if selected account disappears from registry (including last account)
+  useEffect(() => {
+    if (
+      selectedAccountId &&
+      !isAccountsLoading &&
+      !isAccountsError &&
+      !accountsById.has(selectedAccountId)
+    ) {
+      setAccountFilter('ALL');
+    }
+  }, [selectedAccountId, isAccountsLoading, isAccountsError, accountsById]);
 
   const summaryQuery = useQuery<AnalyticsSummary, Error>({
-    queryKey: ANALYTICS_SUMMARY_QUERY_KEY,
-    queryFn: ({ signal }) => fetchAnalyticsSummary({ signal }),
+    queryKey: [...ANALYTICS_SUMMARY_QUERY_KEY, selectedAccountId ?? 'ALL'],
+    queryFn: ({ signal }) =>
+      fetchAnalyticsSummary({ instagramAccountId: selectedAccountId, signal }),
     retry: false,
   });
 
@@ -578,6 +614,15 @@ export default function InsightsPage() {
           <button
             type="button"
             className="btn"
+            onClick={() => openAccountsModal()}
+            data-testid="btn-insights-manage-accounts"
+          >
+            <Users size={15} aria-hidden="true" />
+            Accounts
+          </button>
+          <button
+            type="button"
+            className="btn"
             onClick={() => void summaryQuery.refetch()}
             disabled={isRefreshing}
             aria-label="Refresh analytics summary"
@@ -603,6 +648,118 @@ export default function InsightsPage() {
 
       <div className="insights-scroll">
         <main className="insights-main" aria-live="polite">
+          {(expiredAccounts.length > 0 || expiringSoonAccounts.length > 0) && (
+            <div className="ig-expiry-banner-stack" aria-label="Instagram token health alerts">
+              {expiredAccounts.length > 0 && (
+                <div
+                  className="ig-expiry-banner ig-expiry-banner--danger"
+                  role="alert"
+                  data-testid="insights-expired-banner"
+                >
+                  <div className="ig-expiry-banner-copy">
+                    <span className="ig-expiry-banner-title">
+                      <AlertTriangle size={16} aria-hidden="true" />
+                      <span>
+                        {expiredAccounts.map((a) => formatAccountHandle(a.handle, a.id)).join(', ')}{' '}
+                        {expiredAccounts.length === 1 ? 'token has expired' : 'tokens have expired'}
+                      </span>
+                    </span>
+                    <span className="ig-expiry-banner-detail">
+                      Publishing and analytics collection are paused for these accounts until you
+                      rotate their token.
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-primary"
+                    onClick={() => openAccountsModal({ rotateAccountId: expiredAccounts[0].id })}
+                    data-testid="btn-rotate-expired-token"
+                  >
+                    <KeyRound size={13} aria-hidden="true" />
+                    Rotate token
+                  </button>
+                </div>
+              )}
+
+              {expiringSoonAccounts.length > 0 && (
+                <div
+                  className="ig-expiry-banner ig-expiry-banner--warning"
+                  role="status"
+                  aria-live="polite"
+                  data-testid="insights-expiring-banner"
+                >
+                  <div className="ig-expiry-banner-copy">
+                    <span className="ig-expiry-banner-title">
+                      <AlertTriangle size={16} aria-hidden="true" />
+                      <span>
+                        {expiringSoonAccounts
+                          .map((a) => {
+                            const countdown = formatExpiryCountdown(a.tokenExpiresAt);
+                            return `${formatAccountHandle(a.handle, a.id)}${countdown ? ` (${countdown})` : ''}`;
+                          })
+                          .join(', ')}{' '}
+                        expiring soon
+                      </span>
+                    </span>
+                    <span className="ig-expiry-banner-detail">
+                      Rotate before expiry to avoid PUBLISH_FAILED jobs.
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() =>
+                      openAccountsModal({ rotateAccountId: expiringSoonAccounts[0].id })
+                    }
+                    data-testid="btn-rotate-expiring-token"
+                  >
+                    <KeyRound size={13} aria-hidden="true" />
+                    Rotate token
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
+          {accounts.length > 0 && (
+            <div
+              className="ig-account-filter-row"
+              role="group"
+              aria-label="Filter insights by Instagram account"
+              style={{ marginBottom: 16 }}
+            >
+              <span className="ig-account-filter-label">Account:</span>
+              <div className="ig-account-filter-pills">
+                <button
+                  type="button"
+                  className={`queue-filter-pill${accountFilter === 'ALL' ? ' is-active' : ''}`}
+                  aria-pressed={accountFilter === 'ALL'}
+                  data-testid="insights-account-filter-all"
+                  onClick={() => setAccountFilter('ALL')}
+                >
+                  All
+                </button>
+                {accounts.map((acc) => {
+                  const isActive = accountFilter === acc.id;
+                  const tone = getHealthStatusTone(acc.status);
+                  return (
+                    <button
+                      key={acc.id}
+                      type="button"
+                      className={`queue-filter-pill${isActive ? ' is-active' : ''}`}
+                      aria-pressed={isActive}
+                      data-testid={`insights-account-filter-${acc.id}`}
+                      onClick={() => setAccountFilter(acc.id)}
+                    >
+                      <span className={`ig-status-dot ig-status-dot--sm ig-status-dot--${tone}`} />
+                      <span>{formatAccountHandle(acc.handle, acc.id)}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           {summaryQuery.isError && (
             <div role="alert" className="alert-banner insights-error-banner">
               <div className="insights-error-copy">
@@ -698,7 +855,11 @@ export default function InsightsPage() {
 
               {summary.totalSamples === 0 ? (
                 <section className="insights-empty-card" aria-label="No analytics samples yet">
-                  <h2 className="insights-empty-title">No post insights captured yet</h2>
+                  <h2 className="insights-empty-title">
+                    {selectedAccount
+                      ? `No post insights captured yet for ${formatAccountHandle(selectedAccount.handle, selectedAccount.id)}`
+                      : 'No post insights captured yet'}
+                  </h2>
                   <p className="insights-empty-desc">
                     Once carousel metrics are recorded via{' '}
                     <code>POST /api/v1/analytics/insights</code> or scheduled collection, pillar and
@@ -706,14 +867,25 @@ export default function InsightsPage() {
                     <strong>/auto</strong> using the default recommendation:{' '}
                     <strong>{summary.recommendedPillar}</strong>.
                   </p>
-                  <button
-                    type="button"
-                    className="btn btn-primary"
-                    onClick={() => openInAuto({ pillar: summary.recommendedPillar })}
-                  >
-                    Open /auto with {summary.recommendedPillar}
-                    <ArrowRight size={15} aria-hidden="true" />
-                  </button>
+                  <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                    {selectedAccount && (
+                      <button
+                        type="button"
+                        className="btn"
+                        onClick={() => setAccountFilter('ALL')}
+                      >
+                        Show All Accounts
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      onClick={() => openInAuto({ pillar: summary.recommendedPillar })}
+                    >
+                      Open /auto with {summary.recommendedPillar}
+                      <ArrowRight size={15} aria-hidden="true" />
+                    </button>
+                  </div>
                 </section>
               ) : (
                 <section className="insights-section" aria-label="Engagement breakdowns">

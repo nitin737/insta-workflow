@@ -18,6 +18,9 @@ export interface CarouselJob {
   pdfUrl: string | null;
   jobId: string;
   tenantId: number | null;
+  brandKitId?: string | null;
+  instagramAccountId?: string | null;
+  mediaFormat?: string | null;
   topic: string;
   caption: string | null;
   hashtags: string | null;
