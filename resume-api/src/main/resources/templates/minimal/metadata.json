@@ -1,0 +1,9 @@
+{
+  "id": "minimal",
+  "name": "Minimalist Swiss",
+  "description": "An ultra-clean Swiss typographic grid resume with generous whitespace, hairline dividers, and a left section-label rail.",
+  "thumbnailUrl": "/api/v1/templates/minimal/thumbnail.png",
+  "category": "minimal",
+  "supportedEngines": ["HTML", "LATEX", "CHROMIUM", "TYPST"],
+  "supportedThemeKeys": ["primaryColor", "accentColor", "fontFamily", "fontSize", "pageSize"]
+}

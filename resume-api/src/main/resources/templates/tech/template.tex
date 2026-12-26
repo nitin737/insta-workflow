@@ -1,0 +1,135 @@
+%-------------------------
+% Tech Compact (Jake's Resume inspired) Template (pdfLaTeX)
+%------------------------
+
+\documentclass[letterpaper,10pt]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[letterpaper, top=0.38in, bottom=0.38in, left=0.46in, right=0.46in]{geometry}
+\usepackage[scaled=0.90]{helvet}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage{tabularx}
+\usepackage[hidelinks]{hyperref}
+
+\renewcommand{\familydefault}{\sfdefault}
+\input{glyphtounicode}
+\pdfgentounicode=1
+
+\definecolor{primary}{HTML}{0F172A}
+\definecolor{accent}{HTML}{1D4ED8}
+\definecolor{bodyink}{HTML}{1F2937}
+\definecolor{muted}{HTML}{4B5563}
+
+\pagestyle{empty}
+\urlstyle{same}
+\raggedbottom
+\raggedright
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0pt}
+\setlength{\tabcolsep}{0pt}
+\color{bodyink}
+
+\titleformat{\section}
+  {\small\bfseries\color{primary}}
+  {}{0em}{\MakeUppercase}
+  [\vspace{1pt}{\color{primary}\titlerule[0.75pt]}]
+\titlespacing*{\section}{0pt}{7pt}{3pt}
+
+\newlist{jakeBullets}{itemize}{1}
+\setlist[jakeBullets]{
+  leftmargin=1.2em,
+  label=\scriptsize\textbullet,
+  topsep=1.5pt,
+  itemsep=1pt,
+  parsep=0pt,
+  partopsep=0pt
+}
+
+\newcommand{\contactSep}{\enspace|\enspace}
+
+\begin{document}
+
+\begin{center}
+  {\LARGE\bfseries\color{primary}[(${latexUtils.escape(basics['name'])})]}\par\vspace{1pt}
+  [# th:if="${!#strings.isEmpty(basics['title'])}"]{\small\bfseries\color{accent}[(${latexUtils.escape(basics['title'])})]}\par\vspace{2pt}[/]
+  {\footnotesize\color{muted}%
+  [# th:if="${!#strings.isEmpty(basics['phone'])}"]\mbox{[(${latexUtils.escape(basics['phone'])})]}[/]%
+  [# th:if="${!#strings.isEmpty(basics['email'])}"][# th:if="${!#strings.isEmpty(basics['phone'])}"]\contactSep[/]\href{mailto:[(${basics['email']})]}{[(${latexUtils.escape(basics['email'])})]}[/]%
+  [# th:if="${!#strings.isEmpty(basics['linkedin'])}"][# th:if="${!#strings.isEmpty(basics['phone']) or !#strings.isEmpty(basics['email'])}"]\contactSep[/]\href{[(${#strings.startsWith(basics['linkedin'], 'http') ? basics['linkedin'] : 'https://' + basics['linkedin']})]}{[(${latexUtils.escape(#strings.replace(#strings.replace(basics['linkedin'], 'https://', ''), 'http://', ''))})]}[/]%
+  [# th:if="${!#strings.isEmpty(basics['github'])}"][# th:if="${!#strings.isEmpty(basics['phone']) or !#strings.isEmpty(basics['email']) or !#strings.isEmpty(basics['linkedin'])}"]\contactSep[/]\href{[(${#strings.startsWith(basics['github'], 'http') ? basics['github'] : 'https://' + basics['github']})]}{[(${latexUtils.escape(#strings.replace(#strings.replace(basics['github'], 'https://', ''), 'http://', ''))})]}[/]%
+  [# th:if="${!#strings.isEmpty(basics['location'])}"][# th:if="${!#strings.isEmpty(basics['phone']) or !#strings.isEmpty(basics['email']) or !#strings.isEmpty(basics['linkedin']) or !#strings.isEmpty(basics['github'])}"]\contactSep[/][(${latexUtils.escape(basics['location'])})][/]%
+  }\par
+\end{center}
+
+[# th:if="${!#strings.isEmpty(basics['summary'])}"]
+\section{Summary}
+{\footnotesize [(${latexUtils.escape(basics['summary'])})]}\par
+[/]
+
+[# th:if="${skills != null and !#maps.isEmpty(skills)}"]
+\section{Technical Skills}
+[# th:each="entry : ${skills}"]
+{\footnotesize\textbf{\color{primary}[(${latexUtils.escape(entry.key)})]:} [# th:if="${entry.value != null}"][(${latexUtils.escape(entry.value)})][/]}\par\vspace{1pt}
+[/]
+[/]
+
+[# th:if="${experience != null and !#lists.isEmpty(experience)}"]
+\section{Experience}
+[# th:each="exp, expStat : ${experience}"]
+\begin{tabularx}{\linewidth}{@{}X r@{}}
+  {\small\textbf{\color{primary}[(${latexUtils.escape(!#strings.isEmpty(exp['title']) ? exp['title'] : exp['company'])})]}} & {\footnotesize\textbf{\color{primary}[# th:if="${!#strings.isEmpty(exp['date'])}"][(${latexUtils.escape(exp['date'])})][/]}} \\
+  [# th:if="${(!#strings.isEmpty(exp['title']) and !#strings.isEmpty(exp['company'])) or !#strings.isEmpty(exp['location'])}"]{\footnotesize\itshape\color{muted}[# th:if="${!#strings.isEmpty(exp['title']) and !#strings.isEmpty(exp['company'])}"][(${latexUtils.escape(exp['company'])})][/]} & {\footnotesize\itshape\color{muted}[# th:if="${!#strings.isEmpty(exp['location'])}"][(${latexUtils.escape(exp['location'])})][/]} \\[/]
+\end{tabularx}\par
+[# th:if="${exp['highlights'] != null and !#lists.isEmpty(exp['highlights'])}"]
+\begin{jakeBullets}
+[# th:each="hl : ${exp['highlights']}"]
+  \item {\footnotesize [(${latexUtils.escape(hl)})]}
+[/]
+\end{jakeBullets}
+[/]
+[# th:if="${!expStat.last}"]\vspace{4pt}[/]
+[/]
+[/]
+
+[# th:if="${projects != null and !#lists.isEmpty(projects)}"]
+\section{Projects}
+[# th:each="proj, projStat : ${projects}"]
+\begin{tabularx}{\linewidth}{@{}X r@{}}
+  {\small\textbf{\color{primary}[(${latexUtils.escape(proj['name'])})]}[# th:if="${!#strings.isEmpty(proj['tech'])}"]{\footnotesize\itshape\color{muted} $|$ [(${latexUtils.escape(proj['tech'])})]}[/]} & {\footnotesize\textbf{\color{primary}[# th:if="${!#strings.isEmpty(proj['date'])}"][(${latexUtils.escape(proj['date'])})][/]}} \\
+\end{tabularx}\par
+[# th:if="${proj['highlights'] != null and !#lists.isEmpty(proj['highlights'])}"]
+\begin{jakeBullets}
+[# th:each="hl : ${proj['highlights']}"]
+  \item {\footnotesize [(${latexUtils.escape(hl)})]}
+[/]
+\end{jakeBullets}
+[/]
+[# th:if="${!projStat.last}"]\vspace{3pt}[/]
+[/]
+[/]
+
+[# th:if="${education != null and !#lists.isEmpty(education)}"]
+\section{Education}
+[# th:each="edu, eduStat : ${education}"]
+\begin{tabularx}{\linewidth}{@{}X r@{}}
+  {\small\textbf{\color{primary}[(${latexUtils.escape(edu['institution'] != null ? edu['institution'] : edu['degree'])})]}} & {\footnotesize\textbf{\color{primary}[# th:if="${!#strings.isEmpty(edu['date'])}"][(${latexUtils.escape(edu['date'])})][/]}} \\
+  {\footnotesize\itshape\color{muted}[(${latexUtils.escape(edu['degree'])})][# th:if="${!#strings.isEmpty(edu['gpa'])}"] -- GPA: [(${latexUtils.escape(edu['gpa'])})][/]} & {\footnotesize\itshape\color{muted}[# th:if="${!#strings.isEmpty(edu['location'])}"][(${latexUtils.escape(edu['location'])})][/]} \\
+\end{tabularx}\par
+[# th:if="${!eduStat.last}"]\vspace{3pt}[/]
+[/]
+[/]
+
+[# th:if="${certifications != null and !#lists.isEmpty(certifications)}"]
+\section{Certifications}
+[# th:each="cert : ${certifications}"]
+\begin{tabularx}{\linewidth}{@{}X r@{}}
+  {\footnotesize\textbf{\color{primary}[(${latexUtils.escape(cert['name'])})]}[# th:if="${!#strings.isEmpty(cert['issuer'])}"] -- [(${latexUtils.escape(cert['issuer'])})][/]} & {\footnotesize\textbf{\color{primary}[# th:if="${!#strings.isEmpty(cert['date'])}"][(${latexUtils.escape(cert['date'])})][/]}} \\
+\end{tabularx}\par\vspace{1pt}
+[/]
+[/]
+
+\end{document}

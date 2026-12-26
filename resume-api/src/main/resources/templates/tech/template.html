@@ -1,0 +1,255 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta http-equiv="Content-Type" content="text/html; charset=UTF-8"/>
+    <title th:text="${basics['name']}">Resume</title>
+    <style type="text/css">
+        @page {
+            size: letter;
+            margin: 0.38in 0.46in 0.38in 0.46in;
+        }
+
+        body {
+            font-family: "DejaVu Sans", Arial, sans-serif;
+            font-size: 8.7pt;
+            color: #1f2937;
+            line-height: 1.34;
+            margin: 0;
+            padding: 0;
+        }
+
+        a {
+            color: #0f172a;
+            text-decoration: underline;
+        }
+
+        .hdr {
+            text-align: center;
+            margin-bottom: 7pt;
+        }
+
+        .hdr-name {
+            font-size: 19pt;
+            font-weight: bold;
+            color: #0f172a;
+            margin: 0 0 1pt 0;
+        }
+
+        .hdr-title {
+            font-size: 9pt;
+            font-weight: bold;
+            color: #1d4ed8;
+            margin: 1pt 0 2pt 0;
+        }
+
+        .hdr-contact {
+            font-size: 8pt;
+            color: #4b5563;
+            margin: 0;
+        }
+
+        .sep {
+            margin: 0 4.5pt;
+            color: #9ca3af;
+        }
+
+        .sec-title {
+            font-size: 9.1pt;
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 0.5pt;
+            color: #0f172a;
+            border-bottom: 0.85pt solid #0f172a;
+            padding-bottom: 1pt;
+            margin: 7pt 0 3.5pt 0;
+            page-break-after: avoid;
+            break-after: avoid;
+        }
+
+        .summary {
+            margin: 0;
+            font-size: 8.4pt;
+            line-height: 1.36;
+        }
+
+        .entry {
+            margin-bottom: 5pt;
+            page-break-inside: avoid;
+            break-inside: avoid;
+        }
+
+        .row {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .row td {
+            padding: 0;
+            vertical-align: top;
+        }
+
+        .entry-bold {
+            font-weight: bold;
+            font-size: 8.9pt;
+            color: #0f172a;
+        }
+
+        .entry-date {
+            width: 26%;
+            text-align: right;
+            font-size: 8.1pt;
+            font-weight: bold;
+            color: #0f172a;
+            white-space: nowrap;
+        }
+
+        .entry-sub {
+            font-size: 8.2pt;
+            font-style: italic;
+            color: #4b5563;
+        }
+
+        .entry-link {
+            font-size: 7.9pt;
+            color: #1d4ed8;
+            margin-left: 4pt;
+        }
+
+        .bullets {
+            margin: 1.5pt 0 0 13pt;
+            padding: 0;
+        }
+
+        .bullets li {
+            font-size: 8.3pt;
+            color: #1f2937;
+            margin-bottom: 1.2pt;
+            line-height: 1.3;
+        }
+
+        .skill-line {
+            font-size: 8.3pt;
+            margin: 0 0 1.2pt 0;
+            line-height: 1.36;
+        }
+
+        .skill-cat {
+            font-weight: bold;
+            color: #0f172a;
+        }
+    </style>
+</head>
+<body>
+
+<div class="hdr">
+    <p class="hdr-name" th:text="${basics['name']}">Full Name</p>
+    <p class="hdr-title" th:if="${!#strings.isEmpty(basics['title'])}" th:text="${basics['title']}">Software Engineer</p>
+    <p class="hdr-contact">
+        <th:block th:if="${!#strings.isEmpty(basics['phone'])}">
+            <span th:text="${basics['phone']}">Phone</span>
+        </th:block>
+        <th:block th:if="${!#strings.isEmpty(basics['email'])}">
+            <span class="sep" th:if="${!#strings.isEmpty(basics['phone'])}">|</span>
+            <a th:href="'mailto:' + ${basics['email']}" th:text="${basics['email']}">email</a>
+        </th:block>
+        <th:block th:if="${!#strings.isEmpty(basics['linkedin'])}">
+            <span class="sep" th:if="${!#strings.isEmpty(basics['phone']) or !#strings.isEmpty(basics['email'])}">|</span>
+            <a th:href="${#strings.startsWith(basics['linkedin'], 'http') ? basics['linkedin'] : 'https://' + basics['linkedin']}"
+               th:text="${#strings.replace(#strings.replace(basics['linkedin'], 'https://', ''), 'http://', '')}">linkedin</a>
+        </th:block>
+        <th:block th:if="${!#strings.isEmpty(basics['github'])}">
+            <span class="sep" th:if="${!#strings.isEmpty(basics['phone']) or !#strings.isEmpty(basics['email']) or !#strings.isEmpty(basics['linkedin'])}">|</span>
+            <a th:href="${#strings.startsWith(basics['github'], 'http') ? basics['github'] : 'https://' + basics['github']}"
+               th:text="${#strings.replace(#strings.replace(basics['github'], 'https://', ''), 'http://', '')}">github</a>
+        </th:block>
+        <th:block th:if="${!#strings.isEmpty(basics['location'])}">
+            <span class="sep" th:if="${!#strings.isEmpty(basics['phone']) or !#strings.isEmpty(basics['email']) or !#strings.isEmpty(basics['linkedin']) or !#strings.isEmpty(basics['github'])}">|</span>
+            <span th:text="${basics['location']}">Location</span>
+        </th:block>
+    </p>
+</div>
+
+<div th:if="${!#strings.isEmpty(basics['summary'])}">
+    <div class="sec-title">Summary</div>
+    <p class="summary" th:text="${basics['summary']}">Summary</p>
+</div>
+
+<div th:if="${skills != null and !#maps.isEmpty(skills)}">
+    <div class="sec-title">Technical Skills</div>
+    <p class="skill-line" th:each="entry : ${skills}">
+        <span class="skill-cat" th:text="${entry.key} + ': '">Cat: </span>
+        <span th:text="${entry.value != null ? entry.value : ''}">Skills</span>
+    </p>
+</div>
+
+<div th:if="${experience != null and !#lists.isEmpty(experience)}">
+    <div class="sec-title">Experience</div>
+    <div class="entry" th:each="exp : ${experience}">
+        <table class="row"><tbody>
+            <tr>
+                <td class="entry-bold" th:text="${!#strings.isEmpty(exp['title']) ? exp['title'] : exp['company']}">Role</td>
+                <td class="entry-date" th:if="${!#strings.isEmpty(exp['date'])}" th:text="${exp['date']}">Date</td>
+            </tr>
+            <tr th:if="${(!#strings.isEmpty(exp['title']) and !#strings.isEmpty(exp['company'])) or !#strings.isEmpty(exp['location'])}">
+                <td class="entry-sub" th:if="${!#strings.isEmpty(exp['title']) and !#strings.isEmpty(exp['company'])}" th:text="${exp['company']}">Company</td>
+                <td class="entry-sub" th:if="${#strings.isEmpty(exp['title']) or #strings.isEmpty(exp['company'])}"></td>
+                <td class="entry-sub" style="text-align:right;" th:if="${!#strings.isEmpty(exp['location'])}" th:text="${exp['location']}">Location</td>
+            </tr>
+        </tbody></table>
+        <ul class="bullets" th:if="${exp['highlights'] != null and !#lists.isEmpty(exp['highlights'])}">
+            <li th:each="hl : ${exp['highlights']}" th:text="${hl}">Highlight</li>
+        </ul>
+    </div>
+</div>
+
+<div th:if="${projects != null and !#lists.isEmpty(projects)}">
+    <div class="sec-title">Projects</div>
+    <div class="entry" th:each="proj : ${projects}">
+        <table class="row"><tbody><tr>
+            <td>
+                <span class="entry-bold" th:text="${proj['name']}">Project</span>
+                <span class="entry-sub" th:if="${!#strings.isEmpty(proj['tech'])}" th:text="' | ' + ${proj['tech']}">Tech</span>
+                <a class="entry-link" th:if="${!#strings.isEmpty(proj['url'])}"
+                   th:href="${#strings.startsWith(proj['url'], 'http') ? proj['url'] : 'https://' + proj['url']}"
+                   th:text="${#strings.replace(#strings.replace(proj['url'], 'https://', ''), 'http://', '')}">link</a>
+            </td>
+            <td class="entry-date" th:if="${!#strings.isEmpty(proj['date'])}" th:text="${proj['date']}">Date</td>
+        </tr></tbody></table>
+        <ul class="bullets" th:if="${proj['highlights'] != null and !#lists.isEmpty(proj['highlights'])}">
+            <li th:each="hl : ${proj['highlights']}" th:text="${hl}">Highlight</li>
+        </ul>
+    </div>
+</div>
+
+<div th:if="${education != null and !#lists.isEmpty(education)}">
+    <div class="sec-title">Education</div>
+    <div class="entry" th:each="edu : ${education}">
+        <table class="row"><tbody>
+            <tr>
+                <td class="entry-bold" th:text="${edu['institution'] != null ? edu['institution'] : edu['degree']}">Institution</td>
+                <td class="entry-date" th:if="${!#strings.isEmpty(edu['date'])}" th:text="${edu['date']}">Date</td>
+            </tr>
+            <tr>
+                <td class="entry-sub">
+                    <span th:if="${!#strings.isEmpty(edu['degree'])}" th:text="${edu['degree']}">Degree</span>
+                    <span th:if="${!#strings.isEmpty(edu['gpa'])}" th:text="' — GPA: ' + ${edu['gpa']}">GPA</span>
+                </td>
+                <td class="entry-sub" style="text-align:right;" th:if="${!#strings.isEmpty(edu['location'])}" th:text="${edu['location']}">Location</td>
+            </tr>
+        </tbody></table>
+    </div>
+</div>
+
+<div th:if="${certifications != null and !#lists.isEmpty(certifications)}">
+    <div class="sec-title">Certifications</div>
+    <table class="row" th:each="cert : ${certifications}" style="margin-bottom:1.5pt;"><tbody><tr>
+        <td>
+            <span class="entry-bold" th:text="${cert['name']}">Cert</span>
+            <span th:if="${!#strings.isEmpty(cert['issuer'])}" th:text="' — ' + ${cert['issuer']}">Issuer</span>
+        </td>
+        <td class="entry-date" th:text="${cert['date']}">Date</td>
+    </tr></tbody></table>
+</div>
+
+</body>
+</html>

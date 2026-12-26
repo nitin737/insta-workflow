@@ -37,6 +37,23 @@ public class ResumeThymeleafConfig {
         return engine;
     }
 
+    @Bean("resumeHtml5TemplateEngine")
+    public SpringTemplateEngine resumeHtml5TemplateEngine() {
+        ClassLoaderTemplateResolver resolver = new ClassLoaderTemplateResolver();
+        // classpath:templates/<templateId>/template-html5.html
+        resolver.setPrefix("templates/");
+        resolver.setSuffix(".html");
+        // HTML mode → modern non-strict HTML5 for Gotenberg / Chromium
+        resolver.setTemplateMode(TemplateMode.HTML);
+        resolver.setCharacterEncoding("UTF-8");
+        resolver.setCacheable(false);
+
+        SpringTemplateEngine engine = new SpringTemplateEngine();
+        engine.setTemplateResolver(resolver);
+        engine.setEnableSpringELCompiler(false); // keep interpreted mode for Map access
+        return engine;
+    }
+
     @Bean("resumeTextTemplateEngine")
     public SpringTemplateEngine resumeTextTemplateEngine() {
         ClassLoaderTemplateResolver resolver = new ClassLoaderTemplateResolver();

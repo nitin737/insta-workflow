@@ -10,8 +10,12 @@ import com.instaworkflow.resumeapi.model.ResumeVersionInfo;
 import com.instaworkflow.resumeapi.repository.ResumeDataRepository;
 import com.instaworkflow.resumeapi.repository.ResumeVersionRepository;
 import com.instaworkflow.resumeapi.service.strategy.ResumeRendererStrategy;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.scheduling.annotation.Async;
@@ -34,17 +38,32 @@ public class ResumeService {
     private final ResumeDataRepository resumeDataRepository;
     private final ResumeVersionRepository resumeVersionRepository;
     private final RenderCacheService renderCacheService;
+    private final EngineType defaultEngine;
+    private final MeterRegistry meterRegistry;
 
     public ResumeService(List<ResumeRendererStrategy> strategies,
                          ValidationService validator,
                          ResumeDataRepository resumeDataRepository,
                          ResumeVersionRepository resumeVersionRepository,
                          RenderCacheService renderCacheService) {
+        this(strategies, validator, resumeDataRepository, resumeVersionRepository, renderCacheService, EngineType.HTML, null);
+    }
+
+    @Autowired
+    public ResumeService(List<ResumeRendererStrategy> strategies,
+                         ValidationService validator,
+                         ResumeDataRepository resumeDataRepository,
+                         ResumeVersionRepository resumeVersionRepository,
+                         RenderCacheService renderCacheService,
+                         @Value("${resume.default-engine:HTML}") EngineType defaultEngine,
+                         @Autowired(required = false) MeterRegistry meterRegistry) {
         this.strategies = strategies;
         this.validator = validator;
         this.resumeDataRepository = resumeDataRepository;
         this.resumeVersionRepository = resumeVersionRepository;
         this.renderCacheService = renderCacheService;
+        this.defaultEngine = defaultEngine != null ? defaultEngine : EngineType.HTML;
+        this.meterRegistry = meterRegistry;
     }
 
     @Async("pdfGenerationExecutor")
@@ -54,7 +73,7 @@ public class ResumeService {
 
     public byte[] generatePdfSync(String templateId, JsonNode data, EngineType engine, Map<String, String> theme) {
         validator.validate(data);
-        EngineType effectiveEngine = engine != null ? engine : EngineType.HTML;
+        EngineType effectiveEngine = engine != null ? engine : defaultEngine;
         String cacheKey = renderCacheService.computeKey(templateId, effectiveEngine, theme, data);
 
         Optional<byte[]> cached = renderCacheService.get(cacheKey);
@@ -64,14 +83,41 @@ public class ResumeService {
         }
 
         ResumeRendererStrategy strategy = findStrategy(effectiveEngine);
-        byte[] pdfBytes = strategy.render(templateId, data, theme);
-        renderCacheService.put(cacheKey, pdfBytes);
-        return pdfBytes;
+        Timer.Sample sample = meterRegistry != null ? Timer.start(meterRegistry) : null;
+        try {
+            byte[] pdfBytes = strategy.render(templateId, data, theme);
+            renderCacheService.put(cacheKey, pdfBytes);
+            if (sample != null) {
+                sample.stop(Timer.builder("resume.render.latency")
+                        .tag("engine", effectiveEngine.name())
+                        .tag("outcome", "success")
+                        .register(meterRegistry));
+            }
+            return pdfBytes;
+        } catch (RuntimeException ex) {
+            if (meterRegistry != null) {
+                meterRegistry.counter("resume.render.errors",
+                        "engine", effectiveEngine.name(),
+                        "exception", ex.getClass().getSimpleName()).increment();
+                if (sample != null) {
+                    sample.stop(Timer.builder("resume.render.latency")
+                            .tag("engine", effectiveEngine.name())
+                            .tag("outcome", "error")
+                            .register(meterRegistry));
+                }
+            }
+            throw ex;
+        }
     }
 
     public String renderHtmlPreview(String templateId, JsonNode data, Map<String, String> theme) {
+        return renderHtmlPreview(templateId, data, theme, defaultEngine);
+    }
+
+    public String renderHtmlPreview(String templateId, JsonNode data, Map<String, String> theme, EngineType engine) {
         validator.validate(data);
-        ResumeRendererStrategy strategy = findStrategy(EngineType.HTML);
+        EngineType effectiveEngine = engine != null ? engine : defaultEngine;
+        ResumeRendererStrategy strategy = findStrategy(effectiveEngine);
         return strategy.renderHtml(templateId, data, theme);
     }
 

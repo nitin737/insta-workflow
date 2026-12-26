@@ -1,0 +1,9 @@
+{
+  "id": "tech",
+  "name": "Tech Compact (Jake's Resume)",
+  "description": "An ultra-dense, single-column ATS-optimized resume inspired by Jake's Resume, built for software engineers, data scientists, and technical roles.",
+  "thumbnailUrl": "/api/v1/templates/tech/thumbnail.png",
+  "category": "tech",
+  "supportedEngines": ["HTML", "LATEX", "CHROMIUM", "TYPST"],
+  "supportedThemeKeys": ["primaryColor", "accentColor", "fontFamily", "fontSize", "pageSize"]
+}

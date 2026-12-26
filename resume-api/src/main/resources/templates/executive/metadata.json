@@ -1,0 +1,9 @@
+{
+  "id": "executive",
+  "name": "Executive Classic (Harvard)",
+  "description": "An authoritative, Harvard-inspired serif single-column resume designed for leadership, finance, consulting, and senior roles.",
+  "thumbnailUrl": "/api/v1/templates/executive/thumbnail.png",
+  "category": "executive",
+  "supportedEngines": ["HTML", "LATEX", "CHROMIUM", "TYPST"],
+  "supportedThemeKeys": ["primaryColor", "accentColor", "fontFamily", "fontSize", "pageSize"]
+}

@@ -35,13 +35,25 @@ WORKDIR /app
 RUN groupadd -r -g 10001 spring && \
     useradd -r -u 10001 -g 10001 -s /usr/sbin/nologin --no-create-home spring
 
-# Install tini (PID 1 zombie reaper for pdflatex child processes) and required LaTeX packages
+# Install tini (PID 1 zombie reaper for pdflatex/typst child processes), required LaTeX packages,
+# and pinned Typst static binary with SHA-256 verification
+ARG TYPST_VERSION="0.15.1"
+ARG TYPST_SHA256="a6d077d0a95eed5a2eba715b2dae06be954f624ccbf85758a03f389ded33118c"
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
+        ca-certificates \
+        curl \
         tini \
+        xz-utils \
         texlive-latex-base \
         texlive-latex-extra \
         texlive-fonts-recommended && \
+    curl -fsSL "https://github.com/typst/typst/releases/download/v${TYPST_VERSION}/typst-x86_64-unknown-linux-musl.tar.xz" -o /tmp/typst.tar.xz && \
+    echo "${TYPST_SHA256}  /tmp/typst.tar.xz" | sha256sum -c - && \
+    tar -xJf /tmp/typst.tar.xz -C /tmp && \
+    mv /tmp/typst-x86_64-unknown-linux-musl/typst /usr/local/bin/typst && \
+    chmod 0755 /usr/local/bin/typst && \
+    apt-get purge -y --auto-remove curl xz-utils && \
     rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/* /usr/share/doc/* /usr/share/man/* /tmp/*
 
 # Copy extracted Spring Boot layers (least-changing first).
