@@ -216,3 +216,12 @@ export const classifyPublishOutcome = (updated: CarouselJob): QueueActionFeedbac
 };
 
 export const getStatusLabel = (status: JobStatus): string => status.replace(/_/g, ' ');
+
+export const isInFlightJobStatus = (status: JobStatus): boolean =>
+  status === 'PENDING' ||
+  status === 'GENERATING' ||
+  status === 'RENDERING' ||
+  status === 'PUBLISHING';
+
+export const isTerminalSseStatus = (status: JobStatus): boolean =>
+  !isInFlightJobStatus(status);
