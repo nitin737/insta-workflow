@@ -82,12 +82,185 @@
 
 .brand-kit-actions-row {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
+}
+
+.brand-kit-actions-row .btn-sm {
+  padding: 6px 8px;
+  font-size: 0.76rem;
+  gap: 4px;
+  white-space: nowrap;
 }
 
 .brand-kit-modal {
   max-width: 640px;
+}
+
+.brand-kit-manage-modal {
+  max-width: 720px;
+}
+
+.brand-kit-skeleton-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.brand-kit-skeleton {
+  height: 44px;
+  border-radius: var(--rounded-sm);
+  border: 1px solid var(--color-border-subtle);
+  background: linear-gradient(
+    90deg,
+    rgba(30, 41, 59, 0.45) 25%,
+    rgba(51, 65, 85, 0.55) 50%,
+    rgba(30, 41, 59, 0.45) 75%
+  );
+  background-size: 200% 100%;
+  animation: brandKitShimmer 1.4s ease-in-out infinite;
+}
+
+.brand-kit-skeleton--card {
+  height: 76px;
+}
+
+@keyframes brandKitShimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.brand-kit-empty-state {
+  border: 1px dashed var(--color-border-subtle);
+  border-radius: var(--rounded-sm);
+  padding: 12px;
+  background: rgba(15, 23, 42, 0.5);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 0.76rem;
+  line-height: 1.45;
+  color: var(--color-text-secondary);
+}
+
+.brand-kit-empty-state strong {
+  color: var(--color-neutral-bright);
+}
+
+.brand-kit-offline-banner {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 8px 10px;
+  border-radius: var(--rounded-sm);
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  background: rgba(245, 158, 11, 0.12);
+  color: #fde68a;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  line-height: 1.4;
+}
+
+.brand-kit-offline-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.brand-kit-contrast-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 9px 11px;
+  border-radius: var(--rounded-sm);
+  border: 1px solid var(--color-border-subtle);
+  background: rgba(15, 23, 42, 0.65);
+}
+
+.brand-kit-contrast-preview {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.brand-kit-contrast-swatch {
+  width: 38px;
+  height: 28px;
+  border-radius: var(--rounded-sm);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.brand-kit-contrast-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--color-text-secondary);
+}
+
+.brand-kit-contrast-badge {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 9999px;
+  white-space: nowrap;
+}
+
+.brand-kit-contrast-badge--pass {
+  color: #a7f3d0;
+  background: rgba(16, 185, 129, 0.16);
+  border: 1px solid rgba(52, 211, 153, 0.45);
+}
+
+.brand-kit-contrast-badge--warn {
+  color: #fde68a;
+  background: rgba(245, 158, 11, 0.16);
+  border: 1px solid rgba(245, 158, 11, 0.5);
+}
+
+.brand-kit-contrast-tip {
+  width: 100%;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  color: #fde68a;
+}
+
+.brand-kit-list-guard-note {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  color: var(--color-neutral-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .brand-kit-skeleton {
+    animation: none;
+  }
+}
+
+@media (max-width: 560px) {
+  .brand-kit-actions-row {
+    grid-template-columns: 1fr;
+  }
+
+  .brand-kit-color-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 .brand-kit-color-grid {
@@ -140,10 +313,4 @@
   background-image:
     radial-gradient(circle at 18% 12%, var(--brand-radial-primary, rgba(0, 173, 216, 0.24)), transparent 48%),
     radial-gradient(circle at 86% 88%, var(--brand-radial-secondary, rgba(139, 92, 246, 0.22)), transparent 50%) !important;
-}
-
-@media (max-width: 560px) {
-  .brand-kit-color-grid {
-    grid-template-columns: 1fr;
-  }
 }

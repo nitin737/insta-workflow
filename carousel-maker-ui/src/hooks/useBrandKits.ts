@@ -73,6 +73,10 @@ export const useBrandKits = ({
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
 
   const noticeTimerRef = useRef<number | null>(null);
+  const kitsRef = useRef<BrandKit[]>(kits);
+  useEffect(() => {
+    kitsRef.current = kits;
+  }, [kits]);
 
   const showNotice = useCallback((message: string) => {
     setStatusNotice(message);
@@ -188,6 +192,70 @@ export const useBrandKits = ({
     [repo, selectKitId, showNotice],
   );
 
+  const duplicateKit = useCallback(
+    async (id: string): Promise<BrandKit> => {
+      setIsSaving(true);
+      setStoreError(null);
+      try {
+        const copy = await repo.duplicate(id);
+        setKits((prev) => sortBrandKits([copy, ...prev.filter((item) => item.id !== copy.id)]));
+        showNotice(`Duplicated Brand Kit "${copy.name}".`);
+        try {
+          const list = await repo.list();
+          setKits(list);
+        } catch (refreshErr: unknown) {
+          setStoreError(toErrorState(refreshErr));
+        }
+        return copy;
+      } catch (err: unknown) {
+        const mapped = toErrorState(err);
+        if (mapped.code !== 'VALIDATION') {
+          setStoreError(mapped);
+        }
+        throw err;
+      } finally {
+        setIsSaving(false);
+      }
+    },
+    [repo, showNotice],
+  );
+
+  const deleteKit = useCallback(
+    async (
+      id: string,
+    ): Promise<{ deletedId: string; nextActiveKitId: string; nextActiveKit: BrandKit }> => {
+      setIsSaving(true);
+      setStoreError(null);
+      try {
+        await repo.delete(id);
+        let remaining = sortBrandKits(kitsRef.current.filter((item) => item.id !== id));
+        setKits(remaining);
+        try {
+          remaining = await repo.list();
+          setKits(remaining);
+        } catch (refreshErr: unknown) {
+          setStoreError(toErrorState(refreshErr));
+        }
+        const nextKit =
+          remaining.find((item) => item.isDefault) ?? remaining[0] ?? DEFAULT_BRAND_KIT;
+        if (activeKit.id === id || effectiveKitId === id) {
+          selectKitId(nextKit.id);
+        }
+        showNotice('Deleted Brand Kit from local storage.');
+        return { deletedId: id, nextActiveKitId: nextKit.id, nextActiveKit: nextKit };
+      } catch (err: unknown) {
+        const mapped = toErrorState(err);
+        if (mapped.code !== 'VALIDATION') {
+          setStoreError(mapped);
+        }
+        throw err;
+      } finally {
+        setIsSaving(false);
+      }
+    },
+    [activeKit.id, effectiveKitId, repo, selectKitId, showNotice],
+  );
+
   const resetCorruptStore = useCallback(async (): Promise<boolean> => {
     setIsSaving(true);
     try {
@@ -219,6 +287,8 @@ export const useBrandKits = ({
     selectKitId,
     createKit,
     updateKit,
+    duplicateKit,
+    deleteKit,
     resetCorruptStore,
   };
 };
