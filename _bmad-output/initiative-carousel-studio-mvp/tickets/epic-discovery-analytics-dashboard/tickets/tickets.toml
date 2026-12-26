@@ -1,0 +1,68 @@
+# Approved story breakdown for epic-discovery-analytics-dashboard
+# Table order is build order. `id` is permanent, never reused.
+next_id = 3
+
+[[entry]]
+id = 1
+type = "story"
+title = "Analytics summary tone breakdown, /insights dashboard, and /auto pillar handoff"
+description = "Enables CORS and adds rounded avgEngagementByTone (plus blank-pillar exclusion) on GET /api/v1/analytics/summary, launches the /insights route/shell and /auto pre-fill handoff extended by Story 2, and pre-fills /auto with recommendedPillar without overwriting unsaved edits."
+verify = "Call GET /api/v1/analytics/summary with CORS preflight and verify avgEngagementByTone and blank filtering; open /insights, inspect metrics and refresh/empty/error states, and click Use Recommended Pillar to confirm /auto pre-fills safely."
+covers = ["E06-REQ-01", "E06-REQ-02", "E06-REQ-04", "E06-REQ-05", "E06-REQ-08"]
+okrs = ["OKR-6"]
+invariants = ["INV-1", "INV-4", "INV-5"]
+context = [
+  "carousel-maker-ui/DESIGN.md",
+  "_bmad-output/initiative-carousel-studio-mvp/tickets/epic-discovery-analytics-dashboard/api-design-discovery-analytics/api-design-discovery-analytics.md",
+  "insta-api/src/main/java/com/instaworkflow/api/controller/AnalyticsController.java",
+  "insta-api/src/main/java/com/instaworkflow/api/service/AnalyticsService.java",
+  "insta-api/src/main/java/com/instaworkflow/api/entity/PostInsight.java",
+  "carousel-maker-ui/src/AppRouter.tsx",
+  "carousel-maker-ui/src/utils/queueHelpers.ts",
+  "carousel-maker-ui/src/services/instaApi.ts",
+  "carousel-maker-ui/src/pages/AutoGeneratorPage.tsx"
+]
+references = [
+  "design — carousel-maker-ui/DESIGN.md, section Colors",
+  "design — carousel-maker-ui/DESIGN.md, section Components",
+  "contract — _bmad-output/initiative-carousel-studio-mvp/tickets/epic-discovery-analytics-dashboard/api-design-discovery-analytics/api-design-discovery-analytics.md, section Resources, endpoints and events",
+  "contract — _bmad-output/initiative-carousel-studio-mvp/tickets/epic-discovery-analytics-dashboard/api-design-discovery-analytics/api-design-discovery-analytics.md, section Errors and edge cases",
+  "parent — _bmad-output/initiative-carousel-studio-mvp/tickets/epic-discovery-analytics-dashboard/epic-discovery-analytics-dashboard.md, section Requirements"
+]
+after = ["epic-job-pipeline-sse-review", "epic-content-calendar-views"]
+hitl = false
+risk = "low"
+refine = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "Discovery preview endpoint, candidates UI, and /queue trigger handoff"
+description = "Builds on Story 1's /insights shell and /auto handoff to enable DiscoveryController CORS, add preview-only GET /api/v1/discovery/preview with explicit 400/502/503 errors, render candidates with alreadyCovered indicators, pre-fill /auto from a candidate, and trigger POST /api/v1/discovery/trigger into /queue."
+verify = "Call GET /api/v1/discovery/preview for valid, out-of-range (400), upstream-failure (502), and disabled (503) cases confirming zero queued jobs; on /insights preview candidates, open one in /auto, and trigger discovery to confirm 202 response and navigation to /queue."
+covers = ["E06-REQ-01", "E06-REQ-03", "E06-REQ-06", "E06-REQ-07", "E06-REQ-08"]
+okrs = ["OKR-6"]
+invariants = ["INV-1", "INV-4", "INV-5"]
+context = [
+  "carousel-maker-ui/DESIGN.md",
+  "_bmad-output/initiative-carousel-studio-mvp/tickets/epic-discovery-analytics-dashboard/api-design-discovery-analytics/api-design-discovery-analytics.md",
+  "insta-api/src/main/java/com/instaworkflow/api/controller/DiscoveryController.java",
+  "insta-api/src/main/java/com/instaworkflow/api/controller/GenerationController.java",
+  "insta-api/src/main/java/com/instaworkflow/api/service/GitHubDiscoveryService.java",
+  "insta-api/src/main/java/com/instaworkflow/api/service/GitHubMetadataService.java",
+  "insta-api/src/main/java/com/instaworkflow/api/repository/JobRepository.java",
+  "insta-api/src/main/resources/application.properties",
+  "carousel-maker-ui/src/services/instaApi.ts",
+  "carousel-maker-ui/src/pages/AutoGeneratorPage.tsx"
+]
+references = [
+  "design — carousel-maker-ui/DESIGN.md, section Colors",
+  "design — carousel-maker-ui/DESIGN.md, section Components",
+  "contract — _bmad-output/initiative-carousel-studio-mvp/tickets/epic-discovery-analytics-dashboard/api-design-discovery-analytics/api-design-discovery-analytics.md, section Resources, endpoints and events",
+  "contract — _bmad-output/initiative-carousel-studio-mvp/tickets/epic-discovery-analytics-dashboard/api-design-discovery-analytics/api-design-discovery-analytics.md, section Errors and edge cases",
+  "parent — _bmad-output/initiative-carousel-studio-mvp/tickets/epic-discovery-analytics-dashboard/epic-discovery-analytics-dashboard.md, section Requirements"
+]
+after = [1]
+hitl = false
+risk = "medium"
+refine = true
