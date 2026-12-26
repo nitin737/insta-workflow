@@ -920,3 +920,87 @@ export const uploadCarouselSlides = async (
   );
   return validateCarouselJob(data);
 };
+
+export interface AnalyticsSummary {
+  totalSamples: number;
+  avgEngagementByPillar: Record<string, number>;
+  avgEngagementByTone: Record<string, number>;
+  recommendedPillar: string;
+}
+
+const validateEngagementMap = (raw: unknown, fieldName: string): Record<string, number> => {
+  if (!isPlainObject(raw)) {
+    throw new InstaApiError(
+      `API returned an unexpected analytics summary: '${fieldName}' must be an object.`,
+      'INVALID_RESPONSE',
+    );
+  }
+
+  const normalized: Record<string, number> = {};
+  for (const [key, value] of Object.entries(raw)) {
+    if (typeof value !== 'number' || !Number.isFinite(value)) {
+      throw new InstaApiError(
+        `API returned an unexpected analytics summary: '${fieldName}.${key}' must be a finite number.`,
+        'INVALID_RESPONSE',
+      );
+    }
+    normalized[key] = value;
+  }
+  return normalized;
+};
+
+export const validateAnalyticsSummary = (raw: unknown): AnalyticsSummary => {
+  if (!isPlainObject(raw)) {
+    throw new InstaApiError(
+      'API returned an unexpected analytics summary: root JSON value must be an object.',
+      'INVALID_RESPONSE',
+    );
+  }
+
+  if (
+    typeof raw.totalSamples !== 'number' ||
+    !Number.isInteger(raw.totalSamples) ||
+    raw.totalSamples < 0
+  ) {
+    throw new InstaApiError(
+      "API returned an unexpected analytics summary: 'totalSamples' must be a non-negative integer.",
+      'INVALID_RESPONSE',
+    );
+  }
+
+  const avgEngagementByPillar = validateEngagementMap(
+    raw.avgEngagementByPillar,
+    'avgEngagementByPillar',
+  );
+  const avgEngagementByTone = validateEngagementMap(
+    raw.avgEngagementByTone,
+    'avgEngagementByTone',
+  );
+
+  if (typeof raw.recommendedPillar !== 'string' || raw.recommendedPillar.trim().length === 0) {
+    throw new InstaApiError(
+      "API returned an unexpected analytics summary: 'recommendedPillar' must be a non-blank string.",
+      'INVALID_RESPONSE',
+    );
+  }
+
+  return {
+    totalSamples: raw.totalSamples,
+    avgEngagementByPillar,
+    avgEngagementByTone,
+    recommendedPillar: raw.recommendedPillar,
+  };
+};
+
+export const fetchAnalyticsSummary = async (
+  options: QueueRequestOptions = {},
+): Promise<AnalyticsSummary> => {
+  const baseUrl = getInstaApiBaseUrl(options.baseUrl);
+  const { data } = await requestInstaApiJson(
+    `${baseUrl}/api/v1/analytics/summary`,
+    { method: 'GET' },
+    options,
+    DEFAULT_QUEUE_TIMEOUT_MS,
+  );
+  return validateAnalyticsSummary(data);
+};

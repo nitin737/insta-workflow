@@ -1,0 +1,200 @@
+export interface AutoGeneratorHandoff {
+  pillar?: string;
+  tone?: string;
+  repoUrl?: string;
+}
+
+export interface AutoGeneratorFieldState {
+  repoUrl: string;
+  pillar: string;
+  tone: string;
+}
+
+export type AutoHandoffFieldKey = keyof AutoGeneratorFieldState;
+
+export interface AppliedAutoHandoffResult extends AutoGeneratorFieldState {
+  appliedFields: AutoHandoffFieldKey[];
+}
+
+export interface BreakdownRow {
+  key: string;
+  score: number;
+  percentOfMax: number;
+  deltaFromMean: number;
+  isTop: boolean;
+  isRecommended: boolean;
+}
+
+const isPlainRecord = (value: unknown): value is Record<string, unknown> =>
+  Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+
+const normalizeOptionalField = (value: unknown): string | undefined => {
+  if (typeof value !== 'string') return undefined;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : undefined;
+};
+
+/**
+ * Builds a sanitized `/auto` router handoff payload containing only trimmed,
+ * non-blank fields. Returns `null` when no field has a usable value.
+ * Reused by Story 6.1 (recommended pillar) and Story 6.2 (discovery candidate).
+ */
+export const buildAutoHandoffState = (
+  input: AutoGeneratorHandoff,
+): AutoGeneratorHandoff | null => {
+  const pillar = normalizeOptionalField(input.pillar);
+  const tone = normalizeOptionalField(input.tone);
+  const repoUrl = normalizeOptionalField(input.repoUrl);
+
+  if (!pillar && !tone && !repoUrl) {
+    return null;
+  }
+
+  const state: AutoGeneratorHandoff = {};
+  if (pillar) state.pillar = pillar;
+  if (tone) state.tone = tone;
+  if (repoUrl) state.repoUrl = repoUrl;
+  return state;
+};
+
+/**
+ * Safely parses unknown React Router `location.state` into a sanitized
+ * `AutoGeneratorHandoff`, ignoring malformed or blank values.
+ */
+export const parseAutoHandoffState = (raw: unknown): AutoGeneratorHandoff | null => {
+  if (!isPlainRecord(raw)) {
+    return null;
+  }
+  return buildAutoHandoffState({
+    pillar: typeof raw.pillar === 'string' ? raw.pillar : undefined,
+    tone: typeof raw.tone === 'string' ? raw.tone : undefined,
+    repoUrl: typeof raw.repoUrl === 'string' ? raw.repoUrl : undefined,
+  });
+};
+
+/**
+ * Applies only defined, non-blank handoff fields onto the generator's form
+ * field values. Never touches slide JSON, active draft ID, or brand kit ID.
+ */
+export const applyAutoHandoffToFields = (
+  current: AutoGeneratorFieldState,
+  rawHandoff: unknown,
+): AppliedAutoHandoffResult => {
+  const handoff = parseAutoHandoffState(rawHandoff);
+  if (!handoff) {
+    return { ...current, appliedFields: [] };
+  }
+
+  const appliedFields: AutoHandoffFieldKey[] = [];
+  let repoUrl = current.repoUrl;
+  let pillar = current.pillar;
+  let tone = current.tone;
+
+  if (handoff.repoUrl) {
+    repoUrl = handoff.repoUrl;
+    appliedFields.push('repoUrl');
+  }
+  if (handoff.pillar) {
+    pillar = handoff.pillar;
+    appliedFields.push('pillar');
+  }
+  if (handoff.tone) {
+    tone = handoff.tone;
+    appliedFields.push('tone');
+  }
+
+  return { repoUrl, pillar, tone, appliedFields };
+};
+
+export const formatAutoHandoffNotice = (
+  appliedFields: readonly AutoHandoffFieldKey[],
+  values: AutoGeneratorFieldState,
+): string | null => {
+  if (appliedFields.length === 0) {
+    return null;
+  }
+
+  const parts = appliedFields.map((field) => {
+    switch (field) {
+      case 'repoUrl':
+        return `Repo "${values.repoUrl}"`;
+      case 'pillar':
+        return `Pillar "${values.pillar}"`;
+      case 'tone':
+        return `Tone "${values.tone}"`;
+    }
+  });
+
+  return `Pre-filled ${parts.join(', ')} from Insights. Existing draft and Brand Kit remain unchanged.`;
+};
+
+const roundTwoDecimals = (value: number): number => Math.round(value * 100) / 100;
+
+export const computeBreakdownMean = (
+  scores: Readonly<Record<string, number>>,
+): number | null => {
+  const values = Object.values(scores).filter((v) => Number.isFinite(v));
+  if (values.length === 0) {
+    return null;
+  }
+  const sum = values.reduce((acc, value) => acc + value, 0);
+  return roundTwoDecimals(sum / values.length);
+};
+
+export const getTopBreakdownEntry = (
+  scores: Readonly<Record<string, number>>,
+): { key: string; score: number } | null => {
+  const rows = buildBreakdownRows(scores);
+  if (rows.length === 0) {
+    return null;
+  }
+  return { key: rows[0].key, score: rows[0].score };
+};
+
+export const clampRingPercent = (score: number, maxScore: number): number => {
+  if (!Number.isFinite(score) || !Number.isFinite(maxScore) || maxScore <= 0 || score <= 0) {
+    return 0;
+  }
+  return Math.min(100, Math.max(0, (score / maxScore) * 100));
+};
+
+/**
+ * Sorts engagement breakdown entries descending by score (tie-breaking
+ * alphabetically by verbatim key) and derives display metadata.
+ */
+export const buildBreakdownRows = (
+  scores: Readonly<Record<string, number>>,
+  recommendedKey?: string,
+): BreakdownRow[] => {
+  const entries = Object.entries(scores).filter(([, value]) => Number.isFinite(value));
+  if (entries.length === 0) {
+    return [];
+  }
+
+  entries.sort(([keyA, scoreA], [keyB, scoreB]) => {
+    if (scoreB !== scoreA) return scoreB - scoreA;
+    return keyA.localeCompare(keyB);
+  });
+
+  const maxScore = Math.max(...entries.map(([, score]) => score));
+  const mean = computeBreakdownMean(scores) ?? 0;
+
+  return entries.map(([key, score], idx) => ({
+    key,
+    score: roundTwoDecimals(score),
+    percentOfMax: Math.round(clampRingPercent(score, maxScore)),
+    deltaFromMean: roundTwoDecimals(score - mean),
+    isTop: idx === 0,
+    isRecommended: recommendedKey !== undefined && key === recommendedKey,
+  }));
+};
+
+export const formatEngagementScore = (score: number): string =>
+  Number.isFinite(score) ? score.toFixed(2) : '0.00';
+
+export const formatScoreDelta = (delta: number): string => {
+  if (!Number.isFinite(delta) || delta === 0) {
+    return '0.00 vs avg';
+  }
+  return `${delta > 0 ? '+' : ''}${delta.toFixed(2)} vs avg`;
+};

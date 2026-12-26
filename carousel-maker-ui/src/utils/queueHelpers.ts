@@ -93,6 +93,8 @@ const HASH_ROUTE_MAP: Readonly<Record<string, string>> = {
   '/auto/': '/#/auto',
   '/queue': '/#/queue',
   '/queue/': '/#/queue',
+  '/insights': '/#/insights',
+  '/insights/': '/#/insights',
 };
 
 const LOCAL_DATETIME_RE = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/;

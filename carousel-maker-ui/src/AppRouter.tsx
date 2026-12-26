@@ -1,10 +1,11 @@
 import { HashRouter, NavLink, Navigate, Route, Routes } from 'react-router-dom';
 import App from './App';
 import AutoGeneratorPage from './pages/AutoGeneratorPage';
+import InsightsPage from './pages/InsightsPage';
 import QueuePage from './pages/QueuePage';
 import { normalizeHashRoutePath } from './utils/queueHelpers';
 
-// Preserve direct dev navigation to `/auto` and `/queue` without a hash by normalizing once before HashRouter mounts
+// Preserve direct dev navigation to `/auto`, `/queue`, and `/insights` without a hash by normalizing once before HashRouter mounts
 const normalizedHashRoute = normalizeHashRoutePath(window.location.pathname, window.location.hash);
 if (normalizedHashRoute) {
   window.history.replaceState(null, '', normalizedHashRoute);
@@ -28,6 +29,9 @@ export default function AppRouter() {
           <NavLink to="/queue" className={navLinkClass}>
             Publish Queue
           </NavLink>
+          <NavLink to="/insights" className={navLinkClass}>
+            Insights
+          </NavLink>
         </div>
       </nav>
 
@@ -35,6 +39,7 @@ export default function AppRouter() {
         <Route path="/" element={<App />} />
         <Route path="/auto" element={<AutoGeneratorPage />} />
         <Route path="/queue" element={<QueuePage />} />
+        <Route path="/insights" element={<InsightsPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </HashRouter>

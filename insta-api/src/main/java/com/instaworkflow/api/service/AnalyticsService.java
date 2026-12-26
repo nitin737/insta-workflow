@@ -14,9 +14,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 
 import java.util.DoubleSummaryStatistics;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 @Service
@@ -104,12 +106,31 @@ public class AnalyticsService {
 
     public AnalyticsSummary getSummary() {
         List<PostInsight> all = insightRepository.findAll();
-        Map<String, Double> avgByPillar = all.stream()
-                .filter(i -> i.getPillar() != null)
+        Map<String, Double> avgByPillar = averageEngagementBy(all, PostInsight::getPillar);
+        Map<String, Double> avgByTone = averageEngagementBy(all, PostInsight::getTone);
+        return new AnalyticsSummary(all.size(), avgByPillar, avgByTone, recommendNextPillar(DEFAULT_PILLARS));
+    }
+
+    private Map<String, Double> averageEngagementBy(
+            List<PostInsight> insights,
+            Function<PostInsight, String> keyExtractor) {
+        Map<String, Double> rawAverages = insights.stream()
+                .filter(insight -> {
+                    String key = keyExtractor.apply(insight);
+                    return key != null && !key.isBlank();
+                })
                 .collect(Collectors.groupingBy(
-                        PostInsight::getPillar,
+                        keyExtractor,
+                        LinkedHashMap::new,
                         Collectors.averagingDouble(PostInsight::getEngagementScore)));
-        return new AnalyticsSummary(all.size(), avgByPillar, recommendNextPillar(DEFAULT_PILLARS));
+
+        Map<String, Double> rounded = new LinkedHashMap<>();
+        rawAverages.forEach((key, avg) -> rounded.put(key, roundTwoDecimals(avg)));
+        return rounded;
+    }
+
+    private static double roundTwoDecimals(double value) {
+        return Math.round(value * 100.0) / 100.0;
     }
 
     private void fetchAndRecordInsights(Job job, String token) {
@@ -160,6 +181,10 @@ public class AnalyticsService {
         return 0;
     }
 
-    public record AnalyticsSummary(int totalSamples, Map<String, Double> avgEngagementByPillar, String recommendedPillar) {
+    public record AnalyticsSummary(
+            int totalSamples,
+            Map<String, Double> avgEngagementByPillar,
+            Map<String, Double> avgEngagementByTone,
+            String recommendedPillar) {
     }
 }
