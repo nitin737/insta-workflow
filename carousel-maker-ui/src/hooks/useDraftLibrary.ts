@@ -124,7 +124,7 @@ export const useDraftLibrary = ({
   );
 
   const updateActiveDraft = useCallback(
-    async (snapshot: DraftWorkspaceSnapshot): Promise<CarouselDraft> => {
+    async (snapshot: DraftWorkspaceSnapshot, brandKitId?: string | null): Promise<CarouselDraft> => {
       if (!activeDraft) {
         throw new DraftStoreError('NOT_FOUND', 'No active draft selected to update.');
       }
@@ -137,6 +137,7 @@ export const useDraftLibrary = ({
           handle: snapshot.handle,
           headerTheme: snapshot.headerTheme,
           customFileName: snapshot.customFileName ?? '',
+          brandKitId: brandKitId !== undefined ? brandKitId : activeDraft.brandKitId,
           pillar: routeSource === 'auto' ? snapshot.pillar : undefined,
           tone: routeSource === 'auto' ? snapshot.tone : undefined,
           preserveTaxonomyIfOmitted: routeSource === 'classic',
@@ -168,8 +169,27 @@ export const useDraftLibrary = ({
     [activeDraft, repo, routeSource, setActiveDraftPointer, showNotice],
   );
 
+  const attachBrandKitToActiveDraft = useCallback(
+    async (brandKitId: string | null): Promise<CarouselDraft | null> => {
+      if (!activeDraft) return null;
+      setStoreError(null);
+      try {
+        const updated = await repo.update(activeDraft.id, { brandKitId });
+        setActiveDraftPointer(updated);
+        setDrafts((prev) =>
+          sortDraftsByUpdatedDesc(prev.map((item) => (item.id === updated.id ? updated : item))),
+        );
+        return updated;
+      } catch (err: unknown) {
+        setStoreError(toErrorState(err));
+        return null;
+      }
+    },
+    [activeDraft, repo, setActiveDraftPointer],
+  );
+
   const createNewDraft = useCallback(
-    async (name: string, snapshot: DraftWorkspaceSnapshot): Promise<CarouselDraft> => {
+    async (name: string, snapshot: DraftWorkspaceSnapshot, brandKitId?: string | null): Promise<CarouselDraft> => {
       setIsSaving(true);
       setStoreError(null);
       try {
@@ -182,7 +202,7 @@ export const useDraftLibrary = ({
           handle: snapshot.handle,
           headerTheme: snapshot.headerTheme,
           customFileName: snapshot.customFileName,
-          brandKitId: activeDraft?.brandKitId ?? null,
+          brandKitId: brandKitId !== undefined ? brandKitId : activeDraft?.brandKitId ?? null,
           data: snapshot.data,
         });
         setActiveDraftPointer(created);
@@ -347,6 +367,7 @@ export const useDraftLibrary = ({
     refreshDrafts,
     updateActiveDraft,
     createNewDraft,
+    attachBrandKitToActiveDraft,
     renameDraft,
     duplicateDraft,
     deleteDraft,

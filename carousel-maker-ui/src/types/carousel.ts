@@ -1,4 +1,5 @@
 import type { AspectRatio } from '../utils/slideHelpers';
+import type { BrandKitTokens } from '../utils/brandKitStore';
 
 export interface Slide1Data {
   owner?: string;
@@ -86,5 +87,7 @@ export interface BaseSlideProps<T> {
   handle?: string;
   isScalingActive: boolean;
   aspectRatio?: AspectRatio;
+  brandTokens?: BrandKitTokens;
+  isCustomBrandKit?: boolean;
   exportSingleSlide: (slideNumber: number) => void;
 }

@@ -8,6 +8,8 @@ export default function Slide2({
   handle,
   isScalingActive,
   aspectRatio,
+  brandTokens,
+  isCustomBrandKit,
   exportSingleSlide,
 }: Slide2Props) {
   const headline = slideData?.headline || '';
@@ -21,6 +23,8 @@ export default function Slide2({
       slideNumber={2}
       isScalingActive={isScalingActive}
       aspectRatio={aspectRatio}
+      brandTokens={brandTokens}
+      isCustomBrandKit={isCustomBrandKit}
       exportSingleSlide={exportSingleSlide}
       backgroundImage={backgroundImage}
       badgeText="THE PROBLEM & THE SOLUTION"

@@ -39,6 +39,7 @@ export interface PublishToInstagramActionProps {
   defaultCaption: string;
   defaultHashtags: string;
   aspectRatio: AspectRatio;
+  backgroundColor?: string;
   baseFileName: string;
   disabled?: boolean;
   totalSlides?: number;
@@ -57,6 +58,7 @@ export default function PublishToInstagramAction({
   defaultCaption,
   defaultHashtags,
   aspectRatio,
+  backgroundColor,
   baseFileName,
   disabled = false,
   totalSlides = TOTAL_SLIDES,
@@ -147,6 +149,7 @@ export default function PublishToInstagramAction({
         totalSlides,
         width,
         height,
+        backgroundColor,
       });
 
       setPhase('uploading');

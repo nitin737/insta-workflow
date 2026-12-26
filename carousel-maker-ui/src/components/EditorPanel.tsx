@@ -44,6 +44,7 @@ interface EditorPanelProps {
   captionCopyError: string | null;
   hasCaptionContent: boolean;
   draftLibrarySlot?: ReactNode;
+  brandKitSlot?: ReactNode;
 }
 
 export default function EditorPanel({
@@ -81,10 +82,12 @@ export default function EditorPanel({
   captionCopyError,
   hasCaptionContent,
   draftLibrarySlot,
+  brandKitSlot,
 }: EditorPanelProps) {
   return (
     <aside className="editor-panel" aria-label="Carousel Editor">
       {draftLibrarySlot}
+      {brandKitSlot}
 
       <div className="panel-section">
         <label className="section-title" htmlFor="handle-input">Developer Handle</label>
