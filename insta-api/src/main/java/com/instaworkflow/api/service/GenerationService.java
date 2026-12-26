@@ -2,9 +2,15 @@ package com.instaworkflow.api.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.instaworkflow.api.dto.CarouselData;
+import com.instaworkflow.api.dto.DeckFormat;
+import com.instaworkflow.api.dto.DynamicDeckPayload;
 import com.instaworkflow.api.dto.GenerationRequest;
+import com.instaworkflow.api.dto.MediaFormat;
+import com.instaworkflow.api.entity.BrandKitEntity;
 import com.instaworkflow.api.entity.Job;
 import com.instaworkflow.api.entity.JobStatus;
+import com.instaworkflow.api.repository.BrandKitRepository;
+import com.instaworkflow.api.repository.InstagramAccountRepository;
 import com.instaworkflow.api.repository.JobRepository;
 import com.instaworkflow.api.service.storage.StorageService;
 import org.slf4j.Logger;
@@ -14,6 +20,7 @@ import org.springframework.ai.chat.prompt.PromptTemplate;
 import org.springframework.ai.converter.BeanOutputConverter;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
@@ -37,6 +44,7 @@ import java.util.stream.Collectors;
 public class GenerationService {
 
     private static final Logger log = LoggerFactory.getLogger(GenerationService.class);
+    public static final long DEFAULT_TENANT_ID = 1L;
     public static final int MAX_UPLOAD_SLIDES = 10;
     private static final byte[] PNG_SIGNATURE = new byte[]{
             (byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A
@@ -44,6 +52,9 @@ public class GenerationService {
 
     @Value("classpath:prompts/carousel-generation-prompt.st")
     private Resource promptResource;
+
+    @Value("${app.render.export-pdf:false}")
+    private boolean exportPdfEnabled;
 
     private final ChatModel chatModel;
     private final RenderingService renderingService;
@@ -54,6 +65,8 @@ public class GenerationService {
     private final CodeValidationService codeValidationService;
     private final NotificationService notificationService;
     private final PublisherScheduler publisherScheduler;
+    private final BrandKitRepository brandKitRepository;
+    private final InstagramAccountRepository instagramAccountRepository;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     @Autowired
@@ -66,7 +79,9 @@ public class GenerationService {
             JobEventService jobEventService,
             CodeValidationService codeValidationService,
             NotificationService notificationService,
-            PublisherScheduler publisherScheduler) {
+            PublisherScheduler publisherScheduler,
+            BrandKitRepository brandKitRepository,
+            InstagramAccountRepository instagramAccountRepository) {
         this.chatModel = chatModel;
         this.renderingService = renderingService;
         this.storageService = storageService;
@@ -76,25 +91,65 @@ public class GenerationService {
         this.codeValidationService = codeValidationService;
         this.notificationService = notificationService;
         this.publisherScheduler = publisherScheduler;
+        this.brandKitRepository = brandKitRepository;
+        this.instagramAccountRepository = instagramAccountRepository;
+    }
+
+    public GenerationService(
+            ChatModel chatModel,
+            RenderingService renderingService,
+            StorageService storageService,
+            JobRepository jobRepository,
+            GitHubMetadataService gitHubMetadataService,
+            JobEventService jobEventService,
+            CodeValidationService codeValidationService,
+            NotificationService notificationService,
+            PublisherScheduler publisherScheduler) {
+        this(
+                chatModel,
+                renderingService,
+                storageService,
+                jobRepository,
+                gitHubMetadataService,
+                jobEventService,
+                codeValidationService,
+                notificationService,
+                publisherScheduler,
+                null,
+                null);
     }
 
     public Job submitGenerationAsync(final GenerationRequest request) {
-        return submitGenerationAsync(request, null);
+        return submitGenerationAsync(request, DEFAULT_TENANT_ID);
     }
 
     public Job submitGenerationAsync(final GenerationRequest request, final Long tenantId) {
-        Job job = createInitialJob(request, tenantId);
+        long effectiveTenantId = tenantId != null ? tenantId : DEFAULT_TENANT_ID;
+        validateFormatAndSlideCount(request);
+        ResolvedJobRouting routing = resolveRouting(
+                request != null ? request.brandKitId() : null,
+                request != null ? request.instagramAccountId() : null,
+                request != null ? request.mediaFormat() : null,
+                effectiveTenantId);
+        Job job = createInitialJob(request, effectiveTenantId, routing);
         UUID jobId = job.getId();
         CompletableFuture.runAsync(() -> executeJobPipeline(jobId, request), Executors.newVirtualThreadPerTaskExecutor());
         return job;
     }
 
     public Job processGeneration(final GenerationRequest request) {
-        return processGeneration(request, null);
+        return processGeneration(request, DEFAULT_TENANT_ID);
     }
 
     public Job processGeneration(final GenerationRequest request, final Long tenantId) {
-        Job job = createInitialJob(request, tenantId);
+        long effectiveTenantId = tenantId != null ? tenantId : DEFAULT_TENANT_ID;
+        validateFormatAndSlideCount(request);
+        ResolvedJobRouting routing = resolveRouting(
+                request != null ? request.brandKitId() : null,
+                request != null ? request.instagramAccountId() : null,
+                request != null ? request.mediaFormat() : null,
+                effectiveTenantId);
+        Job job = createInitialJob(request, effectiveTenantId, routing);
         return executeJobPipeline(job.getId(), request);
     }
 
@@ -116,12 +171,20 @@ public class GenerationService {
         return jobRepository.findTop20ByTenantIdOrderByCreatedAtDesc(tenantId);
     }
 
+    public List<Job> listRecentJobs(UUID instagramAccountId) {
+        return jobRepository.findTop20ByInstagramAccountIdOrderByCreatedAtDesc(instagramAccountId);
+    }
+
     public List<Job> listJobsInRange(LocalDateTime from, LocalDateTime to) {
         return jobRepository.findInDateRange(from, to);
     }
 
     public List<Job> listJobsInRange(Long tenantId, LocalDateTime from, LocalDateTime to) {
         return jobRepository.findByTenantIdInDateRange(tenantId, from, to);
+    }
+
+    public List<Job> listJobsInRange(UUID instagramAccountId, LocalDateTime from, LocalDateTime to) {
+        return jobRepository.findByInstagramAccountIdInDateRange(instagramAccountId, from, to);
     }
 
     public Job approveJob(UUID jobId, LocalDateTime scheduledAt) {
@@ -195,6 +258,25 @@ public class GenerationService {
             String scheduledAt,
             boolean approveImmediately,
             Long tenantId) {
+        return createUploadedJob(
+                files, topic, caption, hashtags, scheduledAt, approveImmediately, tenantId, null, null, null);
+    }
+
+    public Job createUploadedJob(
+            List<MultipartFile> files,
+            String topic,
+            String caption,
+            String hashtags,
+            String scheduledAt,
+            boolean approveImmediately,
+            Long tenantId,
+            String brandKitId,
+            UUID instagramAccountId,
+            String mediaFormat) {
+        long effectiveTenantId = tenantId != null ? tenantId : DEFAULT_TENANT_ID;
+        // Validate format and account routing BEFORE reading/uploading files to avoid orphaned uploads on 400.
+        ResolvedJobRouting routing = resolveRouting(brandKitId, instagramAccountId, mediaFormat, effectiveTenantId);
+
         String cleanTopic = topic != null ? topic.trim() : "";
         if (cleanTopic.isEmpty()) {
             throw new IllegalArgumentException("Topic is required.");
@@ -240,7 +322,10 @@ public class GenerationService {
 
         JobStatus initialStatus = approveImmediately ? JobStatus.APPROVED : JobStatus.COMPLETED;
         Job job = new Job(cleanTopic, initialStatus);
-        job.setTenantId(tenantId);
+        job.setTenantId(effectiveTenantId);
+        job.setBrandKitId(routing.brandKitId());
+        job.setInstagramAccountId(routing.instagramAccountId());
+        job.setMediaFormat(routing.mediaFormat());
         job.setCaption(cleanCaption);
         job.setHashtags(normalizedHashtags);
         job.setScheduledAt(parsedScheduledAt);
@@ -259,9 +344,47 @@ public class GenerationService {
                 approveImmediately
                         ? "Uploaded " + imageUrls.size() + " slides and approved for publishing"
                         : "Uploaded " + imageUrls.size() + " slides from Studio");
-        log.info("Created uploaded job {} (status={}, slides={}, tenantId={})",
-                saved.getId(), initialStatus, imageUrls.size(), tenantId);
+        log.info("Created uploaded job {} (status={}, slides={}, tenantId={}, brandKitId={}, accountId={}, mediaFormat={})",
+                saved.getId(), initialStatus, imageUrls.size(), effectiveTenantId,
+                routing.brandKitId(), routing.instagramAccountId(), routing.mediaFormat());
         return saved;
+    }
+
+    ResolvedJobRouting resolveRouting(
+            String rawBrandKitId,
+            UUID explicitAccountId,
+            String rawMediaFormat,
+            long tenantId) {
+        MediaFormat mediaFormat = MediaFormat.parseOrDefaultForE02(rawMediaFormat);
+        String cleanBrandKitId = (rawBrandKitId == null || rawBrandKitId.isBlank()) ? null : rawBrandKitId.trim();
+
+        if (explicitAccountId != null) {
+            if (instagramAccountRepository == null) {
+                throw new IllegalStateException("InstagramAccountRepository is not configured.");
+            }
+            if (instagramAccountRepository.findByIdAndTenantId(explicitAccountId, tenantId).isEmpty()) {
+                throw new IllegalArgumentException("Instagram account '" + explicitAccountId + "' was not found.");
+            }
+        }
+
+        if (cleanBrandKitId != null) {
+            if (brandKitRepository == null) {
+                throw new IllegalStateException("BrandKitRepository is not configured.");
+            }
+            BrandKitEntity kit = brandKitRepository.findByIdAndTenantId(cleanBrandKitId, tenantId)
+                    .orElseThrow(() -> new IllegalArgumentException(
+                            "Brand Kit '" + cleanBrandKitId + "' was not found."));
+            UUID kitAccountId = kit.getInstagramAccountId();
+            if (kitAccountId != null && explicitAccountId != null && !kitAccountId.equals(explicitAccountId)) {
+                throw new IllegalArgumentException(
+                        "Brand Kit '" + cleanBrandKitId + "' is linked to Instagram account '" + kitAccountId
+                                + "', which does not match requested instagramAccountId '" + explicitAccountId + "'.");
+            }
+            UUID snapshotAccountId = kitAccountId != null ? kitAccountId : explicitAccountId;
+            return new ResolvedJobRouting(cleanBrandKitId, snapshotAccountId, mediaFormat.name());
+        }
+
+        return new ResolvedJobRouting(null, explicitAccountId, mediaFormat.name());
     }
 
     private void cleanupUploadedSlides(List<String> uploadedFileNames) {
@@ -342,15 +465,19 @@ public class GenerationService {
         }
     }
 
-    private Job createInitialJob(GenerationRequest request, Long tenantId) {
+    private Job createInitialJob(GenerationRequest request, Long tenantId, ResolvedJobRouting routing) {
         var job = new Job(request.topic(), JobStatus.PENDING);
         job.setTenantId(tenantId);
+        job.setBrandKitId(routing.brandKitId());
+        job.setInstagramAccountId(routing.instagramAccountId());
+        job.setMediaFormat(routing.mediaFormat());
         job.setPillar(request.pillar());
         job.setTone(request.tone());
         job.setTemplateName(request.templateName());
         job.setScheduledAt(parseTargetDate(request.targetDate()));
         job = jobRepository.save(job);
-        log.info("Created new job with ID: {} for topic: {} (tenantId={})", job.getId(), job.getTopic(), tenantId);
+        log.info("Created new job with ID: {} for topic: {} (tenantId={}, brandKitId={}, accountId={}, mediaFormat={})",
+                job.getId(), job.getTopic(), tenantId, routing.brandKitId(), routing.instagramAccountId(), routing.mediaFormat());
         jobEventService.publish(job.getId(), JobStatus.PENDING, "Job queued");
         return job;
     }
@@ -358,10 +485,14 @@ public class GenerationService {
     private Job executeJobPipeline(UUID jobId, GenerationRequest request) {
         Job job = getJob(jobId);
         try {
-            updateJobStatus(job, JobStatus.GENERATING, "Generating carousel content with AI + GitHub grounding");
+            DeckFormat format = DeckFormat.parseOrDefault(request.deckFormat());
+            updateJobStatus(job, JobStatus.GENERATING, format.isLegacy()
+                    ? "Generating carousel content with AI + GitHub grounding"
+                    : "Generating " + format.name() + " deck content with AI");
             var rawData = generateCarouselJSON(request);
-            var validation = codeValidationService.sanitizeAndValidate(rawData, request.pillar());
-            var data = validation.data();
+            var data = format.isLegacy()
+                    ? codeValidationService.sanitizeAndValidate(rawData, request.pillar(), format).data()
+                    : rawData;
 
             job.setCaption(data.caption());
             if (data.hashtags() != null && !data.hashtags().isEmpty()) {
@@ -375,7 +506,7 @@ public class GenerationService {
 
             updateJobStatus(job, JobStatus.RENDERING, "Rendering slides and running visual QA");
             var artifacts = renderingService.renderCarouselWithArtifacts(
-                    data, request.templateName(), request.pillar(), request.tone(), true);
+                    data, request.templateName(), request.pillar(), request.tone(), exportPdfEnabled);
 
             job.setImageUrls(artifacts.imageUrls());
             job.setPdfUrl(artifacts.pdfUrl());
@@ -387,25 +518,39 @@ public class GenerationService {
             return saved;
 
         } catch (Exception e) {
-            log.error("Error processing generation request for job ID: {}", job.getId(), e);
-            job.setErrorMessage(e.getMessage());
-            updateJobStatus(job, JobStatus.FAILED, e.getMessage());
+            String safeMessage = SecretRedactor.redact(e.getMessage());
+            log.error("Error processing generation request for job ID: {}: {}", job.getId(), safeMessage);
+            job.setErrorMessage(safeMessage);
+            updateJobStatus(job, JobStatus.FAILED, safeMessage);
             throw new RuntimeException("Failed to process generation request", e);
         }
     }
 
+    private DeckFormat validateFormatAndSlideCount(GenerationRequest request) {
+        DeckFormat format = DeckFormat.parseOrDefault(request != null ? request.deckFormat() : null);
+        DeckFormat.resolveSlideCount(format, request != null ? request.slideCount() : null);
+        return format;
+    }
+
     public CarouselData generateCarouselJSON(final GenerationRequest request) {
-        var outputConverter = new BeanOutputConverter<>(CarouselData.class);
-        var format = outputConverter.getFormat();
+        DeckFormat format = validateFormatAndSlideCount(request);
+        int targetSlideCount = DeckFormat.resolveSlideCount(format, request.slideCount());
         var topic = request.topic();
         var pillar = request.pillar() != null ? request.pillar() : "Go Bites";
         var tone = request.tone() != null ? request.tone() : "educational";
 
+        if (format.isNonRepo()) {
+            return generateDynamicDeckJSON(topic, pillar, tone, format, targetSlideCount);
+        }
+
+        var outputConverter = new BeanOutputConverter<>(CarouselData.class);
+        var schemaFormat = outputConverter.getFormat();
+
         Optional<GitHubMetadataService.GitHubRepoStats> ghStats = gitHubMetadataService.fetchRepoStats(topic);
         String githubContext = ghStats.map(GitHubMetadataService.GitHubRepoStats::toPromptContext).orElse("");
 
-        log.info("Starting JSON generation for topic: {} (pillar={}, tone={}, githubGrounded={})",
-                topic, pillar, tone, ghStats.isPresent());
+        log.info("Starting JSON generation for topic: {} (pillar={}, tone={}, deckFormat={}, githubGrounded={})",
+                topic, pillar, tone, format.name(), ghStats.isPresent());
 
         var promptTemplate = new PromptTemplate(promptResource);
         var prompt = promptTemplate.create(Map.of(
@@ -413,7 +558,7 @@ public class GenerationService {
                 "pillar", pillar,
                 "tone", tone,
                 "githubContext", githubContext,
-                "format", format));
+                "format", schemaFormat));
 
         log.debug("Calling chat model for topic");
         var response = chatModel.call(prompt).getResult().getOutput().getText();
@@ -426,6 +571,39 @@ public class GenerationService {
                     .build();
         }
         return data;
+    }
+
+    private CarouselData generateDynamicDeckJSON(
+            String topic, String pillar, String tone, DeckFormat deckFormat, int targetSlideCount) {
+        var outputConverter = new BeanOutputConverter<>(DynamicDeckPayload.class);
+        var schemaFormat = outputConverter.getFormat();
+
+        log.info("Starting dynamic deck JSON generation for topic: {} (pillar={}, tone={}, deckFormat={}, slideCount={}, githubGrounded=false)",
+                topic, pillar, tone, deckFormat.name(), targetSlideCount);
+
+        Resource dynamicPrompt = new ClassPathResource(deckFormat.promptPath());
+        var promptTemplate = new PromptTemplate(dynamicPrompt);
+        var prompt = promptTemplate.create(Map.of(
+                "topic", topic,
+                "pillar", pillar,
+                "tone", tone,
+                "slideCount", targetSlideCount,
+                "format", schemaFormat));
+
+        log.debug("Calling chat model for dynamic deck {}", deckFormat.name());
+        var response = chatModel.call(prompt).getResult().getOutput().getText();
+
+        DynamicDeckPayload payload;
+        try {
+            payload = outputConverter.convert(response);
+        } catch (RuntimeException ex) {
+            throw new IllegalArgumentException(
+                    "Deck format " + deckFormat.name() + " produced unsupported or invalid slides payload (expected "
+                            + targetSlideCount + " slides): " + ex.getMessage(),
+                    ex);
+        }
+        CarouselData rawData = payload != null ? payload.toCarouselData(topic) : null;
+        return codeValidationService.sanitizeAndValidate(rawData, pillar, deckFormat).data();
     }
 
     private void updateJobStatus(Job job, JobStatus status, String message) {
@@ -451,5 +629,8 @@ public class GenerationService {
                 return null;
             }
         }
+    }
+
+    record ResolvedJobRouting(String brandKitId, UUID instagramAccountId, String mediaFormat) {
     }
 }

@@ -27,20 +27,35 @@ public class InstagramPublisherService {
     private final InstagramProperties properties;
     private final RestClient restClient;
     private final JobRepository jobRepository;
+    private final InstagramCredentialResolver credentialResolver;
 
     @Autowired
-    public InstagramPublisherService(InstagramProperties properties, JobRepository jobRepository) {
-        this(properties, buildRestClient(properties), jobRepository);
+    public InstagramPublisherService(
+            InstagramProperties properties,
+            JobRepository jobRepository,
+            InstagramCredentialResolver credentialResolver) {
+        this(properties, buildRestClient(properties), jobRepository, credentialResolver);
     }
 
     public InstagramPublisherService(InstagramProperties properties) {
-        this(properties, buildRestClient(properties), null);
+        this(properties, buildRestClient(properties), null, new InstagramCredentialResolver(null, null, null, properties));
     }
 
     InstagramPublisherService(InstagramProperties properties, RestClient restClient, JobRepository jobRepository) {
+        this(properties, restClient, jobRepository, new InstagramCredentialResolver(null, null, null, properties));
+    }
+
+    InstagramPublisherService(
+            InstagramProperties properties,
+            RestClient restClient,
+            JobRepository jobRepository,
+            InstagramCredentialResolver credentialResolver) {
         this.properties = properties;
         this.restClient = restClient;
         this.jobRepository = jobRepository;
+        this.credentialResolver = credentialResolver != null
+                ? credentialResolver
+                : new InstagramCredentialResolver(null, null, null, properties);
     }
 
     private static RestClient buildRestClient(InstagramProperties properties) {
@@ -55,7 +70,8 @@ public class InstagramPublisherService {
     }
 
     /**
-     * Publishes a carousel job to Instagram.
+     * Publishes a carousel job to Instagram using strictly resolved per-account credentials
+     * (or global InstagramProperties solely for unlinked legacy jobs).
      * Validates HTTPS URLs pre-flight, polls child and parent containers strictly,
      * persists instagramContainerId before polling/publishing for idempotent retries,
      * and skips media_publish when instagram.dry-run is true.
@@ -68,25 +84,39 @@ public class InstagramPublisherService {
         List<String> imageUrls = validateHttpsImageUrls(job);
         String caption = buildFullCaption(job);
 
-        if (properties.isDryRun()) {
-            log.info("[DRY RUN] Validated Instagram carousel payload for job ID: {} "
-                            + "(slides={}, existingContainerId={}, captionLength={}). Skipping Meta media_publish.",
-                    job.getId(), imageUrls.size(), job.getInstagramContainerId(), caption.length());
-            return;
-        }
-
-        if (job.getInstagramMediaId() != null && !job.getInstagramMediaId().isBlank()) {
+        if (!properties.isDryRun()
+                && job.getInstagramMediaId() != null
+                && !job.getInstagramMediaId().isBlank()) {
             log.info("Job ID: {} already has persisted instagramMediaId={}; skipping duplicate media_publish.",
                     job.getId(), job.getInstagramMediaId());
             return;
         }
 
-        String accountId = properties.getAccount().getId();
-        String accessToken = properties.getAccess().getToken();
+        InstagramCredentialResolver.ResolvedCredentials credentials =
+                credentialResolver.resolveForJob(job, properties.isDryRun());
+
+        if (properties.isDryRun()) {
+            log.info("[DRY RUN] Validated Instagram carousel payload for job ID: {} "
+                            + "(account={}, slides={}, existingContainerId={}, captionLength={}). Skipping Meta media_publish.",
+                    job.getId(),
+                    credentials.isGlobalFallback() ? "legacy-global" : credentials.handleOrLabel(),
+                    imageUrls.size(),
+                    job.getInstagramContainerId(),
+                    caption.length());
+            return;
+        }
+
+        String accountId = credentials.igUserId();
+        String accessToken = credentials.accessToken();
 
         if (accountId == null || accountId.isBlank() || accessToken == null || accessToken.isBlank()) {
-            log.warn("Instagram credentials not configured. Skipping publish for job ID: {}", job.getId());
-            throw new IllegalStateException("Instagram credentials are not configured");
+            log.warn("Instagram credentials not configured for job ID: {} (account={}).",
+                    job.getId(), credentials.isGlobalFallback() ? "legacy-global" : credentials.handleOrLabel());
+            if (credentials.isGlobalFallback()) {
+                throw new IllegalStateException("Instagram credentials are not configured");
+            }
+            throw new AccountCredentialException(
+                    "Instagram credentials are not configured for account " + credentials.handleOrLabel() + ".");
         }
 
         try {
@@ -120,10 +150,13 @@ public class InstagramPublisherService {
                 jobRepository.save(job);
             }
 
-            log.info("Successfully published carousel for job ID: {}. Carousel ID: {}, Media ID: {}",
-                    job.getId(), carouselId, mediaId);
+            log.info("Successfully published carousel for job ID: {} (account={}). Carousel ID: {}, Media ID: {}",
+                    job.getId(),
+                    credentials.isGlobalFallback() ? "legacy-global" : credentials.handleOrLabel(),
+                    carouselId,
+                    mediaId);
         } catch (RestClientResponseException httpError) {
-            warnIfTokenError(httpError);
+            warnIfTokenError(httpError, credentials);
             throw httpError;
         }
     }
@@ -243,7 +276,7 @@ public class InstagramPublisherService {
         if (response != null && response.containsKey("id")) {
             return response.get("id").toString();
         }
-        throw new IllegalStateException("Failed to create item container: " + response);
+        throw new IllegalStateException("Failed to create item container: " + SecretRedactor.redact(String.valueOf(response)));
     }
 
     private String createCarouselContainer(String accountId, String accessToken, List<String> childrenIds, String caption) {
@@ -268,7 +301,7 @@ public class InstagramPublisherService {
         if (response != null && response.containsKey("id")) {
             return response.get("id").toString();
         }
-        throw new IllegalStateException("Failed to create carousel container: " + response);
+        throw new IllegalStateException("Failed to create carousel container: " + SecretRedactor.redact(String.valueOf(response)));
     }
 
     private String publishContainer(String accountId, String accessToken, String creationId) {
@@ -286,14 +319,17 @@ public class InstagramPublisherService {
                 .body(Map.class);
 
         if (response == null || !response.containsKey("id")) {
-            throw new IllegalStateException("Failed to publish container: " + response);
+            throw new IllegalStateException("Failed to publish container: " + SecretRedactor.redact(String.valueOf(response)));
         }
         return response.get("id").toString();
     }
 
-    private void warnIfTokenError(RestClientResponseException ex) {
-        String body = ex.getResponseBodyAsString();
-        String combined = (body == null ? "" : body) + " " + (ex.getMessage() == null ? "" : ex.getMessage());
+    private void warnIfTokenError(
+            RestClientResponseException ex,
+            InstagramCredentialResolver.ResolvedCredentials credentials) {
+        String safeBody = SecretRedactor.redact(ex.getResponseBodyAsString());
+        String safeMessage = SecretRedactor.redact(ex.getMessage());
+        String combined = (safeBody == null ? "" : safeBody) + " " + (safeMessage == null ? "" : safeMessage);
         String lower = combined.toLowerCase(Locale.ROOT);
         boolean authStatus = ex.getStatusCode().value() == HttpStatus.UNAUTHORIZED.value()
                 || ex.getStatusCode().value() == HttpStatus.FORBIDDEN.value();
@@ -304,9 +340,15 @@ public class InstagramPublisherService {
                 || lower.contains("\"code\": 190")
                 || lower.contains("error validating access token");
         if (authStatus || oauthPayload) {
-            log.warn("Instagram access token appears expired or invalid (status={}). "
-                    + "Refresh INSTAGRAM_ACCESS_TOKEN in .env and re-verify in Meta Developer Portal. Details: {}",
-                    ex.getStatusCode().value(), body);
+            if (credentials.isGlobalFallback()) {
+                log.warn("Instagram access token appears expired or invalid (status={}). "
+                        + "Refresh INSTAGRAM_ACCESS_TOKEN in .env and re-verify in Meta Developer Portal. Details: {}",
+                        ex.getStatusCode().value(), safeBody);
+            } else {
+                log.warn("Instagram access token for account {} appears expired or invalid (status={}). "
+                        + "Rotate the token in Studio or via PATCH /api/v1/instagram-accounts. Details: {}",
+                        credentials.handleOrLabel(), ex.getStatusCode().value(), safeBody);
+            }
         }
     }
 }

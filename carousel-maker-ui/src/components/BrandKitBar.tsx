@@ -14,9 +14,15 @@ import {
   Save,
   Trash2,
   Upload,
+  Users,
   WifiOff,
   X,
 } from 'lucide-react';
+import { useInstagramAccounts } from '../context/InstagramAccountsContext';
+import {
+  formatAccountHandle,
+  getHealthStatusTone,
+} from '../utils/instagramAccountHelpers';
 import {
   BG_STYLE_OPTIONS,
   DEFAULT_BRAND_KIT,
@@ -69,6 +75,7 @@ interface KitFormState {
   bgStyle: BrandBgStyle;
   fontPair: BrandFontPair;
   ctaFooter: string;
+  instagramAccountId: string;
   isDefault: boolean;
 }
 
@@ -84,6 +91,7 @@ const toFormState = (kit: BrandKit): KitFormState => ({
   bgStyle: kit.bgStyle,
   fontPair: kit.fontPair,
   ctaFooter: kit.ctaFooter,
+  instagramAccountId: kit.instagramAccountId ?? '',
   isDefault: kit.isDefault,
 });
 
@@ -119,8 +127,10 @@ export default function BrandKitBar({
   const surfaceId = useId();
   const bgStyleId = useId();
   const fontPairId = useId();
+  const igAccountId = useId();
   const ctaId = useId();
   const defaultId = useId();
+  const { accounts, accountsById, openAccountsModal } = useInstagramAccounts();
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isManageModalOpen, setIsManageModalOpen] = useState(false);
@@ -268,6 +278,7 @@ export default function BrandKitBar({
       bgStyle: form.bgStyle,
       fontPair: form.fontPair,
       ctaFooter: form.ctaFooter.trim() || DEFAULT_BRAND_KIT.ctaFooter,
+      instagramAccountId: form.instagramAccountId.trim() ? form.instagramAccountId.trim() : null,
       isDefault: form.isDefault,
     };
 
@@ -356,6 +367,51 @@ export default function BrandKitBar({
                 <span className="brand-swatch-dot" style={{ backgroundColor: activeKit.bgHex }} />
                 <span>{activeKit.bgStyle}</span>
               </span>
+              {(() => {
+                if (isBuiltIn) {
+                  return (
+                    <button
+                      type="button"
+                      className="ig-kit-link-chip ig-kit-link-chip--muted"
+                      onClick={() => openAccountsModal()}
+                    >
+                      <Users size={10} aria-hidden="true" />
+                      <span>Built-in · Legacy env</span>
+                    </button>
+                  );
+                }
+                if (activeKit.instagramAccountId) {
+                  const linked = accountsById.get(activeKit.instagramAccountId);
+                  const tone = getHealthStatusTone(linked?.status);
+                  const label = linked
+                    ? formatAccountHandle(linked.handle, linked.id)
+                    : `Linked (${activeKit.instagramAccountId.slice(0, 8)})`;
+                  return (
+                    <button
+                      type="button"
+                      className="ig-kit-link-chip"
+                      onClick={() => openAccountsModal()}
+                      title={
+                        linked
+                          ? `Linked to ${label} (${linked.status})`
+                          : `Linked account ${activeKit.instagramAccountId}`
+                      }
+                    >
+                      <span className={`ig-status-dot ig-status-dot--sm ig-status-dot--${tone}`} />
+                      <span>{label}</span>
+                    </button>
+                  );
+                }
+                return (
+                  <button
+                    type="button"
+                    className="ig-kit-link-chip ig-kit-link-chip--muted"
+                    onClick={() => openEditModalForKit(activeKit)}
+                  >
+                    <span>No IG account linked</span>
+                  </button>
+                );
+              })()}
             </div>
           </div>
 
@@ -427,6 +483,18 @@ export default function BrandKitBar({
         >
           <Layers size={12} aria-hidden="true" />
           <span>Manage</span>
+        </button>
+      </div>
+
+      <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 6 }}>
+        <button
+          type="button"
+          className="ig-kit-manage-link"
+          onClick={() => openAccountsModal()}
+          data-testid="btn-brandkit-manage-accounts"
+        >
+          <Users size={11} aria-hidden="true" />
+          <span>Manage accounts</span>
         </button>
       </div>
 
@@ -704,6 +772,20 @@ export default function BrandKitBar({
                                     <span>{kit.handle}</span>
                                     <span>·</span>
                                     <span>{kit.bgStyle}</span>
+                                    {kit.instagramAccountId ? (
+                                      <>
+                                        <span>·</span>
+                                        <span>
+                                          {accountsById.get(kit.instagramAccountId)?.handle ??
+                                            `Account ${kit.instagramAccountId.slice(0, 8)}`}
+                                        </span>
+                                      </>
+                                    ) : (
+                                      <>
+                                        <span>·</span>
+                                        <span>Unlinked</span>
+                                      </>
+                                    )}
                                   </span>
                                 </div>
                               </div>
@@ -846,8 +928,8 @@ export default function BrandKitBar({
                     {editingKitId ? 'Edit Brand Kit' : 'New Brand Kit'}
                   </h2>
                   <p className="publish-modal-subtitle">
-                    Stored locally in <code>IndexedDB</code>; applies strictly to slide frames and
-                    exports.
+                    Visual tokens sync to <code>IndexedDB</code> + <code>insta-api</code>. Only the
+                    account ID link is saved — never access tokens.
                   </p>
                 </div>
                 <button
@@ -1130,6 +1212,66 @@ export default function BrandKitBar({
                       ))}
                     </select>
                   </div>
+                </div>
+
+                <div className="publish-field">
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                    <label htmlFor={igAccountId} className="publish-label">
+                      Linked Instagram Account
+                    </label>
+                    <button
+                      type="button"
+                      className="ig-kit-manage-link"
+                      onClick={() => openAccountsModal()}
+                    >
+                      <Users size={11} aria-hidden="true" />
+                      Manage accounts
+                    </button>
+                  </div>
+                  <select
+                    id={igAccountId}
+                    className="channel-handle-input channel-handle-input--select form-input-compact"
+                    value={form.instagramAccountId}
+                    onChange={(e) =>
+                      setForm((prev) => ({ ...prev, instagramAccountId: e.target.value }))
+                    }
+                    disabled={isSaving}
+                    data-testid="select-brandkit-ig-account"
+                  >
+                    <option value="">None (unlinked)</option>
+                    {form.instagramAccountId && !accountsById.has(form.instagramAccountId) && (
+                      <option value={form.instagramAccountId}>
+                        Linked account ({form.instagramAccountId.slice(0, 8)}) · offline/unavailable
+                      </option>
+                    )}
+                    {accounts.map((acc) => (
+                      <option key={acc.id} value={acc.id}>
+                        {formatAccountHandle(acc.handle, acc.id)}
+                        {acc.status !== 'ACTIVE' ? ` (${acc.status.replace('_', ' ')})` : ''}
+                      </option>
+                    ))}
+                  </select>
+                  <span className="ig-token-helper">
+                    Applies to new jobs only. Queued and approved jobs keep their snapshotted
+                    account.
+                  </span>
+                  {(() => {
+                    const selected = form.instagramAccountId
+                      ? accountsById.get(form.instagramAccountId)
+                      : null;
+                    if (selected && (selected.status === 'EXPIRED' || selected.status === 'DISCONNECTED')) {
+                      return (
+                        <div className="ig-route-warning-box" role="alert">
+                          <AlertTriangle size={14} aria-hidden="true" />
+                          <span>
+                            This account cannot publish right now ({selected.status}). Rotate its
+                            token before approving jobs.
+                          </span>
+                        </div>
+                      );
+                    }
+                    return null;
+                  })()}
                 </div>
 
                 <div className="publish-field">

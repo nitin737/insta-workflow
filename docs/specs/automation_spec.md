@@ -53,7 +53,7 @@ The system is divided into **4 Core Services**, a centralized **Auth Service**, 
 ### The Orchestrator (State Machine)
 `JobStatus` tracks each job through:
 1. **PENDING** – Job persisted and queued asynchronously on a Java 21 virtual thread (or run synchronously when `?sync=true`).
-2. **GENERATING** – GitHub grounding + Gemini JSON generation + `CodeValidationService` sanitization.
+2. **GENERATING** – GitHub grounding (legacy repo decks only) + Gemini JSON generation + `CodeValidationService` sanitization.
 3. **RENDERING** – HTML SSR (or Thymeleaf `v1` fallback) + Playwright screenshots (+ PDF export & optional `VisionQaService` check) + parallel storage upload.
 4. **COMPLETED** – Artifacts saved; optional webhook notification sent (`NotificationService`).
 5. **APPROVED** – Human approval gate passed (`POST /api/v1/carousels/{jobId}/approve`), optionally with `scheduledAt`.
@@ -69,42 +69,52 @@ The system is divided into **4 Core Services**, a centralized **Auth Service**, 
 Implemented in `insta-api` (Spring Boot 4.1.0, Java 21, port `8081`) using Spring AI (`ChatModel` with `gemini-3.5-flash`), `GitHubMetadataService`, `CodeValidationService`, and `JobEventService`. Auth/JWT resource-server wiring (`SecurityConfig`) is **not yet implemented** in `insta-api`; requests currently run under `DEFAULT_TENANT_ID = 1L` (`GenerationController`).
 
 - **Carousel Endpoints** (`GenerationController`, `/api/v1`):
-  - `GET /api/v1/carousels` (lists top 20 recent jobs by default; accepts optional `from`/`to` ISO date `YYYY-MM-DD`, local datetime `YYYY-MM-DDTHH:mm:ss`, or offset datetime query parameters to filter `[from, to)` on `scheduledAt` when set OR `createdAt` when unscheduled, lifting the top-20 cap and ordering by `COALESCE(scheduledAt, createdAt) DESC`; returns `400 Bad Request` on single, invalid, or inverted bounds)
-  - `POST /api/v1/carousels` (`202 Accepted` async by default, or `200 OK` with `?sync=true`)
-  - `POST /api/v1/carousels/upload` (`201 Created`, multipart PNG upload: 1–10 validated PNGs + `topic`, optional `caption`, `hashtags`, `scheduledAt`, `approveImmediately`; stores via `StorageService` and persists `COMPLETED` or `APPROVED`; returns `400 Bad Request` on invalid count/content-type/magic bytes/timestamp without persisting; limits configurable via `MAX_UPLOAD_FILE_SIZE=15MB` / `MAX_UPLOAD_REQUEST_SIZE=60MB`)
-  - `GET /api/v1/carousels/{jobId}` (job status, `imageUrls`, `pdfUrl`, `caption`, `hashtags`, `carouselJson`, `qaScore`, `qaNotes`, `scheduledAt`, `errorMessage`, `instagramContainerId`, `instagramMediaId`, `dryRun`, `createdAt`)
+  - `GET /api/v1/carousels` (lists top 20 recent jobs by default; accepts optional `instagramAccountId=<uuid>` filter combinable with `from`/`to` ISO date `YYYY-MM-DD`, local datetime `YYYY-MM-DDTHH:mm:ss`, or offset datetime query parameters to filter `[from, to)` on `scheduledAt` when set OR `createdAt` when unscheduled, lifting the top-20 cap and ordering by `COALESCE(scheduledAt, createdAt) DESC`; returns `400 Bad Request` on malformed UUID or single, invalid, or inverted date bounds)
+  - `POST /api/v1/carousels` (`202 Accepted` async by default, or `200 OK` with `?sync=true`; accepts optional `deckFormat`, `slideCount` (`3`–`10`, default `6` for non-repo decks), `brandKitId`, `instagramAccountId`, and `mediaFormat` (`CAROUSEL` only in E02; rejects `SINGLE_IMAGE`, `STORY`, `REEL`, or unknown values with `400`); validates nonexistent IDs and linked-kit/account mismatches with `400`, snapshots `job.instagramAccountId` and `tenant_id = 1L`, and rejects invalid `deckFormat`/out-of-range `slideCount` before calling the LLM or persisting a job)
+  - `POST /api/v1/carousels/upload` (`201 Created`, multipart PNG upload: 1–10 validated PNGs + `topic`, optional `caption`, `hashtags`, `scheduledAt`, `approveImmediately`, `brandKitId`, `instagramAccountId`, `mediaFormat`; validates routing and `mediaFormat` before uploading slides to prevent orphaned storage assets on `400`; stores via `StorageService` and persists `COMPLETED` or `APPROVED`; limits configurable via `MAX_UPLOAD_FILE_SIZE=15MB` / `MAX_UPLOAD_REQUEST_SIZE=60MB`)
+  - `GET /api/v1/carousels/{jobId}` (job status, `imageUrls`, `pdfUrl`, `tenantId`, `brandKitId`, `instagramAccountId`, `mediaFormat`, `caption`, `hashtags`, `carouselJson`, `qaScore`, `qaNotes`, `scheduledAt`, redacted `errorMessage`, `instagramContainerId`, `instagramMediaId`, `dryRun`, `createdAt`)
   - `POST /api/v1/carousels/{jobId}/approve` (approval gate + optional `scheduledAt`)
   - `POST /api/v1/carousels/{jobId}/publish-now` (immediate publish trigger for `APPROVED` jobs; atomically claims `APPROVED -> PUBLISHING`, returns `409 Conflict` otherwise)
   - `POST /api/v1/carousels/{jobId}/retry?resetContainer=false` (resets `PUBLISH_FAILED -> APPROVED`, clears `errorMessage`, optionally clears `instagramContainerId`, returns `409 Conflict` otherwise)
-  - `GET /api/v1/carousels/{jobId}/events` (SSE real-time status stream)
-  - `GET /api/v1/carousels/json` (preview generated `CarouselData` JSON without rendering/persisting)
+  - `GET /api/v1/carousels/{jobId}/events` (SSE real-time status stream with `SecretRedactor`-scrubbed event messages)
+  - `GET /api/v1/carousels/json` (preview generated `CarouselData` JSON without rendering/persisting; accepts optional `deckFormat` and `slideCount` (`3`–`10`, default `6` for non-repo decks); returns `400 Bad Request` `{"error": "..."}` on invalid `deckFormat` or out-of-range/non-numeric `slideCount` without calling the LLM)
+- **Instagram Account Registry Endpoints** (`InstagramAccountController`, `/api/v1/instagram-accounts`, `@CrossOrigin(origins = "*")`, `DEFAULT_TENANT_ID = 1L`):
+  - `GET /api/v1/instagram-accounts` (returns `InstagramAccountResponse[]` sorted by `handle` with derived read-time health status: `ACTIVE`, `EXPIRING_SOON` when `now <= tokenExpiresAt <= now + 7d`, `EXPIRED` when `tokenExpiresAt < now`, or `DISCONNECTED`; zero raw tokens or `tokenHint`)
+  - `GET /api/v1/instagram-accounts/{id}` (`200 OK`, `400` bad UUID, `404` missing)
+  - `POST /api/v1/instagram-accounts` (`201 Created`; encrypts `accessToken` using JDK `AES/GCM/NoPadding` with Base64 32-byte key from `INSTAGRAM_TOKEN_ENCRYPTION_KEY`, `INSTAGRAM_TOKEN_ENCRYPTION_KEY_VERSION` default `"1"`, 12-byte random IV, 128-bit tag, and AAD `{tenantId}:{accountId}`; returns `409 Conflict` on duplicate `(tenant_id, ig_user_id)` and `503 Service Unavailable` when key is missing/invalid; app still boots normally without a key)
+  - `PATCH /api/v1/instagram-accounts/{id}` (`200 OK`; parsed via Jackson 2 `JsonNode` so omitted keys remain unchanged and explicit `null` clears `displayName`/`tokenExpiresAt`; supports token rotation, `disconnected: true` clearing ciphertext, and rejects invalid combinations with `400` before `503`)
+  - `DELETE /api/v1/instagram-accounts/{id}` (`204 No Content`, or `409 Conflict` when referenced by any `BrandKit` or `Job` matching `ON DELETE RESTRICT`)
+  - See `docs/multi-account-setup.md` for full env-var configuration, AES-GCM envelope format, and Flyway baseline notes.
 - **Discovery Endpoints** (`DiscoveryController`, `/api/v1/discovery`, `@CrossOrigin(origins = "*")`):
   - `GET /api/v1/discovery/preview?pillar=Go%20Bites&tone=educational&limit=5` (`200 OK`; read-only bare array of `{ fullName, sourceUrl, language, alreadyCovered }` via dedicated failing GitHub Search lookup with `stars:>500`, 14-day recency, blank `pillar` defaulting to `"Go Bites"`, zero `Job` rows created, and already-covered repos included; returns `400 Bad Request` `{"error": "'limit' must be between 1 and 10."}` when `limit` is outside `1..10`, `502 Bad Gateway` `{"error": "GitHub discovery search failed: ..."}` on upstream HTTP/403/429/timeout/network/malformed-payload errors, and `503 Service Unavailable` `{"error": "GitHub discovery is disabled."}` when `app.github.grounding-enabled=false`)
   - `POST /api/v1/discovery/trigger?pillar=Go%20Bites&tone=educational&limit=2` (`202 Accepted`; searches trending GitHub repos with existing silent `List.of()` fallback and queues uncovered ones)
 - **Analytics Endpoints** (`AnalyticsController`, `/api/v1/analytics`, `@CrossOrigin(origins = "*")`):
-  - `GET /api/v1/analytics/summary` (`totalSamples` across all rows, `avgEngagementByPillar`, `avgEngagementByTone` — both excluding `null`/blank keys, preserving verbatim casing, rounded to 2 decimals — and `recommendedPillar`)
-  - `GET /api/v1/analytics/recommended-pillar?candidates=...` (80/20 epsilon-greedy recommendation)
-  - `POST /api/v1/analytics/insights` (records a manual `PostInsight` and computes `engagementScore`)
+  - `GET /api/v1/analytics/summary` (accepts optional `?instagramAccountId=<uuid>` to scope `totalSamples`, `avgEngagementByPillar`, `avgEngagementByTone` — both excluding `null`/blank keys, preserving verbatim casing, rounded to 2 decimals — and `recommendedPillar`)
+  - `GET /api/v1/analytics/recommended-pillar?candidates=...` (preserves unscoped 1-arg `recommendNextPillar(candidates)` 80/20 epsilon-greedy recommendation)
+  - `POST /api/v1/analytics/insights` (accepts `CreatePostInsightRequest` DTO with `jobId`, `instagramAccountId`, `instagramMediaId`, `pillar`, `tone`, and non-negative metrics; copies `job.instagramAccountId` when omitted and rejects mismatches with `400`)
 - **Workspace Sync Endpoints** (`DraftController` `/api/v1/drafts`, `BrandKitController` `/api/v1/brand-kits`, `@CrossOrigin(origins = "*")`, single-tenant `DEFAULT_TENANT_ID = 1L`):
   - `GET /api/v1/drafts`, `GET /api/v1/drafts/{id}`, `PUT /api/v1/drafts/{id}` (idempotent upsert preserving full `data` JSON object), `DELETE /api/v1/drafts/{id}`
-  - `GET /api/v1/brand-kits`, `GET /api/v1/brand-kits/{id}`, `PUT /api/v1/brand-kits/{id}` (validates `#RRGGBB` colors, `bgStyle`, `fontPair`, and <=512 KB raster-only `logoDataUrl`), `DELETE /api/v1/brand-kits/{id}` (rejects deleting `builtin-go-ai-tech-neon`)
-  - `carousel-maker-ui` keeps IndexedDB as the offline-first local store (`INV-5`) and performs best-effort write-through + last-write-wins merge sync on mount via `src/utils/workspaceSync.ts`.
-- **Request Body** (`GenerationRequest` — `topic`, `pillar`, and `tone` are `@NotBlank`; `targetDate` and `templateName` are optional):
+  - `GET /api/v1/brand-kits`, `GET /api/v1/brand-kits/{id}`, `PUT /api/v1/brand-kits/{id}` (validates `#RRGGBB` colors, `bgStyle`, `fontPair`, <=512 KB raster-only `logoDataUrl`, and `instagramAccountId` parsed via `JsonNode` where omitted preserves, explicit `null` clears, and nonexistent UUID returns `400`), `DELETE /api/v1/brand-kits/{id}` (rejects deleting `builtin-go-ai-tech-neon`)
+  - `carousel-maker-ui` keeps IndexedDB as the offline-first local store (`INV-5`), never persists Instagram access tokens/secrets in browser storage (`INV-3`), and performs best-effort write-through + last-write-wins merge sync on mount via `src/utils/workspaceSync.ts`.
+- **Database Migrations (Flyway):** `insta-api` runs Flyway (`spring-boot-starter-flyway` + `flyway-database-postgresql`, `baseline-on-migrate=true`, `baseline-version=1`, `ddl-auto=validate`, H2 `MODE=PostgreSQL` in tests) with `V1__baseline_existing_schema.sql` and additive `V2__multi_account_publishing.sql` (`instagram_accounts` with `tenant_id`, `brand_kits.instagram_account_id`, `jobs.brand_kit_id`/`instagram_account_id`/`media_format` default `'CAROUSEL'`, and `post_insights.instagram_account_id`).
+- **Request Body** (`GenerationRequest` — `topic`, `pillar`, and `tone` are `@NotBlank`; `targetDate`, `templateName`, `deckFormat`, and `slideCount` are optional; `deckFormat` supports `REPO_CARD_LEGACY` (default), `TUTORIAL`, `COMPARISON`, `DIAGRAM_EXPLAINER`, and `LISTICLE`, and is request-only with no `jobs` DB column):
   ```json
   {
     "topic": "spf13/cobra",
     "pillar": "Go Bites",
     "tone": "educational",
     "targetDate": "2026-07-01T09:00:00Z",
-    "templateName": "v1"
+    "templateName": "v1",
+    "deckFormat": "REPO_CARD_LEGACY",
+    "slideCount": 6
   }
   ```
 - **Internal Logic**:
-  1. Ground `owner/repo` topics against the GitHub REST API (`GitHubMetadataService`, `app.github.grounding-enabled=true`) for verified stars, forks, watchers, license, latest release, language breakdown, contributor avatars, and README excerpt.
-  2. Inject `topic`, `pillar`, `tone`, and `githubContext` into `prompts/carousel-generation-prompt.st`.
-  3. Call Gemini via Spring AI `ChatModel`, convert to `CarouselData` (5-slide schema + optional polymorphic `SlideBlock` list + `caption` and `hashtags`), and overwrite `slide1` metadata fields with verified GitHub stats when available.
-  4. Run `CodeValidationService` to strip markdown fences, check balanced delimiters, and format Go snippets via `gofmt` if installed.
-  5. Persist the job and enriched JSON to PostgreSQL (`Job` entity), trigger rendering (currently passing `exportPdf = true` unconditionally in `GenerationService`, ignoring `app.render.export-pdf`), and send an optional webhook via `NotificationService` (`app.notifications.webhook-url`) when `COMPLETED`.
+  1. Validate optional `deckFormat` (defaults to `REPO_CARD_LEGACY`) and `slideCount` (`3`–`10`, defaulting to `6` for non-repo decks; ignored for legacy decks) via `DeckFormat` before creating any `Job` or calling the LLM. Malformed parameter types on `GenerationController` return `400 Bad Request` `{"error": "..."}` via `GenerationControllerAdvice`.
+  2. **Legacy path (`REPO_CARD_LEGACY`):** Ground `owner/repo` topics against the GitHub REST API (`GitHubMetadataService`, `app.github.grounding-enabled=true`), inject into `prompts/carousel-generation-prompt.st`, call Gemini via Spring AI `ChatModel` into `CarouselData` (5-slide schema + optional `slides` + `caption`/`hashtags`), and overwrite `slide1` metadata fields with verified GitHub stats when available.
+  3. **Non-repo dynamic path (`TUTORIAL`, `COMPARISON`, `DIAGRAM_EXPLAINER`, `LISTICLE`):** Skip `GitHubMetadataService` unconditionally (even when `topic` contains `/`), select the matching prompt (`prompts/deck-{tutorial,comparison,diagram-explainer,listicle}-prompt.st`), call Gemini via `BeanOutputConverter<DynamicDeckPayload>`, and map into `CarouselData.slides[]` without populating `slide1`–`slide5`.
+  4. Run `CodeValidationService` to strip markdown fences (`slide3`/`slide5` and `slides[]` `CODE_DIFF`/`QUICKSTART_CTA` blocks), warn (without failing) on unbalanced delimiters, format valid Go snippets via `gofmt` if installed, allow legacy `slides == null`, and reject non-repo outputs missing/empty/unsupported or outside `3`–`10` slides (naming the format and invalid count).
+  5. Persist the job (`tenant_id = 1L`, no `deckFormat` column) and enriched JSON to PostgreSQL (`Job` entity), trigger rendering passing the configured `app.render.export-pdf` flag (`exportPdfEnabled`), and send an optional webhook via `NotificationService` (`app.notifications.webhook-url`) when `COMPLETED`.
 
 ---
 
@@ -112,7 +122,7 @@ Implemented in `insta-api` (Spring Boot 4.1.0, Java 21, port `8081`) using Sprin
 
 **Current Approach: Live React SSR Sidecar + Warm Playwright Pool**
 - `renderer` runs as a Node.js SSR HTTP service (`POST /render` on port `3001`) using `ReactDOMServer.renderToStaticMarkup` with live Prism syntax highlighting (`Slide3`, `Slide5`), pillar/tone CSS theme tokens, SVG architecture diagrams (`DiagramSlide`), and inlined base64 background assets.
-- `RenderingService` in `insta-api` requests the single-pass multi-slide HTML from `renderer` (falling back to Thymeleaf templates in `src/main/resources/templates/v1` if the sidecar is unreachable).
+- `RenderingService` in `insta-api` requests the single-pass multi-slide HTML from `renderer`. For legacy 5-slide payloads it falls back to Thymeleaf templates in `src/main/resources/templates/v1` if the sidecar is unreachable; for variable-length `slides[]` decks it fails fast with an `IllegalStateException` naming the unreachable/invalid SSR renderer and variable-length deck instead of falling back to empty legacy templates. In `renderer/src/renderer/renderTemplate.tsx`, `buildQrDataUri` omits automatic GitHub QR codes for non-repo `slides[]` decks containing no `REPO_HERO` slide even when `topic` contains `/`.
 - A warm, persistent headless Chromium `Browser` instance (Java Playwright) loads the HTML, runs a DOM overflow QA check (`scrollHeight > clientHeight + 4`) that auto-scales `--code-font-size` / `--body-font-scale` if needed, screenshots each `#slide-i` locator at `1080x1080`, optionally generates a `1080x1080` PDF via the sidecar (`format: "pdf"`), optionally scores slide 1 with `VisionQaService` (`app.qa.vision-enabled=false` by default), and uploads PNGs in parallel on Java 21 virtual threads via `StorageService`.
 - **Storage default:** `app.render.use-cloudinary` defaults to `false` (`LocalStorageService` writes to `./output/`). Set `app.render.use-cloudinary=true` for `CloudinaryStorageService` public HTTPS URLs (required for live Instagram Graph API publishing).
 
@@ -148,21 +158,26 @@ Instagram does not allow direct binary uploads; it requires **public URLs**.
   - If `job.instagramContainerId` is empty, it creates each item container, polls **every child item container's** `status_code` until `FINISHED` or `PUBLISHED`, creates the parent `CAROUSEL` container, and persists `instagramContainerId` immediately via `JobRepository.save` before polling/publishing.
   - On retry when `instagramContainerId` is already persisted, it skips container creation and resumes from the stored container ID.
   - Polling fails loudly on `ERROR`, `EXPIRED`, missing status timeout, or HTTP/network exceptions (never swallowing errors or proceeding to `media_publish`).
-- **Token-Expiry Diagnostics**: On HTTP `401`/`403` or Meta `OAuthException` (e.g., code `190`), `InstagramPublisherService` logs an explicit warning to refresh `INSTAGRAM_ACCESS_TOKEN`.
+- **Account-Routed Credential Resolution & Redaction**:
+  - `InstagramCredentialResolver` resolves `job.instagramAccountId` first, then `job.brandKitId`, falling back to global `InstagramProperties` solely when both are null.
+  - Linked jobs whose account/kit is missing, unlinked, `DISCONNECTED`, `EXPIRED`, lacks an encrypted token, or fails decryption throw `AccountCredentialException` (subclass of `RuntimeException`, not `IllegalStateException`) even under `dryRun=true`. `PublisherScheduler` catches `AccountCredentialException` before the `IllegalStateException` conflict branch, persists the redacted `job.errorMessage`, transitions the job to `PUBLISH_FAILED`, and emits a redacted SSE event.
+  - Unlinked legacy jobs continue allowing blank global credentials while `dryRun=true`. Live (`!dryRun`) jobs with a persisted `instagramMediaId` short-circuit before credential resolution for idempotent recovery.
+  - `SecretRedactor` scrubs `access_token=[^&\s"']+` to `access_token=[REDACTED]` across logs, `job.errorMessage`, SSE events (`JobEventService`), and API errors. `InstagramAccount.toString()` excludes `encryptedAccessToken`.
+- **Token-Expiry Diagnostics**: On HTTP `401`/`403` or Meta `OAuthException` (e.g., code `190`), `InstagramPublisherService` logs a redacted warning naming the account handle (and rotation guidance) for DB-backed accounts, or `INSTAGRAM_ACCESS_TOKEN` for legacy global fallback jobs.
 - **Scheduling & Resilience**: `InstagramPublisherService` targets configurable `INSTAGRAM_API_URL` (default `https://graph.facebook.com/v25.0`) with Resilience4j `@Retry(name = "instagram")` (3 attempts, 10s initial wait, 2× exponential backoff on `429 TooManyRequests`). `PublisherScheduler` polls every 60s for `APPROVED` jobs whose `scheduledAt` is null or in the past. All `@Scheduled` tasks (`PublisherScheduler`, `GitHubDiscoveryService` cron `0 0 8 * * MON,WED,FRI` gated by `app.discovery.enabled=false`, and hourly `AnalyticsService` gated by `app.analytics.enabled=false`) are inactive unless `SCHEDULING_ENABLED=true` (`SchedulerConfig`).
-- See `docs/instagram-publishing-setup.md` for full env-var configuration, dry-run validation, and live unattended setup.
+- See `docs/instagram-publishing-setup.md` and `docs/multi-account-setup.md` for full env-var configuration, AES-GCM key setup, dry-run validation, and live unattended setup.
 
 ---
 
 ### D. Analytics & Feedback Loop Module
 
-- **Data Collection**: When `SCHEDULING_ENABLED=true` and `app.analytics.enabled=true` (both default `false`), `AnalyticsService` polls every hour (`fixedDelay = 3600000`) and hits Graph API `/{media_id}/insights?metric=impressions,reach,saved,shares` for `PUBLISHED` jobs. Manual entries can also be posted via `POST /api/v1/analytics/insights`.
-- **Store**: JPA entity `PostInsight` mapped to PostgreSQL table `post_insights`:
-  - `id` (UUID), `jobId` (UUID), `instagramMediaId`, `pillar`, `tone`
+- **Data Collection**: When `SCHEDULING_ENABLED=true` and `app.analytics.enabled=true` (both default `false`), `AnalyticsService` polls every hour (`fixedDelay = 3600000`) and hits Graph API `/{media_id}/insights?metric=impressions,reach,saved,shares` for `PUBLISHED` jobs, resolving credentials independently per job inside a per-job `try/catch` (redacting warnings via `SecretRedactor` and continuing remaining accounts on failure) and copying `job.instagramAccountId` onto new `PostInsight` rows. Manual entries are posted via `POST /api/v1/analytics/insights` using `CreatePostInsightRequest` DTO.
+- **Store**: JPA entity `PostInsight` mapped to PostgreSQL table `post_insights` (managed by Flyway `V1`/`V2`):
+  - `id` (UUID), `jobId` (UUID), `instagramAccountId` (UUID, nullable), `instagramMediaId`, `pillar`, `tone`
   - `impressions`, `reach`, `saved`, `shares`, `likes`, `comments`
   - `engagementScore` = `round(((saved * 3 + shares * 4 + likes + comments * 2) / max(reach, 1)) * 10000) / 100`
   - `capturedAt` (creation timestamp)
-- **The Loop**: `recommendNextPillar(candidates)` uses an **80/20 epsilon-greedy** strategy — 80% exploits the pillar with the highest average `engagementScore`, 20% explores randomly to avoid local optima. Exposed at `GET /api/v1/analytics/recommended-pillar` and included in `GET /api/v1/analytics/summary`.
+- **The Loop**: `recommendNextPillar(candidates, instagramAccountId)` uses an **80/20 epsilon-greedy** strategy — 80% exploits the pillar with the highest average `engagementScore`, 20% explores randomly to avoid local optima. Exposed scoped in `GET /api/v1/analytics/summary?instagramAccountId=<uuid>` and unscoped via the preserved 1-arg overload at `GET /api/v1/analytics/recommended-pillar`.
 
 ---
 

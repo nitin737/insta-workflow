@@ -2,10 +2,13 @@ package com.instaworkflow.api.controller;
 
 import com.instaworkflow.api.config.InstagramProperties;
 import com.instaworkflow.api.dto.CarouselData;
+import com.instaworkflow.api.dto.DeckFormat;
 import com.instaworkflow.api.dto.GenerationRequest;
+import com.instaworkflow.api.dto.MediaFormat;
 import com.instaworkflow.api.entity.Job;
 import com.instaworkflow.api.service.GenerationService;
 import com.instaworkflow.api.service.JobEventService;
+import com.instaworkflow.api.service.SecretRedactor;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -46,13 +49,16 @@ public class GenerationController {
     @GetMapping("/carousels")
     public ResponseEntity<?> listJobs(
             @RequestParam(value = "from", required = false) String from,
-            @RequestParam(value = "to", required = false) String to) {
+            @RequestParam(value = "to", required = false) String to,
+            @RequestParam(value = "instagramAccountId", required = false) UUID instagramAccountId) {
         boolean hasFrom = from != null && !from.isBlank();
         boolean hasTo = to != null && !to.isBlank();
         boolean dryRun = instagramProperties.isDryRun();
 
         if (!hasFrom && !hasTo) {
-            List<Job> jobs = generationService.listRecentJobs();
+            List<Job> jobs = instagramAccountId != null
+                    ? generationService.listRecentJobs(instagramAccountId)
+                    : generationService.listRecentJobs();
             return ResponseEntity.ok(jobs.stream()
                     .map(job -> CarouselResponse.from(job, dryRun))
                     .toList());
@@ -77,7 +83,9 @@ public class GenerationController {
                     .body(Map.of("error", "'from' must be strictly before 'to'."));
         }
 
-        List<Job> jobs = generationService.listJobsInRange(fromDt, toDt);
+        List<Job> jobs = instagramAccountId != null
+                ? generationService.listJobsInRange(instagramAccountId, fromDt, toDt)
+                : generationService.listJobsInRange(fromDt, toDt);
         return ResponseEntity.ok(jobs.stream()
                 .map(job -> CarouselResponse.from(job, dryRun))
                 .toList());
@@ -108,16 +116,23 @@ public class GenerationController {
     }
 
     @PostMapping("/carousels")
-    public ResponseEntity<CarouselResponse> generate(
+    public ResponseEntity<?> generate(
             @Valid @RequestBody GenerationRequest request,
             @RequestParam(defaultValue = "false") boolean sync) {
-        boolean dryRun = instagramProperties.isDryRun();
-        if (sync) {
-            Job job = generationService.processGeneration(request, DEFAULT_TENANT_ID);
-            return ResponseEntity.ok(CarouselResponse.from(job, dryRun));
+        try {
+            DeckFormat format = DeckFormat.parseOrDefault(request.deckFormat());
+            DeckFormat.resolveSlideCount(format, request.slideCount());
+            MediaFormat.parseOrDefaultForE02(request.mediaFormat());
+            boolean dryRun = instagramProperties.isDryRun();
+            if (sync) {
+                Job job = generationService.processGeneration(request, DEFAULT_TENANT_ID);
+                return ResponseEntity.ok(CarouselResponse.from(job, dryRun));
+            }
+            Job job = generationService.submitGenerationAsync(request, DEFAULT_TENANT_ID);
+            return ResponseEntity.status(HttpStatus.ACCEPTED).body(CarouselResponse.from(job, dryRun));
+        } catch (IllegalArgumentException ex) {
+            return ResponseEntity.badRequest().body(Map.of("error", SecretRedactor.redact(ex.getMessage())));
         }
-        Job job = generationService.submitGenerationAsync(request, DEFAULT_TENANT_ID);
-        return ResponseEntity.status(HttpStatus.ACCEPTED).body(CarouselResponse.from(job, dryRun));
     }
 
     @PostMapping(value = "/carousels/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -127,17 +142,29 @@ public class GenerationController {
             @RequestParam(value = "caption", required = false) String caption,
             @RequestParam(value = "hashtags", required = false) String hashtags,
             @RequestParam(value = "scheduledAt", required = false) String scheduledAt,
-            @RequestParam(value = "approveImmediately", defaultValue = "false") boolean approveImmediately) {
+            @RequestParam(value = "approveImmediately", defaultValue = "false") boolean approveImmediately,
+            @RequestParam(value = "brandKitId", required = false) String brandKitId,
+            @RequestParam(value = "instagramAccountId", required = false) UUID instagramAccountId,
+            @RequestParam(value = "mediaFormat", required = false) String mediaFormat) {
         try {
             Job job = generationService.createUploadedJob(
-                    files, topic, caption, hashtags, scheduledAt, approveImmediately, DEFAULT_TENANT_ID);
+                    files,
+                    topic,
+                    caption,
+                    hashtags,
+                    scheduledAt,
+                    approveImmediately,
+                    DEFAULT_TENANT_ID,
+                    brandKitId,
+                    instagramAccountId,
+                    mediaFormat);
             return ResponseEntity.status(HttpStatus.CREATED)
                     .body(CarouselResponse.from(job, instagramProperties.isDryRun()));
         } catch (IllegalArgumentException ex) {
-            return ResponseEntity.badRequest().body(Map.of("error", ex.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("error", SecretRedactor.redact(ex.getMessage())));
         } catch (IllegalStateException ex) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(Map.of("error", ex.getMessage()));
+                    .body(Map.of("error", SecretRedactor.redact(ex.getMessage())));
         }
     }
 
@@ -162,7 +189,8 @@ public class GenerationController {
             Job job = generationService.publishNow(jobId);
             return ResponseEntity.ok(CarouselResponse.from(job, instagramProperties.isDryRun()));
         } catch (IllegalStateException ex) {
-            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", ex.getMessage()));
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(Map.of("error", SecretRedactor.redact(ex.getMessage())));
         }
     }
 
@@ -174,7 +202,8 @@ public class GenerationController {
             Job job = generationService.retryJob(jobId, resetContainer);
             return ResponseEntity.ok(CarouselResponse.from(job, instagramProperties.isDryRun()));
         } catch (IllegalStateException ex) {
-            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", ex.getMessage()));
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(Map.of("error", SecretRedactor.redact(ex.getMessage())));
         }
     }
 
@@ -193,6 +222,9 @@ public class GenerationController {
             String pdfUrl,
             String jobId,
             Long tenantId,
+            String brandKitId,
+            UUID instagramAccountId,
+            String mediaFormat,
             String topic,
             String caption,
             String hashtags,
@@ -213,6 +245,9 @@ public class GenerationController {
                     job.getPdfUrl(),
                     job.getId().toString(),
                     job.getTenantId(),
+                    job.getBrandKitId(),
+                    job.getInstagramAccountId(),
+                    MediaFormat.defaultIfNull(job.getMediaFormat()),
                     job.getTopic(),
                     job.getCaption(),
                     job.getHashtags(),
@@ -220,7 +255,7 @@ public class GenerationController {
                     job.getQaScore(),
                     job.getQaNotes(),
                     job.getScheduledAt(),
-                    job.getErrorMessage(),
+                    SecretRedactor.redact(job.getErrorMessage()),
                     job.getInstagramContainerId(),
                     job.getInstagramMediaId(),
                     dryRun,
@@ -229,16 +264,26 @@ public class GenerationController {
     }
 
     @GetMapping("/carousels/json")
-    public ResponseEntity<CarouselData> getCarouselJSON(
+    public ResponseEntity<?> getCarouselJSON(
             @RequestParam String topic,
             @RequestParam(defaultValue = "default") String pillar,
             @RequestParam(defaultValue = "default") String tone,
-            @RequestParam(required = false) String targetDate) {
+            @RequestParam(required = false) String targetDate,
+            @RequestParam(required = false) String deckFormat,
+            @RequestParam(required = false) Integer slideCount) {
+        try {
+            DeckFormat format = DeckFormat.parseOrDefault(deckFormat);
+            DeckFormat.resolveSlideCount(format, slideCount);
+        } catch (IllegalArgumentException ex) {
+            return ResponseEntity.badRequest().body(Map.of("error", ex.getMessage()));
+        }
         GenerationRequest request = GenerationRequest.builder()
                 .topic(topic)
                 .pillar(pillar)
                 .tone(tone)
                 .targetDate(targetDate)
+                .deckFormat(deckFormat)
+                .slideCount(slideCount)
                 .build();
         CarouselData data = generationService.generateCarouselJSON(request);
         return ResponseEntity.ok(data);

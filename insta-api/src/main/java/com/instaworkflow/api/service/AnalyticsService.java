@@ -1,6 +1,7 @@
 package com.instaworkflow.api.service;
 
 import com.instaworkflow.api.config.InstagramProperties;
+import com.instaworkflow.api.dto.CreatePostInsightRequest;
 import com.instaworkflow.api.entity.Job;
 import com.instaworkflow.api.entity.JobStatus;
 import com.instaworkflow.api.entity.PostInsight;
@@ -8,6 +9,7 @@ import com.instaworkflow.api.repository.JobRepository;
 import com.instaworkflow.api.repository.PostInsightRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -18,6 +20,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -29,25 +32,41 @@ public class AnalyticsService {
 
     private final JobRepository jobRepository;
     private final PostInsightRepository insightRepository;
-    private final InstagramProperties instagramProperties;
+    private final InstagramCredentialResolver credentialResolver;
     private final RestClient restClient;
     private final boolean enabled;
     private final Random random = new Random();
 
+    @Autowired
     public AnalyticsService(
             JobRepository jobRepository,
             PostInsightRepository insightRepository,
             InstagramProperties instagramProperties,
+            InstagramCredentialResolver credentialResolver,
             @Value("${app.analytics.enabled:false}") boolean enabled) {
+        this(
+                jobRepository,
+                insightRepository,
+                credentialResolver,
+                RestClient.builder()
+                        .baseUrl(instagramProperties.getApiUrl() != null && !instagramProperties.getApiUrl().isBlank()
+                                ? instagramProperties.getApiUrl().trim()
+                                : InstagramProperties.DEFAULT_API_URL)
+                        .build(),
+                enabled);
+    }
+
+    public AnalyticsService(
+            JobRepository jobRepository,
+            PostInsightRepository insightRepository,
+            InstagramCredentialResolver credentialResolver,
+            RestClient restClient,
+            boolean enabled) {
         this.jobRepository = jobRepository;
         this.insightRepository = insightRepository;
-        this.instagramProperties = instagramProperties;
+        this.credentialResolver = credentialResolver;
+        this.restClient = restClient;
         this.enabled = enabled;
-        this.restClient = RestClient.builder()
-                .baseUrl(instagramProperties.getApiUrl() != null && !instagramProperties.getApiUrl().isBlank()
-                        ? instagramProperties.getApiUrl().trim()
-                        : InstagramProperties.DEFAULT_API_URL)
-                .build();
     }
 
     @Scheduled(fixedDelay = 3600000)
@@ -55,16 +74,27 @@ public class AnalyticsService {
         if (!enabled) {
             return;
         }
-        String token = instagramProperties.getAccess().getToken();
-        if (token == null || token.isBlank()) {
-            return;
-        }
         List<Job> published = jobRepository.findByStatus(JobStatus.PUBLISHED);
         for (Job job : published) {
             if (job.getInstagramMediaId() == null || job.getInstagramMediaId().isBlank()) {
                 continue;
             }
-            fetchAndRecordInsights(job, token);
+            try {
+                InstagramCredentialResolver.ResolvedCredentials credentials =
+                        credentialResolver.resolveForJob(job, false);
+                if (credentials.accessToken() == null || credentials.accessToken().isBlank()) {
+                    String label = credentials.isGlobalFallback()
+                            ? InstagramCredentialResolver.GLOBAL_CREDENTIAL_LABEL
+                            : "account " + credentials.handleOrLabel();
+                    log.warn("Skipping insights collection for job {} (media {}): missing token for {}",
+                            job.getId(), job.getInstagramMediaId(), label);
+                    continue;
+                }
+                fetchAndRecordInsights(job, credentials);
+            } catch (Exception e) {
+                log.warn("Failed to resolve credentials or collect insights for job {} (media {}): {}",
+                        job.getId(), job.getInstagramMediaId(), SecretRedactor.redact(e.getMessage()));
+            }
         }
     }
 
@@ -73,6 +103,58 @@ public class AnalyticsService {
                 insight.getReach(), insight.getSaved(), insight.getShares(),
                 insight.getLikes(), insight.getComments()));
         return insightRepository.save(insight);
+    }
+
+    public PostInsight recordManualInsight(CreatePostInsightRequest request) {
+        if (request == null) {
+            throw new IllegalArgumentException("Request body is required.");
+        }
+        int impressions = requireNonNegative(request.impressions(), "impressions");
+        int reach = requireNonNegative(request.reach(), "reach");
+        int saved = requireNonNegative(request.saved(), "saved");
+        int shares = requireNonNegative(request.shares(), "shares");
+        int likes = requireNonNegative(request.likes(), "likes");
+        int comments = requireNonNegative(request.comments(), "comments");
+
+        UUID resolvedAccountId = request.instagramAccountId();
+        if (request.jobId() != null) {
+            Job job = jobRepository.findById(request.jobId())
+                    .orElseThrow(() -> new IllegalArgumentException("Job not found: " + request.jobId()));
+            UUID jobAccountId = job.getInstagramAccountId();
+            if (resolvedAccountId != null && jobAccountId != null && !resolvedAccountId.equals(jobAccountId)) {
+                throw new IllegalArgumentException(
+                        "Supplied instagramAccountId '" + resolvedAccountId
+                                + "' does not match job '" + request.jobId()
+                                + "' account '" + jobAccountId + "'.");
+            }
+            if (resolvedAccountId == null) {
+                resolvedAccountId = jobAccountId;
+            }
+        }
+
+        PostInsight insight = new PostInsight();
+        insight.setJobId(request.jobId());
+        insight.setInstagramAccountId(resolvedAccountId);
+        insight.setInstagramMediaId(request.instagramMediaId());
+        insight.setPillar(request.pillar());
+        insight.setTone(request.tone());
+        insight.setImpressions(impressions);
+        insight.setReach(reach);
+        insight.setSaved(saved);
+        insight.setShares(shares);
+        insight.setLikes(likes);
+        insight.setComments(comments);
+        return recordManualInsight(insight);
+    }
+
+    private static int requireNonNegative(Integer value, String field) {
+        if (value == null) {
+            return 0;
+        }
+        if (value < 0) {
+            throw new IllegalArgumentException("'" + field + "' must be >= 0.");
+        }
+        return value;
     }
 
     public static double computeEngagementScore(int reach, int saved, int shares, int likes, int comments) {
@@ -85,13 +167,21 @@ public class AnalyticsService {
      * 20% explores other pillars to avoid local optima.
      */
     public String recommendNextPillar(List<String> candidates) {
+        return recommendNextPillar(candidates, null);
+    }
+
+    public String recommendNextPillar(List<String> candidates, UUID instagramAccountId) {
+        List<PostInsight> rows = findInsights(instagramAccountId);
+        return recommendFromInsights(candidates, rows);
+    }
+
+    private String recommendFromInsights(List<String> candidates, List<PostInsight> rows) {
         List<String> pool = (candidates == null || candidates.isEmpty()) ? DEFAULT_PILLARS : candidates;
-        List<PostInsight> all = insightRepository.findAll();
-        if (all.isEmpty() || random.nextDouble() < 0.20) {
+        if (rows.isEmpty() || random.nextDouble() < 0.20) {
             return pool.get(random.nextInt(pool.size()));
         }
 
-        Map<String, DoubleSummaryStatistics> byPillar = all.stream()
+        Map<String, DoubleSummaryStatistics> byPillar = rows.stream()
                 .filter(i -> i.getPillar() != null && !i.getPillar().isBlank())
                 .collect(Collectors.groupingBy(
                         PostInsight::getPillar,
@@ -105,10 +195,24 @@ public class AnalyticsService {
     }
 
     public AnalyticsSummary getSummary() {
-        List<PostInsight> all = insightRepository.findAll();
-        Map<String, Double> avgByPillar = averageEngagementBy(all, PostInsight::getPillar);
-        Map<String, Double> avgByTone = averageEngagementBy(all, PostInsight::getTone);
-        return new AnalyticsSummary(all.size(), avgByPillar, avgByTone, recommendNextPillar(DEFAULT_PILLARS));
+        return getSummary(null);
+    }
+
+    public AnalyticsSummary getSummary(UUID instagramAccountId) {
+        List<PostInsight> rows = findInsights(instagramAccountId);
+        Map<String, Double> avgByPillar = averageEngagementBy(rows, PostInsight::getPillar);
+        Map<String, Double> avgByTone = averageEngagementBy(rows, PostInsight::getTone);
+        return new AnalyticsSummary(
+                rows.size(),
+                avgByPillar,
+                avgByTone,
+                recommendFromInsights(DEFAULT_PILLARS, rows));
+    }
+
+    private List<PostInsight> findInsights(UUID instagramAccountId) {
+        return instagramAccountId == null
+                ? insightRepository.findAll()
+                : insightRepository.findByInstagramAccountId(instagramAccountId);
     }
 
     private Map<String, Double> averageEngagementBy(
@@ -133,15 +237,17 @@ public class AnalyticsService {
         return Math.round(value * 100.0) / 100.0;
     }
 
-    private void fetchAndRecordInsights(Job job, String token) {
+    private void fetchAndRecordInsights(Job job, InstagramCredentialResolver.ResolvedCredentials credentials) {
         try {
             @SuppressWarnings("unchecked")
             Map<String, Object> resp = restClient.get()
                     .uri(uriBuilder -> uriBuilder
                             .path("/{mediaId}/insights")
                             .queryParam("metric", "impressions,reach,saved,shares")
-                            .queryParam("access_token", token)
-                            .build(job.getInstagramMediaId()))
+                            .queryParam("access_token", "{accessToken}")
+                            .build(Map.of(
+                                    "mediaId", job.getInstagramMediaId(),
+                                    "accessToken", credentials.accessToken())))
                     .retrieve()
                     .body(Map.class);
 
@@ -150,6 +256,7 @@ public class AnalyticsService {
             }
             PostInsight insight = new PostInsight();
             insight.setJobId(job.getId());
+            insight.setInstagramAccountId(job.getInstagramAccountId());
             insight.setInstagramMediaId(job.getInstagramMediaId());
             insight.setPillar(job.getPillar());
             insight.setTone(job.getTone());
@@ -169,7 +276,11 @@ public class AnalyticsService {
             }
             recordManualInsight(insight);
         } catch (Exception e) {
-            log.warn("Failed to fetch insights for media {}: {}", job.getInstagramMediaId(), e.getMessage());
+            String accountLabel = credentials.isGlobalFallback()
+                    ? InstagramCredentialResolver.GLOBAL_CREDENTIAL_LABEL
+                    : credentials.handleOrLabel();
+            log.warn("Failed to fetch insights for media {} (account={}): {}",
+                    job.getInstagramMediaId(), accountLabel, SecretRedactor.redact(e.getMessage()));
         }
     }
 

@@ -29,6 +29,7 @@ import DraftLibraryBar from '../components/DraftLibraryBar';
 import ErrorBoundary from '../components/ErrorBoundary';
 import ExportBundleButtons from '../components/ExportBundleButtons';
 import PublishToInstagramAction from '../components/PublishToInstagramAction';
+import SlideStripBar from '../components/SlideStripBar';
 import TabbedSlideEditor from '../components/TabbedSlideEditor';
 import { useBrandKits } from '../hooks/useBrandKits';
 import { useDraftLibrary } from '../hooks/useDraftLibrary';
@@ -48,18 +49,30 @@ import Slide5 from '../components/Slides/Slide5';
 import SlideBlockRenderer from '../components/Slides/SlideBlockRenderer';
 import {
   SLIDE_BLOCK_META,
+  appendSlideBlock,
+  deleteSlideBlockAt,
+  duplicateSlideBlockAt,
   hasVariableSlides,
+  moveSlideBlock,
   resolveDeckSlides,
 } from '../utils/slideBlockAdapter';
 
 // Dedicated service & helpers
 import {
+  DEFAULT_DECK_FORMAT,
+  DEFAULT_NON_REPO_SLIDE_COUNT,
   DEFAULT_PILLAR,
   DEFAULT_TONE,
   InstaApiError,
+  MAX_DECK_SLIDE_COUNT,
+  MIN_DECK_SLIDE_COUNT,
   fetchGeneratedCarouselJson,
   getInstaApiBaseUrl,
   isAbortError,
+  isNonRepoDeckFormat,
+  parseDeckFormat,
+  parseDeckSlideCount,
+  type DeckFormat,
   type GenerateCarouselJsonParams,
   type GeneratedCarouselPayload,
   type NormalizedGitHubRepo,
@@ -101,12 +114,27 @@ const AUTO_STORAGE_KEYS = {
   repoUrl: 'carousel-maker-ui:auto:repoUrl',
   pillar: 'carousel-maker-ui:auto:pillar',
   tone: 'carousel-maker-ui:auto:tone',
+  deckFormat: 'carousel-maker-ui:auto:deckFormat',
+  slideCount: 'carousel-maker-ui:auto:slideCount',
   jsonInput: 'carousel-maker-ui:auto:jsonInput',
   aspectRatio: 'carousel-maker-ui:auto:aspectRatio',
   editorMode: 'carousel-maker-ui:auto:editorMode',
   activeDraftId: 'carousel-maker-ui:auto:activeDraftId',
   activeBrandKitId: 'carousel-maker-ui:auto:activeBrandKitId',
 } as const;
+
+const DECK_FORMAT_OPTIONS: ReadonlyArray<{ value: DeckFormat; label: string }> = [
+  { value: 'REPO_CARD_LEGACY', label: 'GitHub Repo Card (5 Slides · Legacy)' },
+  { value: 'TUTORIAL', label: 'Tutorial (Step-by-Step)' },
+  { value: 'COMPARISON', label: 'Comparison (A vs B)' },
+  { value: 'DIAGRAM_EXPLAINER', label: 'Diagram Explainer (Architecture)' },
+  { value: 'LISTICLE', label: 'Listicle (Tips & Patterns)' },
+];
+
+const SLIDE_COUNT_OPTIONS = Array.from(
+  { length: MAX_DECK_SLIDE_COUNT - MIN_DECK_SLIDE_COUNT + 1 },
+  (_, idx) => MIN_DECK_SLIDE_COUNT + idx,
+);
 
 const PILLAR_SUGGESTIONS = [
   'Go Bites',
@@ -156,7 +184,14 @@ export default function AutoGeneratorPage() {
   const [repoUrl, setRepoUrl] = useState<string>(() => readStorage(AUTO_STORAGE_KEYS.repoUrl, ''));
   const [pillar, setPillar] = useState<string>(() => readStorage(AUTO_STORAGE_KEYS.pillar, DEFAULT_PILLAR));
   const [tone, setTone] = useState<string>(() => readStorage(AUTO_STORAGE_KEYS.tone, DEFAULT_TONE));
+  const [deckFormat, setDeckFormat] = useState<DeckFormat>(() =>
+    parseDeckFormat(readStorage(AUTO_STORAGE_KEYS.deckFormat, DEFAULT_DECK_FORMAT)),
+  );
+  const [slideCount, setSlideCount] = useState<number>(() =>
+    parseDeckSlideCount(readStorage(AUTO_STORAGE_KEYS.slideCount, String(DEFAULT_NON_REPO_SLIDE_COUNT))),
+  );
   const toneOptions = useMemo(() => buildToneSelectOptions(tone, TONE_OPTIONS), [tone]);
+  const isNonRepoFormat = isNonRepoDeckFormat(deckFormat);
   const [handle, setHandle] = useState<string>(() => readStorage(AUTO_STORAGE_KEYS.handle, '@golang_verse'));
   const [headerTheme, setHeaderTheme] = useState<string>(() => readStorage(AUTO_STORAGE_KEYS.headerTheme, 'classic'));
   const [aspectRatio, setAspectRatio] = useState<AspectRatio>(() =>
@@ -285,7 +320,7 @@ export default function AutoGeneratorPage() {
 
       return { payload, repo, signal: controller.signal };
     },
-    onSuccess: ({ payload, repo, signal }) => {
+    onSuccess: ({ payload, repo, signal }, variables) => {
       if (signal.aborted) return;
 
       const formatted = JSON.stringify(payload, null, 2);
@@ -295,7 +330,14 @@ export default function AutoGeneratorPage() {
       setData(payload);
       setJsonError(null);
       setActiveSlide(1);
-      setStatusMessage(`Generated slide data for ${repo.topic}.`);
+      setActiveSlideTab(1);
+      const generatedCount = hasVariableSlides(payload) ? resolveDeckSlides(payload).length : TOTAL_SLIDES;
+      const usedFormat = variables.deckFormat;
+      setStatusMessage(
+        isNonRepoDeckFormat(usedFormat)
+          ? `Generated ${generatedCount}-slide ${usedFormat} deck for ${repo.topic}.`
+          : `Generated slide data for ${repo.topic}.`,
+      );
       setMobileTab('preview');
       draftLibrary.clearActiveDraft();
     },
@@ -357,6 +399,8 @@ export default function AutoGeneratorPage() {
   useEffect(() => writeStorage(AUTO_STORAGE_KEYS.repoUrl, repoUrl), [repoUrl]);
   useEffect(() => writeStorage(AUTO_STORAGE_KEYS.pillar, pillar), [pillar]);
   useEffect(() => writeStorage(AUTO_STORAGE_KEYS.tone, tone), [tone]);
+  useEffect(() => writeStorage(AUTO_STORAGE_KEYS.deckFormat, deckFormat), [deckFormat]);
+  useEffect(() => writeStorage(AUTO_STORAGE_KEYS.slideCount, String(slideCount)), [slideCount]);
   useEffect(() => writeStorage(AUTO_STORAGE_KEYS.aspectRatio, aspectRatio), [aspectRatio]);
 
   useEffect(() => {
@@ -378,8 +422,52 @@ export default function AutoGeneratorPage() {
     () => (data && hasVariableSlides(data) ? resolveDeckSlides(data) : null),
     [data],
   );
+  const stripSlides = useMemo(
+    () => (data ? (deckSlides ?? resolveDeckSlides(data)) : []),
+    [data, deckSlides],
+  );
   const effectiveTotalSlides = deckSlides ? deckSlides.length : TOTAL_SLIDES;
   const effectiveActiveSlide = Math.min(Math.max(1, activeSlide), effectiveTotalSlides);
+
+  const applyDeckMutation = (nextData: GeneratedCarouselPayload, nextIndex: number) => {
+    if (jsonError) return;
+    setData(nextData);
+    const formatted = JSON.stringify(nextData, null, 2);
+    latestJsonInputRef.current = formatted;
+    setJsonInput(formatted);
+    setJsonError(null);
+    setActiveSlide(nextIndex + 1);
+    setActiveSlideTab(nextIndex + 1);
+  };
+
+  const handleSelectStripSlide = (slideNumber: number) => {
+    setActiveSlide(slideNumber);
+    setActiveSlideTab(slideNumber);
+  };
+
+  const handleAddSlide = (type: Parameters<typeof appendSlideBlock>[1]) => {
+    if (!data) return;
+    const { data: nextData, nextIndex } = appendSlideBlock(data, type);
+    applyDeckMutation(nextData as GeneratedCarouselPayload, nextIndex);
+  };
+
+  const handleDuplicateSlide = (index: number) => {
+    if (!data) return;
+    const { data: nextData, nextIndex } = duplicateSlideBlockAt(data, index);
+    applyDeckMutation(nextData as GeneratedCarouselPayload, nextIndex);
+  };
+
+  const handleDeleteSlide = (index: number) => {
+    if (!data || stripSlides.length <= 1) return;
+    const { data: nextData, nextIndex } = deleteSlideBlockAt(data, index);
+    applyDeckMutation(nextData as GeneratedCarouselPayload, nextIndex);
+  };
+
+  const handleMoveSlide = (fromIndex: number, toIndex: number) => {
+    if (!data) return;
+    const { data: nextData, nextIndex } = moveSlideBlock(data, fromIndex, toIndex);
+    applyDeckMutation(nextData as GeneratedCarouselPayload, nextIndex);
+  };
 
   // Keyboard navigation in Instagram Swiper mode
   useEffect(() => {
@@ -411,11 +499,21 @@ export default function AutoGeneratorPage() {
       return;
     }
     setStatusMessage(null);
-    generateMutation.mutate({
-      repoInput: repoUrl,
-      pillar,
-      tone,
-    });
+    generateMutation.mutate(
+      isNonRepoFormat
+        ? {
+            repoInput: repoUrl,
+            pillar,
+            tone,
+            deckFormat,
+            slideCount,
+          }
+        : {
+            repoInput: repoUrl,
+            pillar,
+            tone,
+          },
+    );
   };
 
   const handleCancelGenerate = () => {
@@ -586,8 +684,9 @@ export default function AutoGeneratorPage() {
 
   const resolveBaseFileName = useCallback((): string => {
     if (customFileName.trim()) return customFileName.trim();
-    return data?.slide1?.repo || data?.topic || 'carousel';
-  }, [customFileName, data?.slide1?.repo, data?.topic]);
+    const heroSlide = deckSlides?.find((b) => b.type === 'REPO_HERO');
+    return data?.slide1?.repo || heroSlide?.repo || data?.topic || 'carousel';
+  }, [customFileName, data?.slide1?.repo, data?.topic, deckSlides]);
 
   const { width: slideWidth, height: slideHeight } = getSlideDimensions(aspectRatio);
 
@@ -677,10 +776,14 @@ export default function AutoGeneratorPage() {
 
   const isSlideHidden = (num: number) => viewMode === 'simulator' && effectiveActiveSlide !== num;
 
+  const heroSlide = deckSlides?.find((b) => b.type === 'REPO_HERO');
   const defaultPublishTopic =
     data?.topic ||
     (data?.slide1?.owner && data?.slide1?.repo
       ? `${data.slide1.owner}/${data.slide1.repo}`
+      : '') ||
+    (heroSlide?.owner && heroSlide?.repo
+      ? `${heroSlide.owner}/${heroSlide.repo}`
       : '') ||
     repoUrl.trim() ||
     'carousel';
@@ -702,6 +805,7 @@ export default function AutoGeneratorPage() {
             totalSlides={effectiveTotalSlides}
             backgroundColor={brandKits.activeTokens.bgHex}
             baseFileName={resolveBaseFileName()}
+            activeBrandKit={brandKits.activeKit}
             disabled={!data || isExporting || Boolean(jsonError)}
           />
           <ExportBundleButtons
@@ -815,8 +919,62 @@ export default function AutoGeneratorPage() {
           />
 
           <form className="auto-generator-card" onSubmit={handleGenerate} noValidate>
+            <div className={isNonRepoFormat ? 'auto-options-grid' : 'panel-section'}>
+              <div className="panel-section">
+                <label className="section-title" htmlFor="auto-deck-format-select">Deck Format</label>
+                <select
+                  id="auto-deck-format-select"
+                  className="channel-handle-input channel-handle-input--select"
+                  value={deckFormat}
+                  onChange={(e) => {
+                    const nextFormat = parseDeckFormat(e.target.value);
+                    setDeckFormat(nextFormat);
+                    if (isNonRepoDeckFormat(nextFormat)) {
+                      setSlideCount((prev) =>
+                        Number.isInteger(prev) && prev >= MIN_DECK_SLIDE_COUNT && prev <= MAX_DECK_SLIDE_COUNT
+                          ? prev
+                          : DEFAULT_NON_REPO_SLIDE_COUNT,
+                      );
+                    }
+                    if (generateMutation.error) {
+                      generateMutation.reset();
+                    }
+                  }}
+                >
+                  {DECK_FORMAT_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {isNonRepoFormat && (
+                <div className="panel-section">
+                  <label className="section-title" htmlFor="auto-slide-count-select">Target Slides</label>
+                  <select
+                    id="auto-slide-count-select"
+                    className="channel-handle-input channel-handle-input--select"
+                    value={String(slideCount)}
+                    onChange={(e) => {
+                      setSlideCount(parseDeckSlideCount(e.target.value));
+                      if (generateMutation.error) {
+                        generateMutation.reset();
+                      }
+                    }}
+                  >
+                    {SLIDE_COUNT_OPTIONS.map((count) => (
+                      <option key={count} value={String(count)}>
+                        {count} Slides
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+            </div>
+
             <label className="section-title auto-section-accent" htmlFor="auto-repo-url-input">
-              GitHub Repository URL
+              {isNonRepoFormat ? 'Topic Brief' : 'GitHub Repository URL'}
             </label>
             <input
               type="text"
@@ -829,13 +987,17 @@ export default function AutoGeneratorPage() {
                   generateMutation.reset();
                 }
               }}
-              placeholder="https://github.com/spf13/cobra"
+              placeholder={isNonRepoFormat ? 'e.g. Event-driven retries in Go' : 'https://github.com/spf13/cobra'}
               autoComplete="off"
               aria-describedby="auto-repo-hint"
               aria-invalid={apiErrorCode === 'VALIDATION'}
             />
             <p id="auto-repo-hint" className="auto-field-hint">
-              Accepts full GitHub URLs or <code>owner/repo</code> shorthand.
+              {isNonRepoFormat ? (
+                <>Enter any free-text topic brief — no GitHub URL required.</>
+              ) : (
+                <>Accepts full GitHub URLs or <code>owner/repo</code> shorthand.</>
+              )}
             </p>
 
             <div className="auto-options-grid">
@@ -911,6 +1073,9 @@ export default function AutoGeneratorPage() {
             {apiError && (
               <div role="alert" className="auto-status-error">
                 {apiError}
+                {(data || draftLibrary.activeDraft) && (
+                  <> Existing drafts, Brand Kits, and slide edits remain intact.</>
+                )}
               </div>
             )}
             {statusMessage && !apiError && (
@@ -1036,7 +1201,13 @@ export default function AutoGeneratorPage() {
           )}
 
           <div className="preview-header">
-            <div className="preview-title">Slides Preview (5 Slide System)</div>
+            <div className="preview-title">
+              {!data
+                ? 'Slides Preview'
+                : deckSlides
+                  ? `Slides Preview (${effectiveTotalSlides} Slides · Variable Deck)`
+                  : 'Slides Preview (5 Slide System)'}
+            </div>
 
             <div className="view-mode-selector">
               <button
@@ -1077,7 +1248,7 @@ export default function AutoGeneratorPage() {
                 <option value="">Download Single Slide (PNG)…</option>
                 {deckSlides ? (
                   deckSlides.map((block, idx) => (
-                    <option key={`${block.type}-${idx}`} value={String(idx + 1)}>
+                    <option key={block.id ?? `${block.type}-${idx}`} value={String(idx + 1)}>
                       Slide {idx + 1} ({SLIDE_BLOCK_META[block.type].label})
                     </option>
                   ))
@@ -1109,13 +1280,38 @@ export default function AutoGeneratorPage() {
               <div className="auto-empty-badge">insta-api • /api/v1/carousels/json</div>
               <h2 className="auto-empty-title">Ready to generate your carousel</h2>
               <p className="auto-empty-desc">
-                Enter a GitHub repository URL in the Generator panel and click{' '}
-                <strong>Generate JSON</strong>. The generated payload will automatically populate{' '}
-                <strong>Slide Content</strong> (<strong>Form</strong> / <strong>Raw JSON</strong>) and render all 5 slides here.
+                {isNonRepoFormat ? (
+                  <>
+                    Enter a topic brief in the Generator panel, choose a target slide count, and click{' '}
+                    <strong>Generate JSON</strong>. The generated <code>SlideBlock[]</code> deck will populate{' '}
+                    <strong>Slide Content</strong> and the reorderable <strong>Deck Strip</strong> here.
+                  </>
+                ) : (
+                  <>
+                    Enter a GitHub repository URL in the Generator panel and click{' '}
+                    <strong>Generate JSON</strong>. The generated payload will automatically populate{' '}
+                    <strong>Slide Content</strong> (<strong>Form</strong> / <strong>Raw JSON</strong>) and render all 5 slides here.
+                  </>
+                )}
               </p>
             </div>
           ) : (
             <>
+              <SlideStripBar
+                slides={stripSlides}
+                activeSlideIndex={Math.min(
+                  Math.max(0, (viewMode === 'simulator' ? effectiveActiveSlide : activeSlideTab) - 1),
+                  Math.max(0, stripSlides.length - 1),
+                )}
+                isLoading={draftLibrary.isLoading}
+                jsonError={jsonError}
+                onSelectSlide={handleSelectStripSlide}
+                onAddSlide={handleAddSlide}
+                onDuplicateSlide={handleDuplicateSlide}
+                onDeleteSlide={handleDeleteSlide}
+                onMoveSlide={handleMoveSlide}
+              />
+
               {viewMode === 'simulator' && (
                 <div className="simulator-navigation">
                   <button
@@ -1172,7 +1368,7 @@ export default function AutoGeneratorPage() {
                       const num = idx + 1;
                       return (
                         <div
-                          key={`${block.type}-${idx}`}
+                          key={block.id ?? `${block.type}-${idx}`}
                           className={`slide-slot ${isSlideHidden(num) ? 'hidden-slide' : ''}`}
                           aria-hidden={isSlideHidden(num) || undefined}
                           inert={isSlideHidden(num)}

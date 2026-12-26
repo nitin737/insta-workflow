@@ -1,0 +1,528 @@
+/* E02 — Multi-Account Publishing & Brand Kit Routing UI tokens */
+
+.route-nav-accounts-btn {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 6px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(17, 24, 39, 0.9);
+  color: #f8fafc;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.route-nav-accounts-btn:hover {
+  border-color: #00add8;
+  background: rgba(0, 173, 216, 0.12);
+}
+
+.ig-status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  flex-shrink: 0;
+  display: inline-block;
+  background: #94a3b8;
+}
+
+.ig-status-dot--sm {
+  width: 6px;
+  height: 6px;
+}
+
+.ig-status-dot--success {
+  background: #34d399;
+  box-shadow: 0 0 8px rgba(52, 211, 153, 0.55);
+}
+
+.ig-status-dot--warning {
+  background: #fbbf24;
+  box-shadow: 0 0 8px rgba(251, 191, 36, 0.55);
+}
+
+.ig-status-dot--danger {
+  background: #f87171;
+  box-shadow: 0 0 8px rgba(248, 113, 113, 0.6);
+}
+
+.ig-status-dot--neutral {
+  background: #94a3b8;
+}
+
+.ig-accounts-modal {
+  max-width: 720px;
+  width: min(720px, calc(100vw - 24px));
+  max-height: calc(100vh - 36px);
+  display: flex;
+  flex-direction: column;
+}
+
+.ig-accounts-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.ig-accounts-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.ig-accounts-toolbar-meta {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: #94a3b8;
+}
+
+.ig-health-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.ig-health-badge--success {
+  color: #34d399;
+  background: rgba(52, 211, 153, 0.12);
+  border: 1px solid rgba(52, 211, 153, 0.36);
+}
+
+.ig-health-badge--warning {
+  color: #fbbf24;
+  background: rgba(251, 191, 36, 0.12);
+  border: 1px solid rgba(251, 191, 36, 0.4);
+}
+
+.ig-health-badge--danger {
+  color: #f87171;
+  background: rgba(248, 113, 113, 0.12);
+  border: 1px solid rgba(248, 113, 113, 0.45);
+}
+
+.ig-health-badge--neutral {
+  color: #cbd5e1;
+  background: rgba(148, 163, 184, 0.12);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+}
+
+.ig-account-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ig-account-card {
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  background: #111827;
+  border-radius: 10px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ig-account-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.ig-account-identity {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.ig-account-handle-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ig-account-handle {
+  font-family: var(--font-headings);
+  font-size: 0.98rem;
+  font-weight: 600;
+  color: #f8fafc;
+}
+
+.ig-account-display-name {
+  font-size: 0.78rem;
+  color: #cbd5e1;
+}
+
+.ig-account-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  color: #94a3b8;
+}
+
+.ig-account-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ig-subform {
+  border: 1px solid rgba(0, 173, 216, 0.28);
+  background: #0b0f19;
+  border-radius: 8px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ig-subform-title {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #00add8;
+}
+
+.ig-token-input-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.ig-token-input-row input {
+  flex: 1;
+  min-width: 0;
+}
+
+.ig-token-helper {
+  font-size: 0.72rem;
+  color: #94a3b8;
+}
+
+.ig-boundary-footer {
+  border-top: 1px solid rgba(148, 163, 184, 0.16);
+  padding-top: 10px;
+  font-family: var(--font-mono);
+  font-size: 0.67rem;
+  color: #94a3b8;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.ig-empty-card {
+  border: 1px dashed rgba(148, 163, 184, 0.32);
+  border-radius: 10px;
+  padding: 20px;
+  background: rgba(17, 24, 39, 0.6);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.ig-empty-card p {
+  margin: 0;
+  color: #cbd5e1;
+  font-size: 0.82rem;
+  line-height: 1.5;
+}
+
+.ig-error-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.ig-kit-link-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  color: #cbd5e1;
+  background: rgba(148, 163, 184, 0.12);
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  cursor: pointer;
+}
+
+.ig-kit-link-chip:hover {
+  border-color: #00add8;
+}
+
+.ig-kit-link-chip--muted {
+  color: #94a3b8;
+}
+
+.ig-kit-manage-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: none;
+  background: none;
+  color: #00add8;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  cursor: pointer;
+  padding: 0;
+}
+
+.ig-kit-manage-link:hover {
+  text-decoration: underline;
+}
+
+.ig-route-summary {
+  border: 1px solid rgba(0, 173, 216, 0.3);
+  background: rgba(0, 173, 216, 0.06);
+  border-radius: 8px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ig-route-summary-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ig-route-label {
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #94a3b8;
+}
+
+.ig-route-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 0.82rem;
+  color: #f8fafc;
+}
+
+.ig-format-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: #00add8;
+  background: rgba(0, 173, 216, 0.1);
+  border: 1px solid rgba(0, 173, 216, 0.3);
+  white-space: nowrap;
+}
+
+.ig-account-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.ig-account-chip--linked {
+  color: #f8fafc;
+  background: rgba(17, 24, 39, 0.9);
+  border: 1px solid rgba(148, 163, 184, 0.3);
+}
+
+.ig-account-chip--legacy {
+  color: #cbd5e1;
+  background: rgba(148, 163, 184, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.ig-account-chip--unlinked-kit {
+  color: #fbbf24;
+  background: rgba(251, 191, 36, 0.12);
+  border: 1px solid rgba(251, 191, 36, 0.38);
+}
+
+.ig-account-filter-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+
+.ig-account-filter-label {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #94a3b8;
+  flex-shrink: 0;
+}
+
+.ig-account-filter-pills {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.ig-account-filter-sep {
+  width: 1px;
+  height: 20px;
+  background: rgba(148, 163, 184, 0.25);
+  margin: 0 2px;
+}
+
+.ig-expiry-banner-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.ig-expiry-banner {
+  border-radius: 8px;
+  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.ig-expiry-banner--danger {
+  background: rgba(248, 113, 113, 0.12);
+  border: 1px solid rgba(248, 113, 113, 0.45);
+  color: #f8fafc;
+}
+
+.ig-expiry-banner--warning {
+  background: rgba(251, 191, 36, 0.12);
+  border: 1px solid rgba(251, 191, 36, 0.42);
+  color: #f8fafc;
+}
+
+.ig-expiry-banner-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 0.82rem;
+}
+
+.ig-expiry-banner-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+
+.ig-expiry-banner--danger .ig-expiry-banner-title {
+  color: #fca5a5;
+}
+
+.ig-expiry-banner--warning .ig-expiry-banner-title {
+  color: #fde68a;
+}
+
+.ig-expiry-banner-detail {
+  color: #cbd5e1;
+  font-size: 0.78rem;
+}
+
+.ig-route-warning-box {
+  border: 1px solid rgba(251, 191, 36, 0.4);
+  background: rgba(251, 191, 36, 0.1);
+  color: #fde68a;
+  border-radius: 6px;
+  padding: 8px 10px;
+  font-size: 0.76rem;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.ig-cal-account-prefix {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  color: #cbd5e1;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .route-nav-accounts-btn {
+    min-height: 44px;
+  }
+
+  .ig-account-filter-row {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 4px;
+  }
+
+  .ig-account-filter-pills {
+    flex-wrap: nowrap;
+  }
+
+  .ig-account-filter-pills .queue-filter-pill {
+    min-height: 44px;
+    white-space: nowrap;
+  }
+
+  .ig-account-actions .btn,
+  .ig-expiry-banner .btn {
+    min-height: 44px;
+  }
+}

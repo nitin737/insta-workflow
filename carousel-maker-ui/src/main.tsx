@@ -10,6 +10,7 @@ import './styles/brand-kits.css';
 import './styles/slide-blocks.css';
 import './styles/slide-strip.css';
 import './styles/insights.css';
+import './styles/instagram-accounts.css';
 import AppRouter from './AppRouter';
 
 const queryClient = new QueryClient({

@@ -15,6 +15,11 @@ import {
   type QueueViewMode,
   type WeekDateRange,
 } from '../utils/queueHelpers';
+import {
+  classifyJobAccountLabel,
+  getHealthStatusTone,
+  type InstagramAccount,
+} from '../utils/instagramAccountHelpers';
 
 const WEEKDAYS_MON_SUN = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;
 const CAROUSEL_JOB_DRAG_MIME = 'application/x-carousel-job-id';
@@ -27,6 +32,7 @@ interface QueueCalendarViewsProps {
   weekRange: WeekDateRange;
   todayKey: string;
   highlightedJobId: string | null;
+  accountsById?: ReadonlyMap<string, InstagramAccount>;
   onSelectJob: (job: CarouselJob) => void;
   onDropJobOnDate: (job: CarouselJob, targetDateKey: string) => void;
 }
@@ -106,6 +112,7 @@ export default function QueueCalendarViews({
   weekRange,
   todayKey,
   highlightedJobId,
+  accountsById = new Map<string, InstagramAccount>(),
   onSelectJob,
   onDropJobOnDate,
 }: QueueCalendarViewsProps) {
@@ -202,6 +209,7 @@ export default function QueueCalendarViews({
                   const isHighlighted = highlightedJobId === job.jobId;
                   const draggable = canRescheduleJob(job);
                   const isDragging = draggedJobId === job.jobId;
+                  const accountBadge = classifyJobAccountLabel(job, accountsById);
                   return (
                     <button
                       key={job.jobId}
@@ -215,7 +223,7 @@ export default function QueueCalendarViews({
                       data-job-id={job.jobId}
                       data-category={category}
                       aria-label={getEventAriaLabel(job)}
-                      title={`${job.topic || 'Untitled'} • ${getDerivedQueueCategoryLabel(category)}${
+                      title={`${job.topic || 'Untitled'} • ${accountBadge.label} • ${job.mediaFormat || 'CAROUSEL'} • ${getDerivedQueueCategoryLabel(category)}${
                         isDerivedScheduled(job) ? ' (APPROVED + scheduledAt)' : ''
                       }${draggable ? ' • Drag to another day to reschedule' : ''}`}
                       onClick={() => onSelectJob(job)}
@@ -229,6 +237,16 @@ export default function QueueCalendarViews({
                             aria-hidden="true"
                           />
                         )}
+                      </span>
+                      <span className="ig-cal-account-prefix">
+                        {accountBadge.status && (
+                          <span
+                            className={`ig-status-dot ig-status-dot--sm ig-status-dot--${getHealthStatusTone(
+                              accountBadge.status,
+                            )}`}
+                          />
+                        )}
+                        {accountBadge.shortLabel}
                       </span>
                       <span className="cal-event-title">{job.topic || 'Untitled carousel'}</span>
                     </button>
@@ -277,6 +295,7 @@ export default function QueueCalendarViews({
                   const derivedScheduled = isDerivedScheduled(job);
                   const draggable = canRescheduleJob(job);
                   const isDragging = draggedJobId === job.jobId;
+                  const accountBadge = classifyJobAccountLabel(job, accountsById);
                   return (
                     <button
                       key={job.jobId}
@@ -290,11 +309,11 @@ export default function QueueCalendarViews({
                       data-job-id={job.jobId}
                       data-category={category}
                       aria-label={getEventAriaLabel(job)}
-                      title={
+                      title={`${job.topic || 'Untitled'} • ${accountBadge.label} • ${job.mediaFormat || 'CAROUSEL'}${
                         draggable
-                          ? 'Click for details or drag to another day to reschedule'
-                          : 'Click for details'
-                      }
+                          ? ' • Click for details or drag to another day to reschedule'
+                          : ' • Click for details'
+                      }`}
                       onClick={() => onSelectJob(job)}
                     >
                       <span className="cal-event-meta-row">
@@ -303,6 +322,16 @@ export default function QueueCalendarViews({
                           {getDerivedQueueCategoryLabel(category)}
                           {derivedScheduled ? '*' : ''}
                         </span>
+                      </span>
+                      <span className="ig-cal-account-prefix">
+                        {accountBadge.status && (
+                          <span
+                            className={`ig-status-dot ig-status-dot--sm ig-status-dot--${getHealthStatusTone(
+                              accountBadge.status,
+                            )}`}
+                          />
+                        )}
+                        {accountBadge.shortLabel}
                       </span>
                       <span className="cal-event-title cal-event-title--wrap">
                         {job.topic || 'Untitled carousel'}
@@ -374,6 +403,29 @@ export default function QueueCalendarViews({
                     </div>
 
                     <div className="cal-timeline-card-right">
+                      {(() => {
+                        const accountBadge = classifyJobAccountLabel(job, accountsById);
+                        return (
+                          <>
+                            <span
+                              className={`ig-account-chip ig-account-chip--${accountBadge.kind}`}
+                              title={accountBadge.tooltip}
+                            >
+                              {accountBadge.status && (
+                                <span
+                                  className={`ig-status-dot ig-status-dot--sm ig-status-dot--${getHealthStatusTone(
+                                    accountBadge.status,
+                                  )}`}
+                                />
+                              )}
+                              {accountBadge.label}
+                            </span>
+                            <span className="ig-format-chip">
+                              {job.mediaFormat || 'CAROUSEL'}
+                            </span>
+                          </>
+                        );
+                      })()}
                       {job.imageUrls.length > 0 && (
                         <span className="cal-timeline-chip">
                           <Layers size={11} aria-hidden="true" />
