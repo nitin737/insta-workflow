@@ -1,6 +1,11 @@
 export const DEFAULT_SLIDE_WIDTH = 1080;
 export const DEFAULT_SLIDE_HEIGHT = 1080;
+export const DEFAULT_SLIDE_BACKGROUND = '#0B0F19';
 export const TOTAL_SLIDES = 5;
+
+const HEX_BG_RE = /^#[0-9A-Fa-f]{6}$/;
+const normalizeExportBg = (bg?: string): string =>
+  typeof bg === 'string' && HEX_BG_RE.test(bg.trim()) ? bg.trim().toUpperCase() : DEFAULT_SLIDE_BACKGROUND;
 
 export type ExportBundleFormat = 'zip' | 'pdf';
 
@@ -77,6 +82,7 @@ export interface CaptureSlideOptions {
   slideIndex: number;
   width?: number;
   height?: number;
+  backgroundColor?: string;
 }
 
 export interface ExportSlideOptions extends CaptureSlideOptions {
@@ -88,6 +94,7 @@ export type CaptureSlideFn = (options: {
   slideIndex: number;
   width: number;
   height: number;
+  backgroundColor: string;
 }) => Promise<HTMLCanvasElement>;
 
 export type DownloadBlobFn = (blob: Blob, fileName: string) => void;
@@ -111,6 +118,7 @@ export interface ExportBundleOptions {
   totalSlides?: number;
   width?: number;
   height?: number;
+  backgroundColor?: string;
   date?: Date;
   captureSlide?: CaptureSlideFn;
   downloadBlob?: DownloadBlobFn;
@@ -147,12 +155,14 @@ export const captureSlideElementCanvas = async ({
   slideIndex,
   width = DEFAULT_SLIDE_WIDTH,
   height = DEFAULT_SLIDE_HEIGHT,
+  backgroundColor,
 }: CaptureSlideOptions): Promise<HTMLCanvasElement> => {
   const id = `slide-${slideIndex}`;
   const el = document.getElementById(id);
   if (!el) {
     throw new SlideExportError(slideIndex, `Slide element #${id} was not found.`);
   }
+  const resolvedBackgroundColor = normalizeExportBg(backgroundColor);
 
   try {
     if (document.fonts?.ready) {
@@ -163,7 +173,7 @@ export const captureSlideElementCanvas = async ({
     return await html2canvas(el, {
       scale: 1,
       useCORS: true,
-      backgroundColor: '#0B0F19',
+      backgroundColor: resolvedBackgroundColor,
       width,
       height,
       onclone: (clonedDoc) => {
@@ -207,13 +217,20 @@ const captureAllSlideCanvases = async (
   totalSlides: number,
   width: number,
   height: number,
+  backgroundColor: string,
   captureSlide: CaptureSlideFn,
 ): Promise<Array<{ slideIndex: number; canvas: HTMLCanvasElement }>> => {
   const captured: Array<{ slideIndex: number; canvas: HTMLCanvasElement }> = [];
+  const resolvedBackgroundColor = normalizeExportBg(backgroundColor);
 
   for (let slideIndex = 1; slideIndex <= totalSlides; slideIndex++) {
     try {
-      const canvas = await captureSlide({ slideIndex, width, height });
+      const canvas = await captureSlide({
+        slideIndex,
+        width,
+        height,
+        backgroundColor: resolvedBackgroundColor,
+      });
       captured.push({ slideIndex, canvas });
     } catch (err: unknown) {
       throw formatSlideExportError(slideIndex, err);
@@ -289,12 +306,18 @@ export const exportSlideElementAsPng = async ({
   baseFileName,
   width = DEFAULT_SLIDE_WIDTH,
   height = DEFAULT_SLIDE_HEIGHT,
+  backgroundColor,
   date = new Date(),
 }: ExportSlideOptions): Promise<boolean> => {
   const el = document.getElementById(`slide-${slideIndex}`);
   if (!el) return false;
 
-  const canvas = await captureSlideElementCanvas({ slideIndex, width, height });
+  const canvas = await captureSlideElementCanvas({
+    slideIndex,
+    width,
+    height,
+    backgroundColor,
+  });
   let blob: Blob;
   try {
     blob = await canvasToPngBlob(canvas);
@@ -316,6 +339,7 @@ export interface CaptureSlidePngBlobsOptions {
   totalSlides?: number;
   width?: number;
   height?: number;
+  backgroundColor?: string;
   date?: Date;
   captureSlide?: CaptureSlideFn;
 }
@@ -325,10 +349,17 @@ export const captureSlidePngBlobs = async ({
   totalSlides = TOTAL_SLIDES,
   width = DEFAULT_SLIDE_WIDTH,
   height = DEFAULT_SLIDE_HEIGHT,
+  backgroundColor = DEFAULT_SLIDE_BACKGROUND,
   date = new Date(),
   captureSlide = captureSlideElementCanvas,
 }: CaptureSlidePngBlobsOptions): Promise<CapturedSlidePng[]> => {
-  const captured = await captureAllSlideCanvases(totalSlides, width, height, captureSlide);
+  const captured = await captureAllSlideCanvases(
+    totalSlides,
+    width,
+    height,
+    backgroundColor,
+    captureSlide,
+  );
   const slides: CapturedSlidePng[] = [];
 
   for (const item of captured) {
@@ -354,11 +385,18 @@ export const exportCarouselAsZip = async ({
   totalSlides = TOTAL_SLIDES,
   width = DEFAULT_SLIDE_WIDTH,
   height = DEFAULT_SLIDE_HEIGHT,
+  backgroundColor = DEFAULT_SLIDE_BACKGROUND,
   date = new Date(),
   captureSlide = captureSlideElementCanvas,
   downloadBlob = triggerBlobDownload,
 }: ExportZipBundleOptions): Promise<void> => {
-  const captured = await captureAllSlideCanvases(totalSlides, width, height, captureSlide);
+  const captured = await captureAllSlideCanvases(
+    totalSlides,
+    width,
+    height,
+    backgroundColor,
+    captureSlide,
+  );
   const slides: Array<{ slideIndex: number; pngData: Blob }> = [];
 
   for (const item of captured) {
@@ -386,11 +424,18 @@ export const exportCarouselAsPdf = async ({
   totalSlides = TOTAL_SLIDES,
   width = DEFAULT_SLIDE_WIDTH,
   height = DEFAULT_SLIDE_HEIGHT,
+  backgroundColor = DEFAULT_SLIDE_BACKGROUND,
   date = new Date(),
   captureSlide = captureSlideElementCanvas,
   downloadBlob = triggerBlobDownload,
 }: ExportBundleOptions): Promise<void> => {
-  const captured = await captureAllSlideCanvases(totalSlides, width, height, captureSlide);
+  const captured = await captureAllSlideCanvases(
+    totalSlides,
+    width,
+    height,
+    backgroundColor,
+    captureSlide,
+  );
   const slides: Array<{ slideIndex: number; imageData: string }> = [];
 
   for (const item of captured) {

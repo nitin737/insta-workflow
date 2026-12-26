@@ -8,6 +8,8 @@ export default function Slide4({
   handle,
   isScalingActive,
   aspectRatio,
+  brandTokens,
+  isCustomBrandKit,
   exportSingleSlide,
 }: Slide4Props) {
   const headline = slideData?.headline || '';
@@ -19,6 +21,8 @@ export default function Slide4({
       slideNumber={4}
       isScalingActive={isScalingActive}
       aspectRatio={aspectRatio}
+      brandTokens={brandTokens}
+      isCustomBrandKit={isCustomBrandKit}
       exportSingleSlide={exportSingleSlide}
       backgroundImage={backgroundImage}
       badgeText="INTEGRATION"

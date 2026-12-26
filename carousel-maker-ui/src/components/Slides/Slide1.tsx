@@ -19,6 +19,8 @@ export default function Slide1({
   handle,
   isScalingActive,
   aspectRatio,
+  brandTokens,
+  isCustomBrandKit,
   exportSingleSlide,
 }: Slide1Props) {
   const [failedAvatarUrls, setFailedAvatarUrls] = useState<Record<string, true>>({});
@@ -188,6 +190,8 @@ export default function Slide1({
       slideNumber={1}
       isScalingActive={isScalingActive}
       aspectRatio={aspectRatio}
+      brandTokens={brandTokens}
+      isCustomBrandKit={isCustomBrandKit}
       exportSingleSlide={exportSingleSlide}
       backgroundImage={backgroundImage}
       showHeader={false}

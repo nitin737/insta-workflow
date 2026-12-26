@@ -23,12 +23,15 @@ import {
 
 // Reused existing components (unmodified)
 import AspectRatioToggle from '../components/AspectRatioToggle';
+import BrandKitBar from '../components/BrandKitBar';
 import DraftLibraryBar from '../components/DraftLibraryBar';
 import ErrorBoundary from '../components/ErrorBoundary';
 import ExportBundleButtons from '../components/ExportBundleButtons';
 import PublishToInstagramAction from '../components/PublishToInstagramAction';
 import TabbedSlideEditor from '../components/TabbedSlideEditor';
+import { useBrandKits } from '../hooks/useBrandKits';
 import { useDraftLibrary } from '../hooks/useDraftLibrary';
+import { DEFAULT_BRAND_KIT, DEFAULT_BRAND_KIT_ID, type BrandKit } from '../utils/brandKitStore';
 import {
   computeDraftSignature,
   deriveDefaultDraftName,
@@ -89,6 +92,7 @@ const AUTO_STORAGE_KEYS = {
   aspectRatio: 'carousel-maker-ui:auto:aspectRatio',
   editorMode: 'carousel-maker-ui:auto:editorMode',
   activeDraftId: 'carousel-maker-ui:auto:activeDraftId',
+  activeBrandKitId: 'carousel-maker-ui:auto:activeBrandKitId',
 } as const;
 
 const PILLAR_SUGGESTIONS = [
@@ -201,6 +205,11 @@ export default function AutoGeneratorPage() {
   const draftLibrary = useDraftLibrary({
     routeSource: 'auto',
     activeDraftStorageKey: AUTO_STORAGE_KEYS.activeDraftId,
+  });
+
+  const brandKits = useBrandKits({
+    activeKitStorageKey: AUTO_STORAGE_KEYS.activeBrandKitId,
+    draftBrandKitId: draftLibrary.activeDraft ? draftLibrary.activeDraft.brandKitId : undefined,
   });
 
   const currentSnapshot = useMemo<DraftWorkspaceSnapshot | null>(() => {
@@ -433,6 +442,7 @@ export default function AutoGeneratorPage() {
     setCustomFileName(loaded.customFileName ?? '');
     setPillar(loaded.pillar ?? '');
     setTone(loaded.tone ?? '');
+    brandKits.selectKitId(loaded.brandKitId ?? DEFAULT_BRAND_KIT_ID);
     if (loaded.topic && loaded.topic !== 'Untitled carousel') {
       setRepoUrl(loaded.topic);
     }
@@ -445,12 +455,33 @@ export default function AutoGeneratorPage() {
 
   const handleSaveActiveDraft = async () => {
     if (jsonError || !currentSnapshot) return;
-    await draftLibrary.updateActiveDraft(currentSnapshot);
+    await draftLibrary.updateActiveDraft(
+      currentSnapshot,
+      brandKits.activeKit.id === DEFAULT_BRAND_KIT_ID ? null : brandKits.activeKit.id,
+    );
   };
 
   const handleSaveAsNewDraft = async (name: string) => {
     if (jsonError || !currentSnapshot) return;
-    await draftLibrary.createNewDraft(name, currentSnapshot);
+    await draftLibrary.createNewDraft(
+      name,
+      currentSnapshot,
+      brandKits.activeKit.id === DEFAULT_BRAND_KIT_ID ? null : brandKits.activeKit.id,
+    );
+  };
+
+  const handleSelectBrandKit = async (kitId: string) => {
+    const storedKitId = kitId === DEFAULT_BRAND_KIT_ID ? null : kitId;
+    if (draftLibrary.activeDraft) {
+      const attached = await draftLibrary.attachBrandKitToActiveDraft(storedKitId);
+      if (!attached) return;
+    }
+    brandKits.selectKitId(kitId);
+    const chosen: BrandKit | undefined =
+      kitId === DEFAULT_BRAND_KIT_ID
+        ? undefined
+        : brandKits.kits.find((item) => item.id === kitId);
+    setHandle(chosen ? chosen.handle : DEFAULT_BRAND_KIT.handle);
   };
 
   const copyText = (text: string, onSuccess: () => void) => {
@@ -502,6 +533,7 @@ export default function AutoGeneratorPage() {
       baseFileName: resolveBaseFileName(),
       width: slideWidth,
       height: slideHeight,
+      backgroundColor: brandKits.activeTokens.bgHex,
     })
       .catch((err: unknown) => {
         console.error(`Error exporting slide ${slideIndex}`, err);
@@ -511,7 +543,7 @@ export default function AutoGeneratorPage() {
       .finally(() => {
         setIsSingleExporting(false);
       });
-  }, [data, isExporting, resolveBaseFileName, slideWidth, slideHeight]);
+  }, [brandKits.activeTokens.bgHex, data, isExporting, resolveBaseFileName, slideWidth, slideHeight]);
 
   const handleExportBundle = useCallback(async (format: ExportBundleFormat) => {
     if (isExporting || !data) return;
@@ -528,6 +560,7 @@ export default function AutoGeneratorPage() {
           totalSlides: TOTAL_SLIDES,
           width: slideWidth,
           height: slideHeight,
+          backgroundColor: brandKits.activeTokens.bgHex,
         });
       } else {
         await exportCarouselAsPdf({
@@ -535,6 +568,7 @@ export default function AutoGeneratorPage() {
           totalSlides: TOTAL_SLIDES,
           width: slideWidth,
           height: slideHeight,
+          backgroundColor: brandKits.activeTokens.bgHex,
         });
       }
 
@@ -553,7 +587,7 @@ export default function AutoGeneratorPage() {
     } finally {
       setExportingFormat(null);
     }
-  }, [data, isExporting, resolveBaseFileName, slideWidth, slideHeight]);
+  }, [brandKits.activeTokens.bgHex, data, isExporting, resolveBaseFileName, slideWidth, slideHeight]);
 
   const handleTouchStart = (e: TouchEvent<HTMLDivElement>) => {
     if (viewMode !== 'simulator') return;
@@ -598,6 +632,7 @@ export default function AutoGeneratorPage() {
             defaultCaption={safeCaption}
             defaultHashtags={formattedHashtags}
             aspectRatio={aspectRatio}
+            backgroundColor={brandKits.activeTokens.bgHex}
             baseFileName={resolveBaseFileName()}
             disabled={!data || isExporting || Boolean(jsonError)}
           />
@@ -662,6 +697,36 @@ export default function AutoGeneratorPage() {
             onRefresh={draftLibrary.refreshDrafts}
             onResetCorruptStore={draftLibrary.resetCorruptStore}
             onDismissError={draftLibrary.clearStoreError}
+          />
+
+          <BrandKitBar
+            kits={brandKits.kits}
+            activeKit={brandKits.activeKit}
+            isLoading={brandKits.isLoading}
+            isSaving={brandKits.isSaving}
+            storeError={brandKits.storeError}
+            isCorrupt={brandKits.isCorrupt}
+            statusNotice={brandKits.statusNotice}
+            onSelectKit={(id) => void handleSelectBrandKit(id)}
+            onCreateKit={async (input) => {
+              const created = await brandKits.createKit(input);
+              if (draftLibrary.activeDraft) {
+                const attached = await draftLibrary.attachBrandKitToActiveDraft(created.id);
+                if (attached) {
+                  setHandle(created.handle);
+                }
+              } else {
+                setHandle(created.handle);
+              }
+              return created;
+            }}
+            onUpdateKit={async (id, input) => {
+              const updated = await brandKits.updateKit(id, input);
+              setHandle(updated.handle);
+              return updated;
+            }}
+            onResetCorruptStore={brandKits.resetCorruptStore}
+            onDismissError={brandKits.clearStoreError}
           />
 
           <form className="auto-generator-card" onSubmit={handleGenerate} noValidate>
@@ -1018,6 +1083,8 @@ export default function AutoGeneratorPage() {
                       handle={handle}
                       isScalingActive={isScalingActive}
                       aspectRatio={aspectRatio}
+                      brandTokens={brandKits.activeTokens}
+                      isCustomBrandKit={brandKits.activeKit.id !== DEFAULT_BRAND_KIT_ID}
                       exportSingleSlide={exportSingleSlide}
                     />
                   </div>
@@ -1032,6 +1099,8 @@ export default function AutoGeneratorPage() {
                       handle={handle}
                       isScalingActive={isScalingActive}
                       aspectRatio={aspectRatio}
+                      brandTokens={brandKits.activeTokens}
+                      isCustomBrandKit={brandKits.activeKit.id !== DEFAULT_BRAND_KIT_ID}
                       exportSingleSlide={exportSingleSlide}
                     />
                   </div>
@@ -1046,6 +1115,8 @@ export default function AutoGeneratorPage() {
                       handle={handle}
                       isScalingActive={isScalingActive}
                       aspectRatio={aspectRatio}
+                      brandTokens={brandKits.activeTokens}
+                      isCustomBrandKit={brandKits.activeKit.id !== DEFAULT_BRAND_KIT_ID}
                       exportSingleSlide={exportSingleSlide}
                     />
                   </div>
@@ -1060,6 +1131,8 @@ export default function AutoGeneratorPage() {
                       handle={handle}
                       isScalingActive={isScalingActive}
                       aspectRatio={aspectRatio}
+                      brandTokens={brandKits.activeTokens}
+                      isCustomBrandKit={brandKits.activeKit.id !== DEFAULT_BRAND_KIT_ID}
                       exportSingleSlide={exportSingleSlide}
                     />
                   </div>
@@ -1074,6 +1147,8 @@ export default function AutoGeneratorPage() {
                       handle={handle}
                       isScalingActive={isScalingActive}
                       aspectRatio={aspectRatio}
+                      brandTokens={brandKits.activeTokens}
+                      isCustomBrandKit={brandKits.activeKit.id !== DEFAULT_BRAND_KIT_ID}
                       exportSingleSlide={exportSingleSlide}
                     />
                   </div>

@@ -38,9 +38,12 @@ import Header from './components/Header';
 import EditorPanel from './components/EditorPanel';
 import ErrorBoundary from './components/ErrorBoundary';
 import AspectRatioToggle from './components/AspectRatioToggle';
+import BrandKitBar from './components/BrandKitBar';
 import PublishToInstagramAction from './components/PublishToInstagramAction';
 import DraftLibraryBar from './components/DraftLibraryBar';
+import { useBrandKits } from './hooks/useBrandKits';
 import { useDraftLibrary } from './hooks/useDraftLibrary';
+import { DEFAULT_BRAND_KIT, DEFAULT_BRAND_KIT_ID, type BrandKit } from './utils/brandKitStore';
 import {
   computeDraftSignature,
   deriveDefaultDraftName,
@@ -64,6 +67,7 @@ const STORAGE_KEYS = {
   aspectRatio: 'carousel-maker-ui:aspectRatio',
   editorMode: 'carousel-maker-ui:editorMode',
   activeDraftId: 'carousel-maker-ui:activeDraftId',
+  activeBrandKitId: 'carousel-maker-ui:activeBrandKitId',
 } as const;
 
 const readStorage = (key: string, fallback: string): string => {
@@ -167,6 +171,11 @@ export default function App() {
   const draftLibrary = useDraftLibrary({
     routeSource: 'classic',
     activeDraftStorageKey: STORAGE_KEYS.activeDraftId,
+  });
+
+  const brandKits = useBrandKits({
+    activeKitStorageKey: STORAGE_KEYS.activeBrandKitId,
+    draftBrandKitId: draftLibrary.activeDraft ? draftLibrary.activeDraft.brandKitId : undefined,
   });
 
   useEffect(() => {
@@ -318,6 +327,7 @@ export default function App() {
     setHandle(loaded.handle);
     setHeaderTheme(loaded.headerTheme);
     setCustomFileName(loaded.customFileName ?? '');
+    brandKits.selectKitId(loaded.brandKitId ?? DEFAULT_BRAND_KIT_ID);
     setJsonError(null);
     setActiveSlide(1);
     setMobileTab('preview');
@@ -326,12 +336,33 @@ export default function App() {
 
   const handleSaveActiveDraft = async () => {
     if (jsonError) return;
-    await draftLibrary.updateActiveDraft(currentSnapshot);
+    await draftLibrary.updateActiveDraft(
+      currentSnapshot,
+      brandKits.activeKit.id === DEFAULT_BRAND_KIT_ID ? null : brandKits.activeKit.id,
+    );
   };
 
   const handleSaveAsNewDraft = async (name: string) => {
     if (jsonError) return;
-    await draftLibrary.createNewDraft(name, currentSnapshot);
+    await draftLibrary.createNewDraft(
+      name,
+      currentSnapshot,
+      brandKits.activeKit.id === DEFAULT_BRAND_KIT_ID ? null : brandKits.activeKit.id,
+    );
+  };
+
+  const handleSelectBrandKit = async (kitId: string) => {
+    const storedKitId = kitId === DEFAULT_BRAND_KIT_ID ? null : kitId;
+    if (draftLibrary.activeDraft) {
+      const attached = await draftLibrary.attachBrandKitToActiveDraft(storedKitId);
+      if (!attached) return;
+    }
+    brandKits.selectKitId(kitId);
+    const chosen: BrandKit | undefined =
+      kitId === DEFAULT_BRAND_KIT_ID
+        ? undefined
+        : brandKits.kits.find((item) => item.id === kitId);
+    setHandle(chosen ? chosen.handle : DEFAULT_BRAND_KIT.handle);
   };
 
   const handleCaptionChange = (value: string) => {
@@ -429,6 +460,7 @@ export default function App() {
       baseFileName: resolveBaseFileName(),
       width: slideWidth,
       height: slideHeight,
+      backgroundColor: brandKits.activeTokens.bgHex,
     })
       .catch((err: unknown) => {
         console.error(`Error exporting slide ${slideIndex}`, err);
@@ -438,7 +470,7 @@ export default function App() {
       .finally(() => {
         setIsSingleExporting(false);
       });
-  }, [isExporting, resolveBaseFileName, slideWidth, slideHeight]);
+  }, [brandKits.activeTokens.bgHex, isExporting, resolveBaseFileName, slideWidth, slideHeight]);
 
   const handleExportBundle = useCallback(async (format: ExportBundleFormat) => {
     if (isExporting) return;
@@ -455,6 +487,7 @@ export default function App() {
           totalSlides: TOTAL_SLIDES,
           width: slideWidth,
           height: slideHeight,
+          backgroundColor: brandKits.activeTokens.bgHex,
         });
       } else {
         await exportCarouselAsPdf({
@@ -462,6 +495,7 @@ export default function App() {
           totalSlides: TOTAL_SLIDES,
           width: slideWidth,
           height: slideHeight,
+          backgroundColor: brandKits.activeTokens.bgHex,
         });
       }
 
@@ -480,7 +514,7 @@ export default function App() {
     } finally {
       setExportingFormat(null);
     }
-  }, [data.caption, data.hashtags, isExporting, resolveBaseFileName, slideWidth, slideHeight]);
+  }, [brandKits.activeTokens.bgHex, data.caption, data.hashtags, isExporting, resolveBaseFileName, slideWidth, slideHeight]);
 
   const handleTouchStart = (e: TouchEvent<HTMLDivElement>) => {
     if (viewMode !== 'simulator') return;
@@ -525,6 +559,7 @@ export default function App() {
             defaultCaption={captionText}
             defaultHashtags={hashtagsText}
             aspectRatio={aspectRatio}
+            backgroundColor={brandKits.activeTokens.bgHex}
             baseFileName={resolveBaseFileName()}
             disabled={isExporting || Boolean(jsonError)}
           />
@@ -616,6 +651,37 @@ export default function App() {
               onRefresh={draftLibrary.refreshDrafts}
               onResetCorruptStore={draftLibrary.resetCorruptStore}
               onDismissError={draftLibrary.clearStoreError}
+            />
+          }
+          brandKitSlot={
+            <BrandKitBar
+              kits={brandKits.kits}
+              activeKit={brandKits.activeKit}
+              isLoading={brandKits.isLoading}
+              isSaving={brandKits.isSaving}
+              storeError={brandKits.storeError}
+              isCorrupt={brandKits.isCorrupt}
+              statusNotice={brandKits.statusNotice}
+              onSelectKit={(id) => void handleSelectBrandKit(id)}
+              onCreateKit={async (input) => {
+                const created = await brandKits.createKit(input);
+                if (draftLibrary.activeDraft) {
+                  const attached = await draftLibrary.attachBrandKitToActiveDraft(created.id);
+                  if (attached) {
+                    setHandle(created.handle);
+                  }
+                } else {
+                  setHandle(created.handle);
+                }
+                return created;
+              }}
+              onUpdateKit={async (id, input) => {
+                const updated = await brandKits.updateKit(id, input);
+                setHandle(updated.handle);
+                return updated;
+              }}
+              onResetCorruptStore={brandKits.resetCorruptStore}
+              onDismissError={brandKits.clearStoreError}
             />
           }
         />
@@ -749,6 +815,8 @@ export default function App() {
                   handle={handle}
                   isScalingActive={isScalingActive}
                   aspectRatio={aspectRatio}
+                  brandTokens={brandKits.activeTokens}
+                  isCustomBrandKit={brandKits.activeKit.id !== DEFAULT_BRAND_KIT_ID}
                   exportSingleSlide={exportSingleSlide}
                 />
               </div>
@@ -763,6 +831,8 @@ export default function App() {
                   handle={handle}
                   isScalingActive={isScalingActive}
                   aspectRatio={aspectRatio}
+                  brandTokens={brandKits.activeTokens}
+                  isCustomBrandKit={brandKits.activeKit.id !== DEFAULT_BRAND_KIT_ID}
                   exportSingleSlide={exportSingleSlide}
                 />
               </div>
@@ -777,6 +847,8 @@ export default function App() {
                   handle={handle}
                   isScalingActive={isScalingActive}
                   aspectRatio={aspectRatio}
+                  brandTokens={brandKits.activeTokens}
+                  isCustomBrandKit={brandKits.activeKit.id !== DEFAULT_BRAND_KIT_ID}
                   exportSingleSlide={exportSingleSlide}
                 />
               </div>
@@ -791,6 +863,8 @@ export default function App() {
                   handle={handle}
                   isScalingActive={isScalingActive}
                   aspectRatio={aspectRatio}
+                  brandTokens={brandKits.activeTokens}
+                  isCustomBrandKit={brandKits.activeKit.id !== DEFAULT_BRAND_KIT_ID}
                   exportSingleSlide={exportSingleSlide}
                 />
               </div>
@@ -805,6 +879,8 @@ export default function App() {
                   handle={handle}
                   isScalingActive={isScalingActive}
                   aspectRatio={aspectRatio}
+                  brandTokens={brandKits.activeTokens}
+                  isCustomBrandKit={brandKits.activeKit.id !== DEFAULT_BRAND_KIT_ID}
                   exportSingleSlide={exportSingleSlide}
                 />
               </div>
