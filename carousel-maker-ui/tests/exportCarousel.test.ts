@@ -158,7 +158,12 @@ describe('exportCarouselAsZip', () => {
 
     assert.deepEqual(
       capturedSizes,
-      [1, 2, 3, 4, 5].map((slideIndex) => ({ slideIndex, width: 1080, height: 1350 })),
+      [1, 2, 3, 4, 5].map((slideIndex) => ({
+        slideIndex,
+        width: 1080,
+        height: 1350,
+        backgroundColor: '#0B0F19',
+      })),
     );
   });
 
@@ -272,7 +277,12 @@ describe('createPdfDocument and exportCarouselAsPdf', () => {
 
     assert.deepEqual(
       capturedSizes,
-      [1, 2, 3, 4, 5].map((slideIndex) => ({ slideIndex, width: 1080, height: 1350 })),
+      [1, 2, 3, 4, 5].map((slideIndex) => ({
+        slideIndex,
+        width: 1080,
+        height: 1350,
+        backgroundColor: '#0B0F19',
+      })),
     );
     assert.equal(downloads.length, 1);
     const pdfBytes = await downloads[0].blob.text();

@@ -7,9 +7,13 @@ export type Slide5Props = BaseSlideProps<Slide5Data>;
 
 export default function Slide5({
   slideData,
+  slideNumber = 5,
+  totalSlides = 5,
   handle,
   isScalingActive,
   aspectRatio,
+  brandTokens,
+  isCustomBrandKit,
   exportSingleSlide,
 }: Slide5Props) {
   const headline = slideData?.headline || 'Get Started in Seconds.';
@@ -22,9 +26,12 @@ export default function Slide5({
 
   return (
     <SlideWrapper
-      slideNumber={5}
+      slideNumber={slideNumber}
+      totalSlides={totalSlides}
       isScalingActive={isScalingActive}
       aspectRatio={aspectRatio}
+      brandTokens={brandTokens}
+      isCustomBrandKit={isCustomBrandKit}
       exportSingleSlide={exportSingleSlide}
       backgroundImage={backgroundImage}
       badgeText="GET STARTED"

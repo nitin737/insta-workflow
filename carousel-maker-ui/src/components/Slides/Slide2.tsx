@@ -5,9 +5,13 @@ export type Slide2Props = BaseSlideProps<Slide2Data>;
 
 export default function Slide2({
   slideData,
+  slideNumber = 2,
+  totalSlides = 5,
   handle,
   isScalingActive,
   aspectRatio,
+  brandTokens,
+  isCustomBrandKit,
   exportSingleSlide,
 }: Slide2Props) {
   const headline = slideData?.headline || '';
@@ -18,9 +22,12 @@ export default function Slide2({
 
   return (
     <SlideWrapper
-      slideNumber={2}
+      slideNumber={slideNumber}
+      totalSlides={totalSlides}
       isScalingActive={isScalingActive}
       aspectRatio={aspectRatio}
+      brandTokens={brandTokens}
+      isCustomBrandKit={isCustomBrandKit}
       exportSingleSlide={exportSingleSlide}
       backgroundImage={backgroundImage}
       badgeText="THE PROBLEM & THE SOLUTION"

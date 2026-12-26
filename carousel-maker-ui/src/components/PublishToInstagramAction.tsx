@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import {
   InstaApiError,
+  MAX_UPLOAD_SLIDES,
   getInstaApiBaseUrl,
   uploadCarouselSlides,
   type CarouselJob,
@@ -39,6 +40,7 @@ export interface PublishToInstagramActionProps {
   defaultCaption: string;
   defaultHashtags: string;
   aspectRatio: AspectRatio;
+  backgroundColor?: string;
   baseFileName: string;
   disabled?: boolean;
   totalSlides?: number;
@@ -57,6 +59,7 @@ export default function PublishToInstagramAction({
   defaultCaption,
   defaultHashtags,
   aspectRatio,
+  backgroundColor,
   baseFileName,
   disabled = false,
   totalSlides = TOTAL_SLIDES,
@@ -84,6 +87,7 @@ export default function PublishToInstagramAction({
 
   const inFlightRef = useRef(false);
   const isBusy = phase !== 'idle';
+  const exceedsUploadCap = totalSlides > MAX_UPLOAD_SLIDES;
   const dimensionsLabel = formatSlideDimensions(aspectRatio);
   const apiBaseUrl = getInstaApiBaseUrl();
 
@@ -121,6 +125,13 @@ export default function PublishToInstagramAction({
 
     setError(null);
 
+    if (exceedsUploadCap) {
+      setError(
+        `Direct upload is limited to ${MAX_UPLOAD_SLIDES} slides (deck has ${totalSlides}). Remove extra slides or export ZIP/PDF instead.`,
+      );
+      return;
+    }
+
     const cleanTopic = topic.trim();
     if (!cleanTopic) {
       setError('Topic is required before uploading to Instagram.');
@@ -147,6 +158,7 @@ export default function PublishToInstagramAction({
         totalSlides,
         width,
         height,
+        backgroundColor,
       });
 
       setPhase('uploading');
@@ -285,6 +297,23 @@ export default function PublishToInstagramAction({
               </div>
             ) : (
               <form className="publish-modal-form" onSubmit={(e) => void handleSubmit(e)} noValidate>
+                {exceedsUploadCap && (
+                  <div
+                    role="alert"
+                    className="publish-warning-box"
+                    data-testid="upload-cap-warning"
+                  >
+                    <AlertTriangle size={16} aria-hidden="true" />
+                    <span>
+                      This deck has <strong>{totalSlides} slides</strong>, exceeding Instagram&apos;s{' '}
+                      <strong>{MAX_UPLOAD_SLIDES}-slide</strong> direct upload limit. Remove{' '}
+                      {totalSlides - MAX_UPLOAD_SLIDES}{' '}
+                      {totalSlides - MAX_UPLOAD_SLIDES === 1 ? 'slide' : 'slides'} or export as
+                      ZIP/PDF instead — your deck stays intact.
+                    </span>
+                  </div>
+                )}
+
                 {error && (
                   <div role="alert" className="publish-error-box">
                     <AlertTriangle size={16} aria-hidden="true" />
@@ -373,7 +402,7 @@ export default function PublishToInstagramAction({
                   <button
                     type="submit"
                     className="btn btn-primary"
-                    disabled={isBusy}
+                    disabled={isBusy || exceedsUploadCap}
                     aria-busy={isBusy}
                   >
                     {isBusy ? (

@@ -5,11 +5,18 @@ import {
   hasElementOverflow,
   type AspectRatio,
 } from '../../utils/slideHelpers';
+import {
+  DEFAULT_BRAND_KIT,
+  buildBrandKitSlideCssVars,
+  type BrandKitTokens,
+} from '../../utils/brandKitStore';
 
 interface SlideWrapperProps {
   slideNumber: number;
   isScalingActive: boolean;
   aspectRatio?: AspectRatio;
+  brandTokens?: BrandKitTokens;
+  isCustomBrandKit?: boolean;
   exportSingleSlide: (slideNumber: number) => void;
   backgroundImage: string;
   showHeader?: boolean;
@@ -25,6 +32,8 @@ export default function SlideWrapper({
   slideNumber,
   isScalingActive,
   aspectRatio = DEFAULT_ASPECT_RATIO,
+  brandTokens,
+  isCustomBrandKit = false,
   exportSingleSlide,
   backgroundImage,
   showHeader = true,
@@ -113,6 +122,23 @@ export default function SlideWrapper({
     '--slide-height': `${slideHeight}px`,
   } as CSSProperties;
 
+  const useBrandBackground = Boolean(brandTokens && isCustomBrandKit);
+  const slideInnerStyle = {
+    ...(resolvedBackground && !useBrandBackground ? { backgroundImage: `url('${resolvedBackground}')` } : {}),
+    ...(brandTokens
+      ? {
+          backgroundColor: brandTokens.bgHex,
+          ...buildBrandKitSlideCssVars(brandTokens),
+        }
+      : {}),
+  } as CSSProperties;
+  const bgStyleClass = useBrandBackground && brandTokens ? `slide-inner--bg-${brandTokens.bgStyle}` : '';
+  const resolvedFooterAction =
+    brandTokens?.ctaFooter && (brandTokens.ctaFooter !== DEFAULT_BRAND_KIT.ctaFooter || slideNumber < totalSlides)
+      ? brandTokens.ctaFooter
+      : footerAction;
+  const resolvedHandle = handle || brandTokens?.handle || '@golang_verse';
+
   return (
     <div className="slide-card-shell">
       <div
@@ -128,9 +154,10 @@ export default function SlideWrapper({
         >
           <div
             ref={slideInnerRef}
-            className="slide-inner"
+            className={`slide-inner ${bgStyleClass}`}
             id={`slide-${slideNumber}`}
-            style={resolvedBackground ? { backgroundImage: `url('${resolvedBackground}')` } : undefined}
+            data-brand-bg={brandTokens?.bgHex}
+            style={slideInnerStyle}
           >
             {showHeader && (
               <div className="slide-header">
@@ -142,8 +169,8 @@ export default function SlideWrapper({
             {children}
 
             <div className="slide-footer">
-              <div className="footer-handle">{handle}</div>
-              <div className="footer-action">{footerAction}</div>
+              <div className="footer-handle">{resolvedHandle}</div>
+              <div className="footer-action">{resolvedFooterAction}</div>
             </div>
           </div>
         </div>

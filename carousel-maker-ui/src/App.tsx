@@ -22,7 +22,6 @@ import {
   parseEditorMode,
   parseStrictCarouselObject,
   type EditorMode,
-  type SlideNumber,
 } from './utils/slideFormHelpers';
 
 import {
@@ -38,9 +37,14 @@ import Header from './components/Header';
 import EditorPanel from './components/EditorPanel';
 import ErrorBoundary from './components/ErrorBoundary';
 import AspectRatioToggle from './components/AspectRatioToggle';
+import BrandKitBar from './components/BrandKitBar';
 import PublishToInstagramAction from './components/PublishToInstagramAction';
 import DraftLibraryBar from './components/DraftLibraryBar';
+import SlideStripBar from './components/SlideStripBar';
+import { useBrandKits } from './hooks/useBrandKits';
 import { useDraftLibrary } from './hooks/useDraftLibrary';
+import { useInstaApiStatus } from './hooks/useInstaApiStatus';
+import { DEFAULT_BRAND_KIT, DEFAULT_BRAND_KIT_ID, type BrandKit } from './utils/brandKitStore';
 import {
   computeDraftSignature,
   deriveDefaultDraftName,
@@ -54,6 +58,17 @@ import Slide2 from './components/Slides/Slide2';
 import Slide3 from './components/Slides/Slide3';
 import Slide4 from './components/Slides/Slide4';
 import Slide5 from './components/Slides/Slide5';
+import SlideBlockRenderer from './components/Slides/SlideBlockRenderer';
+import {
+  SAMPLE_VARIABLE_DECK_6_SLIDES,
+  SLIDE_BLOCK_META,
+  appendSlideBlock,
+  deleteSlideBlockAt,
+  duplicateSlideBlockAt,
+  hasVariableSlides,
+  moveSlideBlock,
+  resolveDeckSlides,
+} from './utils/slideBlockAdapter';
 
 const STORAGE_KEYS = {
   handle: 'carousel-maker-ui:handle',
@@ -64,6 +79,7 @@ const STORAGE_KEYS = {
   aspectRatio: 'carousel-maker-ui:aspectRatio',
   editorMode: 'carousel-maker-ui:editorMode',
   activeDraftId: 'carousel-maker-ui:activeDraftId',
+  activeBrandKitId: 'carousel-maker-ui:activeBrandKitId',
 } as const;
 
 const readStorage = (key: string, fallback: string): string => {
@@ -82,9 +98,18 @@ const writeStorage = (key: string, value: string): void => {
   }
 };
 
-const typedPresets: Record<string, CarouselData> = presets;
+const typedPresets: Record<string, CarouselData> = {
+  ...presets,
+  variable_6_slide: SAMPLE_VARIABLE_DECK_6_SLIDES,
+};
 
 const PRESET_OPTIONS = Object.entries(typedPresets).map(([key, preset]) => {
+  if (key === 'variable_6_slide') {
+    return {
+      key,
+      label: 'RiverFlow — Variable Deck (6 Slides + Diagram)',
+    };
+  }
   const title = preset.slide1?.bigTitle || key;
   const shortDesc = preset.slide1?.repo ? `${preset.slide1.owner}/${preset.slide1.repo}` : '';
   return {
@@ -147,7 +172,7 @@ export default function App() {
     }
     return parseEditorMode(readStorage(STORAGE_KEYS.editorMode, DEFAULT_EDITOR_MODE));
   });
-  const [activeSlideTab, setActiveSlideTab] = useState<SlideNumber>(1);
+  const [activeSlideTab, setActiveSlideTab] = useState<number>(1);
   const [isScalingActive, setIsScalingActive] = useState(true);
   const [viewMode, setViewMode] = useState<'grid' | 'simulator'>('grid');
   const [mobileTab, setMobileTab] = useState<'editor' | 'preview'>('preview');
@@ -168,6 +193,13 @@ export default function App() {
     routeSource: 'classic',
     activeDraftStorageKey: STORAGE_KEYS.activeDraftId,
   });
+
+  const brandKits = useBrandKits({
+    activeKitStorageKey: STORAGE_KEYS.activeBrandKitId,
+    draftBrandKitId: draftLibrary.activeDraft ? draftLibrary.activeDraft.brandKitId : undefined,
+  });
+
+  const instaApiStatus = useInstaApiStatus();
 
   useEffect(() => {
     latestJsonInputRef.current = jsonInput;
@@ -228,6 +260,52 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, [jsonInput]);
 
+  const deckSlides = useMemo(
+    () => (hasVariableSlides(data) ? resolveDeckSlides(data) : null),
+    [data],
+  );
+  const stripSlides = useMemo(() => deckSlides ?? resolveDeckSlides(data), [data, deckSlides]);
+  const isEmptyDeck = stripSlides.length === 0;
+  const effectiveTotalSlides = isEmptyDeck ? 0 : deckSlides ? deckSlides.length : TOTAL_SLIDES;
+  const effectiveActiveSlide = isEmptyDeck
+    ? 1
+    : Math.min(Math.max(1, activeSlide), effectiveTotalSlides);
+
+  const applyDeckMutation = (nextData: CarouselData, nextIndex: number) => {
+    if (jsonError) return;
+    setData(nextData);
+    setJsonInput(JSON.stringify(nextData, null, 2));
+    setJsonError(null);
+    setActiveSlide(nextIndex + 1);
+    setActiveSlideTab(nextIndex + 1);
+  };
+
+  const handleSelectStripSlide = (slideNumber: number) => {
+    setActiveSlide(slideNumber);
+    setActiveSlideTab(slideNumber);
+  };
+
+  const handleAddSlide = (type: Parameters<typeof appendSlideBlock>[1]) => {
+    const { data: nextData, nextIndex } = appendSlideBlock(data, type);
+    applyDeckMutation(nextData, nextIndex);
+  };
+
+  const handleDuplicateSlide = (index: number) => {
+    const { data: nextData, nextIndex } = duplicateSlideBlockAt(data, index);
+    applyDeckMutation(nextData, nextIndex);
+  };
+
+  const handleDeleteSlide = (index: number) => {
+    if (stripSlides.length <= 1) return;
+    const { data: nextData, nextIndex } = deleteSlideBlockAt(data, index);
+    applyDeckMutation(nextData, nextIndex);
+  };
+
+  const handleMoveSlide = (fromIndex: number, toIndex: number) => {
+    const { data: nextData, nextIndex } = moveSlideBlock(data, fromIndex, toIndex);
+    applyDeckMutation(nextData, nextIndex);
+  };
+
   // Keyboard navigation in Instagram Swiper mode
   useEffect(() => {
     if (viewMode !== 'simulator') return;
@@ -241,13 +319,13 @@ export default function App() {
       if (e.key === 'ArrowLeft') {
         setActiveSlide((prev) => Math.max(1, prev - 1));
       } else if (e.key === 'ArrowRight') {
-        setActiveSlide((prev) => Math.min(TOTAL_SLIDES, prev + 1));
+        setActiveSlide((prev) => Math.min(effectiveTotalSlides, prev + 1));
       }
     };
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [viewMode]);
+  }, [effectiveTotalSlides, viewMode]);
 
   const handleEditorModeChange = (mode: EditorMode) => {
     setEditorMode(mode);
@@ -266,9 +344,12 @@ export default function App() {
     setJsonInput(value);
     try {
       const parsed = parseStrictCarouselObject(value);
+      const nextCount = hasVariableSlides(parsed) ? resolveDeckSlides(parsed).length : TOTAL_SLIDES;
       setData(parsed);
       setHashtagsText(formatHashtags(parsed.hashtags));
       setJsonError(null);
+      setActiveSlide((prev) => Math.min(Math.max(1, prev), nextCount));
+      setActiveSlideTab((prev) => Math.min(Math.max(1, prev), nextCount));
     } catch (err: unknown) {
       setJsonError(err instanceof Error ? err.message : 'Invalid JSON.');
     }
@@ -278,11 +359,14 @@ export default function App() {
     try {
       const repaired = jsonrepair(jsonInput);
       const parsed = parseStrictCarouselObject(repaired);
+      const nextCount = hasVariableSlides(parsed) ? resolveDeckSlides(parsed).length : TOTAL_SLIDES;
       const formatted = JSON.stringify(parsed, null, 2);
       setJsonInput(formatted);
       setData(parsed);
       setHashtagsText(formatHashtags(parsed.hashtags));
       setJsonError(null);
+      setActiveSlide((prev) => Math.min(Math.max(1, prev), nextCount));
+      setActiveSlideTab((prev) => Math.min(Math.max(1, prev), nextCount));
     } catch (err: unknown) {
       setJsonError(err instanceof Error ? `Repair failed: ${err.message}` : 'Unable to repair JSON.');
     }
@@ -296,6 +380,8 @@ export default function App() {
     setData(presetData);
     setHashtagsText(formatHashtags(presetData.hashtags));
     setJsonError(null);
+    setActiveSlide(1);
+    setActiveSlideTab(1);
     draftLibrary.clearActiveDraft();
   };
 
@@ -318,20 +404,43 @@ export default function App() {
     setHandle(loaded.handle);
     setHeaderTheme(loaded.headerTheme);
     setCustomFileName(loaded.customFileName ?? '');
+    brandKits.selectKitId(loaded.brandKitId ?? DEFAULT_BRAND_KIT_ID);
     setJsonError(null);
     setActiveSlide(1);
+    setActiveSlideTab(1);
     setMobileTab('preview');
     return true;
   };
 
   const handleSaveActiveDraft = async () => {
     if (jsonError) return;
-    await draftLibrary.updateActiveDraft(currentSnapshot);
+    await draftLibrary.updateActiveDraft(
+      currentSnapshot,
+      brandKits.activeKit.id === DEFAULT_BRAND_KIT_ID ? null : brandKits.activeKit.id,
+    );
   };
 
   const handleSaveAsNewDraft = async (name: string) => {
     if (jsonError) return;
-    await draftLibrary.createNewDraft(name, currentSnapshot);
+    await draftLibrary.createNewDraft(
+      name,
+      currentSnapshot,
+      brandKits.activeKit.id === DEFAULT_BRAND_KIT_ID ? null : brandKits.activeKit.id,
+    );
+  };
+
+  const handleSelectBrandKit = async (kitId: string) => {
+    const storedKitId = kitId === DEFAULT_BRAND_KIT_ID ? null : kitId;
+    if (draftLibrary.activeDraft) {
+      const attached = await draftLibrary.attachBrandKitToActiveDraft(storedKitId);
+      if (!attached) return;
+    }
+    brandKits.selectKitId(kitId);
+    const chosen: BrandKit | undefined =
+      kitId === DEFAULT_BRAND_KIT_ID
+        ? undefined
+        : brandKits.kits.find((item) => item.id === kitId);
+    setHandle(chosen ? chosen.handle : DEFAULT_BRAND_KIT.handle);
   };
 
   const handleCaptionChange = (value: string) => {
@@ -415,8 +524,9 @@ export default function App() {
 
   const resolveBaseFileName = useCallback((): string => {
     if (customFileName.trim()) return customFileName.trim();
-    return data.slide1?.repo || data.topic || 'carousel';
-  }, [customFileName, data.slide1?.repo, data.topic]);
+    const heroSlide = deckSlides?.find((b) => b.type === 'REPO_HERO');
+    return data.slide1?.repo || heroSlide?.repo || data.topic || 'carousel';
+  }, [customFileName, data.slide1?.repo, data.topic, deckSlides]);
 
   const { width: slideWidth, height: slideHeight } = getSlideDimensions(aspectRatio);
 
@@ -429,6 +539,7 @@ export default function App() {
       baseFileName: resolveBaseFileName(),
       width: slideWidth,
       height: slideHeight,
+      backgroundColor: brandKits.activeTokens.bgHex,
     })
       .catch((err: unknown) => {
         console.error(`Error exporting slide ${slideIndex}`, err);
@@ -438,7 +549,7 @@ export default function App() {
       .finally(() => {
         setIsSingleExporting(false);
       });
-  }, [isExporting, resolveBaseFileName, slideWidth, slideHeight]);
+  }, [brandKits.activeTokens.bgHex, isExporting, resolveBaseFileName, slideWidth, slideHeight]);
 
   const handleExportBundle = useCallback(async (format: ExportBundleFormat) => {
     if (isExporting) return;
@@ -452,16 +563,18 @@ export default function App() {
           baseFileName: resolveBaseFileName(),
           caption: data.caption,
           hashtags: data.hashtags,
-          totalSlides: TOTAL_SLIDES,
+          totalSlides: effectiveTotalSlides,
           width: slideWidth,
           height: slideHeight,
+          backgroundColor: brandKits.activeTokens.bgHex,
         });
       } else {
         await exportCarouselAsPdf({
           baseFileName: resolveBaseFileName(),
-          totalSlides: TOTAL_SLIDES,
+          totalSlides: effectiveTotalSlides,
           width: slideWidth,
           height: slideHeight,
+          backgroundColor: brandKits.activeTokens.bgHex,
         });
       }
 
@@ -480,7 +593,7 @@ export default function App() {
     } finally {
       setExportingFormat(null);
     }
-  }, [data.caption, data.hashtags, isExporting, resolveBaseFileName, slideWidth, slideHeight]);
+  }, [brandKits.activeTokens.bgHex, data.caption, data.hashtags, effectiveTotalSlides, isExporting, resolveBaseFileName, slideWidth, slideHeight]);
 
   const handleTouchStart = (e: TouchEvent<HTMLDivElement>) => {
     if (viewMode !== 'simulator') return;
@@ -493,7 +606,7 @@ export default function App() {
     if (typeof endX === 'number') {
       const deltaX = endX - touchStartX.current;
       if (deltaX < -50) {
-        setActiveSlide((prev) => Math.min(TOTAL_SLIDES, prev + 1));
+        setActiveSlide((prev) => Math.min(effectiveTotalSlides, prev + 1));
       } else if (deltaX > 50) {
         setActiveSlide((prev) => Math.max(1, prev - 1));
       }
@@ -501,15 +614,18 @@ export default function App() {
     touchStartX.current = null;
   };
 
-  const isSlideHidden = (num: number) => viewMode === 'simulator' && activeSlide !== num;
+  const isSlideHidden = (num: number) => viewMode === 'simulator' && effectiveActiveSlide !== num;
 
+  const heroSlide = deckSlides?.find((b) => b.type === 'REPO_HERO');
   const defaultPublishTopic =
     (data.slide1?.owner && data.slide1?.repo
       ? `${data.slide1.owner}/${data.slide1.repo}`
       : '') ||
+    (heroSlide?.owner && heroSlide?.repo ? `${heroSlide.owner}/${heroSlide.repo}` : '') ||
     data.topic ||
     data.slide1?.repo ||
     data.slide1?.bigTitle ||
+    heroSlide?.bigTitle ||
     selectedPreset;
 
   return (
@@ -518,15 +634,17 @@ export default function App() {
         onExportBundle={handleExportBundle}
         exportingFormat={exportingFormat}
         exportedFormat={exportedFormat}
-        disabled={isSingleExporting}
+        disabled={isSingleExporting || isEmptyDeck}
         publishAction={
           <PublishToInstagramAction
             defaultTopic={defaultPublishTopic}
             defaultCaption={captionText}
             defaultHashtags={hashtagsText}
             aspectRatio={aspectRatio}
+            totalSlides={effectiveTotalSlides}
+            backgroundColor={brandKits.activeTokens.bgHex}
             baseFileName={resolveBaseFileName()}
-            disabled={isExporting || Boolean(jsonError)}
+            disabled={isExporting || Boolean(jsonError) || isEmptyDeck}
           />
         }
       />
@@ -618,6 +736,54 @@ export default function App() {
               onDismissError={draftLibrary.clearStoreError}
             />
           }
+          brandKitSlot={
+            <BrandKitBar
+              kits={brandKits.kits}
+              activeKit={brandKits.activeKit}
+              isLoading={brandKits.isLoading}
+              isSaving={brandKits.isSaving}
+              storeError={brandKits.storeError}
+              isCorrupt={brandKits.isCorrupt}
+              statusNotice={brandKits.statusNotice}
+              apiOffline={instaApiStatus.isApiOffline}
+              isCheckingApi={instaApiStatus.isCheckingApi}
+              onRetryApi={() => void instaApiStatus.recheckApi()}
+              onDismissApiOffline={instaApiStatus.dismissApiOffline}
+              onSelectKit={(id) => void handleSelectBrandKit(id)}
+              onCreateKit={async (input) => {
+                const created = await brandKits.createKit(input);
+                if (draftLibrary.activeDraft) {
+                  const attached = await draftLibrary.attachBrandKitToActiveDraft(created.id);
+                  if (attached) {
+                    setHandle(created.handle);
+                  }
+                } else {
+                  setHandle(created.handle);
+                }
+                return created;
+              }}
+              onUpdateKit={async (id, input) => {
+                const updated = await brandKits.updateKit(id, input);
+                setHandle(updated.handle);
+                return updated;
+              }}
+              onDuplicateKit={brandKits.duplicateKit}
+              onDeleteKit={async (id) => {
+                const result = await brandKits.deleteKit(id);
+                if (draftLibrary.activeDraft?.brandKitId === result.deletedId) {
+                  await draftLibrary.attachBrandKitToActiveDraft(
+                    result.nextActiveKitId === DEFAULT_BRAND_KIT_ID ? null : result.nextActiveKitId,
+                  );
+                }
+                if (brandKits.activeKit.id === result.deletedId) {
+                  setHandle(result.nextActiveKit.handle);
+                }
+                return result;
+              }}
+              onResetCorruptStore={brandKits.resetCorruptStore}
+              onDismissError={brandKits.clearStoreError}
+            />
+          }
         />
 
         <main className="preview-area">
@@ -636,7 +802,13 @@ export default function App() {
           )}
 
           <div className="preview-header">
-            <div className="preview-title">Slides Preview (5 Slide System)</div>
+            <div className="preview-title">
+              {isEmptyDeck
+                ? 'Slides Preview (Empty Deck)'
+                : deckSlides
+                  ? `Slides Preview (${effectiveTotalSlides} Slides · Variable Deck)`
+                  : 'Slides Preview (5 Slide System)'}
+            </div>
 
             <div className="view-mode-selector">
               <button
@@ -675,11 +847,21 @@ export default function App() {
                 }}
               >
                 <option value="">Download Single Slide (PNG)…</option>
-                <option value="1">Slide 1 (GitHub Repo Card)</option>
-                <option value="2">Slide 2 (Problem &amp; Solution)</option>
-                <option value="3">Slide 3 (Simplicity: Before / After)</option>
-                <option value="4">Slide 4 (Integration Highlights)</option>
-                <option value="5">Slide 5 (Get Started &amp; CTAs)</option>
+                {deckSlides ? (
+                  deckSlides.map((block, idx) => (
+                    <option key={`${block.type}-${idx}`} value={String(idx + 1)}>
+                      Slide {idx + 1} ({SLIDE_BLOCK_META[block.type].label})
+                    </option>
+                  ))
+                ) : (
+                  <>
+                    <option value="1">Slide 1 (GitHub Repo Card)</option>
+                    <option value="2">Slide 2 (Problem &amp; Solution)</option>
+                    <option value="3">Slide 3 (Simplicity: Before / After)</option>
+                    <option value="4">Slide 4 (Integration Highlights)</option>
+                    <option value="5">Slide 5 (Get Started &amp; CTAs)</option>
+                  </>
+                )}
               </select>
               <button type="button" className="btn btn-sm" id="btn-scale-toggle" onClick={toggleScaling}>
                 {isScalingActive
@@ -694,26 +876,26 @@ export default function App() {
               <button
                 type="button"
                 className="btn-nav"
-                disabled={activeSlide === 1}
-                onClick={() => setActiveSlide((prev) => Math.max(1, prev - 1))}
+                disabled={effectiveActiveSlide === 1}
+                onClick={() => setActiveSlide((prev) => Math.max(1, Math.min(prev, effectiveTotalSlides) - 1))}
               >
                 ← Prev
               </button>
               <div className="simulator-center">
                 <span className="simulator-indicator">
-                  Slide {activeSlide} of {TOTAL_SLIDES}
+                  Slide {effectiveActiveSlide} of {effectiveTotalSlides}
                 </span>
                 <div className="simulator-dots" role="tablist" aria-label="Slide selector">
-                  {Array.from({ length: TOTAL_SLIDES }, (_, idx) => {
+                  {Array.from({ length: effectiveTotalSlides }, (_, idx) => {
                     const num = idx + 1;
                     return (
                       <button
                         key={num}
                         type="button"
                         role="tab"
-                        aria-selected={activeSlide === num}
+                        aria-selected={effectiveActiveSlide === num}
                         aria-label={`Go to slide ${num}`}
-                        className={`simulator-dot ${activeSlide === num ? 'active' : ''}`}
+                        className={`simulator-dot ${effectiveActiveSlide === num ? 'active' : ''}`}
                         onClick={() => setActiveSlide(num)}
                       />
                     );
@@ -723,92 +905,157 @@ export default function App() {
               <button
                 type="button"
                 className="btn-nav"
-                disabled={activeSlide === TOTAL_SLIDES}
-                onClick={() => setActiveSlide((prev) => Math.min(TOTAL_SLIDES, prev + 1))}
+                disabled={effectiveActiveSlide === effectiveTotalSlides}
+                onClick={() => setActiveSlide((prev) => Math.min(effectiveTotalSlides, prev + 1))}
               >
                 Next →
               </button>
             </div>
           )}
 
+          <SlideStripBar
+            slides={stripSlides}
+            activeSlideIndex={Math.min(
+              Math.max(0, (viewMode === 'simulator' ? effectiveActiveSlide : activeSlideTab) - 1),
+              Math.max(0, stripSlides.length - 1),
+            )}
+            isLoading={draftLibrary.isLoading}
+            jsonError={jsonError}
+            onSelectSlide={handleSelectStripSlide}
+            onAddSlide={handleAddSlide}
+            onDuplicateSlide={handleDuplicateSlide}
+            onDeleteSlide={handleDeleteSlide}
+            onMoveSlide={handleMoveSlide}
+          />
+
           <ErrorBoundary resetKey={data}>
+            {isEmptyDeck ? (
+              <div className="auto-empty-state" data-testid="empty-deck-preview">
+                <div className="auto-empty-badge">Variable Deck Composer</div>
+                <h2 className="auto-empty-title">Your deck has 0 slides</h2>
+                <p className="auto-empty-desc">
+                  Use <strong>Add Slide</strong> above to pick any of the 6 <code>SlideBlock</code>{' '}
+                  layouts, or load a preset from the left panel.
+                </p>
+              </div>
+            ) : (
             <div
               className={`carousel-grid ${viewMode === 'simulator' ? 'simulator-layout' : ''} ${!isScalingActive ? 'actual-size-grid' : ''}`}
               id="carousel-container"
               onTouchStart={handleTouchStart}
               onTouchEnd={handleTouchEnd}
             >
-              <div
-                className={`slide-slot ${isSlideHidden(1) ? 'hidden-slide' : ''}`}
-                aria-hidden={isSlideHidden(1) || undefined}
-                inert={isSlideHidden(1)}
-              >
-                <Slide1
-                  slideData={data.slide1}
-                  headerTheme={headerTheme}
-                  handle={handle}
-                  isScalingActive={isScalingActive}
-                  aspectRatio={aspectRatio}
-                  exportSingleSlide={exportSingleSlide}
-                />
-              </div>
+              {deckSlides ? (
+                deckSlides.map((block, idx) => {
+                  const num = idx + 1;
+                  return (
+                    <div
+                      key={block.id ?? `${block.type}-${idx}`}
+                      className={`slide-slot ${isSlideHidden(num) ? 'hidden-slide' : ''}`}
+                      aria-hidden={isSlideHidden(num) || undefined}
+                      inert={isSlideHidden(num)}
+                    >
+                      <SlideBlockRenderer
+                        block={block}
+                        slideNumber={num}
+                        totalSlides={effectiveTotalSlides}
+                        headerTheme={headerTheme}
+                        handle={handle}
+                        isScalingActive={isScalingActive}
+                        aspectRatio={aspectRatio}
+                        brandTokens={brandKits.activeTokens}
+                        isCustomBrandKit={brandKits.activeKit.id !== DEFAULT_BRAND_KIT_ID}
+                        exportSingleSlide={exportSingleSlide}
+                      />
+                    </div>
+                  );
+                })
+              ) : (
+                <>
+                  <div
+                    className={`slide-slot ${isSlideHidden(1) ? 'hidden-slide' : ''}`}
+                    aria-hidden={isSlideHidden(1) || undefined}
+                    inert={isSlideHidden(1)}
+                  >
+                    <Slide1
+                      slideData={data.slide1}
+                      headerTheme={headerTheme}
+                      handle={handle}
+                      isScalingActive={isScalingActive}
+                      aspectRatio={aspectRatio}
+                      brandTokens={brandKits.activeTokens}
+                      isCustomBrandKit={brandKits.activeKit.id !== DEFAULT_BRAND_KIT_ID}
+                      exportSingleSlide={exportSingleSlide}
+                    />
+                  </div>
 
-              <div
-                className={`slide-slot ${isSlideHidden(2) ? 'hidden-slide' : ''}`}
-                aria-hidden={isSlideHidden(2) || undefined}
-                inert={isSlideHidden(2)}
-              >
-                <Slide2
-                  slideData={data.slide2}
-                  handle={handle}
-                  isScalingActive={isScalingActive}
-                  aspectRatio={aspectRatio}
-                  exportSingleSlide={exportSingleSlide}
-                />
-              </div>
+                  <div
+                    className={`slide-slot ${isSlideHidden(2) ? 'hidden-slide' : ''}`}
+                    aria-hidden={isSlideHidden(2) || undefined}
+                    inert={isSlideHidden(2)}
+                  >
+                    <Slide2
+                      slideData={data.slide2}
+                      handle={handle}
+                      isScalingActive={isScalingActive}
+                      aspectRatio={aspectRatio}
+                      brandTokens={brandKits.activeTokens}
+                      isCustomBrandKit={brandKits.activeKit.id !== DEFAULT_BRAND_KIT_ID}
+                      exportSingleSlide={exportSingleSlide}
+                    />
+                  </div>
 
-              <div
-                className={`slide-slot ${isSlideHidden(3) ? 'hidden-slide' : ''}`}
-                aria-hidden={isSlideHidden(3) || undefined}
-                inert={isSlideHidden(3)}
-              >
-                <Slide3
-                  slideData={data.slide3}
-                  handle={handle}
-                  isScalingActive={isScalingActive}
-                  aspectRatio={aspectRatio}
-                  exportSingleSlide={exportSingleSlide}
-                />
-              </div>
+                  <div
+                    className={`slide-slot ${isSlideHidden(3) ? 'hidden-slide' : ''}`}
+                    aria-hidden={isSlideHidden(3) || undefined}
+                    inert={isSlideHidden(3)}
+                  >
+                    <Slide3
+                      slideData={data.slide3}
+                      handle={handle}
+                      isScalingActive={isScalingActive}
+                      aspectRatio={aspectRatio}
+                      brandTokens={brandKits.activeTokens}
+                      isCustomBrandKit={brandKits.activeKit.id !== DEFAULT_BRAND_KIT_ID}
+                      exportSingleSlide={exportSingleSlide}
+                    />
+                  </div>
 
-              <div
-                className={`slide-slot ${isSlideHidden(4) ? 'hidden-slide' : ''}`}
-                aria-hidden={isSlideHidden(4) || undefined}
-                inert={isSlideHidden(4)}
-              >
-                <Slide4
-                  slideData={data.slide4}
-                  handle={handle}
-                  isScalingActive={isScalingActive}
-                  aspectRatio={aspectRatio}
-                  exportSingleSlide={exportSingleSlide}
-                />
-              </div>
+                  <div
+                    className={`slide-slot ${isSlideHidden(4) ? 'hidden-slide' : ''}`}
+                    aria-hidden={isSlideHidden(4) || undefined}
+                    inert={isSlideHidden(4)}
+                  >
+                    <Slide4
+                      slideData={data.slide4}
+                      handle={handle}
+                      isScalingActive={isScalingActive}
+                      aspectRatio={aspectRatio}
+                      brandTokens={brandKits.activeTokens}
+                      isCustomBrandKit={brandKits.activeKit.id !== DEFAULT_BRAND_KIT_ID}
+                      exportSingleSlide={exportSingleSlide}
+                    />
+                  </div>
 
-              <div
-                className={`slide-slot ${isSlideHidden(5) ? 'hidden-slide' : ''}`}
-                aria-hidden={isSlideHidden(5) || undefined}
-                inert={isSlideHidden(5)}
-              >
-                <Slide5
-                  slideData={data.slide5}
-                  handle={handle}
-                  isScalingActive={isScalingActive}
-                  aspectRatio={aspectRatio}
-                  exportSingleSlide={exportSingleSlide}
-                />
-              </div>
+                  <div
+                    className={`slide-slot ${isSlideHidden(5) ? 'hidden-slide' : ''}`}
+                    aria-hidden={isSlideHidden(5) || undefined}
+                    inert={isSlideHidden(5)}
+                  >
+                    <Slide5
+                      slideData={data.slide5}
+                      handle={handle}
+                      isScalingActive={isScalingActive}
+                      aspectRatio={aspectRatio}
+                      brandTokens={brandKits.activeTokens}
+                      isCustomBrandKit={brandKits.activeKit.id !== DEFAULT_BRAND_KIT_ID}
+                      exportSingleSlide={exportSingleSlide}
+                    />
+                  </div>
+                </>
+              )}
             </div>
+            )}
           </ErrorBoundary>
         </main>
       </div>

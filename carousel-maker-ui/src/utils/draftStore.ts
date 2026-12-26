@@ -536,7 +536,7 @@ export const importCarouselDraft = async (
     if (!Array.isArray(input.slides)) {
       throw new DraftStoreError('VALIDATION', 'Imported slides payload must be an array.');
     }
-    baseData.slides = cloneJsonValue(input.slides);
+    baseData.slides = cloneJsonValue(input.slides) as CarouselData['slides'];
   }
 
   const topic = deriveDraftTopic(baseData, input.topic);
