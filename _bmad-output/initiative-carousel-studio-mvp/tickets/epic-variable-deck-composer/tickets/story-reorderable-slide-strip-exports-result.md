@@ -1,7 +1,7 @@
 ---
 title: "Reorderable variable-length slide strip, add/duplicate/delete, and chrome-free exports"
 ticket: "2"
-status: built
+status: done
 interactive: true
 review: "medium"
 baseline_revision: "aa8c660aa2b9f33dbc6cc6d8bf8eb8a2a5b498c7"

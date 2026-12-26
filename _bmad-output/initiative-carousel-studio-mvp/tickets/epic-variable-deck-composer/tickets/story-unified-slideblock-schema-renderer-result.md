@@ -1,7 +1,7 @@
 ---
 title: "Unified SlideBlock schema, legacy 5-slide adapter, and 6-layout renderer/inspector"
 ticket: "1"
-status: built
+status: done
 interactive: true
 review: "medium"
 baseline_revision: "f3e39e2633b83ba163f2229191688b6ea488"

@@ -1,7 +1,7 @@
 ---
 title: "Async POST /api/v1/carousels trigger and live SSE status streaming in /queue"
 ticket: "1"
-status: built
+status: done
 interactive: true
 review: "medium"
 baseline_revision: "059562f"

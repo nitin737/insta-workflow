@@ -1,7 +1,7 @@
 ---
 title: "Persist brand kits in IndexedDB and apply tokens across /, /auto, and exports"
 ticket: "1"
-status: built
+status: done
 interactive: true
 review: "medium"
 baseline_revision: "0953256fabd5f2d2aace037fcfdf1fe407e1d33d"

@@ -1,7 +1,7 @@
 ---
 title: "QA score/notes, PDF link inspection, and one-click Reopen in Studio"
 ticket: "2"
-status: built
+status: done
 interactive: true
 review: "medium"
 baseline_revision: "9fd43982f2ff870e7fcf30a2fcc41a46fa317fb1"

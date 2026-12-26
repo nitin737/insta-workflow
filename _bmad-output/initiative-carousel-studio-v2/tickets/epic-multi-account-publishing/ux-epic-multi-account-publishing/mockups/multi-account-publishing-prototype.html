@@ -1,0 +1,1209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>E02 Multi-Account Publishing — Interactive UX Prototype</title>
+  <style>
+    :root {
+      /* Inherited read-only from carousel-maker-ui/DESIGN.md */
+      --color-primary: #0B0F19;
+      --color-secondary: #1E293B;
+      --color-tertiary: #00ADD8;
+      --color-neon-ai: #8B5CF6;
+      --color-neutral-bright: #F8FAFC;
+      --color-neutral-muted: #94A3B8;
+      --color-shell-void: #05070C;
+      --color-shell-nav: #070A12;
+      --color-shell-card-solid: #111827;
+      --color-shell-code-bg: #0D1117;
+      --color-shell-code-border: #30363D;
+      --color-text-secondary: #CBD5E1;
+      --color-status-warning: #FBBF24;
+      --color-status-info: #00ADD8;
+      --color-status-scheduled: #A78BFA;
+      --color-status-success: #34D399;
+      --color-status-danger: #F87171;
+      --color-border-subtle: rgba(255, 255, 255, 0.1);
+      --font-ui: 'Space Grotesk', 'Segoe UI', system-ui, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, Menlo, monospace;
+      --rounded-sm: 6px;
+      --rounded-md: 16px;
+      --rounded-full: 9999px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background:
+        radial-gradient(circle at 12% 0%, rgba(0, 173, 216, 0.08), transparent 34%),
+        radial-gradient(circle at 88% 8%, rgba(139, 92, 246, 0.08), transparent 32%),
+        var(--color-shell-void);
+      color: var(--color-neutral-bright);
+      font-family: var(--font-ui);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+    }
+
+    button, input, select { font-family: inherit; }
+    :focus-visible { outline: 2px solid var(--color-tertiary); outline-offset: 2px; }
+
+    /* Top Route Nav */
+    .route-nav {
+      min-height: 52px;
+      background: var(--color-shell-nav);
+      border-bottom: 1px solid var(--color-secondary);
+      padding: 8px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      position: sticky;
+      top: 0;
+      z-index: 40;
+    }
+    .nav-left { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+    .nav-brand {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--color-neutral-muted);
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .logo-badge {
+      background: linear-gradient(135deg, var(--color-tertiary), var(--color-neon-ai));
+      color: var(--color-primary);
+      padding: 3px 8px;
+      border-radius: var(--rounded-sm);
+      font-weight: 700;
+      font-size: 0.7rem;
+    }
+    .nav-links { display: flex; gap: 6px; flex-wrap: wrap; }
+    .nav-link {
+      min-height: 40px;
+      padding: 0 12px;
+      border-radius: var(--rounded-sm);
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--color-neutral-muted);
+      font-size: 0.84rem;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .nav-link:hover { color: var(--color-neutral-bright); background: rgba(255,255,255,0.04); }
+    .nav-link.active {
+      color: var(--color-tertiary);
+      background: rgba(0, 173, 216, 0.12);
+      border-color: rgba(0, 173, 216, 0.35);
+    }
+
+    .accounts-nav-btn {
+      min-height: 40px;
+      padding: 0 12px;
+      border-radius: var(--rounded-full);
+      border: 1px solid var(--color-border-subtle);
+      background: var(--color-shell-card-solid);
+      color: var(--color-neutral-bright);
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      white-space: nowrap;
+    }
+    .accounts-nav-btn:hover { border-color: var(--color-tertiary); }
+    .accounts-nav-count {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      color: var(--color-text-secondary);
+      background: rgba(255,255,255,0.06);
+      padding: 2px 6px;
+      border-radius: var(--rounded-full);
+    }
+
+    .health-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      display: inline-block;
+    }
+    .dot-ACTIVE { background: var(--color-status-success); box-shadow: 0 0 8px rgba(52,211,153,0.65); }
+    .dot-EXPIRING_SOON { background: var(--color-status-warning); box-shadow: 0 0 8px rgba(251,191,36,0.65); }
+    .dot-EXPIRED { background: var(--color-status-danger); box-shadow: 0 0 8px rgba(248,113,113,0.7); }
+    .dot-DISCONNECTED { background: var(--color-neutral-muted); }
+
+    /* Prototype Controls Strip */
+    .proto-bar {
+      background: rgba(17, 24, 39, 0.85);
+      border-bottom: 1px solid var(--color-border-subtle);
+      padding: 8px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+    }
+    .proto-group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .proto-label { color: var(--color-neutral-muted); text-transform: uppercase; letter-spacing: 0.08em; margin-right: 4px; }
+    .proto-chip {
+      min-height: 28px;
+      padding: 0 9px;
+      border-radius: var(--rounded-sm);
+      border: 1px solid var(--color-border-subtle);
+      background: var(--color-shell-nav);
+      color: var(--color-text-secondary);
+      font-size: 0.68rem;
+      cursor: pointer;
+    }
+    .proto-chip.active {
+      border-color: var(--color-neon-ai);
+      background: rgba(139, 92, 246, 0.16);
+      color: #ede9fe;
+    }
+    .audit-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 9px;
+      border-radius: var(--rounded-sm);
+      background: rgba(52, 211, 153, 0.1);
+      border: 1px solid rgba(52, 211, 153, 0.35);
+      color: var(--color-status-success);
+    }
+
+    main {
+      width: 100%;
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .surface-panel { display: none; flex-direction: column; gap: 18px; }
+    .surface-panel.active { display: flex; }
+
+    /* Buttons & Badges */
+    .btn {
+      min-height: 40px;
+      padding: 0 14px;
+      border-radius: var(--rounded-sm);
+      border: 1px solid var(--color-border-subtle);
+      background: var(--color-secondary);
+      color: var(--color-neutral-bright);
+      font-size: 0.84rem;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      white-space: nowrap;
+    }
+    .btn:hover:not(:disabled) { border-color: var(--color-tertiary); background: rgba(255,255,255,0.08); }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-sm { min-height: 36px; padding: 0 10px; font-size: 0.78rem; }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--color-tertiary), #008cb0);
+      color: var(--color-primary);
+      border: none;
+      font-weight: 700;
+    }
+    .btn-primary:hover:not(:disabled) { background: linear-gradient(135deg, #25c5ec, var(--color-tertiary)); }
+    .btn-danger-outline {
+      background: transparent;
+      border-color: rgba(248, 113, 113, 0.5);
+      color: var(--color-status-danger);
+    }
+    .btn-danger-outline:hover:not(:disabled) { background: rgba(248, 113, 113, 0.14); border-color: var(--color-status-danger); }
+    .btn-warn {
+      background: rgba(251, 191, 36, 0.14);
+      border-color: rgba(251, 191, 36, 0.5);
+      color: #fde68a;
+    }
+    .btn-warn:hover:not(:disabled) { background: rgba(251, 191, 36, 0.24); }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 8px;
+      border-radius: var(--rounded-sm);
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      white-space: nowrap;
+      border: 1px solid transparent;
+    }
+    .badge-ACTIVE { background: rgba(52,211,153,0.12); color: var(--color-status-success); border-color: rgba(52,211,153,0.36); }
+    .badge-EXPIRING_SOON { background: rgba(251,191,36,0.12); color: var(--color-status-warning); border-color: rgba(251,191,36,0.42); }
+    .badge-EXPIRED { background: rgba(248,113,113,0.12); color: var(--color-status-danger); border-color: rgba(248,113,113,0.45); }
+    .badge-DISCONNECTED { background: rgba(148,163,184,0.12); color: var(--color-neutral-muted); border-color: rgba(148,163,184,0.3); }
+    .badge-format { background: rgba(0,173,216,0.12); color: var(--color-tertiary); border-color: rgba(0,173,216,0.35); }
+    .badge-legacy { background: rgba(148,163,184,0.1); color: var(--color-text-secondary); border-color: rgba(255,255,255,0.16); }
+    .badge-status-PUBLISHED { background: rgba(52,211,153,0.12); color: var(--color-status-success); border-color: rgba(52,211,153,0.32); }
+    .badge-status-APPROVED { background: rgba(167,139,250,0.14); color: var(--color-status-scheduled); border-color: rgba(167,139,250,0.4); }
+    .badge-status-COMPLETED { background: rgba(251,191,36,0.12); color: var(--color-status-warning); border-color: rgba(251,191,36,0.38); }
+    .badge-status-PUBLISH_FAILED { background: rgba(248,113,113,0.14); color: var(--color-status-danger); border-color: rgba(248,113,113,0.45); }
+
+    /* Cards & Modals */
+    .modal-frame {
+      background: var(--color-primary);
+      border: 1px solid rgba(0, 173, 216, 0.35);
+      border-radius: var(--rounded-md);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      max-width: 820px;
+      width: 100%;
+      margin: 0 auto;
+    }
+    .card {
+      background: var(--color-shell-card-solid);
+      border: 1px solid var(--color-border-subtle);
+      border-radius: var(--rounded-sm);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .modal-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .modal-title { font-size: 1.2rem; font-weight: 700; }
+    .modal-sub { font-size: 0.82rem; color: var(--color-neutral-muted); line-height: 1.45; margin-top: 4px; }
+    .modal-sub code, .banner code, .helper code {
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      color: var(--color-tertiary);
+    }
+
+    /* Banners */
+    .banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding: 12px 14px;
+      border-radius: var(--rounded-sm);
+      font-size: 0.82rem;
+      line-height: 1.45;
+    }
+    .banner-danger {
+      background: rgba(239, 68, 68, 0.12);
+      border: 1px solid rgba(248, 113, 113, 0.52);
+      color: #fecaca;
+    }
+    .banner-warning {
+      background: rgba(251, 191, 36, 0.12);
+      border: 1px solid rgba(251, 191, 36, 0.48);
+      color: #fde68a;
+    }
+    .banner-success {
+      background: rgba(52, 211, 153, 0.1);
+      border: 1px solid rgba(52, 211, 153, 0.42);
+      color: #a7f3d0;
+    }
+    .banner-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+    /* Account Rows */
+    .account-list { display: flex; flex-direction: column; gap: 10px; }
+    .account-row {
+      background: rgba(30, 41, 59, 0.45);
+      border: 1px solid var(--color-border-subtle);
+      border-radius: var(--rounded-sm);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .account-row-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .account-identity { display: flex; flex-direction: column; gap: 4px; min-width: 220px; }
+    .account-handle-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .account-handle { font-size: 0.96rem; font-weight: 700; }
+    .account-meta {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--color-neutral-muted);
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .account-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+    .confirm-bar {
+      background: rgba(239, 68, 68, 0.1);
+      border: 1px solid rgba(248, 113, 113, 0.45);
+      border-radius: var(--rounded-sm);
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 0.8rem;
+      color: #fecaca;
+    }
+    .inline-form {
+      background: var(--color-shell-code-bg);
+      border: 1px solid var(--color-shell-code-border);
+      border-radius: var(--rounded-sm);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .form-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .field { display: flex; flex-direction: column; gap: 5px; }
+    .field label {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--color-text-secondary);
+    }
+    .input, .select {
+      min-height: 40px;
+      padding: 0 10px;
+      border-radius: var(--rounded-sm);
+      border: 1px solid var(--color-border-subtle);
+      background: var(--color-shell-nav);
+      color: var(--color-neutral-bright);
+      font-size: 0.84rem;
+      width: 100%;
+    }
+    .input:focus, .select:focus { border-color: var(--color-tertiary); outline: none; }
+    .token-wrap { display: flex; gap: 6px; }
+    .helper { font-size: 0.74rem; color: var(--color-neutral-muted); line-height: 1.4; }
+    .boundary-foot {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      color: var(--color-neutral-muted);
+      border-top: 1px solid var(--color-border-subtle);
+      padding-top: 10px;
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    /* Skeleton */
+    .skeleton {
+      height: 76px;
+      border-radius: var(--rounded-sm);
+      border: 1px solid var(--color-border-subtle);
+      background: linear-gradient(90deg, rgba(30,41,59,0.45) 25%, rgba(51,65,85,0.58) 50%, rgba(30,41,59,0.45) 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.3s ease-in-out infinite;
+    }
+    @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+
+    .empty-box {
+      border: 1px dashed var(--color-border-subtle);
+      border-radius: var(--rounded-sm);
+      padding: 24px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      color: var(--color-text-secondary);
+      font-size: 0.86rem;
+    }
+
+    /* Split layout for Brand Kit & Publish tab */
+    .two-col { display: grid; grid-template-columns: minmax(300px, 1fr) minmax(320px, 1.25fr); gap: 18px; align-items: start; }
+    .kit-preview {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px;
+      border-radius: var(--rounded-sm);
+      background: rgba(15, 23, 42, 0.7);
+      border: 1px solid var(--color-border-subtle);
+    }
+    .kit-avatar {
+      width: 36px; height: 36px;
+      border-radius: var(--rounded-sm);
+      display: inline-flex; align-items: center; justify-content: center;
+      font-family: var(--font-mono); font-weight: 700; font-size: 0.78rem;
+      color: var(--color-neutral-bright); flex-shrink: 0;
+    }
+    .route-summary {
+      background: rgba(0, 173, 216, 0.08);
+      border: 1px solid rgba(0, 173, 216, 0.32);
+      border-radius: var(--rounded-sm);
+      padding: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    /* Filter Pills */
+    .filter-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+      scrollbar-width: none;
+    }
+    .filter-row::-webkit-scrollbar { display: none; }
+    .filter-label {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      color: var(--color-neutral-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      flex-shrink: 0;
+    }
+    .pill {
+      min-height: 36px;
+      padding: 0 12px;
+      border-radius: var(--rounded-full);
+      border: 1px solid var(--color-border-subtle);
+      background: var(--color-shell-card-solid);
+      color: var(--color-text-secondary);
+      font-size: 0.8rem;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .pill:hover { border-color: rgba(0,173,216,0.5); color: var(--color-neutral-bright); }
+    .pill.active {
+      border-color: var(--color-tertiary);
+      background: rgba(0, 173, 216, 0.14);
+      color: var(--color-neutral-bright);
+    }
+
+    /* Queue Job Cards */
+    .job-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+    .job-card {
+      background: var(--color-shell-card-solid);
+      border: 1px solid var(--color-border-subtle);
+      border-radius: var(--rounded-sm);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .job-badges { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    .job-topic { font-size: 0.94rem; font-weight: 600; line-height: 1.3; }
+    .job-meta { font-family: var(--font-mono); font-size: 0.72rem; color: var(--color-neutral-muted); }
+    .job-error {
+      background: rgba(239, 68, 68, 0.1);
+      border: 1px solid rgba(248, 113, 113, 0.4);
+      border-radius: var(--rounded-sm);
+      padding: 8px 10px;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: #fecaca;
+      word-break: break-word;
+    }
+
+    /* Insights Grid */
+    .kpi-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+    .kpi-card {
+      background: var(--color-shell-card-solid);
+      border: 1px solid var(--color-border-subtle);
+      border-radius: var(--rounded-sm);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .kpi-card.spotlight {
+      border-color: rgba(0, 173, 216, 0.48);
+      background: linear-gradient(135deg, rgba(0,173,216,0.14), var(--color-shell-card-solid) 65%);
+    }
+    .kpi-label { font-family: var(--font-mono); font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--color-neutral-muted); }
+    .kpi-val { font-size: 1.45rem; font-weight: 700; }
+    .kpi-sub { font-size: 0.76rem; color: var(--color-text-secondary); }
+    .bar-row { display: flex; flex-direction: column; gap: 5px; }
+    .bar-top { display: flex; justify-content: space-between; font-size: 0.82rem; }
+    .bar-track { height: 8px; border-radius: var(--rounded-full); background: rgba(148,163,184,0.14); overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: var(--rounded-full); background: var(--color-tertiary); }
+    .bar-fill.violet { background: var(--color-neon-ai); }
+
+    @media (max-width: 900px) {
+      .two-col { grid-template-columns: 1fr; }
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 640px) {
+      main { padding: 14px; }
+      .route-nav { padding: 8px 12px; }
+      .nav-link, .accounts-nav-btn, .btn, .pill, .input, .select { min-height: 44px; }
+      .form-grid-2 { grid-template-columns: 1fr; }
+      .kpi-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <nav class="route-nav" aria-label="Workspace pages">
+    <div class="nav-left">
+      <span class="nav-brand"><span class="logo-badge">GO+AI</span> Workspace</span>
+      <div class="nav-links" role="tablist" aria-label="E02 UX prototype surfaces">
+        <button class="nav-link active" role="tab" aria-selected="true" data-tab="accounts" id="tab-accounts">Account Manager</button>
+        <button class="nav-link" role="tab" aria-selected="false" data-tab="brandkit" id="tab-brandkit">Brand Kit &amp; Publish</button>
+        <button class="nav-link" role="tab" aria-selected="false" data-tab="queue" id="tab-queue">Publish Queue (/queue)</button>
+        <button class="nav-link" role="tab" aria-selected="false" data-tab="insights" id="tab-insights">Insights (/insights)</button>
+      </div>
+    </div>
+    <button class="accounts-nav-btn" type="button" id="nav-accounts-btn" title="Open Instagram Account Manager">
+      <span class="health-dot dot-EXPIRED" id="nav-health-dot" aria-hidden="true"></span>
+      <span>Accounts</span>
+      <span class="accounts-nav-count" id="nav-accounts-count">4</span>
+    </button>
+  </nav>
+
+  <div class="proto-bar">
+    <div class="proto-group">
+      <span class="proto-label">Simulate state:</span>
+      <button class="proto-chip active" data-sim="populated">Populated</button>
+      <button class="proto-chip" data-sim="empty">Empty</button>
+      <button class="proto-chip" data-sim="loading">Loading</button>
+      <button class="proto-chip" data-sim="err409">409 Conflict</button>
+      <button class="proto-chip" data-sim="err503">503 Key Missing</button>
+      <button class="proto-chip" data-sim="offline">API Offline</button>
+    </div>
+    <div class="audit-chip" id="storage-audit">✓ Browser storage audit: 0 tokens in localStorage / IndexedDB</div>
+  </div>
+
+  <main>
+    <!-- TAB 1: INSTAGRAM ACCOUNT MANAGER -->
+    <section class="surface-panel active" id="panel-accounts" aria-labelledby="tab-accounts">
+      <div class="modal-frame" role="dialog" aria-modal="false" aria-label="Instagram Accounts Manager">
+        <div class="modal-head">
+          <div>
+            <h1 class="modal-title">Instagram Accounts</h1>
+            <p class="modal-sub">
+              Zero-restart registry via <code>/api/v1/instagram-accounts</code>. Tokens are encrypted server-side with AES-GCM and never saved in browser storage.
+            </p>
+          </div>
+          <button class="btn btn-primary btn-sm" type="button" id="btn-open-add">+ Add Account</button>
+        </div>
+
+        <div id="accounts-banner-slot"></div>
+        <div id="accounts-add-slot"></div>
+        <div id="accounts-list-slot"></div>
+
+        <div class="boundary-foot">
+          <span>Browser boundary (<code>INV-3</code>): Only UUIDs &amp; handles live in memory — zero tokens persisted.</span>
+          <span>Derived health: <code>EXPIRING_SOON</code> ≤ 7 days</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: BRAND KIT & PUBLISH ROUTING -->
+    <section class="surface-panel" id="panel-brandkit" aria-labelledby="tab-brandkit">
+      <div class="two-col">
+        <div class="card">
+          <div class="modal-head">
+            <div>
+              <h2 class="modal-title" style="font-size:1.02rem;">BrandKitBar &amp; Account Link</h2>
+              <p class="modal-sub">Visual tokens stay offline-safe in <code>IndexedDB</code>; only the <code>instagramAccountId</code> UUID is saved.</p>
+            </div>
+            <button class="btn btn-sm" type="button" id="btn-bk-manage-accounts">Manage accounts</button>
+          </div>
+
+          <div class="kit-preview" id="bk-active-card"></div>
+
+          <div class="field">
+            <label for="bk-select-kit">Active Brand Kit</label>
+            <select class="select" id="bk-select-kit"></select>
+          </div>
+
+          <div class="field">
+            <label for="bk-link-account">Linked Instagram Account</label>
+            <select class="select" id="bk-link-account"></select>
+            <span class="helper">Applies to new jobs only. Queued and approved jobs keep their snapshotted account.</span>
+          </div>
+
+          <div id="bk-link-warning"></div>
+          <div id="bk-offline-slot"></div>
+
+          <button class="btn btn-primary btn-sm" type="button" id="btn-save-bk-link">Save Brand Kit Link</button>
+          <div id="bk-save-notice"></div>
+        </div>
+
+        <div class="modal-frame" style="margin:0;">
+          <div class="modal-head">
+            <div>
+              <h2 class="modal-title">Publish / Schedule to Instagram</h2>
+              <p class="modal-sub"><code>PublishToInstagramAction</code> on <code>/</code> and <code>/#/auto</code> — captures PNGs and submits <code>POST /api/v1/carousels/upload</code>.</p>
+            </div>
+            <span class="badge badge-format">CAROUSEL</span>
+          </div>
+
+          <div class="route-summary" id="pub-route-summary"></div>
+          <div id="pub-override-slot"></div>
+          <div id="pub-warning-slot"></div>
+
+          <div class="field">
+            <label for="pub-topic">Topic</label>
+            <input class="input" id="pub-topic" type="text" value="spf13/cobra — CLI patterns in Go" />
+          </div>
+          <div class="form-grid-2">
+            <div class="field">
+              <label for="pub-schedule">Schedule At (optional)</label>
+              <input class="input" id="pub-schedule" type="datetime-local" value="2026-12-28T09:00" />
+            </div>
+            <div class="field">
+              <label>Media Format</label>
+              <div class="input" style="display:flex;align-items:center;color:var(--color-tertiary);font-family:var(--font-mono);font-size:0.78rem;">CAROUSEL (locked in E02)</div>
+            </div>
+          </div>
+          <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;">
+            <button class="btn" type="button">Cancel</button>
+            <button class="btn btn-primary" type="button" id="btn-sim-upload">Capture &amp; Upload to Queue</button>
+          </div>
+          <div id="pub-result-slot"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: QUEUE -->
+    <section class="surface-panel" id="panel-queue" aria-labelledby="tab-queue">
+      <div class="card">
+        <div class="modal-head">
+          <div>
+            <h2 class="modal-title" style="font-size:1.05rem;">New Generation Job</h2>
+            <p class="modal-sub">Optional <code>brandKitId</code> + <code>instagramAccountId</code> snapshotted onto <code>Job</code> at creation (<code>AD-3</code>).</p>
+          </div>
+          <span class="badge badge-format">Format: CAROUSEL</span>
+        </div>
+        <div class="form-grid-2" style="grid-template-columns:repeat(auto-fit,minmax(190px,1fr));">
+          <div class="field">
+            <label for="q-topic">Topic</label>
+            <input class="input" id="q-topic" type="text" placeholder="Go Channels deep dive" />
+          </div>
+          <div class="field">
+            <label for="q-kit">Brand Kit (optional)</label>
+            <select class="select" id="q-kit"></select>
+          </div>
+          <div class="field">
+            <label for="q-account">Instagram Account</label>
+            <select class="select" id="q-account"></select>
+          </div>
+          <div class="field" style="justify-content:flex-end;">
+            <button class="btn btn-primary" type="button" id="btn-q-add">Queue Job</button>
+          </div>
+        </div>
+        <span class="helper" id="q-route-hint"></span>
+      </div>
+
+      <div class="filter-row" role="group" aria-label="Filter queue jobs by Instagram account" id="queue-account-filters"></div>
+      <div class="job-grid" id="queue-job-grid"></div>
+    </section>
+
+    <!-- TAB 4: INSIGHTS -->
+    <section class="surface-panel" id="panel-insights" aria-labelledby="tab-insights">
+      <div id="insights-expiry-banners" style="display:flex;flex-direction:column;gap:10px;"></div>
+      <div class="filter-row" role="group" aria-label="Filter analytics by Instagram account" id="insights-account-filters"></div>
+      <div class="kpi-grid" id="insights-kpi-grid"></div>
+      <div class="two-col" id="insights-breakdowns"></div>
+    </section>
+  </main>
+
+  <script>
+    const DAY = 86400000;
+    const now = Date.now();
+    const initialAccounts = [
+      { id: 'acc-1', igUserId: '178414001001', handle: '@go.bites', displayName: 'Go Bites Daily', status: 'ACTIVE', tokenConfigured: true, tokenExpiresAt: new Date(now + 42 * DAY).toISOString(), tokenUpdatedAt: new Date(now - 18 * DAY).toISOString(), refs: 2 },
+      { id: 'acc-2', igUserId: '178414002002', handle: '@neural.systems', displayName: 'Neural Systems Lab', status: 'EXPIRING_SOON', tokenConfigured: true, tokenExpiresAt: new Date(now + 4 * DAY).toISOString(), tokenUpdatedAt: new Date(now - 56 * DAY).toISOString(), refs: 3 },
+      { id: 'acc-3', igUserId: '178414003003', handle: '@cloud.ops', displayName: 'Cloud Ops Notes', status: 'EXPIRED', tokenConfigured: true, tokenExpiresAt: new Date(now - 2 * DAY).toISOString(), tokenUpdatedAt: new Date(now - 62 * DAY).toISOString(), refs: 1 },
+      { id: 'acc-4', igUserId: '178414004004', handle: '@old.sandbox', displayName: 'Sandbox Account', status: 'DISCONNECTED', tokenConfigured: false, tokenExpiresAt: null, tokenUpdatedAt: null, refs: 0 }
+    ];
+
+    const state = {
+      tab: 'accounts',
+      sim: 'populated',
+      accounts: JSON.parse(JSON.stringify(initialAccounts)),
+      kits: [
+        { id: 'builtin-go-ai-tech-neon', name: 'Go-AI Tech Neon (Built-in)', initials: 'GA', accent: '#00ADD8', secondary: '#8B5CF6', instagramAccountId: null },
+        { id: 'kit-go-bites', name: 'Go Bites', initials: 'GB', accent: '#00ADD8', secondary: '#34D399', instagramAccountId: 'acc-1' },
+        { id: 'kit-neural-lab', name: 'Neural Lab', initials: 'NL', accent: '#8B5CF6', secondary: '#00ADD8', instagramAccountId: 'acc-2' },
+        { id: 'kit-unlinked', name: 'Scratch Draft Kit', initials: 'SD', accent: '#FBBF24', secondary: '#8B5CF6', instagramAccountId: null }
+      ],
+      selectedKitId: 'kit-go-bites',
+      overrideAccountId: '',
+      jobs: [
+        { id: 'job-1', topic: 'spf13/cobra — Subcommand architecture', status: 'APPROVED', mediaFormat: 'CAROUSEL', brandKitId: 'kit-go-bites', instagramAccountId: 'acc-1', scheduledAt: '2026-12-28 09:00', error: null },
+        { id: 'job-2', topic: 'RAG chunking benchmarks (2026)', status: 'PUBLISHED', mediaFormat: 'CAROUSEL', brandKitId: 'kit-neural-lab', instagramAccountId: 'acc-2', scheduledAt: '2026-12-25 14:00', error: null },
+        { id: 'job-3', topic: 'Kubernetes HPA pitfalls', status: 'PUBLISH_FAILED', mediaFormat: 'CAROUSEL', brandKitId: null, instagramAccountId: 'acc-3', scheduledAt: '2026-12-26 11:00', error: 'Token expired for @cloud.ops (access_token=[REDACTED]). Rotate token before retry.' },
+        { id: 'job-4', topic: 'Go 1.24 generic aliases (pre-E02)', status: 'PUBLISHED', mediaFormat: 'CAROUSEL', brandKitId: null, instagramAccountId: null, scheduledAt: '2026-12-10 08:30', error: null },
+        { id: 'job-5', topic: 'Scratch carousel (unlinked Brand Kit)', status: 'COMPLETED', mediaFormat: 'CAROUSEL', brandKitId: 'kit-unlinked', instagramAccountId: null, scheduledAt: null, error: null }
+      ],
+      insightsByAccount: {
+        all: { samples: 24, rec: 'Go Bites', topPillar: 'Go Bites (8.4%)', topTone: 'deep-dive (9.1%)', pillars: [['Go Bites', 8.4, 100], ['AI Engineering', 7.2, 85], ['DevOps & Cloud', 5.1, 61]], tones: [['deep-dive', 9.1, 100], ['educational', 7.6, 84], ['punchy', 6.3, 69]] },
+        'acc-1': { samples: 11, rec: 'Go Bites', topPillar: 'Go Bites (8.8%)', topTone: 'educational (8.2%)', pillars: [['Go Bites', 8.8, 100], ['System Design', 6.4, 73]], tones: [['educational', 8.2, 100], ['punchy', 6.9, 84]] },
+        'acc-2': { samples: 9, rec: 'AI Engineering', topPillar: 'AI Engineering (7.9%)', topTone: 'deep-dive (9.4%)', pillars: [['AI Engineering', 7.9, 100], ['System Design', 6.8, 86]], tones: [['deep-dive', 9.4, 100], ['contrarian', 6.1, 65]] },
+        'acc-3': { samples: 4, rec: 'DevOps & Cloud', topPillar: 'DevOps & Cloud (5.1%)', topTone: 'punchy (5.4%)', pillars: [['DevOps & Cloud', 5.1, 100]], tones: [['punchy', 5.4, 100]] },
+        'acc-4': { samples: 0, rec: 'Go Bites', topPillar: '—', topTone: '—', pillars: [], tones: [] }
+      },
+      queueFilter: 'all',
+      insightsFilter: 'all',
+      addingOpen: false,
+      rotatingId: null,
+      confirmDeleteId: null,
+      rowError: {},
+      banner: null,
+      bkNotice: null,
+      pubResult: null
+    };
+
+    const daysUntil = (iso) => {
+      if (!iso) return null;
+      const diff = Date.parse(iso) - Date.now();
+      return diff < DAY && diff >= 0 ? '< 24h' : `${Math.max(0, Math.ceil(diff / DAY))}d`;
+    };
+    const healthLabel = (acc) => acc.status === 'EXPIRING_SOON' ? `EXPIRING SOON · ${daysUntil(acc.tokenExpiresAt)}` : acc.status;
+    const findAcc = (id) => state.accounts.find((a) => a.id === id) || null;
+    const activeAccounts = () => state.sim === 'empty' ? [] : state.accounts;
+
+    function esc(s) {
+      return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    function switchTab(tab) {
+      state.tab = tab;
+      document.querySelectorAll('.nav-link').forEach((btn) => {
+        const active = btn.dataset.tab === tab;
+        btn.classList.toggle('active', active);
+        btn.setAttribute('aria-selected', String(active));
+      });
+      document.querySelectorAll('.surface-panel').forEach((p) => p.classList.toggle('active', p.id === `panel-${tab}`));
+      renderAll();
+    }
+
+    function updateNavHealth() {
+      const accs = activeAccounts();
+      const dot = document.getElementById('nav-health-dot');
+      document.getElementById('nav-accounts-count').textContent = String(accs.length);
+      let worst = 'DISCONNECTED';
+      if (accs.some((a) => a.status === 'EXPIRED')) worst = 'EXPIRED';
+      else if (accs.some((a) => a.status === 'EXPIRING_SOON')) worst = 'EXPIRING_SOON';
+      else if (accs.some((a) => a.status === 'ACTIVE')) worst = 'ACTIVE';
+      dot.className = `health-dot dot-${worst}`;
+    }
+
+    function renderAccounts() {
+      const bannerSlot = document.getElementById('accounts-banner-slot');
+      const addSlot = document.getElementById('accounts-add-slot');
+      const listSlot = document.getElementById('accounts-list-slot');
+      const accs = activeAccounts();
+
+      let bannerHtml = '';
+      if (state.sim === 'err503') {
+        bannerHtml += `<div class="banner banner-danger" role="alert"><span><strong>Encryption unavailable (HTTP 503):</strong> Token encryption is not configured on <code>insta-api</code>. Set <code>INSTAGRAM_TOKEN_ENCRYPTION_KEY</code> (Base64 32-byte key) and retry.</span></div>`;
+      } else if (state.sim === 'offline') {
+        bannerHtml += `<div class="banner banner-warning" role="status"><span><strong>API offline:</strong> <code>insta-api</code> is unreachable. Local drafts and Brand Kits remain intact in <code>IndexedDB</code>.</span></div>`;
+      } else if (state.banner) {
+        bannerHtml += `<div class="banner banner-${state.banner.kind}" role="${state.banner.kind === 'danger' ? 'alert' : 'status'}"><span>${esc(state.banner.text)}</span><button class="btn btn-sm" onclick="state.banner=null;renderAll()">Dismiss</button></div>`;
+      }
+      bannerSlot.innerHTML = bannerHtml;
+
+      addSlot.innerHTML = state.addingOpen ? `
+        <form class="inline-form" id="form-add-account" onsubmit="handleAddAccount(event)">
+          <strong style="font-size:0.9rem;">Add Instagram Account</strong>
+          <div class="form-grid-2">
+            <div class="field"><label for="add-ig">IG User ID *</label><input class="input" id="add-ig" required placeholder="178414009999" /></div>
+            <div class="field"><label for="add-handle">Handle *</label><input class="input" id="add-handle" required placeholder="@brand.dev" /></div>
+            <div class="field"><label for="add-name">Display Name</label><input class="input" id="add-name" placeholder="Brand Dev" /></div>
+            <div class="field"><label for="add-exp">Token Expires At</label><input class="input" id="add-exp" type="date" value="2027-02-20" /></div>
+          </div>
+          <div class="field">
+            <label for="add-token">Access Token (write-only) *</label>
+            <div class="token-wrap">
+              <input class="input" id="add-token" type="password" autocomplete="new-password" spellcheck="false" required placeholder="EAA..." />
+              <button class="btn btn-sm" type="button" onclick="togglePw('add-token', this)">Show</button>
+            </div>
+            <span class="helper">Encrypted server-side with AES-GCM. Input clears automatically on save, cancel, or close.</span>
+          </div>
+          <div style="display:flex;justify-content:flex-end;gap:8px;">
+            <button class="btn btn-sm" type="button" onclick="state.addingOpen=false;renderAccounts()">Cancel</button>
+            <button class="btn btn-primary btn-sm" type="submit">Save Account</button>
+          </div>
+        </form>` : '';
+
+      if (state.sim === 'loading') {
+        listSlot.innerHTML = `<div class="account-list" aria-busy="true"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>`;
+        return;
+      }
+      if (accs.length === 0) {
+        listSlot.innerHTML = `<div class="empty-box"><strong>No Instagram accounts connected yet</strong><span style="color:var(--color-neutral-muted);">Add an account to route Brand Kits, schedules, and insights separately.</span><button class="btn btn-primary btn-sm" type="button" onclick="state.addingOpen=true;renderAccounts()">+ Add Instagram Account</button></div>`;
+        return;
+      }
+
+      listSlot.innerHTML = `<div class="account-list">${accs.map((acc) => {
+        const isConfirm = state.confirmDeleteId === acc.id;
+        const isRotate = state.rotatingId === acc.id;
+        const err409 = (state.sim === 'err409' && acc.refs > 0) || state.rowError[acc.id];
+        return `
+          <div class="account-row">
+            <div class="account-row-top">
+              <div class="account-identity">
+                <div class="account-handle-line">
+                  <span class="account-handle">${esc(acc.handle)}</span>
+                  <span class="badge badge-${acc.status}"><span class="health-dot dot-${acc.status}"></span>${esc(healthLabel(acc))}</span>
+                </div>
+                <div class="account-meta">
+                  <span>${esc(acc.displayName || 'No display name')}</span>
+                  <span>IG ID: ${esc(acc.igUserId)}</span>
+                  <span>Token: ${acc.tokenConfigured ? 'Configured' : 'Not configured'}</span>
+                  <span>Refs: ${acc.refs}</span>
+                </div>
+              </div>
+              <div class="account-actions">
+                <button class="btn btn-sm" type="button" onclick="openRotate('${acc.id}')">${acc.status === 'DISCONNECTED' ? 'Reconnect' : 'Rotate token'}</button>
+                ${acc.status !== 'DISCONNECTED' ? `<button class="btn btn-sm" type="button" onclick="disconnectAccount('${acc.id}')">Disconnect</button>` : ''}
+                <button class="btn btn-sm btn-danger-outline" type="button" onclick="armDelete('${acc.id}')">Delete</button>
+              </div>
+            </div>
+            ${isConfirm ? `
+              <div class="confirm-bar" role="alert">
+                <span>Delete <strong>${esc(acc.handle)}</strong>? Accounts referenced by Brand Kits or historical jobs cannot be deleted.</span>
+                <div class="banner-actions">
+                  <button class="btn btn-sm" type="button" onclick="state.confirmDeleteId=null;renderAccounts()">Cancel</button>
+                  <button class="btn btn-sm btn-danger-outline" type="button" onclick="confirmDelete('${acc.id}')">Confirm Delete</button>
+                </div>
+              </div>` : ''}
+            ${err409 ? `
+              <div class="banner banner-danger" role="alert">
+                <span>Cannot delete <strong>${esc(acc.handle)}</strong> while Brand Kits or jobs reference it (<code>HTTP 409</code>). Disconnect it instead to revoke its token and keep job history.</span>
+                <div class="banner-actions">
+                  <button class="btn btn-sm btn-warn" type="button" onclick="disconnectAccount('${acc.id}')">Disconnect instead</button>
+                  <button class="btn btn-sm" type="button" onclick="delete state.rowError['${acc.id}'];state.sim='populated';renderAll()">Dismiss</button>
+                </div>
+              </div>` : ''}
+            ${isRotate ? `
+              <form class="inline-form" onsubmit="handleRotate(event, '${acc.id}')">
+                <div class="form-grid-2">
+                  <div class="field">
+                    <label for="rot-tok-${acc.id}">New Access Token (write-only) *</label>
+                    <div class="token-wrap">
+                      <input class="input" id="rot-tok-${acc.id}" type="password" autocomplete="new-password" spellcheck="false" required placeholder="Paste fresh 60-day token…" />
+                      <button class="btn btn-sm" type="button" onclick="togglePw('rot-tok-${acc.id}', this)">Show</button>
+                    </div>
+                  </div>
+                  <div class="field">
+                    <label for="rot-exp-${acc.id}">New Expiry Date</label>
+                    <input class="input" id="rot-exp-${acc.id}" type="date" value="2027-02-25" />
+                  </div>
+                </div>
+                <div style="display:flex;justify-content:flex-end;gap:8px;">
+                  <button class="btn btn-sm" type="button" onclick="state.rotatingId=null;renderAccounts()">Cancel</button>
+                  <button class="btn btn-primary btn-sm" type="submit">Save New Token</button>
+                </div>
+              </form>` : ''}
+          </div>`;
+      }).join('')}</div>`;
+    }
+
+    function togglePw(id, btn) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.type = el.type === 'password' ? 'text' : 'password';
+      btn.textContent = el.type === 'password' ? 'Show' : 'Hide';
+    }
+    function handleAddAccount(e) {
+      e.preventDefault();
+      if (state.sim === 'err503') return;
+      const ig = document.getElementById('add-ig').value.trim();
+      const handle = document.getElementById('add-handle').value.trim();
+      const name = document.getElementById('add-name').value.trim();
+      const exp = document.getElementById('add-exp').value;
+      if (state.accounts.some((a) => a.igUserId === ig)) {
+        state.banner = { kind: 'danger', text: `Account with IG User ID ${ig} already exists (HTTP 409).` };
+        const bannerSlot = document.getElementById('accounts-banner-slot');
+        bannerSlot.innerHTML = `<div class="banner banner-danger" role="alert"><span>${esc(state.banner.text)}</span><button class="btn btn-sm" onclick="state.banner=null;bannerSlotClear()">Dismiss</button></div>`;
+        return;
+      }
+      const tokEl = document.getElementById('add-token');
+      tokEl.value = '';
+      state.accounts.push({
+        id: 'acc-' + Date.now(),
+        igUserId: ig,
+        handle: handle.startsWith('@') ? handle : '@' + handle,
+        displayName: name || null,
+        status: 'ACTIVE',
+        tokenConfigured: true,
+        tokenExpiresAt: exp ? new Date(exp).toISOString() : null,
+        tokenUpdatedAt: new Date().toISOString(),
+        refs: 0
+      });
+      state.addingOpen = false;
+      state.banner = { kind: 'success', text: `Connected ${handle}. Token encrypted server-side and cleared from browser input.` };
+      renderAll();
+    }
+    function bannerSlotClear() {
+      const el = document.getElementById('accounts-banner-slot');
+      if (el) el.innerHTML = '';
+    }
+    function openRotate(id) {
+      state.rotatingId = state.rotatingId === id ? null : id;
+      state.confirmDeleteId = null;
+      renderAccounts();
+      setTimeout(() => document.getElementById(`rot-tok-${id}`)?.focus(), 0);
+    }
+    function handleRotate(e, id) {
+      e.preventDefault();
+      if (state.sim === 'err503') return;
+      const acc = findAcc(id);
+      const tok = document.getElementById(`rot-tok-${id}`);
+      const exp = document.getElementById(`rot-exp-${id}`).value;
+      tok.value = '';
+      acc.status = 'ACTIVE';
+      acc.tokenConfigured = true;
+      acc.tokenExpiresAt = exp ? new Date(exp).toISOString() : null;
+      acc.tokenUpdatedAt = new Date().toISOString();
+      state.rotatingId = null;
+      state.banner = { kind: 'success', text: `Rotated token for ${acc.handle}. Alert banners cleared automatically.` };
+      renderAll();
+    }
+    function disconnectAccount(id) {
+      const acc = findAcc(id);
+      if (!acc) return;
+      acc.status = 'DISCONNECTED';
+      acc.tokenConfigured = false;
+      acc.tokenExpiresAt = null;
+      state.confirmDeleteId = null;
+      delete state.rowError[id];
+      if (state.sim === 'err409') state.sim = 'populated';
+      state.banner = { kind: 'success', text: `${acc.handle} disconnected. Stored token cleared; job history preserved.` };
+      renderAll();
+    }
+    function armDelete(id) { state.confirmDeleteId = state.confirmDeleteId === id ? null : id; renderAccounts(); }
+    function confirmDelete(id) {
+      const acc = findAcc(id);
+      if (!acc) return;
+      if (acc.refs > 0) {
+        state.confirmDeleteId = null;
+        state.rowError[id] = true;
+        renderAccounts();
+        return;
+      }
+      state.accounts = state.accounts.filter((a) => a.id !== id);
+      state.confirmDeleteId = null;
+      if (state.queueFilter === id) state.queueFilter = 'all';
+      if (state.insightsFilter === id) state.insightsFilter = 'all';
+      state.banner = { kind: 'success', text: `Deleted ${acc.handle} (HTTP 204).` };
+      renderAll();
+    }
+
+    function renderBrandKitTab() {
+      const kit = state.kits.find((k) => k.id === state.selectedKitId) || state.kits[0];
+      const accs = activeAccounts();
+      const linkedAcc = kit.instagramAccountId ? findAcc(kit.instagramAccountId) : null;
+
+      document.getElementById('bk-select-kit').innerHTML = state.kits.map((k) => `<option value="${k.id}" ${k.id === kit.id ? 'selected' : ''}>${esc(k.name)}</option>`).join('');
+      document.getElementById('bk-link-account').innerHTML = `<option value="">None (unlinked)</option>` + accs.map((a) => `<option value="${a.id}" ${kit.instagramAccountId === a.id ? 'selected' : ''}>${esc(a.handle)} (${esc(a.status)})</option>`).join('');
+
+      document.getElementById('bk-active-card').innerHTML = `
+        <div class="kit-avatar" style="background:linear-gradient(135deg,${kit.accent},${kit.secondary})">${esc(kit.initials)}</div>
+        <div style="display:flex;flex-direction:column;gap:4px;min-width:0;">
+          <strong style="font-size:0.9rem;">${esc(kit.name)}</strong>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+            ${linkedAcc
+              ? `<span class="badge badge-${linkedAcc.status}"><span class="health-dot dot-${linkedAcc.status}"></span>${esc(linkedAcc.handle)}</span>`
+              : `<span class="badge badge-legacy">${kit.id === 'builtin-go-ai-tech-neon' ? 'Built-in · Legacy env' : 'Unlinked kit'}</span>`}
+          </div>
+        </div>`;
+
+      const warnEl = document.getElementById('bk-link-warning');
+      if (linkedAcc && (linkedAcc.status === 'EXPIRED' || linkedAcc.status === 'DISCONNECTED')) {
+        warnEl.innerHTML = `<div class="banner banner-warning"><span>${esc(linkedAcc.handle)} is <strong>${linkedAcc.status}</strong>. New jobs routed here will fail with <code>PUBLISH_FAILED</code> until you rotate its token.</span></div>`;
+      } else if (!linkedAcc && kit.id !== 'builtin-go-ai-tech-neon') {
+        warnEl.innerHTML = `<div class="banner banner-warning"><span><strong>Unlinked kit:</strong> Publishing without an account fails closed (<code>PUBLISH_FAILED</code>). Link an account or pick one per publish.</span></div>`;
+      } else { warnEl.innerHTML = ''; }
+
+      document.getElementById('bk-offline-slot').innerHTML = state.sim === 'offline'
+        ? `<div class="banner banner-warning"><span><strong>API offline:</strong> Brand Kit changes stay safe in <code>IndexedDB</code> and sync on reconnect.</span></div>` : '';
+      document.getElementById('bk-save-notice').innerHTML = state.bkNotice ? `<div class="banner banner-success"><span>${esc(state.bkNotice)}</span></div>` : '';
+
+      // Publish Route Summary
+      const targetAcc = linkedAcc || (state.overrideAccountId ? findAcc(state.overrideAccountId) : null);
+      const isLegacy = !linkedAcc && !targetAcc && kit.id === 'builtin-go-ai-tech-neon';
+      document.getElementById('pub-route-summary').innerHTML = `
+        <div style="display:flex;flex-direction:column;gap:3px;">
+          <span style="font-family:var(--font-mono);font-size:0.68rem;color:var(--color-neutral-muted);text-transform:uppercase;">Publishing Route</span>
+          <strong style="font-size:0.9rem;">${esc(kit.name)} → ${targetAcc ? esc(targetAcc.handle) : isLegacy ? 'Legacy global env account' : 'No account selected'}</strong>
+        </div>
+        ${targetAcc ? `<span class="badge badge-${targetAcc.status}"><span class="health-dot dot-${targetAcc.status}"></span>${esc(healthLabel(targetAcc))}</span>` : `<span class="badge badge-legacy">${isLegacy ? 'Legacy global' : 'Needs account'}</span>`}`;
+
+      document.getElementById('pub-override-slot').innerHTML = !linkedAcc && accs.length
+        ? `<div class="field"><label for="pub-override-sel">Override Instagram Account (optional for unlinked kit)</label><select class="select" id="pub-override-sel" onchange="state.overrideAccountId=this.value;renderBrandKitTab()"><option value="">None (${kit.id === 'builtin-go-ai-tech-neon' ? 'Legacy global env' : 'fail closed'})</option>${accs.map((a) => `<option value="${a.id}" ${state.overrideAccountId === a.id ? 'selected' : ''}>${esc(a.handle)} (${esc(a.status)})</option>`).join('')}</select></div>` : '';
+
+      document.getElementById('pub-warning-slot').innerHTML = targetAcc && (targetAcc.status === 'EXPIRED' || targetAcc.status === 'DISCONNECTED')
+        ? `<div class="banner banner-danger"><span><strong>Warning:</strong> ${esc(targetAcc.handle)} is ${targetAcc.status}. Job will upload but fail at publish until token is rotated.</span></div>` : '';
+      document.getElementById('pub-result-slot').innerHTML = state.pubResult
+        ? `<div class="banner banner-success"><span>${esc(state.pubResult)}</span></div>` : '';
+    }
+
+    function renderQueue() {
+      const accs = activeAccounts();
+      const qKit = document.getElementById('q-kit');
+      const selectedQKit = qKit.value || '';
+      qKit.innerHTML = `<option value="">None (legacy global)</option>` + state.kits.filter((k) => k.id !== 'builtin-go-ai-tech-neon').map((k) => `<option value="${k.id}" ${selectedQKit === k.id ? 'selected' : ''}>${esc(k.name)}</option>`).join('');
+      const kitObj = state.kits.find((k) => k.id === qKit.value);
+      const qAcc = document.getElementById('q-account');
+      if (kitObj && kitObj.instagramAccountId) {
+        const a = findAcc(kitObj.instagramAccountId);
+        qAcc.innerHTML = `<option value="${kitObj.instagramAccountId}">${esc(a ? a.handle : kitObj.instagramAccountId)} (locked by Brand Kit)</option>`;
+        qAcc.disabled = true;
+        document.getElementById('q-route-hint').textContent = 'Routed automatically from selected Brand Kit (prevents 400 mismatch).';
+      } else {
+        qAcc.disabled = false;
+        qAcc.innerHTML = `<option value="">${kitObj ? 'None (unlinked — fails closed)' : 'Legacy global (env)'}</option>` + accs.map((a) => `<option value="${a.id}">${esc(a.handle)} (${esc(a.status)})</option>`).join('');
+        document.getElementById('q-route-hint').textContent = kitObj ? 'Unlinked Brand Kit: pick an account or jobs fail closed at publish.' : 'Leave both empty to use legacy global env credentials (INV-6).';
+      }
+
+      document.getElementById('queue-account-filters').innerHTML = `<span class="filter-label">Account:</span>` +
+        `<button class="pill ${state.queueFilter === 'all' ? 'active' : ''}" aria-pressed="${state.queueFilter === 'all'}" onclick="state.queueFilter='all';renderQueue()">All (${state.jobs.length})</button>` +
+        accs.map((a) => `<button class="pill ${state.queueFilter === a.id ? 'active' : ''}" aria-pressed="${state.queueFilter === a.id}" onclick="state.queueFilter='${a.id}';renderQueue()"><span class="health-dot dot-${a.status}"></span>${esc(a.handle)}</button>`).join('') +
+        `<button class="pill ${state.queueFilter === 'legacy' ? 'active' : ''}" title="Client-side filter over loaded All range" aria-pressed="${state.queueFilter === 'legacy'}" onclick="state.queueFilter='legacy';renderQueue()">Legacy global*</button>`;
+
+      const filtered = state.jobs.filter((j) => {
+        if (state.queueFilter === 'all') return true;
+        if (state.queueFilter === 'legacy') return !j.instagramAccountId && !j.brandKitId;
+        return j.instagramAccountId === state.queueFilter;
+      });
+      document.getElementById('queue-job-grid').innerHTML = filtered.length === 0
+        ? `<div class="empty-box" style="grid-column:1/-1;"><strong>No jobs for this account</strong><button class="btn btn-sm" onclick="state.queueFilter='all';renderQueue()">Show All Accounts</button></div>`
+        : filtered.map((j) => {
+            const acc = j.instagramAccountId ? findAcc(j.instagramAccountId) : null;
+            const accBadge = acc
+              ? `<span class="badge badge-${acc.status}"><span class="health-dot dot-${acc.status}"></span>${esc(acc.handle)}</span>`
+              : (!j.brandKitId ? `<span class="badge badge-legacy">Legacy global</span>` : `<span class="badge badge-EXPIRING_SOON">Unlinked kit</span>`);
+            return `
+              <article class="job-card">
+                <div class="job-badges">
+                  <span class="badge badge-status-${j.status}">${j.status}</span>
+                  <span class="badge badge-format">${j.mediaFormat}</span>
+                  ${accBadge}
+                </div>
+                <div class="job-topic">${esc(j.topic)}</div>
+                <div class="job-meta">${j.scheduledAt ? `Scheduled: ${esc(j.scheduledAt)}` : 'Unscheduled'}</div>
+                ${j.error ? `<div class="job-error" role="alert">${esc(j.error)}</div>` : ''}
+              </article>`;
+          }).join('');
+    }
+
+    function renderInsights() {
+      const accs = activeAccounts();
+      const expired = accs.filter((a) => a.status === 'EXPIRED');
+      const expiring = accs.filter((a) => a.status === 'EXPIRING_SOON');
+      document.getElementById('insights-expiry-banners').innerHTML =
+        (expired.length ? `<div class="banner banner-danger" role="alert"><span><strong>Expired token:</strong> ${expired.map((a) => esc(a.handle)).join(', ')} — publishing and analytics collection are paused until you rotate.</span><button class="btn btn-sm btn-danger-outline" onclick="jumpRotate('${expired[0].id}')">Rotate token</button></div>` : '') +
+        (expiring.length ? `<div class="banner banner-warning" role="status"><span><strong>Expiring soon:</strong> ${expiring.map((a) => `${esc(a.handle)} (${daysUntil(a.tokenExpiresAt)} left)`).join(', ')} — rotate now to avoid <code>PUBLISH_FAILED</code> jobs.</span><button class="btn btn-sm btn-warn" onclick="jumpRotate('${expiring[0].id}')">Rotate token</button></div>` : '');
+
+      document.getElementById('insights-account-filters').innerHTML = `<span class="filter-label">Account:</span>` +
+        `<button class="pill ${state.insightsFilter === 'all' ? 'active' : ''}" aria-pressed="${state.insightsFilter === 'all'}" onclick="state.insightsFilter='all';renderInsights()">All Accounts</button>` +
+        accs.map((a) => `<button class="pill ${state.insightsFilter === a.id ? 'active' : ''}" aria-pressed="${state.insightsFilter === a.id}" onclick="state.insightsFilter='${a.id}';renderInsights()"><span class="health-dot dot-${a.status}"></span>${esc(a.handle)}</button>`).join('');
+
+      const data = state.insightsByAccount[state.insightsFilter] || state.insightsByAccount['acc-4'];
+      const scopeName = state.insightsFilter === 'all' ? 'All connected accounts' : (findAcc(state.insightsFilter)?.handle || 'Selected account');
+      document.getElementById('insights-kpi-grid').innerHTML = `
+        <div class="kpi-card spotlight"><span class="kpi-label">Recommended Next Pillar</span><span class="kpi-val">${esc(data.rec)}</span><span class="kpi-sub">80/20 bandit · ${esc(scopeName)}</span></div>
+        <div class="kpi-card"><span class="kpi-label">Total Samples</span><span class="kpi-val">${data.samples}</span><span class="kpi-sub">Scoped by <code>?instagramAccountId</code></span></div>
+        <div class="kpi-card"><span class="kpi-label">Top Pillar Avg</span><span class="kpi-val" style="font-size:1.1rem;">${esc(data.topPillar)}</span><span class="kpi-sub">Engagement score</span></div>
+        <div class="kpi-card"><span class="kpi-label">Top Tone Avg</span><span class="kpi-val" style="font-size:1.1rem;">${esc(data.topTone)}</span><span class="kpi-sub">Engagement score</span></div>`;
+
+      document.getElementById('insights-breakdowns').innerHTML = data.samples === 0
+        ? `<div class="empty-box" style="grid-column:1/-1;"><strong>No post insights captured yet for ${esc(scopeName)}</strong><button class="btn btn-sm" onclick="state.insightsFilter='all';renderInsights()">Show All Accounts</button></div>`
+        : `<div class="card"><strong style="font-size:0.95rem;">Engagement by Pillar</strong>${data.pillars.map(([k, v, pct]) => `<div class="bar-row"><div class="bar-top"><span>${esc(k)}</span><span style="font-family:var(--font-mono);color:var(--color-tertiary);">${v}%</span></div><div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div></div>`).join('')}</div>
+           <div class="card"><strong style="font-size:0.95rem;">Engagement by Tone</strong>${data.tones.map(([k, v, pct]) => `<div class="bar-row"><div class="bar-top"><span>${esc(k)}</span><span style="font-family:var(--font-mono);color:var(--color-status-scheduled);">${v}%</span></div><div class="bar-track"><div class="bar-fill violet" style="width:${pct}%"></div></div></div>`).join('')}</div>`;
+    }
+
+    function jumpRotate(id) {
+      state.rotatingId = id;
+      switchTab('accounts');
+      setTimeout(() => document.getElementById(`rot-tok-${id}`)?.focus(), 20);
+    }
+
+    function renderAll() {
+      updateNavHealth();
+      renderAccounts();
+      renderBrandKitTab();
+      renderQueue();
+      renderInsights();
+    }
+
+    // Bind controls
+    document.querySelectorAll('.nav-link').forEach((btn) => btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
+    document.getElementById('nav-accounts-btn').addEventListener('click', () => switchTab('accounts'));
+    document.getElementById('btn-bk-manage-accounts').addEventListener('click', () => switchTab('accounts'));
+    document.getElementById('btn-open-add').addEventListener('click', () => { state.addingOpen = !state.addingOpen; renderAccounts(); });
+    document.querySelectorAll('.proto-chip').forEach((chip) => chip.addEventListener('click', () => {
+      document.querySelectorAll('.proto-chip').forEach((c) => c.classList.remove('active'));
+      chip.classList.add('active');
+      state.sim = chip.dataset.sim;
+      state.banner = null;
+      renderAll();
+    }));
+    document.getElementById('bk-select-kit').addEventListener('change', (e) => { state.selectedKitId = e.target.value; state.overrideAccountId = ''; state.bkNotice = null; state.pubResult = null; renderBrandKitTab(); });
+    document.getElementById('btn-save-bk-link').addEventListener('click', () => {
+      const kit = state.kits.find((k) => k.id === state.selectedKitId);
+      const val = document.getElementById('bk-link-account').value || null;
+      kit.instagramAccountId = val;
+      state.bkNotice = state.sim === 'offline'
+        ? `Saved ${val || 'unlinked'} in IndexedDB (will sync when insta-api reconnects).`
+        : `Linked ${kit.name} → ${val ? findAcc(val)?.handle : 'unlinked'} (new jobs only).`;
+      renderBrandKitTab();
+      renderQueue();
+    });
+    document.getElementById('btn-sim-upload').addEventListener('click', () => {
+      const kit = state.kits.find((k) => k.id === state.selectedKitId);
+      const targetId = kit.instagramAccountId || state.overrideAccountId || null;
+      state.pubResult = `Payload: { brandKitId: ${kit.id === 'builtin-go-ai-tech-neon' ? 'null' : `"${kit.id}"`}, instagramAccountId: ${targetId ? `"${targetId}"` : 'null'}, mediaFormat: "CAROUSEL" }`;
+      renderBrandKitTab();
+    });
+    document.getElementById('q-kit').addEventListener('change', () => renderQueue());
+    document.getElementById('btn-q-add').addEventListener('click', () => {
+      const topic = document.getElementById('q-topic').value.trim() || 'Untitled Go carousel';
+      const kitId = document.getElementById('q-kit').value || null;
+      const accId = document.getElementById('q-account').value || null;
+      state.jobs.unshift({ id: 'job-' + Date.now(), topic, status: 'COMPLETED', mediaFormat: 'CAROUSEL', brandKitId: kitId, instagramAccountId: accId, scheduledAt: null, error: null });
+      document.getElementById('q-topic').value = '';
+      renderQueue();
+    });
+
+    renderAll();
+  </script>
+</body>
+</html>

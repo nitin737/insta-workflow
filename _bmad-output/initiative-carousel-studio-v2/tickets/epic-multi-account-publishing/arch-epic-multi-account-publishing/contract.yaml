@@ -1,0 +1,226 @@
+contract_version: "1.0.0"
+epic: epic-multi-account-publishing
+owner_service: insta-api
+default_tenant_id: 1
+
+invariants:
+  - INV-1 # AES-GCM encrypted DB column; Base64 32-byte key from INSTAGRAM_TOKEN_ENCRYPTION_KEY
+  - INV-2 # Zero raw access tokens or token hints in responses, errors, SSE events, job.errorMessage, or logs
+  - INV-3 # Browser never persists Instagram tokens, app secrets, or encryption keys
+  - INV-4 # Linked jobs strictly use bound account credentials or fail closed (PUBLISH_FAILED)
+  - INV-5 # INSTAGRAM_DRY_RUN=true validates payloads without calling Meta media_publish
+  - INV-6 # Unlinked legacy jobs keep global InstagramProperties and CAROUSEL default
+  - INV-7 # tenant_id persisted on instagram_accounts and extended jobs rows
+
+enums:
+  InstagramAccountStoredStatus:
+    - ACTIVE
+    - DISCONNECTED
+  InstagramAccountDerivedStatus:
+    - ACTIVE
+    - EXPIRING_SOON # now <= tokenExpiresAt <= now + 7d
+    - EXPIRED       # tokenExpiresAt < now
+    - DISCONNECTED  # stored DISCONNECTED or encrypted_access_token absent
+  MediaFormat:
+    - CAROUSEL      # only accepted value in E02
+    - SINGLE_IMAGE  # reserved for E03 (rejected with 400 in E02)
+    - STORY         # reserved for E03 (rejected with 400 in E02)
+    - REEL          # reserved for E04 (rejected with 400 in E02)
+
+schemas:
+  InstagramAccountResponse:
+    type: object
+    required:
+      - id
+      - tenantId
+      - igUserId
+      - handle
+      - status
+      - tokenConfigured
+      - createdAt
+      - updatedAt
+    properties:
+      id: { type: string, format: uuid }
+      tenantId: { type: integer, format: int64 }
+      igUserId: { type: string, maxLength: 128 }
+      handle: { type: string, maxLength: 128 }
+      displayName: { type: ["string", "null"], maxLength: 255 }
+      status: { $ref: "#/enums/InstagramAccountDerivedStatus" }
+      tokenExpiresAt: { type: ["string", "null"], format: date-time }
+      tokenUpdatedAt: { type: ["string", "null"], format: date-time }
+      tokenConfigured: { type: boolean }
+      createdAt: { type: string, format: date-time }
+      updatedAt: { type: string, format: date-time }
+
+  CreateInstagramAccountRequest:
+    type: object
+    required: [igUserId, handle, accessToken]
+    properties:
+      igUserId: { type: string, minLength: 1, maxLength: 128 }
+      handle: { type: string, minLength: 1, maxLength: 128 }
+      displayName: { type: string, maxLength: 255 }
+      accessToken: { type: string, minLength: 1, writeOnly: true }
+      tokenExpiresAt: { type: string, format: date-time }
+
+  UpdateInstagramAccountRequest:
+    type: object
+    description: "Parsed via JsonNode so omitted fields stay unchanged while explicit null clears displayName or tokenExpiresAt."
+    properties:
+      handle: { type: string, minLength: 1, maxLength: 128 }
+      displayName: { type: ["string", "null"], maxLength: 255 }
+      accessToken: { type: string, minLength: 1, writeOnly: true }
+      tokenExpiresAt: { type: ["string", "null"], format: date-time }
+      disconnected: { type: boolean }
+    rules:
+      - "accessToken rotates ciphertext, sets token_updated_at, and sets stored status = ACTIVE."
+      - "disconnected=true sets stored status = DISCONNECTED and clears encrypted_access_token and token_updated_at."
+      - "disconnected=false without an existing encrypted_access_token or new accessToken returns 400."
+      - "Supplying both disconnected=true and accessToken in one request returns 400."
+
+  CreatePostInsightRequest:
+    type: object
+    properties:
+      jobId: { type: string, format: uuid }
+      instagramAccountId: { type: string, format: uuid }
+      instagramMediaId: { type: string }
+      pillar: { type: string }
+      tone: { type: string }
+      impressions: { type: integer, minimum: 0 }
+      reach: { type: integer, minimum: 0 }
+      saved: { type: integer, minimum: 0 }
+      shares: { type: integer, minimum: 0 }
+      likes: { type: integer, minimum: 0 }
+      comments: { type: integer, minimum: 0 }
+
+  ErrorResponse:
+    type: object
+    required: [error]
+    properties:
+      error: { type: string }
+
+endpoints:
+  - method: GET
+    path: /api/v1/instagram-accounts
+    cors: "*"
+    response:
+      200: { type: array, items: { $ref: "#/schemas/InstagramAccountResponse" } }
+
+  - method: GET
+    path: /api/v1/instagram-accounts/{id}
+    cors: "*"
+    response:
+      200: { $ref: "#/schemas/InstagramAccountResponse" }
+      400: { $ref: "#/schemas/ErrorResponse" }
+      404: { $ref: "#/schemas/ErrorResponse" }
+
+  - method: POST
+    path: /api/v1/instagram-accounts
+    cors: "*"
+    request: { $ref: "#/schemas/CreateInstagramAccountRequest" }
+    response:
+      201: { $ref: "#/schemas/InstagramAccountResponse" }
+      400: { $ref: "#/schemas/ErrorResponse" }
+      409: { $ref: "#/schemas/ErrorResponse" } # duplicate (tenant_id, ig_user_id)
+      503: { $ref: "#/schemas/ErrorResponse" } # missing/invalid INSTAGRAM_TOKEN_ENCRYPTION_KEY
+
+  - method: PATCH
+    path: /api/v1/instagram-accounts/{id}
+    cors: "*"
+    request: { $ref: "#/schemas/UpdateInstagramAccountRequest" }
+    response:
+      200: { $ref: "#/schemas/InstagramAccountResponse" }
+      400: { $ref: "#/schemas/ErrorResponse" }
+      404: { $ref: "#/schemas/ErrorResponse" }
+      503: { $ref: "#/schemas/ErrorResponse" } # rotating accessToken without valid master key
+
+  - method: DELETE
+    path: /api/v1/instagram-accounts/{id}
+    cors: "*"
+    response:
+      204: null
+      400: { $ref: "#/schemas/ErrorResponse" } # malformed UUID
+      404: { $ref: "#/schemas/ErrorResponse" }
+      409: { $ref: "#/schemas/ErrorResponse" } # referenced by any BrandKit or any Job (ON DELETE RESTRICT)
+
+additive_changes:
+  - path: /api/v1/brand-kits/{id}
+    methods: [GET, PUT]
+    note: "GET /api/v1/brand-kits list endpoint shares BrandKitResponse and also returns instagramAccountId."
+    fields:
+      instagramAccountId:
+        type: ["string", "null"]
+        format: uuid
+        rule: "Parsed via JsonNode: omitted key preserves existing binding; explicit null clears binding; non-null UUID must exist for DEFAULT_TENANT_ID (else 400)."
+
+  - path: /api/v1/carousels
+    methods: [POST, GET]
+    request_fields:
+      brandKitId: { type: string, nullable: true }
+      instagramAccountId: { type: string, format: uuid, nullable: true }
+      mediaFormat: { $ref: "#/enums/MediaFormat", default: CAROUSEL }
+    query_params:
+      instagramAccountId: { type: string, format: uuid, required: false }
+    response_fields:
+      brandKitId: { type: ["string", "null"] }
+      instagramAccountId: { type: ["string", "null"], format: uuid }
+      mediaFormat: { $ref: "#/enums/MediaFormat", default: CAROUSEL }
+    rules:
+      - "Nonexistent explicit brandKitId or instagramAccountId returns 400."
+      - "Reserved mediaFormat values (SINGLE_IMAGE, STORY, REEL) or unknown values return 400 in E02."
+      - "If linked brandKitId (Account A) and different explicit instagramAccountId (Account B) are both supplied, return 400."
+      - "Valid unlinked brandKitId with omitted instagramAccountId persists the Job with job.instagramAccountId=null; publish fails closed (PUBLISH_FAILED)."
+
+  - path: /api/v1/carousels/upload
+    methods: [POST]
+    multipart_fields:
+      brandKitId: { type: string, required: false }
+      instagramAccountId: { type: string, format: uuid, required: false }
+      mediaFormat: { $ref: "#/enums/MediaFormat", default: CAROUSEL }
+
+  - path: /api/v1/analytics/summary
+    methods: [GET]
+    query_params:
+      instagramAccountId: { type: string, format: uuid, required: false }
+    rule: "Scopes totalSamples, avgEngagementByPillar, avgEngagementByTone, and recommendedPillar when supplied. Existing GET /api/v1/analytics/recommended-pillar keeps its unscoped 1-arg recommendNextPillar(candidates) overload for MVP INV-1 compatibility."
+
+  - path: /api/v1/analytics/insights
+    methods: [POST]
+    request: { $ref: "#/schemas/CreatePostInsightRequest" }
+    rules:
+      - "If both jobId and instagramAccountId are provided and disagree, return 400."
+      - "If instagramAccountId is omitted and jobId references a Job with instagramAccountId, copy it."
+
+encryption:
+  algorithm: AES/GCM/NoPadding
+  key_env: INSTAGRAM_TOKEN_ENCRYPTION_KEY
+  key_property: instagram.encryption.key
+  key_encoding: base64
+  key_bits: 256
+  key_version_env: INSTAGRAM_TOKEN_ENCRYPTION_KEY_VERSION
+  key_version_property: instagram.encryption.key-version
+  key_version_default: "1"
+  single_active_key: true
+  iv_bytes: 12
+  tag_bits: 128
+  aad_format: "{tenantId}:{accountId}"
+  envelope_format: "v1:{keyVersion}:{base64(iv)}:{base64(ciphertext+tag)}"
+
+redaction:
+  pattern: "access_token=[^&\\s\"']+"
+  replacement: "access_token=[REDACTED]"
+  applies_to: [logs, job.errorMessage, sse_events, api_errors]
+  entity_tostring_exclude: [encryptedAccessToken]
+
+migrations:
+  tool: flyway
+  enabled: true
+  dependencies:
+    - org.springframework.boot:spring-boot-starter-flyway
+    - org.flywaydb:flyway-database-postgresql
+  baseline_on_migrate: true
+  baseline_version: "1"
+  hibernate_ddl_auto: validate
+  test_h2_url: "jdbc:h2:mem:testdb;MODE=PostgreSQL;DB_CLOSE_DELAY=-1"
+  files:
+    - insta-api/src/main/resources/db/migration/V1__baseline_existing_schema.sql
+    - insta-api/src/main/resources/db/migration/V2__multi_account_publishing.sql

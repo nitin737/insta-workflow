@@ -1,7 +1,7 @@
 ---
 title: "Persist named drafts in IndexedDB with Save, Save as New, and Reopen on / and /auto"
 ticket: "1"
-status: built
+status: done
 interactive: true
 review: "medium"
 baseline_revision: "12566ecfa5d3d62bbccf014a4c69cc710541ac95"

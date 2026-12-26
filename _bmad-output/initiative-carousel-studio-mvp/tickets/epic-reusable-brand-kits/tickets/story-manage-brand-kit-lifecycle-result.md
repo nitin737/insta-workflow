@@ -1,7 +1,7 @@
 ---
 title: "Manage brand kit lifecycle with duplicate, guarded delete, contrast check, and offline recovery"
 ticket: "2"
-status: built
+status: done
 interactive: true
 review: "medium"
 baseline_revision: "c1befa960084076ead58205b34ae3c6a12f908f8"

@@ -1,7 +1,7 @@
 ---
 title: "Manage saved drafts with search, sort, rename, duplicate, and delete"
 ticket: "2"
-status: built
+status: done
 interactive: true
 review: "medium"
 baseline_revision: "86d33c499179bbd03ba0e4a2b3120391dac9a17f"

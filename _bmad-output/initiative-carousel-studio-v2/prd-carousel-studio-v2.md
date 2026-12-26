@@ -223,7 +223,7 @@ Build order: `E01` → `E02` → `E03` → `E04` (`E01` and `E02` can paralleliz
 
 | ID | Decision / open question | Owner | Revisit condition / needed by |
 | --- | --- | --- | --- |
-| **OQ-1** | Store per-account IG tokens as AES-GCM encrypted DB columns (master key in env) vs. named env-var references per account? | Winston (Architect) / User | Before slicing `E02` |
+| **OQ-1** | *(Resolved 2026-12-26 — Option A)* Store per-account IG tokens as **AES-GCM encrypted DB columns** with master key in env var (zero-restart add/rotate from Studio). | Winston (Architect) / User | Settled before slicing `E02` |
 | **OQ-2** | Reels rendering engine: Remotion (React-native motion templates, Node) vs. headless frame capture + FFmpeg (simpler, lower deps)? | Winston (Architect) / User | Before slicing `E04` |
 | **OQ-3** | Meta Graph API support & safe-zone constraints for `9:16` Story publishing (caption/link sticker restrictions, video vs. static image Stories)? | Engineer / User | Epic Inception of `E03` |
 | **OQ-4** | Audio strategy for Reels (silent motion, bundled royalty-free tracks, or TTS voiceover)? | User | Epic Inception of `E04` |
