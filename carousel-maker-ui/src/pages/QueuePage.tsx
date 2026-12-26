@@ -1,11 +1,14 @@
 import { useCallback, useId, useRef, useState, type FormEvent } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
   Calendar,
   CheckCircle2,
   Clock,
+  ExternalLink,
+  FileText,
+  FolderOpen,
   ImageOff,
   Loader2,
   Radio,
@@ -33,12 +36,16 @@ import {
   classifyPublishOutcome,
   formatScheduledAt,
   getHttpsThumbnailUrl,
+  getQaScoreLabel,
+  getQaScoreTone,
+  getSafePdfUrl,
   getStatusLabel,
   getStatusTone,
   isInFlightJobStatus,
   toDatetimeLocalValue,
   type QueueActionFeedback,
 } from '../utils/queueHelpers';
+import { reopenJobInStudio } from '../utils/reopenJobInStudio';
 
 const QUEUE_QUERY_KEY = ['carousel-jobs'] as const;
 
@@ -61,6 +68,7 @@ const TONE_OPTIONS = [
 const shortId = (id: string): string => (id.length > 12 ? `${id.slice(0, 8)}…` : id);
 
 export default function QueuePage() {
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [searchParams] = useSearchParams();
   const highlightedJobId = searchParams.get('jobId')?.trim() || null;
@@ -78,6 +86,7 @@ export default function QueuePage() {
   const [scheduleDrafts, setScheduleDrafts] = useState<Record<string, string>>({});
   const [resetContainerFlags, setResetContainerFlags] = useState<Record<string, boolean>>({});
   const [brokenThumbnails, setBrokenThumbnails] = useState<Record<string, true>>({});
+  const [reopeningJobs, setReopeningJobs] = useState<Record<string, true>>({});
 
   // New async generation job form state (E04-REQ-01)
   const [newTopic, setNewTopic] = useState('');
@@ -92,6 +101,7 @@ export default function QueuePage() {
   // Synchronous guard so rapid double-clicks cannot fire duplicate POSTs before React re-renders
   const inFlightJobsRef = useRef<Set<string>>(new Set());
   const isSubmittingJobRef = useRef(false);
+  const reopeningJobsRef = useRef<Set<string>>(new Set());
 
   const {
     data: jobs,
@@ -330,6 +340,32 @@ export default function QueuePage() {
         });
       },
     );
+  };
+
+  const handleReopenInStudio = async (job: CarouselJob) => {
+    if (reopeningJobsRef.current.has(job.jobId)) {
+      return;
+    }
+
+    reopeningJobsRef.current.add(job.jobId);
+    setReopeningJobs((prev) => ({ ...prev, [job.jobId]: true }));
+    clearActionError(job.jobId);
+    clearActionNotice(job.jobId);
+
+    try {
+      const result = await reopenJobInStudio(job, { navigate });
+      if (!result.ok) {
+        setActionErrors((prev) => ({ ...prev, [job.jobId]: result.error }));
+      }
+    } finally {
+      reopeningJobsRef.current.delete(job.jobId);
+      setReopeningJobs((prev) => {
+        if (!(job.jobId in prev)) return prev;
+        const next = { ...prev };
+        delete next[job.jobId];
+        return next;
+      });
+    }
   };
 
   return (
@@ -600,6 +636,16 @@ export default function QueuePage() {
               const liveProgress = liveMessages[job.jobId];
               const fallbackError = fallbackErrors[job.jobId];
               const isInFlight = isInFlightJobStatus(job.status);
+              const isReopening = Boolean(reopeningJobs[job.jobId]);
+              const hasQaScore = typeof job.qaScore === 'number' && Number.isFinite(job.qaScore);
+              const qaTone = hasQaScore ? getQaScoreTone(job.qaScore as number) : null;
+              const qaNotesText =
+                typeof job.qaNotes === 'string' && job.qaNotes.trim().length > 0
+                  ? job.qaNotes.trim()
+                  : null;
+              const safePdfUrl = getSafePdfUrl(job.pdfUrl);
+              const hasCarouselJson =
+                typeof job.carouselJson === 'string' && job.carouselJson.trim().length > 0;
               const scheduleValue =
                 job.jobId in scheduleDrafts
                   ? scheduleDrafts[job.jobId]
@@ -649,6 +695,15 @@ export default function QueuePage() {
                           <span className="queue-sse-pill queue-sse-pill--live" data-testid="sse-live-pill">
                             <Radio size={11} aria-hidden="true" />
                             SSE LIVE
+                          </span>
+                        )}
+                        {hasQaScore && qaTone && (
+                          <span
+                            className={`queue-qa-badge queue-qa-badge--${qaTone}`}
+                            data-testid="qa-score-badge"
+                            title={`Visual QA score: ${job.qaScore}/100`}
+                          >
+                            QA {job.qaScore} · {getQaScoreLabel(job.qaScore as number)}
                           </span>
                         )}
                         <span className={`queue-status-badge queue-status-badge--${tone}`}>
@@ -715,6 +770,29 @@ export default function QueuePage() {
                         </div>
                       )}
                     </dl>
+
+                    {(qaNotesText || safePdfUrl) && (
+                      <div className="queue-qa-row" data-testid="qa-inspection-row">
+                        {qaNotesText && (
+                          <p className="queue-qa-notes" data-testid="qa-notes">
+                            <span className="queue-qa-notes-label">QA Notes:</span> {qaNotesText}
+                          </p>
+                        )}
+                        {safePdfUrl && (
+                          <a
+                            href={safePdfUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="queue-pdf-link"
+                            data-testid="pdf-link"
+                          >
+                            <FileText size={13} aria-hidden="true" />
+                            <span>View PDF</span>
+                            <ExternalLink size={12} aria-hidden="true" />
+                          </a>
+                        )}
+                      </div>
+                    )}
 
                     {job.errorMessage && (
                       <div className="queue-job-error-box">
@@ -871,6 +949,32 @@ export default function QueuePage() {
                           Generation/render failed
                         </span>
                       )}
+
+                      <button
+                        type="button"
+                        className="btn btn-sm queue-reopen-btn"
+                        disabled={!hasCarouselJson || isReopening}
+                        aria-busy={isReopening}
+                        data-testid="btn-reopen-in-studio"
+                        title={
+                          hasCarouselJson
+                            ? "Import this job's carousel JSON into Classic Studio as an editable draft"
+                            : 'No saved carousel JSON available to reopen in Studio'
+                        }
+                        onClick={() => void handleReopenInStudio(job)}
+                      >
+                        {isReopening ? (
+                          <>
+                            <Loader2 size={14} className="auto-icon-spin" aria-hidden="true" />
+                            Opening…
+                          </>
+                        ) : (
+                          <>
+                            <FolderOpen size={14} aria-hidden="true" />
+                            Reopen in Studio
+                          </>
+                        )}
+                      </button>
                     </div>
                   </div>
                 </article>
