@@ -1,9 +1,11 @@
+import { Suspense, lazy } from 'react';
 import { HashRouter, NavLink, Navigate, Route, Routes } from 'react-router-dom';
-import App from './App';
-import AutoGeneratorPage from './pages/AutoGeneratorPage';
-import InsightsPage from './pages/InsightsPage';
-import QueuePage from './pages/QueuePage';
 import { normalizeHashRoutePath } from './utils/queueHelpers';
+
+const App = lazy(() => import('./App'));
+const AutoGeneratorPage = lazy(() => import('./pages/AutoGeneratorPage'));
+const QueuePage = lazy(() => import('./pages/QueuePage'));
+const InsightsPage = lazy(() => import('./pages/InsightsPage'));
 
 // Preserve direct dev navigation to `/auto`, `/queue`, and `/insights` without a hash by normalizing once before HashRouter mounts
 const normalizedHashRoute = normalizeHashRoutePath(window.location.pathname, window.location.hash);
@@ -13,6 +15,27 @@ if (normalizedHashRoute) {
 
 const navLinkClass = ({ isActive }: { isActive: boolean }) =>
   `route-nav-link ${isActive ? 'active' : ''}`;
+
+function RouteFallback() {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      style={{
+        flex: 1,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        fontFamily: 'var(--font-mono)',
+        fontSize: '0.82rem',
+        color: 'var(--color-neutral-muted)',
+        padding: '32px',
+      }}
+    >
+      Loading workspace…
+    </div>
+  );
+}
 
 export default function AppRouter() {
   return (
@@ -35,13 +58,15 @@ export default function AppRouter() {
         </div>
       </nav>
 
-      <Routes>
-        <Route path="/" element={<App />} />
-        <Route path="/auto" element={<AutoGeneratorPage />} />
-        <Route path="/queue" element={<QueuePage />} />
-        <Route path="/insights" element={<InsightsPage />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
+      <Suspense fallback={<RouteFallback />}>
+        <Routes>
+          <Route path="/" element={<App />} />
+          <Route path="/auto" element={<AutoGeneratorPage />} />
+          <Route path="/queue" element={<QueuePage />} />
+          <Route path="/insights" element={<InsightsPage />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </Suspense>
     </HashRouter>
   );
 }

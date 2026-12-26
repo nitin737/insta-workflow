@@ -25,6 +25,8 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.util.List;
 
 import static org.hamcrest.Matchers.containsInAnyOrder;
@@ -202,5 +204,29 @@ class GenerationCalendarRangeTests {
                         .param("to", "2026-12-01"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error", containsString("strictly before")));
+    }
+
+    @Test
+    void rangeQueryConvertsOffsetDatetimeBoundsToServerZone() throws Exception {
+        // Choose an explicit non-local offset so stripping vs converting produces distinct instants.
+        ZoneId serverZone = ZoneId.systemDefault();
+        OffsetDateTime fromUtc = OffsetDateTime.parse("2026-12-10T12:00:00+00:00");
+        OffsetDateTime toUtc = OffsetDateTime.parse("2026-12-10T14:00:00+00:00");
+        LocalDateTime insideServerLocal = fromUtc.plusHours(1).atZoneSameInstant(serverZone).toLocalDateTime();
+        LocalDateTime outsideServerLocal = toUtc.plusHours(1).atZoneSameInstant(serverZone).toLocalDateTime();
+
+        saveJobWithTimestamps("inside-offset-range", JobStatus.APPROVED, insideServerLocal, insideServerLocal.minusDays(1));
+        saveJobWithTimestamps("outside-offset-range", JobStatus.APPROVED, outsideServerLocal, outsideServerLocal.minusDays(1));
+
+        // Express the same window with a -05:00 offset so naive toLocalDateTime() would shift the range by 5h.
+        String fromMinus5 = "2026-12-10T07:00:00-05:00";
+        String toMinus5 = "2026-12-10T09:00:00-05:00";
+
+        mockMvc.perform(get("/api/v1/carousels")
+                        .param("from", fromMinus5)
+                        .param("to", toMinus5))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].topic").value("inside-offset-range"));
     }
 }

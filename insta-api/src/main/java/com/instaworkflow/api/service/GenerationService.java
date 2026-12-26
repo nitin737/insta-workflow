@@ -22,6 +22,7 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -439,7 +440,9 @@ public class GenerationService {
             return null;
         }
         try {
-            return OffsetDateTime.parse(targetDate).toLocalDateTime();
+            return OffsetDateTime.parse(targetDate)
+                    .atZoneSameInstant(ZoneId.systemDefault())
+                    .toLocalDateTime();
         } catch (Exception e) {
             try {
                 return LocalDateTime.parse(targetDate);

@@ -17,6 +17,7 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Map;
@@ -95,7 +96,9 @@ public class GenerationController {
             // Try offset datetime format below
         }
         try {
-            return OffsetDateTime.parse(trimmed).toLocalDateTime();
+            return OffsetDateTime.parse(trimmed)
+                    .atZoneSameInstant(ZoneId.systemDefault())
+                    .toLocalDateTime();
         } catch (DateTimeParseException ex) {
             throw new IllegalArgumentException(
                     "Invalid '" + paramName + "' timestamp '" + trimmed
