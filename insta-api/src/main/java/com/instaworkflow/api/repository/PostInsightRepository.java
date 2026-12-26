@@ -10,4 +10,6 @@ import java.util.UUID;
 @Repository
 public interface PostInsightRepository extends JpaRepository<PostInsight, UUID> {
     List<PostInsight> findByJobId(UUID jobId);
+
+    List<PostInsight> findByInstagramAccountId(UUID instagramAccountId);
 }

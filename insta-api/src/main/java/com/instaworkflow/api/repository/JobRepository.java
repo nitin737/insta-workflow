@@ -27,6 +27,8 @@ public interface JobRepository extends JpaRepository<Job, UUID> {
 
     List<Job> findTop20ByTenantIdOrderByCreatedAtDesc(Long tenantId);
 
+    List<Job> findTop20ByInstagramAccountIdOrderByCreatedAtDesc(UUID instagramAccountId);
+
     java.util.Optional<Job> findByIdAndTenantId(UUID id, Long tenantId);
 
     @Query("SELECT j FROM Job j WHERE j.status = :status AND (j.scheduledAt IS NULL OR j.scheduledAt <= :now)")
@@ -51,6 +53,18 @@ public interface JobRepository extends JpaRepository<Job, UUID> {
             """)
     List<Job> findByTenantIdInDateRange(
             @Param("tenantId") Long tenantId,
+            @Param("from") LocalDateTime from,
+            @Param("to") LocalDateTime to);
+
+    @Query("""
+            SELECT j FROM Job j
+            WHERE j.instagramAccountId = :instagramAccountId
+              AND ((j.scheduledAt IS NOT NULL AND j.scheduledAt >= :from AND j.scheduledAt < :to)
+                OR (j.scheduledAt IS NULL AND j.createdAt >= :from AND j.createdAt < :to))
+            ORDER BY COALESCE(j.scheduledAt, j.createdAt) DESC
+            """)
+    List<Job> findByInstagramAccountIdInDateRange(
+            @Param("instagramAccountId") UUID instagramAccountId,
             @Param("from") LocalDateTime from,
             @Param("to") LocalDateTime to);
 

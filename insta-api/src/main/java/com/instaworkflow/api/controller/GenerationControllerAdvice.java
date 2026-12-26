@@ -1,5 +1,6 @@
 package com.instaworkflow.api.controller;
 
+import com.instaworkflow.api.service.SecretRedactor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -16,7 +17,7 @@ public class GenerationControllerAdvice {
         String name = ex.getName() != null ? ex.getName() : "parameter";
         String value = ex.getValue() != null ? String.valueOf(ex.getValue()) : "null";
         return ResponseEntity.badRequest()
-                .body(Map.of("error", "Invalid '" + name + "' value '" + value + "'."));
+                .body(Map.of("error", SecretRedactor.redact("Invalid '" + name + "' value '" + value + "'.")));
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
@@ -29,6 +30,6 @@ public class GenerationControllerAdvice {
                     .body(Map.of("error", "Invalid 'slideCount' value in request body."));
         }
         return ResponseEntity.badRequest()
-                .body(Map.of("error", "Invalid request body: " + detail));
+                .body(Map.of("error", SecretRedactor.redact("Invalid request body: " + detail)));
     }
 }
