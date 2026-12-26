@@ -23,6 +23,7 @@ export interface BrandKit {
   bgStyle: BrandBgStyle;
   fontPair: BrandFontPair;
   ctaFooter: string;
+  instagramAccountId?: string | null;
   isDefault: boolean;
   createdAt: string;
   updatedAt: string;
@@ -55,6 +56,7 @@ export interface CreateBrandKitInput {
   bgStyle?: BrandBgStyle;
   fontPair?: BrandFontPair;
   ctaFooter?: string;
+  instagramAccountId?: string | null;
   isDefault?: boolean;
 }
 
@@ -70,6 +72,7 @@ export interface UpdateBrandKitInput {
   bgStyle?: BrandBgStyle;
   fontPair?: BrandFontPair;
   ctaFooter?: string;
+  instagramAccountId?: string | null;
   isDefault?: boolean;
 }
 
@@ -339,6 +342,11 @@ export const buildNewBrandKitRecord = (
   if (logoDataUrl !== undefined) {
     record.logoDataUrl = logoDataUrl;
   }
+  if (input.instagramAccountId !== undefined) {
+    const cleaned =
+      typeof input.instagramAccountId === 'string' ? input.instagramAccountId.trim() : null;
+    record.instagramAccountId = cleaned && cleaned.length > 0 ? cleaned : null;
+  }
 
   return record;
 };
@@ -368,6 +376,9 @@ export const buildDuplicateBrandKitRecord = (
   };
   if (source.logoDataUrl !== undefined) {
     copy.logoDataUrl = source.logoDataUrl;
+  }
+  if (source.instagramAccountId !== undefined) {
+    copy.instagramAccountId = source.instagramAccountId;
   }
   return copy;
 };
@@ -439,6 +450,11 @@ export const applyBrandKitUpdate = (
     updated.logoDataUrl = logoDataUrl;
   } else {
     delete updated.logoDataUrl;
+  }
+  if (input.instagramAccountId !== undefined) {
+    const cleaned =
+      typeof input.instagramAccountId === 'string' ? input.instagramAccountId.trim() : null;
+    updated.instagramAccountId = cleaned && cleaned.length > 0 ? cleaned : null;
   }
 
   return updated;
@@ -512,6 +528,21 @@ export const validateBrandKitRecord = (raw: unknown): BrandKit => {
 
   if (typeof raw.logoDataUrl === 'string' && raw.logoDataUrl.trim()) {
     record.logoDataUrl = raw.logoDataUrl.trim();
+  }
+  if (
+    raw.instagramAccountId !== undefined &&
+    raw.instagramAccountId !== null &&
+    typeof raw.instagramAccountId !== 'string'
+  ) {
+    throw new BrandKitStoreError(
+      'CORRUPT',
+      'Saved Brand Kit record contains an invalid instagramAccountId.',
+    );
+  }
+  if (raw.instagramAccountId === null) {
+    record.instagramAccountId = null;
+  } else if (typeof raw.instagramAccountId === 'string' && raw.instagramAccountId.trim()) {
+    record.instagramAccountId = raw.instagramAccountId.trim();
   }
 
   return record;

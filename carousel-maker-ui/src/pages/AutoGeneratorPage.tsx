@@ -805,6 +805,7 @@ export default function AutoGeneratorPage() {
             totalSlides={effectiveTotalSlides}
             backgroundColor={brandKits.activeTokens.bgHex}
             baseFileName={resolveBaseFileName()}
+            activeBrandKit={brandKits.activeKit}
             disabled={!data || isExporting || Boolean(jsonError)}
           />
           <ExportBundleButtons

@@ -1,5 +1,11 @@
 import { Suspense, lazy } from 'react';
 import { HashRouter, NavLink, Navigate, Route, Routes } from 'react-router-dom';
+import { Users } from 'lucide-react';
+import {
+  InstagramAccountsProvider,
+  useInstagramAccounts,
+} from './context/InstagramAccountsContext';
+import { getHealthStatusTone } from './utils/instagramAccountHelpers';
 import { normalizeHashRoutePath } from './utils/queueHelpers';
 
 const App = lazy(() => import('./App'));
@@ -15,6 +21,32 @@ if (normalizedHashRoute) {
 
 const navLinkClass = ({ isActive }: { isActive: boolean }) =>
   `route-nav-link ${isActive ? 'active' : ''}`;
+
+function AccountsNavButton() {
+  const { accounts, worstStatus, openAccountsModal } = useInstagramAccounts();
+  const tone = getHealthStatusTone(worstStatus);
+  const title =
+    accounts.length === 0
+      ? 'Manage Instagram accounts (none connected)'
+      : `Manage Instagram accounts (${accounts.length} connected, worst status: ${worstStatus})`;
+
+  return (
+    <button
+      type="button"
+      className="route-nav-accounts-btn"
+      onClick={() => openAccountsModal()}
+      title={title}
+      data-testid="btn-nav-accounts"
+    >
+      <Users size={14} aria-hidden="true" />
+      <span>Accounts</span>
+      <span
+        className={`ig-status-dot ig-status-dot--${tone}`}
+        aria-hidden="true"
+      />
+    </button>
+  );
+}
 
 function RouteFallback() {
   return (
@@ -39,34 +71,37 @@ function RouteFallback() {
 
 export default function AppRouter() {
   return (
-    <HashRouter>
-      <nav className="route-nav" aria-label="Workspace pages">
-        <span className="route-nav-brand">Workspace</span>
-        <div className="route-nav-links">
-          <NavLink to="/" end className={navLinkClass}>
-            Classic Studio
-          </NavLink>
-          <NavLink to="/auto" className={navLinkClass}>
-            Auto-Generate (API)
-          </NavLink>
-          <NavLink to="/queue" className={navLinkClass}>
-            Publish Queue
-          </NavLink>
-          <NavLink to="/insights" className={navLinkClass}>
-            Insights
-          </NavLink>
-        </div>
-      </nav>
+    <InstagramAccountsProvider>
+      <HashRouter>
+        <nav className="route-nav" aria-label="Workspace pages">
+          <span className="route-nav-brand">Workspace</span>
+          <div className="route-nav-links">
+            <NavLink to="/" end className={navLinkClass}>
+              Classic Studio
+            </NavLink>
+            <NavLink to="/auto" className={navLinkClass}>
+              Auto-Generate (API)
+            </NavLink>
+            <NavLink to="/queue" className={navLinkClass}>
+              Publish Queue
+            </NavLink>
+            <NavLink to="/insights" className={navLinkClass}>
+              Insights
+            </NavLink>
+          </div>
+          <AccountsNavButton />
+        </nav>
 
-      <Suspense fallback={<RouteFallback />}>
-        <Routes>
-          <Route path="/" element={<App />} />
-          <Route path="/auto" element={<AutoGeneratorPage />} />
-          <Route path="/queue" element={<QueuePage />} />
-          <Route path="/insights" element={<InsightsPage />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </Suspense>
-    </HashRouter>
+        <Suspense fallback={<RouteFallback />}>
+          <Routes>
+            <Route path="/" element={<App />} />
+            <Route path="/auto" element={<AutoGeneratorPage />} />
+            <Route path="/queue" element={<QueuePage />} />
+            <Route path="/insights" element={<InsightsPage />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </Suspense>
+      </HashRouter>
+    </InstagramAccountsProvider>
   );
 }

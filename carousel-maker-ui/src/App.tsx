@@ -644,6 +644,7 @@ export default function App() {
             totalSlides={effectiveTotalSlides}
             backgroundColor={brandKits.activeTokens.bgHex}
             baseFileName={resolveBaseFileName()}
+            activeBrandKit={brandKits.activeKit}
             disabled={isExporting || Boolean(jsonError) || isEmptyDeck}
           />
         }

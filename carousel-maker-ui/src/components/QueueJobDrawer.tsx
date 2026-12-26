@@ -31,6 +31,11 @@ import {
   toDatetimeLocalValue,
   type CarouselJob,
 } from '../utils/queueHelpers';
+import { useInstagramAccounts } from '../context/InstagramAccountsContext';
+import {
+  classifyJobAccountLabel,
+  getHealthStatusTone,
+} from '../utils/instagramAccountHelpers';
 
 interface QueueJobDrawerProps {
   job: CarouselJob | null;
@@ -84,6 +89,7 @@ export default function QueueJobDrawer({
 }: QueueJobDrawerProps) {
   const scheduleInputId = useId();
   const drawerRef = useRef<HTMLElement | null>(null);
+  const { accountsById } = useInstagramAccounts();
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
   const [scheduleDraft, setScheduleDraft] = useState(initialScheduleValue);
   const [localValidationError, setLocalValidationError] = useState<string | null>(null);
@@ -264,6 +270,30 @@ export default function QueueJobDrawer({
 
           <div className="drawer-status-card">
             <div className="drawer-badge-row">
+              {(() => {
+                const accountBadge = classifyJobAccountLabel(job, accountsById);
+                return (
+                  <>
+                    <span
+                      className={`ig-account-chip ig-account-chip--${accountBadge.kind}`}
+                      title={accountBadge.tooltip}
+                      data-testid="drawer-account-badge"
+                    >
+                      {accountBadge.status && (
+                        <span
+                          className={`ig-status-dot ig-status-dot--sm ig-status-dot--${getHealthStatusTone(
+                            accountBadge.status,
+                          )}`}
+                        />
+                      )}
+                      {accountBadge.label}
+                    </span>
+                    <span className="ig-format-chip" data-testid="drawer-format-badge">
+                      {job.mediaFormat || 'CAROUSEL'}
+                    </span>
+                  </>
+                );
+              })()}
               <span
                 className={`queue-status-badge queue-status-badge--${rawTone}`}
                 data-testid="drawer-raw-status"

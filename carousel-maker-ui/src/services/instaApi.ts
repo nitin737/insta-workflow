@@ -1,5 +1,11 @@
 import type { CarouselData, SlideBlock } from '../types/carousel';
 import {
+  isKnownInstagramAccountStatus,
+  type CreateInstagramAccountPayload,
+  type InstagramAccount,
+  type PatchInstagramAccountPayload,
+} from '../utils/instagramAccountHelpers.ts';
+import {
   isKnownJobStatus,
   isTerminalSseStatus,
   normalizeScheduledAtInput,
@@ -8,7 +14,13 @@ import {
 } from '../utils/queueHelpers.ts';
 import { isValidSlideBlockArray } from '../utils/slideBlockAdapter.ts';
 
-export type { CarouselJob, JobStatus };
+export type {
+  CarouselJob,
+  CreateInstagramAccountPayload,
+  InstagramAccount,
+  JobStatus,
+  PatchInstagramAccountPayload,
+};
 
 export const DEFAULT_INSTA_API_BASE_URL = 'http://localhost:8081';
 export const DEFAULT_PILLAR = 'Go Bites';
@@ -602,6 +614,15 @@ export const validateCarouselJob = (raw: unknown): CarouselJob => {
     instagramMediaId: asOptionalString(raw.instagramMediaId),
     dryRun: raw.dryRun,
   };
+  if (raw.brandKitId !== undefined) {
+    job.brandKitId = asOptionalString(raw.brandKitId);
+  }
+  if (raw.instagramAccountId !== undefined) {
+    job.instagramAccountId = asOptionalString(raw.instagramAccountId);
+  }
+  if (raw.mediaFormat !== undefined) {
+    job.mediaFormat = asOptionalString(raw.mediaFormat) ?? 'CAROUSEL';
+  }
   if (raw.createdAt !== undefined) {
     job.createdAt = asOptionalString(raw.createdAt);
   }
@@ -629,6 +650,7 @@ const requireJobId = (jobId: string): string => {
 export interface FetchCarouselJobsOptions extends QueueRequestOptions {
   from?: string | null;
   to?: string | null;
+  instagramAccountId?: string | null;
 }
 
 export const fetchCarouselJobs = async (
@@ -637,6 +659,8 @@ export const fetchCarouselJobs = async (
   const baseUrl = getInstaApiBaseUrl(options.baseUrl);
   const from = typeof options.from === 'string' ? options.from.trim() : '';
   const to = typeof options.to === 'string' ? options.to.trim() : '';
+  const instagramAccountId =
+    typeof options.instagramAccountId === 'string' ? options.instagramAccountId.trim() : '';
 
   if ((from && !to) || (!from && to)) {
     throw new InstaApiError(
@@ -645,11 +669,16 @@ export const fetchCarouselJobs = async (
     );
   }
 
-  let url = `${baseUrl}/api/v1/carousels`;
+  const params = new URLSearchParams();
   if (from && to) {
-    const params = new URLSearchParams({ from, to });
-    url = `${url}?${params.toString()}`;
+    params.set('from', from);
+    params.set('to', to);
   }
+  if (instagramAccountId) {
+    params.set('instagramAccountId', instagramAccountId);
+  }
+  const query = params.toString();
+  const url = query ? `${baseUrl}/api/v1/carousels?${query}` : `${baseUrl}/api/v1/carousels`;
 
   const { data } = await requestInstaApiJson(
     url,
@@ -668,6 +697,9 @@ export interface SubmitCarouselJobParams {
   templateName?: string | null;
   deckFormat?: DeckFormat;
   slideCount?: number;
+  brandKitId?: string | null;
+  instagramAccountId?: string | null;
+  mediaFormat?: 'CAROUSEL';
 }
 
 export interface JobStatusEvent {
@@ -731,6 +763,15 @@ export const submitCarouselJob = async (
     Number.isInteger(params.slideCount)
   ) {
     body.slideCount = params.slideCount;
+  }
+  if (typeof params.brandKitId === 'string' && params.brandKitId.trim()) {
+    body.brandKitId = params.brandKitId.trim();
+  }
+  if (typeof params.instagramAccountId === 'string' && params.instagramAccountId.trim()) {
+    body.instagramAccountId = params.instagramAccountId.trim();
+  }
+  if (params.mediaFormat) {
+    body.mediaFormat = params.mediaFormat;
   }
 
   const baseUrl = getInstaApiBaseUrl(options.baseUrl);
@@ -940,6 +981,9 @@ export interface UploadCarouselParams {
   hashtags?: string;
   scheduledAt?: string | null;
   approveImmediately?: boolean;
+  brandKitId?: string | null;
+  instagramAccountId?: string | null;
+  mediaFormat?: 'CAROUSEL';
 }
 
 export const uploadCarouselSlides = async (
@@ -1003,6 +1047,13 @@ export const uploadCarouselSlides = async (
   if (normalizedSchedule) {
     formData.append('scheduledAt', normalizedSchedule);
   }
+  if (typeof params.brandKitId === 'string' && params.brandKitId.trim()) {
+    formData.append('brandKitId', params.brandKitId.trim());
+  }
+  if (typeof params.instagramAccountId === 'string' && params.instagramAccountId.trim()) {
+    formData.append('instagramAccountId', params.instagramAccountId.trim());
+  }
+  formData.append('mediaFormat', params.mediaFormat ?? 'CAROUSEL');
   formData.append('approveImmediately', String(Boolean(params.approveImmediately)));
 
   const baseUrl = getInstaApiBaseUrl(options.baseUrl);
@@ -1089,12 +1140,21 @@ export const validateAnalyticsSummary = (raw: unknown): AnalyticsSummary => {
   };
 };
 
+export interface FetchAnalyticsSummaryOptions extends QueueRequestOptions {
+  instagramAccountId?: string | null;
+}
+
 export const fetchAnalyticsSummary = async (
-  options: QueueRequestOptions = {},
+  options: FetchAnalyticsSummaryOptions = {},
 ): Promise<AnalyticsSummary> => {
   const baseUrl = getInstaApiBaseUrl(options.baseUrl);
+  const instagramAccountId =
+    typeof options.instagramAccountId === 'string' ? options.instagramAccountId.trim() : '';
+  const url = instagramAccountId
+    ? `${baseUrl}/api/v1/analytics/summary?${new URLSearchParams({ instagramAccountId }).toString()}`
+    : `${baseUrl}/api/v1/analytics/summary`;
   const { data } = await requestInstaApiJson(
-    `${baseUrl}/api/v1/analytics/summary`,
+    url,
     { method: 'GET' },
     options,
     DEFAULT_QUEUE_TIMEOUT_MS,
@@ -1251,4 +1311,204 @@ export const triggerDiscovery = async (
     );
   }
   return validateCarouselJobList(data);
+};
+
+export const validateInstagramAccount = (raw: unknown): InstagramAccount => {
+  if (!isPlainObject(raw)) {
+    throw new InstaApiError(
+      'API returned an unexpected Instagram account entry: expected an object.',
+      'INVALID_RESPONSE',
+    );
+  }
+  const id = typeof raw.id === 'string' ? raw.id.trim() : '';
+  if (!id) {
+    throw new InstaApiError('Instagram account entry is missing a valid id.', 'INVALID_RESPONSE');
+  }
+  const igUserId = typeof raw.igUserId === 'string' ? raw.igUserId.trim() : '';
+  const handle = typeof raw.handle === 'string' ? raw.handle.trim() : '';
+  if (!igUserId || !handle) {
+    throw new InstaApiError(
+      'Instagram account entry is missing igUserId or handle.',
+      'INVALID_RESPONSE',
+    );
+  }
+  if (!isKnownInstagramAccountStatus(raw.status)) {
+    throw new InstaApiError(
+      `API returned an unrecognized Instagram account status: ${JSON.stringify(raw.status)}.`,
+      'INVALID_RESPONSE',
+    );
+  }
+  if (typeof raw.tokenConfigured !== 'boolean') {
+    throw new InstaApiError(
+      'Instagram account entry is missing boolean tokenConfigured.',
+      'INVALID_RESPONSE',
+    );
+  }
+  return {
+    id,
+    tenantId: typeof raw.tenantId === 'number' && Number.isFinite(raw.tenantId) ? raw.tenantId : 1,
+    igUserId,
+    handle,
+    displayName: asOptionalString(raw.displayName),
+    status: raw.status,
+    tokenExpiresAt: asOptionalString(raw.tokenExpiresAt),
+    tokenUpdatedAt: asOptionalString(raw.tokenUpdatedAt),
+    tokenConfigured: raw.tokenConfigured,
+    createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : '',
+    updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : '',
+  };
+};
+
+export const validateInstagramAccountList = (raw: unknown): InstagramAccount[] => {
+  if (!Array.isArray(raw)) {
+    throw new InstaApiError(
+      'API returned an unexpected Instagram accounts response: expected a JSON array.',
+      'INVALID_RESPONSE',
+    );
+  }
+  return raw.map((item) => validateInstagramAccount(item));
+};
+
+const requireAccountId = (accountId: string): string => {
+  const trimmed = accountId.trim();
+  if (!trimmed) {
+    throw new InstaApiError('Instagram account ID is required.', 'VALIDATION');
+  }
+  return encodeURIComponent(trimmed);
+};
+
+export const fetchInstagramAccounts = async (
+  options: QueueRequestOptions = {},
+): Promise<InstagramAccount[]> => {
+  const baseUrl = getInstaApiBaseUrl(options.baseUrl);
+  const { data } = await requestInstaApiJson(
+    `${baseUrl}/api/v1/instagram-accounts`,
+    { method: 'GET' },
+    options,
+    DEFAULT_QUEUE_TIMEOUT_MS,
+  );
+  return validateInstagramAccountList(data);
+};
+
+export const createInstagramAccount = async (
+  payload: CreateInstagramAccountPayload,
+  options: QueueRequestOptions = {},
+): Promise<InstagramAccount> => {
+  const igUserId = payload.igUserId.trim();
+  const handle = payload.handle.trim();
+  const accessToken = payload.accessToken.trim();
+  if (!igUserId) {
+    throw new InstaApiError('Instagram User ID is required.', 'VALIDATION');
+  }
+  if (!handle) {
+    throw new InstaApiError('Instagram handle is required.', 'VALIDATION');
+  }
+  if (!accessToken) {
+    throw new InstaApiError('Access token is required.', 'VALIDATION');
+  }
+
+  const body: Record<string, string> = { igUserId, handle, accessToken };
+  if (payload.displayName && payload.displayName.trim()) {
+    body.displayName = payload.displayName.trim();
+  }
+  if (payload.tokenExpiresAt && payload.tokenExpiresAt.trim()) {
+    body.tokenExpiresAt = payload.tokenExpiresAt.trim();
+  }
+
+  const baseUrl = getInstaApiBaseUrl(options.baseUrl);
+  const { data } = await requestInstaApiJson(
+    `${baseUrl}/api/v1/instagram-accounts`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    },
+    options,
+    DEFAULT_QUEUE_TIMEOUT_MS,
+  );
+  return validateInstagramAccount(data);
+};
+
+export const updateInstagramAccount = async (
+  accountId: string,
+  payload: PatchInstagramAccountPayload,
+  options: QueueRequestOptions = {},
+): Promise<InstagramAccount> => {
+  const encodedId = requireAccountId(accountId);
+  if (payload.disconnected === true && payload.accessToken !== undefined) {
+    throw new InstaApiError(
+      'Cannot disconnect and provide a new access token in the same request.',
+      'VALIDATION',
+    );
+  }
+  const baseUrl = getInstaApiBaseUrl(options.baseUrl);
+  const { data } = await requestInstaApiJson(
+    `${baseUrl}/api/v1/instagram-accounts/${encodedId}`,
+    {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    },
+    options,
+    DEFAULT_QUEUE_TIMEOUT_MS,
+  );
+  return validateInstagramAccount(data);
+};
+
+export const deleteInstagramAccount = async (
+  accountId: string,
+  options: QueueRequestOptions = {},
+): Promise<void> => {
+  const encodedId = requireAccountId(accountId);
+  const baseUrl = getInstaApiBaseUrl(options.baseUrl);
+  const fetchFn = options.fetchImpl ?? fetch;
+  const timeoutMs = options.timeoutMs ?? DEFAULT_QUEUE_TIMEOUT_MS;
+  const controller = new AbortController();
+  let timedOut = false;
+
+  const handleCallerAbort = () => controller.abort();
+  if (options.signal) {
+    if (options.signal.aborted) controller.abort();
+    else options.signal.addEventListener('abort', handleCallerAbort, { once: true });
+  }
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeoutMs);
+
+  try {
+    let response: Response;
+    try {
+      response = await fetchFn(`${baseUrl}/api/v1/instagram-accounts/${encodedId}`, {
+        method: 'DELETE',
+        headers: { Accept: 'application/json' },
+        signal: controller.signal,
+      });
+    } catch (err: unknown) {
+      if (timedOut) {
+        throw new InstaApiError(
+          `Request timed out after ${Math.round(timeoutMs / 1000)}s while waiting for insta-api.`,
+          'TIMEOUT',
+        );
+      }
+      if (options.signal?.aborted || isAbortError(err)) {
+        throw err;
+      }
+      const message = err instanceof Error ? err.message : 'Network failure';
+      throw new InstaApiError(
+        `Could not reach insta-api at ${baseUrl}. Make sure the backend is running. (${message})`,
+        'NETWORK',
+      );
+    }
+
+    if (!response.ok) {
+      const errorMessage = await extractErrorMessage(response);
+      throw new InstaApiError(errorMessage, 'HTTP', response.status);
+    }
+  } finally {
+    clearTimeout(timer);
+    if (options.signal) {
+      options.signal.removeEventListener('abort', handleCallerAbort);
+    }
+  }
 };

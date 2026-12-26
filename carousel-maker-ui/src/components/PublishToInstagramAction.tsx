@@ -18,6 +18,14 @@ import {
   uploadCarouselSlides,
   type CarouselJob,
 } from '../services/instaApi';
+import { useInstagramAccounts } from '../context/InstagramAccountsContext';
+import type { BrandKit } from '../utils/brandKitStore';
+import {
+  formatAccountHandle,
+  getHealthBadgeLabel,
+  getHealthStatusTone,
+  resolvePublishRoute,
+} from '../utils/instagramAccountHelpers';
 import {
   TOTAL_SLIDES,
   captureSlidePngBlobs,
@@ -42,6 +50,7 @@ export interface PublishToInstagramActionProps {
   aspectRatio: AspectRatio;
   backgroundColor?: string;
   baseFileName: string;
+  activeBrandKit?: BrandKit | null;
   disabled?: boolean;
   totalSlides?: number;
   buttonClassName?: string;
@@ -61,6 +70,7 @@ export default function PublishToInstagramAction({
   aspectRatio,
   backgroundColor,
   baseFileName,
+  activeBrandKit = null,
   disabled = false,
   totalSlides = TOTAL_SLIDES,
   buttonClassName = 'btn btn-publish',
@@ -68,12 +78,14 @@ export default function PublishToInstagramAction({
   uploadFn = uploadCarouselSlides,
 }: PublishToInstagramActionProps) {
   const queryClient = useQueryClient();
+  const { accounts, openAccountsModal } = useInstagramAccounts();
   const titleId = useId();
   const topicInputId = useId();
   const captionInputId = useId();
   const hashtagsInputId = useId();
   const scheduleInputId = useId();
   const approveCheckboxId = useId();
+  const routeAccountSelectId = useId();
 
   const [isOpen, setIsOpen] = useState(false);
   const [topic, setTopic] = useState(defaultTopic);
@@ -81,9 +93,16 @@ export default function PublishToInstagramAction({
   const [hashtags, setHashtags] = useState(defaultHashtags);
   const [scheduledAt, setScheduledAt] = useState('');
   const [approveImmediately, setApproveImmediately] = useState(false);
+  const [explicitAccountId, setExplicitAccountId] = useState('');
   const [phase, setPhase] = useState<UploadPhase>('idle');
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<CarouselJob | null>(null);
+
+  const route = resolvePublishRoute({
+    brandKit: activeBrandKit,
+    explicitAccountId: explicitAccountId || null,
+    accounts,
+  });
 
   const inFlightRef = useRef(false);
   const isBusy = phase !== 'idle';
@@ -97,6 +116,7 @@ export default function PublishToInstagramAction({
     setHashtags(defaultHashtags);
     setScheduledAt('');
     setApproveImmediately(false);
+    setExplicitAccountId('');
     setPhase('idle');
     setError(null);
     setResult(null);
@@ -172,6 +192,9 @@ export default function PublishToInstagramAction({
         hashtags,
         scheduledAt: normalizedSchedule,
         approveImmediately,
+        brandKitId: route.brandKitIdToSend,
+        instagramAccountId: route.instagramAccountIdToSend,
+        mediaFormat: 'CAROUSEL',
       });
 
       setResult(createdJob);
@@ -320,6 +343,82 @@ export default function PublishToInstagramAction({
                     <span>{error}</span>
                   </div>
                 )}
+
+                <div className="ig-route-summary" data-testid="publish-route-summary">
+                  <div className="ig-route-summary-top">
+                    <span className="ig-route-label">Publishing Route</span>
+                    <span className="ig-format-chip">CAROUSEL</span>
+                  </div>
+                  <div className="ig-route-value">
+                    <span>
+                      <strong>{activeBrandKit?.name ?? 'Go-AI Tech Neon'}</strong> →{' '}
+                      <strong>{route.displayLabel}</strong>
+                    </span>
+                    {route.resolvedAccount && (
+                      <span
+                        className={`ig-health-badge ig-health-badge--${getHealthStatusTone(
+                          route.resolvedAccount.status,
+                        )}`}
+                      >
+                        <span
+                          className={`ig-status-dot ig-status-dot--sm ig-status-dot--${getHealthStatusTone(
+                            route.resolvedAccount.status,
+                          )}`}
+                        />
+                        {getHealthBadgeLabel(route.resolvedAccount)}
+                      </span>
+                    )}
+                    {route.isLockedByBrandKit && (
+                      <span className="ig-token-helper">(Routed by Brand Kit)</span>
+                    )}
+                  </div>
+                  {!route.isLockedByBrandKit && (
+                    <div className="publish-field">
+                      <label htmlFor={routeAccountSelectId} className="publish-label">
+                        Instagram Account (optional)
+                      </label>
+                      <select
+                        id={routeAccountSelectId}
+                        className="channel-handle-input channel-handle-input--select form-input-compact"
+                        value={explicitAccountId}
+                        onChange={(e) => setExplicitAccountId(e.target.value)}
+                        disabled={isBusy}
+                        data-testid="select-publish-ig-account"
+                      >
+                        <option value="">
+                          {route.isBuiltInKit
+                            ? 'Legacy global env account'
+                            : 'None (unlinked — fails closed)'}
+                        </option>
+                        {accounts.map((acc) => (
+                          <option key={acc.id} value={acc.id}>
+                            {formatAccountHandle(acc.handle, acc.id)}
+                            {acc.status !== 'ACTIVE' ? ` (${acc.status.replace('_', ' ')})` : ''}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+                  {route.warning && (
+                    <div className="ig-route-warning-box" role="alert">
+                      <AlertTriangle size={14} aria-hidden="true" />
+                      <span>
+                        {route.warning}{' '}
+                        <button
+                          type="button"
+                          className="ig-kit-manage-link"
+                          onClick={() =>
+                            openAccountsModal({
+                              rotateAccountId: route.resolvedAccount?.id ?? null,
+                            })
+                          }
+                        >
+                          Manage accounts
+                        </button>
+                      </span>
+                    </div>
+                  )}
+                </div>
 
                 <div className="publish-field">
                   <label htmlFor={topicInputId} className="publish-label">
