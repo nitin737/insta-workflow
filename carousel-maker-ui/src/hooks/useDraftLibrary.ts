@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   DraftStoreError,
-  getDefaultDraftRepository,
   sortDraftsByUpdatedDesc,
   type CarouselDraft,
   type DraftErrorCode,
@@ -9,6 +8,7 @@ import {
   type DraftSource,
   type DraftWorkspaceSnapshot,
 } from '../utils/draftStore';
+import { getDefaultSyncedDraftRepository, syncDefaultDrafts } from '../utils/workspaceSync';
 
 export interface UseDraftLibraryOptions {
   routeSource: Exclude<DraftSource, 'imported'>;
@@ -57,7 +57,8 @@ export const useDraftLibrary = ({
   activeDraftStorageKey,
   repository,
 }: UseDraftLibraryOptions) => {
-  const repo = repository ?? getDefaultDraftRepository();
+  const repo = repository ?? getDefaultSyncedDraftRepository();
+  const isDefaultRepo = !repository;
 
   const [drafts, setDrafts] = useState<CarouselDraft[]>([]);
   const [activeDraft, setActiveDraft] = useState<CarouselDraft | null>(null);
@@ -112,8 +113,19 @@ export const useDraftLibrary = ({
   }, [activeDraftStorageKey, repo]);
 
   useEffect(() => {
-    void refreshDrafts();
-  }, [refreshDrafts]);
+    let cancelled = false;
+    void (async () => {
+      await refreshDrafts();
+      if (!isDefaultRepo || cancelled) return;
+      const result = await syncDefaultDrafts();
+      if (!cancelled && result.status === 'synced' && result.pulled > 0) {
+        await refreshDrafts();
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [isDefaultRepo, refreshDrafts]);
 
   const setActiveDraftPointer = useCallback(
     (draft: CarouselDraft | null) => {

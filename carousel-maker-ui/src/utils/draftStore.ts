@@ -113,6 +113,8 @@ export interface DraftRepository {
   update(id: string, input: UpdateDraftInput): Promise<CarouselDraft>;
   duplicate(id: string): Promise<CarouselDraft>;
   delete(id: string): Promise<void>;
+  /** Optional raw record upsert preserving server/client timestamps for sync. */
+  putRaw?(record: CarouselDraft): Promise<void>;
   /** Explicit destructive reset intended only for corrupt-store recovery. */
   clearAll(): Promise<void>;
 }
@@ -1103,6 +1105,12 @@ export const createIndexedDbDraftRepository = (
             fail(err, 'write');
           }
         };
+      });
+    },
+
+    async putRaw(record) {
+      await runWrite((store) => {
+        store.put(record);
       });
     },
 

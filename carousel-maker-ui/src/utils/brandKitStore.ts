@@ -100,6 +100,8 @@ export interface BrandKitRepository {
   update(id: string, input: UpdateBrandKitInput): Promise<BrandKit>;
   duplicate(id: string): Promise<BrandKit>;
   delete(id: string): Promise<void>;
+  /** Optional raw record upsert preserving server/client timestamps for sync. */
+  putRaw?(record: BrandKit): Promise<void>;
   clearAll(): Promise<void>;
 }
 
@@ -1190,6 +1192,12 @@ export const createIndexedDbBrandKitRepository = (
             fail(err, 'write');
           }
         };
+      });
+    },
+
+    async putRaw(record) {
+      await runWrite((store) => {
+        store.put(record);
       });
     },
 

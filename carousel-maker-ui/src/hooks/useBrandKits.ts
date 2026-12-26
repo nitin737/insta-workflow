@@ -3,7 +3,6 @@ import {
   BrandKitStoreError,
   DEFAULT_BRAND_KIT,
   extractBrandKitTokens,
-  getDefaultBrandKitRepository,
   resolveActiveBrandKit,
   sortBrandKits,
   type BrandKit,
@@ -13,6 +12,7 @@ import {
   type CreateBrandKitInput,
   type UpdateBrandKitInput,
 } from '../utils/brandKitStore';
+import { getDefaultSyncedBrandKitRepository, syncDefaultBrandKits } from '../utils/workspaceSync';
 
 export interface UseBrandKitsOptions {
   activeKitStorageKey: string;
@@ -61,7 +61,8 @@ export const useBrandKits = ({
   draftBrandKitId,
   repository,
 }: UseBrandKitsOptions) => {
-  const repo = repository ?? getDefaultBrandKitRepository();
+  const repo = repository ?? getDefaultSyncedBrandKitRepository();
+  const isDefaultRepo = !repository;
 
   const [kits, setKits] = useState<BrandKit[]>([]);
   const [fallbackKitId, setFallbackKitId] = useState<string | null>(() =>
@@ -113,8 +114,19 @@ export const useBrandKits = ({
   }, [repo]);
 
   useEffect(() => {
-    void refreshKits();
-  }, [refreshKits]);
+    let cancelled = false;
+    void (async () => {
+      await refreshKits();
+      if (!isDefaultRepo || cancelled) return;
+      const result = await syncDefaultBrandKits();
+      if (!cancelled && result.status === 'synced' && result.pulled > 0) {
+        await refreshKits();
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [isDefaultRepo, refreshKits]);
 
   const effectiveKitId = draftBrandKitId !== undefined ? draftBrandKitId : fallbackKitId;
   const activeKit = useMemo<BrandKit>(

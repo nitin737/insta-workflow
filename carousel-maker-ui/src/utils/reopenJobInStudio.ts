@@ -6,11 +6,11 @@ import { DEFAULT_BRAND_KIT_ID } from './brandKitStore.ts';
 import {
   DEFAULT_DRAFT_HANDLE,
   DEFAULT_DRAFT_HEADER_THEME,
-  getDefaultDraftRepository,
   importCarouselDraft,
   type CarouselDraft,
   type DraftRepository,
 } from './draftStore.ts';
+import { getDefaultSyncedDraftRepository } from './workspaceSync.ts';
 import type { CarouselJob } from './queueHelpers.ts';
 import { DEFAULT_ASPECT_RATIO, parseAspectRatio, type AspectRatio } from './slideHelpers.ts';
 
@@ -126,7 +126,7 @@ export const reopenJobInStudio = async (
     return { ok: false, code: 'INVALID_JSON', error: inspection.error };
   }
 
-  const repository = options.repository ?? getDefaultDraftRepository();
+  const repository = options.repository ?? getDefaultSyncedDraftRepository();
   const storage = options.storage === undefined ? getDefaultStorage() : options.storage;
 
   const storedAspect = safeReadStorage(storage, CLASSIC_ASPECT_RATIO_STORAGE_KEY);

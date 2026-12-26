@@ -85,6 +85,10 @@ Implemented in `insta-api` (Spring Boot 4.1.0, Java 21, port `8081`) using Sprin
   - `GET /api/v1/analytics/summary` (`totalSamples` across all rows, `avgEngagementByPillar`, `avgEngagementByTone` — both excluding `null`/blank keys, preserving verbatim casing, rounded to 2 decimals — and `recommendedPillar`)
   - `GET /api/v1/analytics/recommended-pillar?candidates=...` (80/20 epsilon-greedy recommendation)
   - `POST /api/v1/analytics/insights` (records a manual `PostInsight` and computes `engagementScore`)
+- **Workspace Sync Endpoints** (`DraftController` `/api/v1/drafts`, `BrandKitController` `/api/v1/brand-kits`, `@CrossOrigin(origins = "*")`, single-tenant `DEFAULT_TENANT_ID = 1L`):
+  - `GET /api/v1/drafts`, `GET /api/v1/drafts/{id}`, `PUT /api/v1/drafts/{id}` (idempotent upsert preserving full `data` JSON object), `DELETE /api/v1/drafts/{id}`
+  - `GET /api/v1/brand-kits`, `GET /api/v1/brand-kits/{id}`, `PUT /api/v1/brand-kits/{id}` (validates `#RRGGBB` colors, `bgStyle`, `fontPair`, and <=512 KB raster-only `logoDataUrl`), `DELETE /api/v1/brand-kits/{id}` (rejects deleting `builtin-go-ai-tech-neon`)
+  - `carousel-maker-ui` keeps IndexedDB as the offline-first local store (`INV-5`) and performs best-effort write-through + last-write-wins merge sync on mount via `src/utils/workspaceSync.ts`.
 - **Request Body** (`GenerationRequest` — `topic`, `pillar`, and `tone` are `@NotBlank`; `targetDate` and `templateName` are optional):
   ```json
   {
