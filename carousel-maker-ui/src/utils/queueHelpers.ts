@@ -93,6 +93,8 @@ const HASH_ROUTE_MAP: Readonly<Record<string, string>> = {
   '/auto/': '/#/auto',
   '/queue': '/#/queue',
   '/queue/': '/#/queue',
+  '/insights': '/#/insights',
+  '/insights/': '/#/insights',
 };
 
 const LOCAL_DATETIME_RE = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/;
@@ -486,6 +488,19 @@ export const getMonthRange = (year: number, month: number): QueueDateRange => {
   return { from, to, label };
 };
 
+/**
+ * Returns the exclusive `[from, to)` ISO date range covering every cell
+ * rendered in the Mon–Sun month grid (including leading/trailing outside-month
+ * days), while keeping the display label centered on the active month.
+ */
+export const getMonthGridRange = (year: number, month: number): QueueDateRange => {
+  const cells = getMonthGridDays(year, month);
+  const from = cells[0].dateKey;
+  const to = shiftDateKey(cells[cells.length - 1].dateKey, 1);
+  const label = `${MONTH_NAMES[month]} ${year}`;
+  return { from, to, label };
+};
+
 export const getWeekRange = (
   weekStartKey: string,
   todayKey: string = toLocalDateKey(new Date()),
@@ -569,6 +584,46 @@ export const extractJobDateKey = (
   if (!value) return null;
   const match = DATE_PREFIX_RE.exec(value);
   return match ? `${match[1]}-${match[2]}-${match[3]}` : null;
+};
+
+export interface CalendarAnchor {
+  year: number;
+  month: number;
+  weekStartKey: string;
+  dateKey: string;
+}
+
+/**
+ * Resolves the calendar anchor (year, month, Monday weekStartKey) for a job
+ * using its effective placement date (`scheduledAt ?? createdAt`).
+ * Returns `null` when neither timestamp contains a valid `YYYY-MM-DD` date.
+ */
+export const resolveJobCalendarAnchor = (
+  job: Pick<CarouselJob, 'scheduledAt' | 'createdAt'>,
+): CalendarAnchor | null => {
+  const dateKey = extractJobDateKey(job);
+  if (!dateKey) return null;
+  try {
+    const parsed = parseLocalDateKey(dateKey);
+    const expectedYear = Number(dateKey.slice(0, 4));
+    const expectedMonth = Number(dateKey.slice(5, 7)) - 1;
+    const expectedDay = Number(dateKey.slice(8, 10));
+    if (
+      parsed.getFullYear() !== expectedYear ||
+      parsed.getMonth() !== expectedMonth ||
+      parsed.getDate() !== expectedDay
+    ) {
+      return null;
+    }
+    return {
+      year: parsed.getFullYear(),
+      month: parsed.getMonth(),
+      weekStartKey: getWeekStartKey(dateKey),
+      dateKey,
+    };
+  } catch {
+    return null;
+  }
 };
 
 export const extractJobTimeLabel = (

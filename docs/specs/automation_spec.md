@@ -69,10 +69,10 @@ The system is divided into **4 Core Services**, a centralized **Auth Service**, 
 Implemented in `insta-api` (Spring Boot 4.1.0, Java 21, port `8081`) using Spring AI (`ChatModel` with `gemini-3.5-flash`), `GitHubMetadataService`, `CodeValidationService`, and `JobEventService`. Auth/JWT resource-server wiring (`SecurityConfig`) is **not yet implemented** in `insta-api`; requests currently run under `DEFAULT_TENANT_ID = 1L` (`GenerationController`).
 
 - **Carousel Endpoints** (`GenerationController`, `/api/v1`):
-  - `GET /api/v1/carousels` (lists top 20 recent jobs)
+  - `GET /api/v1/carousels` (lists top 20 recent jobs by default; accepts optional `from`/`to` ISO date `YYYY-MM-DD`, local datetime `YYYY-MM-DDTHH:mm:ss`, or offset datetime query parameters to filter `[from, to)` on `scheduledAt` when set OR `createdAt` when unscheduled, lifting the top-20 cap and ordering by `COALESCE(scheduledAt, createdAt) DESC`; returns `400 Bad Request` on single, invalid, or inverted bounds)
   - `POST /api/v1/carousels` (`202 Accepted` async by default, or `200 OK` with `?sync=true`)
   - `POST /api/v1/carousels/upload` (`201 Created`, multipart PNG upload: 1–10 validated PNGs + `topic`, optional `caption`, `hashtags`, `scheduledAt`, `approveImmediately`; stores via `StorageService` and persists `COMPLETED` or `APPROVED`; returns `400 Bad Request` on invalid count/content-type/magic bytes/timestamp without persisting; limits configurable via `MAX_UPLOAD_FILE_SIZE=15MB` / `MAX_UPLOAD_REQUEST_SIZE=60MB`)
-  - `GET /api/v1/carousels/{jobId}` (job status, `imageUrls`, `pdfUrl`, `caption`, `hashtags`, `carouselJson`, `qaScore`, `qaNotes`, `scheduledAt`, `errorMessage`, `instagramContainerId`, `instagramMediaId`, `dryRun`)
+  - `GET /api/v1/carousels/{jobId}` (job status, `imageUrls`, `pdfUrl`, `caption`, `hashtags`, `carouselJson`, `qaScore`, `qaNotes`, `scheduledAt`, `errorMessage`, `instagramContainerId`, `instagramMediaId`, `dryRun`, `createdAt`)
   - `POST /api/v1/carousels/{jobId}/approve` (approval gate + optional `scheduledAt`)
   - `POST /api/v1/carousels/{jobId}/publish-now` (immediate publish trigger for `APPROVED` jobs; atomically claims `APPROVED -> PUBLISHING`, returns `409 Conflict` otherwise)
   - `POST /api/v1/carousels/{jobId}/retry?resetContainer=false` (resets `PUBLISH_FAILED -> APPROVED`, clears `errorMessage`, optionally clears `instagramContainerId`, returns `409 Conflict` otherwise)

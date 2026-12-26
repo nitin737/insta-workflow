@@ -1439,6 +1439,12 @@
   }
 }
 
+@media (max-width: 640px) {
+  .cal-week-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .cal-skel-bar {
     animation: none;

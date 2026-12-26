@@ -17,6 +17,7 @@ import {
 } from '../utils/queueHelpers';
 
 const WEEKDAYS_MON_SUN = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;
+const CAROUSEL_JOB_DRAG_MIME = 'application/x-carousel-job-id';
 
 interface QueueCalendarViewsProps {
   viewMode: Exclude<QueueViewMode, 'list'>;
@@ -119,6 +120,7 @@ export default function QueueCalendarViews({
     }
     setDraggedJobId(job.jobId);
     e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData(CAROUSEL_JOB_DRAG_MIME, job.jobId);
     e.dataTransfer.setData('text/plain', job.jobId);
   };
 
@@ -128,7 +130,8 @@ export default function QueueCalendarViews({
   };
 
   const handleDragOver = (e: DragEvent<HTMLElement>, dateKey: string) => {
-    if (!draggedJobId && !e.dataTransfer.types.includes('text/plain')) return;
+    const hasCarouselMime = e.dataTransfer.types.includes(CAROUSEL_JOB_DRAG_MIME);
+    if (!draggedJobId && !hasCarouselMime) return;
     e.preventDefault();
     e.dataTransfer.dropEffect = 'move';
     if (dropTargetDateKey !== dateKey) {
@@ -144,11 +147,15 @@ export default function QueueCalendarViews({
   };
 
   const handleDrop = (e: DragEvent<HTMLElement>, dateKey: string) => {
+    const hasCarouselMime = e.dataTransfer.types.includes(CAROUSEL_JOB_DRAG_MIME);
+    const mimePayload = hasCarouselMime
+      ? e.dataTransfer.getData(CAROUSEL_JOB_DRAG_MIME).trim()
+      : '';
+    const droppedId = draggedJobId || mimePayload;
+    if (!droppedId) return;
     e.preventDefault();
-    const droppedId = draggedJobId || e.dataTransfer.getData('text/plain').trim();
     setDraggedJobId(null);
     setDropTargetDateKey(null);
-    if (!droppedId) return;
     const job = jobs.find((item) => item.jobId === droppedId);
     if (!job || !canRescheduleJob(job)) return;
     onDropJobOnDate(job, dateKey);

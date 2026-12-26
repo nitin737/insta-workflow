@@ -16,12 +16,14 @@ import {
   extractJobTimeLabel,
   getDerivedQueueCategory,
   getMonthGridDays,
+  getMonthGridRange,
   getMonthRange,
   getWeekRange,
   getWeekStartKey,
   groupJobsByDateKey,
   isDerivedScheduled,
   matchesQueueFilter,
+  resolveJobCalendarAnchor,
   shiftDateKey,
   shiftMonth,
   sortJobsByEffectiveTime,
@@ -110,6 +112,17 @@ describe('Story 5.1 — calendar date ranges, Mon–Sun grids & grouping (E05-RE
       to: '2027-01-01',
       label: 'December 2026',
     });
+    assert.deepEqual(getMonthGridRange(2026, 11), {
+      from: '2026-11-30',
+      to: '2027-01-04',
+      label: 'December 2026',
+    });
+    // Feb 2026 starts on Sunday (2026-02-01) -> 6 leading days (Mon Jan 26..Sat Jan 31), ends Sat Feb 28 -> 1 trailing day (Sun Mar 1)
+    assert.deepEqual(getMonthGridRange(2026, 1), {
+      from: '2026-01-26',
+      to: '2026-03-02',
+      label: 'February 2026',
+    });
     assert.deepEqual(shiftMonth(2026, 11, 1), { year: 2027, month: 0 });
     assert.deepEqual(shiftMonth(2026, 0, -1), { year: 2025, month: 11 });
   });
@@ -173,6 +186,37 @@ describe('Story 5.1 — calendar date ranges, Mon–Sun grids & grouping (E05-RE
     assert.deepEqual(
       sortJobsByEffectiveTime([scheduled, unscheduled], 'asc').map((j) => j.jobId),
       ['unsched', 'sched'],
+    );
+  });
+
+  it('resolves deep-link calendar anchor from scheduledAt ?? createdAt and rejects missing/invalid dates', () => {
+    assert.deepEqual(
+      resolveJobCalendarAnchor(
+        makeJob({ scheduledAt: '2027-01-03T18:00:00', createdAt: '2026-12-10T09:00:00' }),
+      ),
+      {
+        year: 2027,
+        month: 0,
+        weekStartKey: '2026-12-28',
+        dateKey: '2027-01-03',
+      },
+    );
+    assert.deepEqual(
+      resolveJobCalendarAnchor(makeJob({ scheduledAt: null, createdAt: '2026-11-30T08:15:00' })),
+      {
+        year: 2026,
+        month: 10,
+        weekStartKey: '2026-11-30',
+        dateKey: '2026-11-30',
+      },
+    );
+    assert.equal(
+      resolveJobCalendarAnchor(makeJob({ scheduledAt: null, createdAt: null })),
+      null,
+    );
+    assert.equal(
+      resolveJobCalendarAnchor(makeJob({ scheduledAt: '2026-02-31T10:00:00', createdAt: null })),
+      null,
     );
   });
 });

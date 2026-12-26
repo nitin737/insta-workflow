@@ -1,4 +1,4 @@
-import { useCallback, useId, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -28,6 +28,7 @@ import {
   DEFAULT_PILLAR,
   DEFAULT_TONE,
   approveCarouselJob,
+  fetchCarouselJobById,
   fetchCarouselJobs,
   getInstaApiBaseUrl,
   publishCarouselJobNow,
@@ -46,6 +47,7 @@ import {
   executeRescheduleWithRollback,
   formatScheduledAt,
   getHttpsThumbnailUrl,
+  getMonthGridRange,
   getMonthRange,
   getQaScoreLabel,
   getQaScoreTone,
@@ -56,6 +58,7 @@ import {
   getWeekStartKey,
   isInFlightJobStatus,
   matchesQueueFilter,
+  resolveJobCalendarAnchor,
   shiftDateKey,
   shiftMonth,
   toDatetimeLocalValue,
@@ -133,8 +136,14 @@ export default function QueuePage() {
   const [drawerDropTargetDate, setDrawerDropTargetDate] = useState<string | null>(null);
 
   const monthRange = useMemo(() => getMonthRange(calYear, calMonth), [calYear, calMonth]);
+  const monthGridRange = useMemo(() => getMonthGridRange(calYear, calMonth), [calYear, calMonth]);
   const weekRange = useMemo(() => getWeekRange(weekStartKey, todayKey), [weekStartKey, todayKey]);
-  const activeRange = viewMode === 'week' ? weekRange : monthRange;
+  const activeRange =
+    viewMode === 'week'
+      ? weekRange
+      : viewMode === 'month'
+        ? monthGridRange
+        : monthRange;
   const activeQueryKey = useMemo(
     () => [...QUEUE_QUERY_KEY_PREFIX, activeRange.from, activeRange.to] as const,
     [activeRange.from, activeRange.to],
@@ -168,6 +177,7 @@ export default function QueuePage() {
   const inFlightJobsRef = useRef<Set<string>>(new Set());
   const isSubmittingJobRef = useRef(false);
   const reopeningJobsRef = useRef<Set<string>>(new Set());
+  const resolvedDeepLinkRef = useRef<string | null>(null);
 
   const {
     data: jobs,
@@ -187,6 +197,51 @@ export default function QueuePage() {
 
   const jobList = useMemo(() => jobs ?? [], [jobs]);
   const loadErrorMessage = queryError ? queryError.message || 'Failed to load queue jobs.' : null;
+
+  const isDeepLinkMissing =
+    Boolean(highlightedJobIdFromUrl) &&
+    !isLoading &&
+    !loadErrorMessage &&
+    resolvedDeepLinkRef.current !== highlightedJobIdFromUrl &&
+    !jobList.some((item) => item.jobId === highlightedJobIdFromUrl);
+
+  const { data: deepLinkJob, isError: isDeepLinkError } = useQuery<CarouselJob, Error>({
+    queryKey: ['carousel-job-deeplink', highlightedJobIdFromUrl],
+    queryFn: ({ signal }) => fetchCarouselJobById(highlightedJobIdFromUrl!, { signal }),
+    enabled: isDeepLinkMissing,
+    retry: false,
+    staleTime: 0,
+    gcTime: 0,
+  });
+
+  useEffect(() => {
+    if (!highlightedJobIdFromUrl) {
+      return;
+    }
+    if (resolvedDeepLinkRef.current === highlightedJobIdFromUrl) {
+      return;
+    }
+    if (jobList.some((item) => item.jobId === highlightedJobIdFromUrl)) {
+      resolvedDeepLinkRef.current = highlightedJobIdFromUrl;
+      setFocusedJobId(highlightedJobIdFromUrl);
+      return;
+    }
+    if (isDeepLinkError) {
+      resolvedDeepLinkRef.current = highlightedJobIdFromUrl;
+      return;
+    }
+    if (!deepLinkJob || deepLinkJob.jobId !== highlightedJobIdFromUrl) {
+      return;
+    }
+    resolvedDeepLinkRef.current = highlightedJobIdFromUrl;
+    const anchor = resolveJobCalendarAnchor(deepLinkJob);
+    if (anchor) {
+      setCalYear(anchor.year);
+      setCalMonth(anchor.month);
+      setWeekStartKey(anchor.weekStartKey);
+    }
+    setFocusedJobId(deepLinkJob.jobId);
+  }, [highlightedJobIdFromUrl, isDeepLinkError, jobList, deepLinkJob]);
 
   const handleStatusEvent = useCallback(
     (event: JobStatusEvent) => {
