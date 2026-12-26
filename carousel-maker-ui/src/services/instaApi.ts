@@ -1,6 +1,7 @@
 import type { CarouselData, SlideBlock } from '../types/carousel';
 import {
   isKnownJobStatus,
+  isTerminalSseStatus,
   normalizeScheduledAtInput,
   type CarouselJob,
   type JobStatus,
@@ -547,6 +548,198 @@ export const fetchCarouselJobs = async (
     DEFAULT_QUEUE_TIMEOUT_MS,
   );
   return validateCarouselJobList(data);
+};
+
+export interface SubmitCarouselJobParams {
+  topic: string;
+  pillar: string;
+  tone: string;
+  targetDate?: string | null;
+  templateName?: string | null;
+}
+
+export interface JobStatusEvent {
+  jobId: string;
+  status: JobStatus;
+  message: string;
+  timestamp: string;
+}
+
+export interface JobEventSourceLike {
+  addEventListener(type: string, listener: (event: MessageEvent<string>) => void): void;
+  removeEventListener?(type: string, listener: (event: MessageEvent<string>) => void): void;
+  onerror: ((event: Event) => void) | null;
+  close(): void;
+}
+
+export const submitCarouselJob = async (
+  params: SubmitCarouselJobParams,
+  options: QueueRequestOptions = {},
+): Promise<CarouselJob> => {
+  const topic = typeof params.topic === 'string' ? params.topic.trim() : '';
+  const pillar = typeof params.pillar === 'string' ? params.pillar.trim() : '';
+  const tone = typeof params.tone === 'string' ? params.tone.trim() : '';
+
+  if (!topic) {
+    throw new InstaApiError('Topic is required to queue a generation job.', 'VALIDATION');
+  }
+  if (!pillar) {
+    throw new InstaApiError('Pillar is required to queue a generation job.', 'VALIDATION');
+  }
+  if (!tone) {
+    throw new InstaApiError('Tone is required to queue a generation job.', 'VALIDATION');
+  }
+
+  let normalizedTargetDate: string | null = null;
+  if (typeof params.targetDate === 'string' && params.targetDate.trim()) {
+    try {
+      normalizedTargetDate = normalizeScheduledAtInput(params.targetDate);
+    } catch (err: unknown) {
+      throw new InstaApiError(
+        err instanceof Error ? err.message : 'Invalid target date timestamp.',
+        'VALIDATION',
+      );
+    }
+  }
+
+  const templateName =
+    typeof params.templateName === 'string' && params.templateName.trim()
+      ? params.templateName.trim()
+      : undefined;
+
+  const body: Record<string, string> = { topic, pillar, tone };
+  if (normalizedTargetDate) body.targetDate = normalizedTargetDate;
+  if (templateName) body.templateName = templateName;
+
+  const baseUrl = getInstaApiBaseUrl(options.baseUrl);
+  const { data, status } = await requestInstaApiJson(
+    `${baseUrl}/api/v1/carousels`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    },
+    options,
+    DEFAULT_QUEUE_TIMEOUT_MS,
+  );
+  if (status !== 202) {
+    throw new InstaApiError(
+      `Expected HTTP 202 Accepted when queueing a generation job, got ${status}.`,
+      'INVALID_RESPONSE',
+      status,
+    );
+  }
+  return validateCarouselJob(data);
+};
+
+export const fetchCarouselJobById = async (
+  jobId: string,
+  options: QueueRequestOptions = {},
+): Promise<CarouselJob> => {
+  const encodedId = requireJobId(jobId);
+  const baseUrl = getInstaApiBaseUrl(options.baseUrl);
+  const { data } = await requestInstaApiJson(
+    `${baseUrl}/api/v1/carousels/${encodedId}`,
+    { method: 'GET' },
+    options,
+    DEFAULT_QUEUE_TIMEOUT_MS,
+  );
+  return validateCarouselJob(data);
+};
+
+export const buildJobEventsUrl = (jobId: string, baseUrl?: string): string =>
+  `${getInstaApiBaseUrl(baseUrl)}/api/v1/carousels/${requireJobId(jobId)}/events`;
+
+export const parseJobStatusEvent = (raw: string): JobStatusEvent | null => {
+  if (typeof raw !== 'string' || !raw.trim()) return null;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (!isPlainObject(parsed)) return null;
+  const jobId = typeof parsed.jobId === 'string' ? parsed.jobId.trim() : '';
+  const status = typeof parsed.status === 'string' ? parsed.status.trim() : '';
+  if (!jobId || !status || !isKnownJobStatus(status)) return null;
+  return {
+    jobId,
+    status,
+    message: typeof parsed.message === 'string' ? parsed.message : '',
+    timestamp: typeof parsed.timestamp === 'string' ? parsed.timestamp : '',
+  };
+};
+
+export interface SubscribeToJobEventsCallbacks {
+  onStatus: (event: JobStatusEvent) => void;
+  onError?: (err: Event) => void;
+  onClose?: () => void;
+}
+
+export interface SubscribeToJobEventsOptions {
+  baseUrl?: string;
+  eventSourceFactory?: (url: string) => JobEventSourceLike;
+}
+
+export const subscribeToJobEvents = (
+  jobId: string,
+  callbacks: SubscribeToJobEventsCallbacks,
+  options: SubscribeToJobEventsOptions = {},
+): (() => void) => {
+  const expectedJobId = jobId.trim();
+  const url = buildJobEventsUrl(jobId, options.baseUrl);
+  const factory =
+    options.eventSourceFactory ??
+    (typeof EventSource !== 'undefined'
+      ? (targetUrl: string) => new EventSource(targetUrl) as unknown as JobEventSourceLike
+      : undefined);
+
+  if (!factory) {
+    callbacks.onError?.(new Event('error'));
+    return () => {};
+  }
+
+  let source: JobEventSourceLike;
+  try {
+    source = factory(url);
+  } catch {
+    callbacks.onError?.(new Event('error'));
+    return () => {};
+  }
+
+  let closed = false;
+
+  const cleanup = () => {
+    if (closed) return;
+    closed = true;
+    source.removeEventListener?.('status', handleStatus);
+    source.onerror = null;
+    try {
+      source.close();
+    } catch {
+      // Ignore close errors
+    }
+    callbacks.onClose?.();
+  };
+
+  const handleStatus = (event: MessageEvent<string>) => {
+    if (closed) return;
+    const parsed = parseJobStatusEvent(event.data);
+    if (!parsed || parsed.jobId !== expectedJobId) return;
+    callbacks.onStatus(parsed);
+    if (isTerminalSseStatus(parsed.status)) {
+      cleanup();
+    }
+  };
+
+  source.addEventListener('status', handleStatus);
+  source.onerror = (err: Event) => {
+    if (closed) return;
+    cleanup();
+    callbacks.onError?.(err);
+  };
+
+  return cleanup;
 };
 
 export const approveCarouselJob = async (
