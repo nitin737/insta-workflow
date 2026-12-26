@@ -5,6 +5,8 @@ export type Slide2Props = BaseSlideProps<Slide2Data>;
 
 export default function Slide2({
   slideData,
+  slideNumber = 2,
+  totalSlides = 5,
   handle,
   isScalingActive,
   aspectRatio,
@@ -20,7 +22,8 @@ export default function Slide2({
 
   return (
     <SlideWrapper
-      slideNumber={2}
+      slideNumber={slideNumber}
+      totalSlides={totalSlides}
       isScalingActive={isScalingActive}
       aspectRatio={aspectRatio}
       brandTokens={brandTokens}

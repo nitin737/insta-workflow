@@ -8,8 +8,10 @@ import {
   DEFAULT_BRAND_KIT_ID,
   MAX_BRAND_LOGO_DATA_URL_BYTES,
   buildBrandKitSlideCssVars,
+  computeContrastRatio,
   createInMemoryBrandKitRepository,
   createIndexedDbBrandKitRepository,
+  evaluateContrastAa,
   extractBrandKitTokens,
   resolveActiveBrandKit,
   resolveSafeBackgroundHex,
@@ -21,6 +23,7 @@ import {
   exportCarouselAsPdf,
   exportCarouselAsZip,
 } from '../src/utils/exportCarousel.ts';
+import { probeInstaApiReachable } from '../src/hooks/useInstaApiStatus.ts';
 
 describe('brandKitStore helpers & token contract (E02-REQ-01..03)', () => {
   it('validates logo data URLs strictly (allows safe raster images within cap, rejects svg/urls/oversized)', () => {
@@ -316,5 +319,273 @@ describe('BrandKitRepository persistence & reload (E02-REQ-01, 09)', () => {
 
     assert.equal(seenBackgrounds.length, 6);
     assert.equal(seenBackgrounds.every((bg) => bg === '#0D0B18'), true);
+  });
+});
+
+describe('BrandKit lifecycle: duplicate, guarded delete, contrast & offline resilience (E02-REQ-05..09)', () => {
+  it('duplicates Go-AI Tech Neon and custom kits with (Copy), unique id, and isDefault: false without mutating source', async () => {
+    const ids = ['copy-default', 'custom-1', 'copy-custom'];
+    let i = 0;
+    const repo = createInMemoryBrandKitRepository({
+      idFactory: () => ids[i++] ?? `extra-${i}`,
+      nowFactory: () => '2026-12-26T12:00:00.000Z',
+    });
+
+    const builtInCopy = await repo.duplicate(DEFAULT_BRAND_KIT_ID);
+    assert.equal(builtInCopy.id, 'copy-default');
+    assert.equal(builtInCopy.name, 'Go-AI Tech Neon (Copy)');
+    assert.equal(builtInCopy.isDefault, false);
+    assert.equal(builtInCopy.accent, DEFAULT_BRAND_KIT.accent);
+    assert.equal(builtInCopy.bgHex, DEFAULT_BRAND_KIT.bgHex);
+
+    const custom = await repo.create({
+      name: 'Neural Lab',
+      handle: '@neural.lab',
+      accent: '#8B5CF6',
+      bgHex: '#0D0B18',
+      logoDataUrl: 'data:image/png;base64,iVBORw0KGgo=',
+      isDefault: true,
+    });
+    const customCopy = await repo.duplicate(custom.id);
+    assert.equal(customCopy.id, 'copy-custom');
+    assert.equal(customCopy.name, 'Neural Lab (Copy)');
+    assert.equal(customCopy.isDefault, false);
+    assert.equal(customCopy.logoDataUrl, custom.logoDataUrl);
+    assert.equal((await repo.get(custom.id))?.name, 'Neural Lab');
+    assert.equal((await repo.get(custom.id))?.isDefault, true);
+  });
+
+  it('guards deleting the built-in kit and the last remaining saved kit, while allowing delete when >= 2 exist', async () => {
+    const ids = ['kit-a', 'kit-b'];
+    let i = 0;
+    const backingStore = new Map<string, unknown>();
+    const repo = createInMemoryBrandKitRepository({
+      backingStore,
+      idFactory: () => ids[i++] ?? `extra-${i}`,
+    });
+
+    await assert.rejects(
+      () => repo.delete(DEFAULT_BRAND_KIT_ID),
+      (err: unknown) => err instanceof BrandKitStoreError && err.code === 'VALIDATION',
+    );
+
+    const a = await repo.create({ name: 'Kit A', handle: '@a' });
+    await assert.rejects(
+      () => repo.delete(a.id),
+      (err: unknown) => err instanceof BrandKitStoreError && err.code === 'VALIDATION',
+    );
+    assert.equal((await repo.list()).length, 1);
+
+    const b = await repo.create({ name: 'Kit B', handle: '@b' });
+    await repo.delete(a.id);
+
+    const reloaded = createInMemoryBrandKitRepository({ backingStore });
+    const surviving = await reloaded.list();
+    assert.equal(surviving.length, 1);
+    assert.equal(surviving[0].id, b.id);
+
+    await assert.rejects(
+      () => reloaded.delete(b.id),
+      (err: unknown) => err instanceof BrandKitStoreError && err.code === 'VALIDATION',
+    );
+    assert.equal((await reloaded.list()).length, 1);
+  });
+
+  it('runs IndexedDB duplicate and delete atomically in single readwrite transactions and rejects deleting final kit', async () => {
+    const backing = new Map<string, unknown>();
+    let txModes: string[] = [];
+    let nextId = 0;
+    const ids = ['idb-a', 'idb-a-copy'];
+
+    const mockFactory = {
+      open() {
+        const stores = new Set<string>();
+        const req: Record<string, unknown> = { result: null, error: null };
+        const db = {
+          objectStoreNames: { contains: (n: string) => stores.has(n) },
+          createObjectStore: (n: string) => {
+            stores.add(n);
+          },
+          onversionchange: null,
+          onclose: null,
+          close() {},
+          transaction(_store: string, mode: string) {
+            txModes.push(mode);
+            const ops: Array<() => void> = [];
+            let aborted = false;
+            const tx: Record<string, unknown> = {
+              error: null,
+              oncomplete: null,
+              onerror: null,
+              onabort: null,
+              abort() {
+                aborted = true;
+                queueMicrotask(() => (tx.onabort as (() => void) | null)?.());
+              },
+              objectStore() {
+                return {
+                  getAll() {
+                    const r: Record<string, unknown> = { result: null, error: null };
+                    queueMicrotask(() => {
+                      r.result = Array.from(backing.values());
+                      (r.onsuccess as (() => void) | null)?.();
+                    });
+                    return r;
+                  },
+                  get(id: string) {
+                    const r: Record<string, unknown> = { result: null, error: null };
+                    queueMicrotask(() => {
+                      r.result = backing.has(id) ? backing.get(id) : undefined;
+                      (r.onsuccess as (() => void) | null)?.();
+                    });
+                    return r;
+                  },
+                  add(val: { id: string }) {
+                    ops.push(() => backing.set(val.id, val));
+                  },
+                  put(val: { id: string }) {
+                    ops.push(() => backing.set(val.id, val));
+                  },
+                  delete(id: string) {
+                    ops.push(() => backing.delete(id));
+                  },
+                  clear() {
+                    ops.push(() => backing.clear());
+                  },
+                };
+              },
+            };
+            queueMicrotask(() =>
+              queueMicrotask(() => {
+                if (aborted) return;
+                for (const op of ops) op();
+                (tx.oncomplete as (() => void) | null)?.();
+              }),
+            );
+            return tx;
+          },
+        };
+        req.result = db;
+        queueMicrotask(() => {
+          (req.onupgradeneeded as (() => void) | null)?.();
+          (req.onsuccess as (() => void) | null)?.();
+        });
+        return req;
+      },
+    } as unknown as IDBFactory;
+
+    const repo = createIndexedDbBrandKitRepository({
+      idbFactory: mockFactory,
+      idFactory: () => ids[nextId++] ?? `idb-${nextId}`,
+      nowFactory: () => '2026-12-26T12:00:00.000Z',
+    });
+
+    const a = await repo.create({ name: 'Alpha', handle: '@alpha', isDefault: true });
+    txModes = [];
+    const copy = await repo.duplicate(a.id);
+    assert.deepEqual(txModes, ['readwrite']);
+    assert.equal(copy.name, 'Alpha (Copy)');
+    assert.equal(copy.isDefault, false);
+
+    txModes = [];
+    await repo.delete(copy.id);
+    assert.deepEqual(txModes, ['readwrite']);
+    assert.equal((await repo.list()).length, 1);
+
+    await assert.rejects(
+      () => repo.delete(a.id),
+      (err: unknown) => err instanceof BrandKitStoreError && err.code === 'VALIDATION',
+    );
+    assert.equal((await repo.list()).length, 1);
+  });
+
+  it('computes WCAG AA contrast ratios accurately for passing and failing pairs (E02-REQ-07)', () => {
+    const low = evaluateContrastAa('#1E293B', '#0B0F19');
+    assert.ok(low);
+    assert.equal(low.passesAa, false);
+    assert.ok(low.ratio < 4.5);
+    assert.equal(low.label, 'Low (< 4.5:1)');
+
+    const passing = evaluateContrastAa('#00ADD8', '#0B0F19');
+    assert.ok(passing);
+    assert.equal(passing.passesAa, true);
+    assert.ok(passing.ratio >= 4.5);
+    assert.equal(passing.label, 'AA ✓');
+
+    assert.equal(computeContrastRatio('#FFFFFF', '#000000')?.toFixed(2), '21.00');
+    assert.equal(evaluateContrastAa('#xyz', '#0B0F19'), null);
+  });
+
+  it('preserves prior saved kits when duplicate or delete hits a quota/write error (E02-REQ-08)', async () => {
+    const backingStore = new Map<string, unknown>();
+    const repoOk = createInMemoryBrandKitRepository({ backingStore, idFactory: (() => {
+      const ids = ['k1', 'k2'];
+      let i = 0;
+      return () => ids[i++] ?? `k${i}`;
+    })() });
+    await repoOk.create({ name: 'One', handle: '@one' });
+    await repoOk.create({ name: 'Two', handle: '@two' });
+
+    const repoFail = createInMemoryBrandKitRepository({
+      backingStore,
+      throwOnWrite: Object.assign(new Error('Quota exceeded'), { name: 'QuotaExceededError' }),
+    });
+
+    await assert.rejects(
+      () => repoFail.duplicate('k1'),
+      (err: unknown) => err instanceof BrandKitStoreError && err.code === 'QUOTA',
+    );
+    await assert.rejects(
+      () => repoFail.delete('k1'),
+      (err: unknown) => err instanceof BrandKitStoreError && err.code === 'QUOTA',
+    );
+
+    const intact = await repoOk.list();
+    assert.equal(intact.length, 2);
+  });
+
+  it('handles probeInstaApiReachable pre-aborted signals, network failures, HTTP responses, and timeouts (INV-5)', async () => {
+    let fetchCalled = false;
+    const preAborted = new AbortController();
+    preAborted.abort();
+    const abortedResult = await probeInstaApiReachable({
+      signal: preAborted.signal,
+      fetchImpl: async () => {
+        fetchCalled = true;
+        return new Response('[]', { status: 200 });
+      },
+    });
+    assert.equal(abortedResult, false);
+    assert.equal(fetchCalled, false);
+
+    assert.equal(
+      await probeInstaApiReachable({
+        baseUrl: 'http://example.invalid',
+        fetchImpl: async () => {
+          throw new TypeError('Failed to fetch');
+        },
+      }),
+      false,
+    );
+
+    assert.equal(
+      await probeInstaApiReachable({
+        baseUrl: 'http://example.invalid',
+        fetchImpl: async () => new Response('Not found', { status: 404 }),
+      }),
+      true,
+    );
+
+    assert.equal(
+      await probeInstaApiReachable({
+        baseUrl: 'http://example.invalid',
+        timeoutMs: 25,
+        fetchImpl: (_url, init) =>
+          new Promise((_resolve, reject) => {
+            init?.signal?.addEventListener('abort', () => reject(new Error('aborted')));
+          }),
+      }),
+      false,
+    );
   });
 });

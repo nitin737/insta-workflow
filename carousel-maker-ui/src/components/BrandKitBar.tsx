@@ -1,15 +1,20 @@
-import { useEffect, useId, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
 import {
   AlertTriangle,
+  Check,
   CheckCircle2,
+  Copy,
+  Layers,
   Loader2,
   Palette,
   Pencil,
   Plus,
   RotateCcw,
   Save,
+  Trash2,
   Upload,
+  WifiOff,
   X,
 } from 'lucide-react';
 import {
@@ -19,6 +24,7 @@ import {
   FONT_PAIR_OPTIONS,
   MAX_BRAND_LOGO_DATA_URL_BYTES,
   deriveBrandInitials,
+  evaluateContrastAa,
   validateLogoDataUrl,
   type BrandBgStyle,
   type BrandFontPair,
@@ -36,9 +42,17 @@ export interface BrandKitBarProps {
   storeError: BrandKitErrorState | null;
   isCorrupt: boolean;
   statusNotice: string | null;
+  apiOffline?: boolean;
+  isCheckingApi?: boolean;
+  onRetryApi?: () => void;
+  onDismissApiOffline?: () => void;
   onSelectKit: (kitId: string) => void;
   onCreateKit: (input: CreateBrandKitInput) => Promise<BrandKit>;
   onUpdateKit: (id: string, input: UpdateBrandKitInput) => Promise<BrandKit>;
+  onDuplicateKit: (id: string) => Promise<BrandKit>;
+  onDeleteKit: (
+    id: string,
+  ) => Promise<{ deletedId: string; nextActiveKitId: string; nextActiveKit: BrandKit }>;
   onResetCorruptStore: () => Promise<boolean>;
   onDismissError: () => void;
 }
@@ -81,14 +95,21 @@ export default function BrandKitBar({
   storeError,
   isCorrupt,
   statusNotice,
+  apiOffline = false,
+  isCheckingApi = false,
+  onRetryApi,
+  onDismissApiOffline,
   onSelectKit,
   onCreateKit,
   onUpdateKit,
+  onDuplicateKit,
+  onDeleteKit,
   onResetCorruptStore,
   onDismissError,
 }: BrandKitBarProps) {
   const selectId = useId();
   const modalTitleId = useId();
+  const manageTitleId = useId();
   const nameId = useId();
   const handleId = useId();
   const initialsId = useId();
@@ -102,22 +123,50 @@ export default function BrandKitBar({
   const defaultId = useId();
 
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isManageModalOpen, setIsManageModalOpen] = useState(false);
   const [editingKitId, setEditingKitId] = useState<string | null>(null);
   const [form, setForm] = useState<KitFormState>(() => toFormState(DEFAULT_BRAND_KIT));
   const [formError, setFormError] = useState<string | null>(null);
+  const [modalError, setModalError] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const manageTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const manageCloseRef = useRef<HTMLButtonElement | null>(null);
+  const wasManageOpenRef = useRef(false);
 
   const isBuiltIn = activeKit.id === DEFAULT_BRAND_KIT_ID;
+  const contrast = useMemo(
+    () => evaluateContrastAa(form.accent, form.bgHex),
+    [form.accent, form.bgHex],
+  );
 
   useEffect(() => {
-    if (!isModalOpen) return;
+    if (isManageModalOpen) {
+      wasManageOpenRef.current = true;
+      manageCloseRef.current?.focus();
+    } else if (wasManageOpenRef.current) {
+      wasManageOpenRef.current = false;
+      manageTriggerRef.current?.focus();
+    }
+  }, [isManageModalOpen]);
+
+  useEffect(() => {
+    if (!isModalOpen && !isManageModalOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !isSaving) {
-        setIsModalOpen(false);
+        if (isModalOpen) {
+          setIsModalOpen(false);
+          return;
+        }
+        if (confirmDeleteId) {
+          setConfirmDeleteId(null);
+          return;
+        }
+        setIsManageModalOpen(false);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isModalOpen, isSaving]);
+  }, [confirmDeleteId, isManageModalOpen, isModalOpen, isSaving]);
 
   const openCreateModal = () => {
     setEditingKitId(null);
@@ -127,12 +176,12 @@ export default function BrandKitBar({
       isDefault: false,
     });
     setFormError(null);
+    setIsManageModalOpen(false);
     setIsModalOpen(true);
   };
 
-  const openEditModal = () => {
-    if (isBuiltIn) {
-      // Fork built-in Go-AI Tech Neon into a new editable custom kit
+  const openEditModalForKit = (kit: BrandKit) => {
+    if (kit.id === DEFAULT_BRAND_KIT_ID) {
       setEditingKitId(null);
       setForm({
         ...toFormState(DEFAULT_BRAND_KIT),
@@ -140,11 +189,37 @@ export default function BrandKitBar({
         isDefault: true,
       });
     } else {
-      setEditingKitId(activeKit.id);
-      setForm(toFormState(activeKit));
+      setEditingKitId(kit.id);
+      setForm(toFormState(kit));
     }
     setFormError(null);
+    setIsManageModalOpen(false);
     setIsModalOpen(true);
+  };
+
+  const openManageModal = () => {
+    setModalError(null);
+    setConfirmDeleteId(null);
+    setIsManageModalOpen(true);
+  };
+
+  const handleDuplicate = async (kitId: string) => {
+    setModalError(null);
+    try {
+      await onDuplicateKit(kitId);
+    } catch (err: unknown) {
+      setModalError(err instanceof Error ? err.message : 'Failed to duplicate Brand Kit.');
+    }
+  };
+
+  const handleConfirmDelete = async (kitId: string) => {
+    setModalError(null);
+    try {
+      await onDeleteKit(kitId);
+      setConfirmDeleteId(null);
+    } catch (err: unknown) {
+      setModalError(err instanceof Error ? err.message : 'Failed to delete Brand Kit.');
+    }
   };
 
   const handleLogoFileChange = (e: ChangeEvent<HTMLInputElement>) => {
@@ -208,6 +283,8 @@ export default function BrandKitBar({
     }
   };
 
+  const isAnyModalOpen = isModalOpen || isManageModalOpen;
+
   return (
     <section className="brand-kit-card" aria-label="Reusable Brand Kits">
       <div className="brand-kit-header">
@@ -216,55 +293,111 @@ export default function BrandKitBar({
           Brand Kit
         </span>
         <span className="draft-count-badge">
-          {kits.length === 0 ? 'Default' : `${kits.length} saved`}
+          {isLoading ? 'Loading…' : kits.length === 0 ? 'Default' : `${kits.length} saved`}
         </span>
       </div>
 
-      <div className="brand-kit-active-preview">
-        <div
-          className="brand-kit-avatar"
-          style={{
-            background: `linear-gradient(135deg, ${activeKit.accent}, ${activeKit.secondaryAccent})`,
-          }}
-          aria-hidden="true"
-        >
-          {activeKit.logoDataUrl ? (
-            <img src={activeKit.logoDataUrl} alt="" />
-          ) : (
-            activeKit.initials
-          )}
+      {apiOffline && (
+        <div className="brand-kit-offline-banner" role="status" aria-live="polite">
+          <div className="draft-error-row">
+            <WifiOff size={14} aria-hidden="true" />
+            <span>
+              <strong>API offline:</strong> <code>insta-api</code> is unreachable. Local Brand Kits
+              and drafts remain usable offline.
+            </span>
+          </div>
+          <div className="brand-kit-offline-actions">
+            {onRetryApi && (
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={onRetryApi}
+                disabled={isCheckingApi}
+              >
+                {isCheckingApi ? 'Checking…' : 'Retry'}
+              </button>
+            )}
+            {onDismissApiOffline && (
+              <button type="button" className="btn btn-sm" onClick={onDismissApiOffline}>
+                Dismiss
+              </button>
+            )}
+          </div>
         </div>
-        <div className="brand-kit-meta">
-          <span className="brand-kit-name" title={activeKit.name}>
-            {activeKit.name}
-          </span>
-          <span className="brand-kit-sub">
-            <span className="brand-swatch-dot" style={{ backgroundColor: activeKit.accent }} />
-            <span className="brand-swatch-dot" style={{ backgroundColor: activeKit.bgHex }} />
-            <span>{activeKit.bgStyle}</span>
-          </span>
-        </div>
-      </div>
+      )}
 
-      <div className="panel-section">
-        <label htmlFor={selectId} className="sr-only">
-          Active Brand Kit
-        </label>
-        <select
-          id={selectId}
-          className="channel-handle-input channel-handle-input--select form-input-compact"
-          value={activeKit.id}
-          disabled={isLoading || isSaving}
-          onChange={(e) => onSelectKit(e.target.value)}
-        >
-          <option value={DEFAULT_BRAND_KIT_ID}>Go-AI Tech Neon (Built-in)</option>
-          {kits.map((kit) => (
-            <option key={kit.id} value={kit.id}>
-              {kit.name} ({kit.handle})
-            </option>
-          ))}
-        </select>
-      </div>
+      {isLoading ? (
+        <div className="brand-kit-skeleton-stack" role="status" aria-label="Loading local Brand Kits">
+          <div className="brand-kit-skeleton" />
+          <div className="brand-kit-skeleton" style={{ height: 34 }} />
+        </div>
+      ) : (
+        <>
+          <div className="brand-kit-active-preview">
+            <div
+              className="brand-kit-avatar"
+              style={{
+                background: `linear-gradient(135deg, ${activeKit.accent}, ${activeKit.secondaryAccent})`,
+              }}
+              aria-hidden="true"
+            >
+              {activeKit.logoDataUrl ? (
+                <img src={activeKit.logoDataUrl} alt="" />
+              ) : (
+                activeKit.initials
+              )}
+            </div>
+            <div className="brand-kit-meta">
+              <span className="brand-kit-name" title={activeKit.name}>
+                {activeKit.name}
+              </span>
+              <span className="brand-kit-sub">
+                <span className="brand-swatch-dot" style={{ backgroundColor: activeKit.accent }} />
+                <span className="brand-swatch-dot" style={{ backgroundColor: activeKit.bgHex }} />
+                <span>{activeKit.bgStyle}</span>
+              </span>
+            </div>
+          </div>
+
+          <div className="panel-section">
+            <label htmlFor={selectId} className="sr-only">
+              Active Brand Kit
+            </label>
+            <select
+              id={selectId}
+              className="channel-handle-input channel-handle-input--select form-input-compact"
+              value={activeKit.id}
+              disabled={isLoading || isSaving}
+              onChange={(e) => onSelectKit(e.target.value)}
+            >
+              <option value={DEFAULT_BRAND_KIT_ID}>Go-AI Tech Neon (Built-in)</option>
+              {kits.map((kit) => (
+                <option key={kit.id} value={kit.id}>
+                  {kit.name} ({kit.handle})
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {kits.length === 0 && (
+            <div className="brand-kit-empty-state" data-testid="brand-kit-empty-state">
+              <span>
+                <strong>No custom Brand Kits saved yet.</strong> Studio falls back to{' '}
+                <strong>Go-AI Tech Neon</strong>.
+              </span>
+              <button
+                type="button"
+                className="btn btn-sm btn-primary"
+                onClick={openCreateModal}
+                disabled={isSaving}
+              >
+                <Plus size={12} aria-hidden="true" />
+                <span>Create your first Brand Kit</span>
+              </button>
+            </div>
+          )}
+        </>
+      )}
 
       <div className="brand-kit-actions-row">
         <button
@@ -279,22 +412,32 @@ export default function BrandKitBar({
         <button
           type="button"
           className="btn btn-sm"
-          onClick={openEditModal}
-          disabled={isSaving}
+          onClick={() => openEditModalForKit(activeKit)}
+          disabled={isSaving || isLoading}
         >
           <Pencil size={12} aria-hidden="true" />
-          <span>{isBuiltIn ? 'Customize' : 'Edit Kit'}</span>
+          <span>{isBuiltIn ? 'Customize' : 'Edit'}</span>
+        </button>
+        <button
+          ref={manageTriggerRef}
+          type="button"
+          className="btn btn-sm"
+          onClick={openManageModal}
+          disabled={isSaving}
+        >
+          <Layers size={12} aria-hidden="true" />
+          <span>Manage</span>
         </button>
       </div>
 
-      {!isModalOpen && statusNotice && !storeError && (
+      {!isAnyModalOpen && statusNotice && !storeError && (
         <div className="draft-notice-box" role="status" aria-live="polite">
           <CheckCircle2 size={14} aria-hidden="true" />
           <span>{statusNotice}</span>
         </div>
       )}
 
-      {!isModalOpen && storeError && (
+      {!isAnyModalOpen && storeError && (
         <div className="draft-error-box" role="alert">
           <div className="draft-error-row">
             <AlertTriangle size={14} aria-hidden="true" />
@@ -319,6 +462,367 @@ export default function BrandKitBar({
         </div>
       )}
 
+      {isManageModalOpen &&
+        createPortal(
+          <div
+            className="publish-modal-backdrop"
+            role="presentation"
+            onClick={(e) => {
+              if (e.target === e.currentTarget && !isSaving) {
+                setIsManageModalOpen(false);
+              }
+            }}
+          >
+            <div
+              className="publish-modal brand-kit-manage-modal"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby={manageTitleId}
+            >
+              <div className="publish-modal-header">
+                <div>
+                  <h2 id={manageTitleId} className="publish-modal-title">
+                    Manage Brand Kits
+                  </h2>
+                  <p className="publish-modal-subtitle">
+                    Duplicate, switch, edit, or safely remove locally persisted profiles.
+                  </p>
+                </div>
+                <button
+                  ref={manageCloseRef}
+                  type="button"
+                  className="publish-modal-close"
+                  onClick={() => setIsManageModalOpen(false)}
+                  disabled={isSaving}
+                  aria-label="Close manage brand kits dialog"
+                >
+                  <X size={18} aria-hidden="true" />
+                </button>
+              </div>
+
+              <div className="publish-modal-form">
+                {modalError && modalError !== storeError?.message && (
+                  <div className="draft-error-box" role="alert">
+                    <div className="draft-error-row">
+                      <AlertTriangle size={14} aria-hidden="true" />
+                      <span>{modalError}</span>
+                    </div>
+                    <div className="draft-error-actions">
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        onClick={() => setModalError(null)}
+                      >
+                        Dismiss
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {storeError && (
+                  <div className="draft-error-box" role="alert">
+                    <div className="draft-error-row">
+                      <AlertTriangle size={14} aria-hidden="true" />
+                      <span>{storeError.message}</span>
+                    </div>
+                    <div className="draft-error-actions">
+                      {isCorrupt && (
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-danger-outline"
+                          onClick={() => void onResetCorruptStore()}
+                          disabled={isSaving}
+                        >
+                          <RotateCcw size={12} aria-hidden="true" />
+                          Reset Brand Kits
+                        </button>
+                      )}
+                      <button type="button" className="btn btn-sm" onClick={onDismissError}>
+                        Dismiss
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {statusNotice && !modalError && !storeError && (
+                  <div className="draft-notice-box" role="status" aria-live="polite">
+                    <CheckCircle2 size={14} aria-hidden="true" />
+                    <span>{statusNotice}</span>
+                  </div>
+                )}
+
+                {isLoading ? (
+                  <div className="brand-kit-skeleton-stack" role="status" aria-label="Loading Brand Kits">
+                    <div className="brand-kit-skeleton brand-kit-skeleton--card" />
+                    <div className="brand-kit-skeleton brand-kit-skeleton--card" />
+                  </div>
+                ) : (
+                  <div className="draft-list" role="list" aria-label="Saved Brand Kits">
+                    <div
+                      role="listitem"
+                      className={`draft-list-item ${activeKit.id === DEFAULT_BRAND_KIT_ID ? 'is-active' : ''}`}
+                    >
+                      <div className="draft-list-item-main">
+                        <div className="brand-kit-active-preview">
+                          <div
+                            className="brand-kit-avatar"
+                            style={{
+                              background: `linear-gradient(135deg, ${DEFAULT_BRAND_KIT.accent}, ${DEFAULT_BRAND_KIT.secondaryAccent})`,
+                            }}
+                            aria-hidden="true"
+                          >
+                            {DEFAULT_BRAND_KIT.initials}
+                          </div>
+                          <div className="draft-list-meta">
+                            <div className="draft-list-title-row">
+                              <span className="draft-list-name">{DEFAULT_BRAND_KIT.name}</span>
+                              <span className="draft-source-pill draft-source-pill--imported">
+                                Built-in
+                              </span>
+                              {activeKit.id === DEFAULT_BRAND_KIT_ID && (
+                                <span className="draft-count-badge">Active</span>
+                              )}
+                            </div>
+                            <span className="brand-kit-sub">
+                              <span
+                                className="brand-swatch-dot"
+                                style={{ backgroundColor: DEFAULT_BRAND_KIT.accent }}
+                              />
+                              <span
+                                className="brand-swatch-dot"
+                                style={{ backgroundColor: DEFAULT_BRAND_KIT.bgHex }}
+                              />
+                              <span>{DEFAULT_BRAND_KIT.handle}</span>
+                              <span>·</span>
+                              <span>{DEFAULT_BRAND_KIT.bgStyle}</span>
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="draft-list-item-actions">
+                          {activeKit.id !== DEFAULT_BRAND_KIT_ID && (
+                            <button
+                              type="button"
+                              className="btn btn-sm"
+                              onClick={() => onSelectKit(DEFAULT_BRAND_KIT_ID)}
+                              disabled={isSaving}
+                            >
+                              <Check size={12} aria-hidden="true" />
+                              Apply
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            className="btn btn-sm"
+                            onClick={() => openEditModalForKit(DEFAULT_BRAND_KIT)}
+                            disabled={isSaving}
+                          >
+                            <Pencil size={12} aria-hidden="true" />
+                            Customize
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-sm"
+                            onClick={() => void handleDuplicate(DEFAULT_BRAND_KIT_ID)}
+                            disabled={isSaving}
+                          >
+                            <Copy size={12} aria-hidden="true" />
+                            Duplicate
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-danger-outline"
+                            disabled
+                            title="Built-in starter kit cannot be deleted."
+                          >
+                            <Trash2 size={12} aria-hidden="true" />
+                            Delete
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+
+                    {kits.length === 0 ? (
+                      <div className="draft-empty-box">
+                        <span>
+                          <strong>No custom Brand Kits saved yet.</strong>
+                          <br />
+                          Create a reusable kit or duplicate <strong>Go-AI Tech Neon</strong> to
+                          customize your handle, palette, fonts, and CTA.
+                        </span>
+                        <button
+                          type="button"
+                          className="btn btn-primary btn-sm"
+                          onClick={openCreateModal}
+                          disabled={isSaving}
+                        >
+                          <Plus size={13} aria-hidden="true" />
+                          Create your first Brand Kit
+                        </button>
+                      </div>
+                    ) : (
+                      kits.map((kit) => {
+                        const isLastSavedKit = kits.length <= 1;
+                        const isConfirming = confirmDeleteId === kit.id;
+                        const isActive = activeKit.id === kit.id;
+                        return (
+                          <div
+                            key={kit.id}
+                            role="listitem"
+                            className={`draft-list-item ${isActive ? 'is-active' : ''}`}
+                          >
+                            <div className="draft-list-item-main">
+                              <div className="brand-kit-active-preview">
+                                <div
+                                  className="brand-kit-avatar"
+                                  style={{
+                                    background: `linear-gradient(135deg, ${kit.accent}, ${kit.secondaryAccent})`,
+                                  }}
+                                  aria-hidden="true"
+                                >
+                                  {kit.logoDataUrl ? <img src={kit.logoDataUrl} alt="" /> : kit.initials}
+                                </div>
+                                <div className="draft-list-meta">
+                                  <div className="draft-list-title-row">
+                                    <span className="draft-list-name">{kit.name}</span>
+                                    {isActive && <span className="draft-count-badge">Active</span>}
+                                    {kit.isDefault && (
+                                      <span className="draft-source-pill draft-source-pill--auto">
+                                        Default
+                                      </span>
+                                    )}
+                                  </div>
+                                  <span className="brand-kit-sub">
+                                    <span
+                                      className="brand-swatch-dot"
+                                      style={{ backgroundColor: kit.accent }}
+                                    />
+                                    <span
+                                      className="brand-swatch-dot"
+                                      style={{ backgroundColor: kit.bgHex }}
+                                    />
+                                    <span>{kit.handle}</span>
+                                    <span>·</span>
+                                    <span>{kit.bgStyle}</span>
+                                  </span>
+                                </div>
+                              </div>
+
+                              <div className="draft-list-item-actions">
+                                {!isActive && (
+                                  <button
+                                    type="button"
+                                    className="btn btn-sm"
+                                    onClick={() => onSelectKit(kit.id)}
+                                    disabled={isSaving}
+                                  >
+                                    <Check size={12} aria-hidden="true" />
+                                    Apply
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  className="btn btn-sm"
+                                  onClick={() => openEditModalForKit(kit)}
+                                  disabled={isSaving}
+                                >
+                                  <Pencil size={12} aria-hidden="true" />
+                                  Edit
+                                </button>
+                                <button
+                                  type="button"
+                                  className="btn btn-sm"
+                                  onClick={() => void handleDuplicate(kit.id)}
+                                  disabled={isSaving}
+                                >
+                                  <Copy size={12} aria-hidden="true" />
+                                  Duplicate
+                                </button>
+                                <button
+                                  type="button"
+                                  className="btn btn-sm btn-danger-outline"
+                                  onClick={() => {
+                                    setModalError(null);
+                                    setConfirmDeleteId(isConfirming ? null : kit.id);
+                                  }}
+                                  disabled={isSaving || isLastSavedKit}
+                                  title={
+                                    isLastSavedKit
+                                      ? 'At least one saved Brand Kit must remain.'
+                                      : `Delete ${kit.name}`
+                                  }
+                                >
+                                  <Trash2 size={12} aria-hidden="true" />
+                                  Delete
+                                </button>
+                              </div>
+                            </div>
+
+                            {isLastSavedKit && (
+                              <span className="brand-kit-list-guard-note">
+                                At least 1 saved Brand Kit must remain — duplicate or create another
+                                before deleting this kit.
+                              </span>
+                            )}
+
+                            {isConfirming && (
+                              <div className="draft-confirm-bar" role="alert">
+                                <span>
+                                  Delete <strong>{kit.name}</strong>? Canvas content will stay
+                                  intact.
+                                </span>
+                                <div className="draft-confirm-actions">
+                                  <button
+                                    type="button"
+                                    className="btn btn-sm"
+                                    onClick={() => setConfirmDeleteId(null)}
+                                    disabled={isSaving}
+                                  >
+                                    Cancel
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="btn btn-sm btn-danger-outline"
+                                    onClick={() => void handleConfirmDelete(kit.id)}
+                                    disabled={isSaving}
+                                  >
+                                    {isSaving ? 'Deleting…' : 'Confirm Delete'}
+                                  </button>
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+                )}
+
+                <div className="publish-modal-footer">
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={openCreateModal}
+                    disabled={isSaving}
+                  >
+                    <Plus size={14} aria-hidden="true" />
+                    New Brand Kit
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={() => setIsManageModalOpen(false)}
+                    disabled={isSaving}
+                  >
+                    Done
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>,
+          document.body,
+        )}
+
       {isModalOpen &&
         createPortal(
           <div
@@ -342,7 +846,8 @@ export default function BrandKitBar({
                     {editingKitId ? 'Edit Brand Kit' : 'New Brand Kit'}
                   </h2>
                   <p className="publish-modal-subtitle">
-                    Stored locally in <code>IndexedDB</code>; applies strictly to slide frames and exports.
+                    Stored locally in <code>IndexedDB</code>; applies strictly to slide frames and
+                    exports.
                   </p>
                 </div>
                 <button
@@ -441,7 +946,9 @@ export default function BrandKitBar({
                         type="color"
                         className="brand-kit-color-picker"
                         value={/^#[0-9A-Fa-f]{6}$/.test(form.accent) ? form.accent : '#00ADD8'}
-                        onChange={(e) => setForm((prev) => ({ ...prev, accent: e.target.value.toUpperCase() }))}
+                        onChange={(e) =>
+                          setForm((prev) => ({ ...prev, accent: e.target.value.toUpperCase() }))
+                        }
                         aria-label="Pick primary accent color"
                       />
                       <input
@@ -462,8 +969,17 @@ export default function BrandKitBar({
                       <input
                         type="color"
                         className="brand-kit-color-picker"
-                        value={/^#[0-9A-Fa-f]{6}$/.test(form.secondaryAccent) ? form.secondaryAccent : '#8B5CF6'}
-                        onChange={(e) => setForm((prev) => ({ ...prev, secondaryAccent: e.target.value.toUpperCase() }))}
+                        value={
+                          /^#[0-9A-Fa-f]{6}$/.test(form.secondaryAccent)
+                            ? form.secondaryAccent
+                            : '#8B5CF6'
+                        }
+                        onChange={(e) =>
+                          setForm((prev) => ({
+                            ...prev,
+                            secondaryAccent: e.target.value.toUpperCase(),
+                          }))
+                        }
                         aria-label="Pick secondary accent color"
                       />
                       <input
@@ -471,7 +987,9 @@ export default function BrandKitBar({
                         type="text"
                         className="channel-handle-input form-input-compact"
                         value={form.secondaryAccent}
-                        onChange={(e) => setForm((prev) => ({ ...prev, secondaryAccent: e.target.value }))}
+                        onChange={(e) =>
+                          setForm((prev) => ({ ...prev, secondaryAccent: e.target.value }))
+                        }
                       />
                     </div>
                   </div>
@@ -485,7 +1003,9 @@ export default function BrandKitBar({
                         type="color"
                         className="brand-kit-color-picker"
                         value={/^#[0-9A-Fa-f]{6}$/.test(form.bgHex) ? form.bgHex : '#0B0F19'}
-                        onChange={(e) => setForm((prev) => ({ ...prev, bgHex: e.target.value.toUpperCase() }))}
+                        onChange={(e) =>
+                          setForm((prev) => ({ ...prev, bgHex: e.target.value.toUpperCase() }))
+                        }
                         aria-label="Pick slide background color"
                       />
                       <input
@@ -506,8 +1026,12 @@ export default function BrandKitBar({
                       <input
                         type="color"
                         className="brand-kit-color-picker"
-                        value={/^#[0-9A-Fa-f]{6}$/.test(form.surfaceHex) ? form.surfaceHex : '#1E293B'}
-                        onChange={(e) => setForm((prev) => ({ ...prev, surfaceHex: e.target.value.toUpperCase() }))}
+                        value={
+                          /^#[0-9A-Fa-f]{6}$/.test(form.surfaceHex) ? form.surfaceHex : '#1E293B'
+                        }
+                        onChange={(e) =>
+                          setForm((prev) => ({ ...prev, surfaceHex: e.target.value.toUpperCase() }))
+                        }
                         aria-label="Pick card surface color"
                       />
                       <input
@@ -515,10 +1039,55 @@ export default function BrandKitBar({
                         type="text"
                         className="channel-handle-input form-input-compact"
                         value={form.surfaceHex}
-                        onChange={(e) => setForm((prev) => ({ ...prev, surfaceHex: e.target.value }))}
+                        onChange={(e) =>
+                          setForm((prev) => ({ ...prev, surfaceHex: e.target.value }))
+                        }
                       />
                     </div>
                   </div>
+                </div>
+
+                <div
+                  className="brand-kit-contrast-bar"
+                  role="status"
+                  aria-live="polite"
+                  data-testid="brand-kit-contrast-readout"
+                >
+                  <div className="brand-kit-contrast-preview">
+                    <span
+                      className="brand-kit-contrast-swatch"
+                      style={{
+                        backgroundColor: /^#[0-9A-Fa-f]{6}$/.test(form.bgHex)
+                          ? form.bgHex
+                          : '#0B0F19',
+                        color: /^#[0-9A-Fa-f]{6}$/.test(form.accent) ? form.accent : '#00ADD8',
+                      }}
+                      aria-hidden="true"
+                    >
+                      Aa
+                    </span>
+                    <div className="brand-kit-contrast-copy">
+                      <span>Accent vs Background (WCAG AA)</span>
+                      <strong>{contrast ? contrast.formattedRatio : 'Enter valid 6-digit hex'}</strong>
+                    </div>
+                  </div>
+                  {contrast && (
+                    <span
+                      className={`brand-kit-contrast-badge ${
+                        contrast.passesAa
+                          ? 'brand-kit-contrast-badge--pass'
+                          : 'brand-kit-contrast-badge--warn'
+                      }`}
+                    >
+                      {contrast.label}
+                    </span>
+                  )}
+                  {contrast && !contrast.passesAa && (
+                    <span className="brand-kit-contrast-tip">
+                      Below 4.5:1 — consider brightening Primary Accent or darkening Slide
+                      Background for legible slide labels.
+                    </span>
+                  )}
                 </div>
 
                 <div className="form-row-2">
@@ -530,7 +1099,9 @@ export default function BrandKitBar({
                       id={bgStyleId}
                       className="channel-handle-input channel-handle-input--select form-input-compact"
                       value={form.bgStyle}
-                      onChange={(e) => setForm((prev) => ({ ...prev, bgStyle: e.target.value as BrandBgStyle }))}
+                      onChange={(e) =>
+                        setForm((prev) => ({ ...prev, bgStyle: e.target.value as BrandBgStyle }))
+                      }
                     >
                       {BG_STYLE_OPTIONS.map((opt) => (
                         <option key={opt.value} value={opt.value}>
@@ -548,7 +1119,9 @@ export default function BrandKitBar({
                       id={fontPairId}
                       className="channel-handle-input channel-handle-input--select form-input-compact"
                       value={form.fontPair}
-                      onChange={(e) => setForm((prev) => ({ ...prev, fontPair: e.target.value as BrandFontPair }))}
+                      onChange={(e) =>
+                        setForm((prev) => ({ ...prev, fontPair: e.target.value as BrandFontPair }))
+                      }
                     >
                       {FONT_PAIR_OPTIONS.map((opt) => (
                         <option key={opt.value} value={opt.value}>
@@ -560,7 +1133,9 @@ export default function BrandKitBar({
                 </div>
 
                 <div className="publish-field">
-                  <span className="publish-label">Logo Image (optional, PNG/JPEG/WebP/GIF, max 512 KB)</span>
+                  <span className="publish-label">
+                    Logo Image (optional, PNG/JPEG/WebP/GIF, max 512 KB)
+                  </span>
                   <div className="brand-kit-logo-row">
                     <label className="btn btn-sm brand-kit-file-label">
                       <Upload size={13} aria-hidden="true" />
