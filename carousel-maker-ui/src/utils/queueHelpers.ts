@@ -10,6 +10,7 @@ export type JobStatus =
   | 'PUBLISH_FAILED';
 
 export type StatusTone = 'neutral' | 'info' | 'warning' | 'success' | 'danger';
+export type QaScoreTone = 'success' | 'warning' | 'danger';
 
 export interface CarouselJob {
   status: JobStatus;
@@ -216,3 +217,50 @@ export const classifyPublishOutcome = (updated: CarouselJob): QueueActionFeedbac
 };
 
 export const getStatusLabel = (status: JobStatus): string => status.replace(/_/g, ' ');
+
+export const isInFlightJobStatus = (status: JobStatus): boolean =>
+  status === 'PENDING' ||
+  status === 'GENERATING' ||
+  status === 'RENDERING' ||
+  status === 'PUBLISHING';
+
+export const isTerminalSseStatus = (status: JobStatus): boolean =>
+  !isInFlightJobStatus(status);
+
+export const getQaScoreTone = (score: number): QaScoreTone => {
+  if (score >= 80) return 'success';
+  if (score >= 60) return 'warning';
+  return 'danger';
+};
+
+export const getQaScoreLabel = (score: number): string => {
+  if (score >= 80) return 'Pass';
+  if (score >= 60) return 'Warn';
+  return 'Low';
+};
+
+/**
+ * Accepts only `http://` and `https://` PDF URLs with a non-empty hostname.
+ * Rejects `javascript:`, `data:`, `vbscript:`, `file:`, relative paths, and malformed URLs.
+ */
+export const getSafePdfUrl = (raw: string | null | undefined): string | null => {
+  if (typeof raw !== 'string') {
+    return null;
+  }
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return null;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    if (
+      (parsed.protocol === 'https:' || parsed.protocol === 'http:') &&
+      parsed.hostname.length > 0
+    ) {
+      return trimmed;
+    }
+  } catch {
+    // Reject malformed URLs
+  }
+  return null;
+};
