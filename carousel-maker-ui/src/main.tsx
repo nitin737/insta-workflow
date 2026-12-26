@@ -7,6 +7,8 @@ import './styles/queue.css';
 import './styles/publish-modal.css';
 import './styles/drafts.css';
 import './styles/brand-kits.css';
+import './styles/slide-blocks.css';
+import './styles/slide-strip.css';
 import AppRouter from './AppRouter';
 
 const queryClient = new QueryClient({
