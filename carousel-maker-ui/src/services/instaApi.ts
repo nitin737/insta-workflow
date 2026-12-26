@@ -17,6 +17,65 @@ export const DEFAULT_REQUEST_TIMEOUT_MS = 90_000;
 export const DEFAULT_QUEUE_TIMEOUT_MS = 30_000;
 export const DEFAULT_PUBLISH_TIMEOUT_MS = 120_000;
 
+export type DeckFormat =
+  | 'REPO_CARD_LEGACY'
+  | 'TUTORIAL'
+  | 'COMPARISON'
+  | 'DIAGRAM_EXPLAINER'
+  | 'LISTICLE';
+
+export const DECK_FORMATS: readonly DeckFormat[] = [
+  'REPO_CARD_LEGACY',
+  'TUTORIAL',
+  'COMPARISON',
+  'DIAGRAM_EXPLAINER',
+  'LISTICLE',
+];
+
+export const DEFAULT_DECK_FORMAT: DeckFormat = 'REPO_CARD_LEGACY';
+export const DEFAULT_NON_REPO_SLIDE_COUNT = 6;
+export const MIN_DECK_SLIDE_COUNT = 3;
+export const MAX_DECK_SLIDE_COUNT = 10;
+
+export const isNonRepoDeckFormat = (format?: DeckFormat | null): boolean =>
+  Boolean(format && format !== 'REPO_CARD_LEGACY');
+
+export const parseDeckFormat = (raw?: string | null): DeckFormat => {
+  if (!raw || !raw.trim()) return DEFAULT_DECK_FORMAT;
+  const candidate = raw.trim().toUpperCase();
+  return (DECK_FORMATS as readonly string[]).includes(candidate)
+    ? (candidate as DeckFormat)
+    : DEFAULT_DECK_FORMAT;
+};
+
+export const parseDeckSlideCount = (raw?: string | number | null): number => {
+  const parsed = typeof raw === 'number' ? raw : Number.parseInt(String(raw ?? ''), 10);
+  if (!Number.isInteger(parsed)) return DEFAULT_NON_REPO_SLIDE_COUNT;
+  return Math.min(MAX_DECK_SLIDE_COUNT, Math.max(MIN_DECK_SLIDE_COUNT, parsed));
+};
+
+const validateOptionalDeckParams = (deckFormat?: DeckFormat, slideCount?: number): void => {
+  if (deckFormat !== undefined && !(DECK_FORMATS as readonly string[]).includes(deckFormat)) {
+    throw new InstaApiError(
+      `Invalid 'deckFormat' value '${String(deckFormat)}'. Supported values: ${DECK_FORMATS.join(', ')}.`,
+      'VALIDATION',
+    );
+  }
+  if (isNonRepoDeckFormat(deckFormat) && slideCount !== undefined) {
+    if (
+      typeof slideCount !== 'number' ||
+      !Number.isInteger(slideCount) ||
+      slideCount < MIN_DECK_SLIDE_COUNT ||
+      slideCount > MAX_DECK_SLIDE_COUNT
+    ) {
+      throw new InstaApiError(
+        `'slideCount' must be an integer between ${MIN_DECK_SLIDE_COUNT} and ${MAX_DECK_SLIDE_COUNT} for deckFormat ${deckFormat}.`,
+        'VALIDATION',
+      );
+    }
+  }
+};
+
 export interface GeneratedCarouselPayload extends CarouselData {
   caption?: string;
   hashtags?: string[];
@@ -35,6 +94,8 @@ export interface GenerateCarouselJsonParams {
   pillar?: string;
   tone?: string;
   targetDate?: string;
+  deckFormat?: DeckFormat;
+  slideCount?: number;
 }
 
 export interface GenerateCarouselJsonOptions {
@@ -183,6 +244,8 @@ export const buildCarouselJsonUrl = (
   pillar: string,
   tone: string,
   targetDate?: string,
+  deckFormat?: DeckFormat,
+  slideCount?: number,
 ): string => {
   const url = new URL(`${baseUrl.replace(/\/+$/, '')}/api/v1/carousels/json`);
   url.searchParams.set('topic', topic);
@@ -190,6 +253,12 @@ export const buildCarouselJsonUrl = (
   url.searchParams.set('tone', tone.trim() || DEFAULT_TONE);
   if (targetDate && targetDate.trim()) {
     url.searchParams.set('targetDate', targetDate.trim());
+  }
+  if (deckFormat) {
+    url.searchParams.set('deckFormat', deckFormat);
+  }
+  if (typeof slideCount === 'number' && Number.isInteger(slideCount)) {
+    url.searchParams.set('slideCount', String(slideCount));
   }
   return url.toString();
 };
@@ -266,7 +335,21 @@ export const fetchGeneratedCarouselJson = async (
   params: GenerateCarouselJsonParams,
   options: GenerateCarouselJsonOptions = {},
 ): Promise<{ payload: GeneratedCarouselPayload; repo: NormalizedGitHubRepo; requestUrl: string }> => {
-  const repo = normalizeGitHubTopic(params.repoInput);
+  validateOptionalDeckParams(params.deckFormat, params.slideCount);
+  const nonRepo = isNonRepoDeckFormat(params.deckFormat);
+  let repo: NormalizedGitHubRepo;
+  if (nonRepo) {
+    const topic = typeof params.repoInput === 'string' ? params.repoInput.trim() : '';
+    if (!topic) {
+      throw new InstaApiError(
+        'Enter a topic brief for your deck (for example, "Event-driven retries").',
+        'VALIDATION',
+      );
+    }
+    repo = { owner: '', repo: '', topic, sourceUrl: '' };
+  } else {
+    repo = normalizeGitHubTopic(params.repoInput);
+  }
   const baseUrl = getInstaApiBaseUrl(options.baseUrl);
   const requestUrl = buildCarouselJsonUrl(
     baseUrl,
@@ -274,6 +357,8 @@ export const fetchGeneratedCarouselJson = async (
     params.pillar ?? DEFAULT_PILLAR,
     params.tone ?? DEFAULT_TONE,
     params.targetDate,
+    params.deckFormat,
+    nonRepo ? params.slideCount : undefined,
   );
   const fetchFn = options.fetchImpl ?? fetch;
   const timeoutMs = options.timeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS;
@@ -581,6 +666,8 @@ export interface SubmitCarouselJobParams {
   tone: string;
   targetDate?: string | null;
   templateName?: string | null;
+  deckFormat?: DeckFormat;
+  slideCount?: number;
 }
 
 export interface JobStatusEvent {
@@ -627,14 +714,24 @@ export const submitCarouselJob = async (
     }
   }
 
+  validateOptionalDeckParams(params.deckFormat, params.slideCount);
+
   const templateName =
     typeof params.templateName === 'string' && params.templateName.trim()
       ? params.templateName.trim()
       : undefined;
 
-  const body: Record<string, string> = { topic, pillar, tone };
+  const body: Record<string, string | number> = { topic, pillar, tone };
   if (normalizedTargetDate) body.targetDate = normalizedTargetDate;
   if (templateName) body.templateName = templateName;
+  if (params.deckFormat) body.deckFormat = params.deckFormat;
+  if (
+    isNonRepoDeckFormat(params.deckFormat) &&
+    typeof params.slideCount === 'number' &&
+    Number.isInteger(params.slideCount)
+  ) {
+    body.slideCount = params.slideCount;
+  }
 
   const baseUrl = getInstaApiBaseUrl(options.baseUrl);
   const { data, status } = await requestInstaApiJson(
