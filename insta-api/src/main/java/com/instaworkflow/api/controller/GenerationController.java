@@ -14,7 +14,10 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -40,12 +43,65 @@ public class GenerationController {
     }
 
     @GetMapping("/carousels")
-    public ResponseEntity<List<CarouselResponse>> listJobs() {
-        List<Job> jobs = generationService.listRecentJobs();
+    public ResponseEntity<?> listJobs(
+            @RequestParam(value = "from", required = false) String from,
+            @RequestParam(value = "to", required = false) String to) {
+        boolean hasFrom = from != null && !from.isBlank();
+        boolean hasTo = to != null && !to.isBlank();
         boolean dryRun = instagramProperties.isDryRun();
+
+        if (!hasFrom && !hasTo) {
+            List<Job> jobs = generationService.listRecentJobs();
+            return ResponseEntity.ok(jobs.stream()
+                    .map(job -> CarouselResponse.from(job, dryRun))
+                    .toList());
+        }
+
+        if (hasFrom != hasTo) {
+            return ResponseEntity.badRequest()
+                    .body(Map.of("error", "Both 'from' and 'to' query parameters are required when filtering by date range."));
+        }
+
+        final LocalDateTime fromDt;
+        final LocalDateTime toDt;
+        try {
+            fromDt = parseRangeBound(from, "from");
+            toDt = parseRangeBound(to, "to");
+        } catch (IllegalArgumentException ex) {
+            return ResponseEntity.badRequest().body(Map.of("error", ex.getMessage()));
+        }
+
+        if (!fromDt.isBefore(toDt)) {
+            return ResponseEntity.badRequest()
+                    .body(Map.of("error", "'from' must be strictly before 'to'."));
+        }
+
+        List<Job> jobs = generationService.listJobsInRange(fromDt, toDt);
         return ResponseEntity.ok(jobs.stream()
                 .map(job -> CarouselResponse.from(job, dryRun))
                 .toList());
+    }
+
+    private LocalDateTime parseRangeBound(String raw, String paramName) {
+        String trimmed = raw.trim();
+        try {
+            return LocalDate.parse(trimmed).atStartOfDay();
+        } catch (DateTimeParseException ignored) {
+            // Try datetime formats below
+        }
+        try {
+            return LocalDateTime.parse(trimmed);
+        } catch (DateTimeParseException ignored) {
+            // Try offset datetime format below
+        }
+        try {
+            return OffsetDateTime.parse(trimmed).toLocalDateTime();
+        } catch (DateTimeParseException ex) {
+            throw new IllegalArgumentException(
+                    "Invalid '" + paramName + "' timestamp '" + trimmed
+                            + "'. Use ISO date (YYYY-MM-DD) or ISO datetime (YYYY-MM-DDTHH:mm:ss).",
+                    ex);
+        }
     }
 
     @PostMapping("/carousels")
@@ -144,7 +200,8 @@ public class GenerationController {
             String errorMessage,
             String instagramContainerId,
             String instagramMediaId,
-            boolean dryRun) {
+            boolean dryRun,
+            LocalDateTime createdAt) {
 
         public static CarouselResponse from(Job job, boolean dryRun) {
             return new CarouselResponse(
@@ -163,7 +220,8 @@ public class GenerationController {
                     job.getErrorMessage(),
                     job.getInstagramContainerId(),
                     job.getInstagramMediaId(),
-                    dryRun);
+                    dryRun,
+                    job.getCreatedAt());
         }
     }
 

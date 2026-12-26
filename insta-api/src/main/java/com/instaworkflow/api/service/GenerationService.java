@@ -115,6 +115,14 @@ public class GenerationService {
         return jobRepository.findTop20ByTenantIdOrderByCreatedAtDesc(tenantId);
     }
 
+    public List<Job> listJobsInRange(LocalDateTime from, LocalDateTime to) {
+        return jobRepository.findInDateRange(from, to);
+    }
+
+    public List<Job> listJobsInRange(Long tenantId, LocalDateTime from, LocalDateTime to) {
+        return jobRepository.findByTenantIdInDateRange(tenantId, from, to);
+    }
+
     public Job approveJob(UUID jobId, LocalDateTime scheduledAt) {
         return approveJob(getJob(jobId), scheduledAt);
     }

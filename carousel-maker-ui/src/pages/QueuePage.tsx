@@ -1,15 +1,20 @@
-import { useCallback, useId, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useId, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
   Calendar,
+  CalendarDays,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   ExternalLink,
   FileText,
   FolderOpen,
+  GanttChart,
   ImageOff,
+  List,
   Loader2,
   Radio,
   RefreshCw,
@@ -32,24 +37,58 @@ import {
   type JobStatusEvent,
 } from '../services/instaApi';
 import { useJobEvents } from '../hooks/useJobEvents';
+import QueueCalendarViews, { QueueCalendarSkeleton } from '../components/QueueCalendarViews';
+import QueueJobDrawer from '../components/QueueJobDrawer';
 import {
+  buildDroppedScheduleValue,
   classifyPublishOutcome,
+  computeQueueFilterCounts,
+  executeRescheduleWithRollback,
   formatScheduledAt,
   getHttpsThumbnailUrl,
+  getMonthRange,
   getQaScoreLabel,
   getQaScoreTone,
   getSafePdfUrl,
   getStatusLabel,
   getStatusTone,
+  getWeekRange,
+  getWeekStartKey,
   isInFlightJobStatus,
+  matchesQueueFilter,
+  shiftDateKey,
+  shiftMonth,
   toDatetimeLocalValue,
+  toLocalDateKey,
   type QueueActionFeedback,
+  type QueueFilterKey,
+  type QueueViewMode,
 } from '../utils/queueHelpers';
 import { reopenJobInStudio } from '../utils/reopenJobInStudio';
 
-const QUEUE_QUERY_KEY = ['carousel-jobs'] as const;
+const QUEUE_QUERY_KEY_PREFIX = ['carousel-jobs'] as const;
 
 type QueueActionKind = 'approve' | 'publish-now' | 'retry';
+
+const FILTER_PILLS: ReadonlyArray<{ key: QueueFilterKey; label: string; title?: string }> = [
+  { key: 'ALL', label: 'All' },
+  { key: 'AWAITING', label: 'Awaiting', title: 'COMPLETED and in-flight jobs' },
+  { key: 'APPROVED', label: 'Approved', title: 'APPROVED jobs without a scheduledAt timestamp' },
+  {
+    key: 'SCHEDULED',
+    label: 'Scheduled*',
+    title: 'Derived client-side: status === APPROVED && scheduledAt != null',
+  },
+  { key: 'PUBLISHED', label: 'Published' },
+  { key: 'FAILED', label: 'Failed', title: 'FAILED and PUBLISH_FAILED jobs' },
+];
+
+const VIEW_MODES: ReadonlyArray<{ key: QueueViewMode; label: string }> = [
+  { key: 'month', label: 'Month' },
+  { key: 'week', label: 'Week' },
+  { key: 'timeline', label: 'Timeline' },
+  { key: 'list', label: 'List' },
+];
 
 const ACTION_PENDING_LABELS: Readonly<Record<QueueActionKind, string>> = {
   approve: 'Approving…',
@@ -71,8 +110,35 @@ export default function QueuePage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [searchParams] = useSearchParams();
-  const highlightedJobId = searchParams.get('jobId')?.trim() || null;
+  const highlightedJobIdFromUrl = searchParams.get('jobId')?.trim() || null;
   const apiBaseUrl = getInstaApiBaseUrl();
+
+  const today = useMemo(() => new Date(), []);
+  const todayKey = useMemo(() => toLocalDateKey(today), [today]);
+
+  const [viewMode, setViewMode] = useState<QueueViewMode>(() =>
+    highlightedJobIdFromUrl ? 'list' : 'month',
+  );
+  const [statusFilter, setStatusFilter] = useState<QueueFilterKey>('ALL');
+  const [calYear, setCalYear] = useState<number>(() => today.getFullYear());
+  const [calMonth, setCalMonth] = useState<number>(() => today.getMonth());
+  const [weekStartKey, setWeekStartKey] = useState<string>(() => getWeekStartKey(todayKey));
+  const [focusedJobId, setFocusedJobId] = useState<string | null>(highlightedJobIdFromUrl);
+  const highlightedJobId = focusedJobId ?? highlightedJobIdFromUrl;
+
+  // Slide-over drawer state (Story 5.2 — E05-REQ-06, E05-REQ-07)
+  const [drawerJobId, setDrawerJobId] = useState<string | null>(null);
+  const [drawerJobSnapshot, setDrawerJobSnapshot] = useState<CarouselJob | null>(null);
+  const [drawerScheduleOverride, setDrawerScheduleOverride] = useState<string | null>(null);
+  const [drawerDropTargetDate, setDrawerDropTargetDate] = useState<string | null>(null);
+
+  const monthRange = useMemo(() => getMonthRange(calYear, calMonth), [calYear, calMonth]);
+  const weekRange = useMemo(() => getWeekRange(weekStartKey, todayKey), [weekStartKey, todayKey]);
+  const activeRange = viewMode === 'week' ? weekRange : monthRange;
+  const activeQueryKey = useMemo(
+    () => [...QUEUE_QUERY_KEY_PREFIX, activeRange.from, activeRange.to] as const,
+    [activeRange.from, activeRange.to],
+  );
 
   const topicInputId = useId();
   const pillarInputId = useId();
@@ -110,16 +176,21 @@ export default function QueuePage() {
     isFetching,
     refetch,
   } = useQuery<CarouselJob[], Error>({
-    queryKey: QUEUE_QUERY_KEY,
-    queryFn: ({ signal }) => fetchCarouselJobs({ signal }),
+    queryKey: activeQueryKey,
+    queryFn: ({ signal }) =>
+      fetchCarouselJobs({
+        from: activeRange.from,
+        to: activeRange.to,
+        signal,
+      }),
   });
 
-  const jobList = jobs ?? [];
+  const jobList = useMemo(() => jobs ?? [], [jobs]);
   const loadErrorMessage = queryError ? queryError.message || 'Failed to load queue jobs.' : null;
 
   const handleStatusEvent = useCallback(
     (event: JobStatusEvent) => {
-      queryClient.setQueryData<CarouselJob[]>(QUEUE_QUERY_KEY, (current) => {
+      queryClient.setQueryData<CarouselJob[]>(activeQueryKey, (current) => {
         if (!current) return current;
         return current.map((item) =>
           item.jobId === event.jobId
@@ -135,23 +206,23 @@ export default function QueuePage() {
         );
       });
     },
-    [queryClient],
+    [activeQueryKey, queryClient],
   );
 
   const handleJobHydrated = useCallback(
     (fresh: CarouselJob) => {
-      queryClient.setQueryData<CarouselJob[]>(QUEUE_QUERY_KEY, (current) => {
+      queryClient.setQueryData<CarouselJob[]>(activeQueryKey, (current) => {
         if (!current) return [fresh];
         const exists = current.some((item) => item.jobId === fresh.jobId);
         if (!exists) return [fresh, ...current];
         return current.map((item) => (item.jobId === fresh.jobId ? fresh : item));
       });
     },
-    [queryClient],
+    [activeQueryKey, queryClient],
   );
 
   const handleTerminalStatus = useCallback(() => {
-    void queryClient.invalidateQueries({ queryKey: QUEUE_QUERY_KEY });
+    void queryClient.invalidateQueries({ queryKey: QUEUE_QUERY_KEY_PREFIX });
   }, [queryClient]);
 
   const { streamStates, liveMessages, fallbackErrors, retryStream } = useJobEvents({
@@ -161,17 +232,93 @@ export default function QueuePage() {
     onTerminalStatus: handleTerminalStatus,
   });
 
-  const counts = jobList.reduce(
-    (acc, job) => {
-      acc.total += 1;
-      if (job.status === 'COMPLETED') acc.awaitingApproval += 1;
-      if (job.status === 'APPROVED') acc.approved += 1;
-      if (job.status === 'PUBLISHED') acc.published += 1;
-      if (job.status === 'FAILED' || job.status === 'PUBLISH_FAILED') acc.failed += 1;
-      return acc;
-    },
-    { total: 0, awaitingApproval: 0, approved: 0, published: 0, failed: 0 },
+  const counts = useMemo(() => computeQueueFilterCounts(jobList), [jobList]);
+  const filteredJobs = useMemo(
+    () => jobList.filter((job) => matchesQueueFilter(job, statusFilter)),
+    [jobList, statusFilter],
   );
+
+  const isViewingCurrentRange =
+    viewMode === 'week'
+      ? weekStartKey === getWeekStartKey(todayKey)
+      : calYear === today.getFullYear() && calMonth === today.getMonth();
+
+  const handlePrevRange = () => {
+    if (viewMode === 'week') {
+      setWeekStartKey((prev) => shiftDateKey(prev, -7));
+    } else {
+      const shifted = shiftMonth(calYear, calMonth, -1);
+      setCalYear(shifted.year);
+      setCalMonth(shifted.month);
+    }
+  };
+
+  const handleNextRange = () => {
+    if (viewMode === 'week') {
+      setWeekStartKey((prev) => shiftDateKey(prev, 7));
+    } else {
+      const shifted = shiftMonth(calYear, calMonth, 1);
+      setCalYear(shifted.year);
+      setCalMonth(shifted.month);
+    }
+  };
+
+  const handleJumpToday = () => {
+    setCalYear(today.getFullYear());
+    setCalMonth(today.getMonth());
+    setWeekStartKey(getWeekStartKey(todayKey));
+  };
+
+  const clearActionError = useCallback((jobId: string) => {
+    setActionErrors((prev) => {
+      if (!(jobId in prev)) return prev;
+      const next = { ...prev };
+      delete next[jobId];
+      return next;
+    });
+  }, []);
+
+  const clearActionNotice = useCallback((jobId: string) => {
+    setActionNotices((prev) => {
+      if (!(jobId in prev)) return prev;
+      const next = { ...prev };
+      delete next[jobId];
+      return next;
+    });
+  }, []);
+
+  const openJobDrawer = useCallback(
+    (job: CarouselJob, droppedDateKey?: string) => {
+      setFocusedJobId(job.jobId);
+      setDrawerJobId(job.jobId);
+      setDrawerJobSnapshot(job);
+      clearActionError(job.jobId);
+      clearActionNotice(job.jobId);
+      if (droppedDateKey) {
+        setDrawerDropTargetDate(droppedDateKey);
+        setDrawerScheduleOverride(buildDroppedScheduleValue(droppedDateKey, job.scheduledAt));
+      } else {
+        setDrawerDropTargetDate(null);
+        setDrawerScheduleOverride(null);
+      }
+    },
+    [clearActionError, clearActionNotice],
+  );
+
+  const closeJobDrawer = useCallback(() => {
+    setDrawerJobId(null);
+    setDrawerJobSnapshot(null);
+    setDrawerDropTargetDate(null);
+    setDrawerScheduleOverride(null);
+  }, []);
+
+  const handleSelectCalendarJob = (job: CarouselJob) => {
+    openJobDrawer(job);
+  };
+
+  const handleDropJobOnDate = (job: CarouselJob, targetDateKey: string) => {
+    openJobDrawer(job, targetDateKey);
+  };
 
   const globalDryRun = jobList.length > 0 ? jobList[0].dryRun : null;
 
@@ -205,10 +352,11 @@ export default function QueuePage() {
         targetDate: newTargetDate || null,
         templateName: newTemplateName || null,
       });
-      queryClient.setQueryData<CarouselJob[]>(QUEUE_QUERY_KEY, (current) => {
+      queryClient.setQueryData<CarouselJob[]>(activeQueryKey, (current) => {
         if (!current) return [created];
         return [created, ...current.filter((item) => item.jobId !== created.jobId)];
       });
+      void queryClient.invalidateQueries({ queryKey: QUEUE_QUERY_KEY_PREFIX });
       setNewTopic('');
       setNewTargetDate('');
       setSubmitNotice(
@@ -222,23 +370,7 @@ export default function QueuePage() {
     }
   };
 
-  const clearActionError = (jobId: string) => {
-    setActionErrors((prev) => {
-      if (!(jobId in prev)) return prev;
-      const next = { ...prev };
-      delete next[jobId];
-      return next;
-    });
-  };
-
-  const clearActionNotice = (jobId: string) => {
-    setActionNotices((prev) => {
-      if (!(jobId in prev)) return prev;
-      const next = { ...prev };
-      delete next[jobId];
-      return next;
-    });
-  };
+  // clearActionError & clearActionNotice defined above openJobDrawer
 
   const runJobAction = async (
     jobId: string,
@@ -258,12 +390,13 @@ export default function QueuePage() {
 
     try {
       const updated = await execute();
-      queryClient.setQueryData<CarouselJob[]>(QUEUE_QUERY_KEY, (current) => {
+      queryClient.setQueryData<CarouselJob[]>(activeQueryKey, (current) => {
         if (!current) return [updated];
         const exists = current.some((item) => item.jobId === updated.jobId);
         if (!exists) return [updated, ...current];
         return current.map((item) => (item.jobId === updated.jobId ? updated : item));
       });
+      setDrawerJobSnapshot((prev) => (prev && prev.jobId === updated.jobId ? updated : prev));
       onSuccessCleanup?.();
       const feedback = resolveFeedback(updated);
       if (feedback.kind === 'error') {
@@ -271,7 +404,7 @@ export default function QueuePage() {
       } else {
         setActionNotices((prev) => ({ ...prev, [jobId]: feedback.text }));
       }
-      await queryClient.invalidateQueries({ queryKey: QUEUE_QUERY_KEY });
+      await queryClient.invalidateQueries({ queryKey: QUEUE_QUERY_KEY_PREFIX });
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : `Failed to ${kind} job.`;
       setActionErrors((prev) => ({ ...prev, [jobId]: message }));
@@ -285,6 +418,57 @@ export default function QueuePage() {
       });
     }
   };
+
+  const handleDrawerSaveSchedule = async (job: CarouselJob, scheduleValue: string) => {
+    if (inFlightJobsRef.current.has(job.jobId)) {
+      return;
+    }
+
+    inFlightJobsRef.current.add(job.jobId);
+    setPendingActions((prev) => ({ ...prev, [job.jobId]: 'approve' }));
+    clearActionError(job.jobId);
+    clearActionNotice(job.jobId);
+
+    try {
+      const outcome = await executeRescheduleWithRollback(jobList, job.jobId, () =>
+        approveCarouselJob(job.jobId, scheduleValue.trim() ? scheduleValue : null),
+      );
+      if (!outcome.ok) {
+        // Leave React Query cache untouched so the job stays in its previous calendar slot
+        setActionErrors((prev) => ({ ...prev, [job.jobId]: outcome.error }));
+        return;
+      }
+
+      const updated = outcome.job;
+      queryClient.setQueryData<CarouselJob[]>(activeQueryKey, outcome.jobs);
+      setDrawerJobSnapshot(updated);
+      setDrawerDropTargetDate(null);
+      setDrawerScheduleOverride(null);
+      setActionNotices((prev) => ({
+        ...prev,
+        [job.jobId]: updated.scheduledAt
+          ? `${job.status === 'APPROVED' ? 'Rescheduled' : 'Approved and scheduled'} for ${formatScheduledAt(updated.scheduledAt)}.`
+          : 'Approved for immediate publishing.',
+      }));
+      await queryClient.invalidateQueries({ queryKey: QUEUE_QUERY_KEY_PREFIX });
+    } finally {
+      inFlightJobsRef.current.delete(job.jobId);
+      setPendingActions((prev) => {
+        if (!(job.jobId in prev)) return prev;
+        const next = { ...prev };
+        delete next[job.jobId];
+        return next;
+      });
+    }
+  };
+
+  const activeDrawerJob = drawerJobId
+    ? jobList.find((item) => item.jobId === drawerJobId) ?? drawerJobSnapshot
+    : null;
+
+  const drawerInitialSchedule = activeDrawerJob
+    ? drawerScheduleOverride ?? toDatetimeLocalValue(activeDrawerJob.scheduledAt)
+    : '';
 
   const handleApprove = (job: CarouselJob) => {
     const rawSchedule =
@@ -396,23 +580,30 @@ export default function QueuePage() {
         <section className="queue-summary-bar" aria-label="Queue summary">
           <div className="queue-stat-card">
             <span className="queue-stat-label">Total Jobs</span>
-            <span className="queue-stat-value">{counts.total}</span>
+            <span className="queue-stat-value">{counts.ALL}</span>
           </div>
           <div className="queue-stat-card">
-            <span className="queue-stat-label">Awaiting Approval</span>
-            <span className="queue-stat-value queue-stat-warning">{counts.awaitingApproval}</span>
+            <span className="queue-stat-label">Awaiting</span>
+            <span className="queue-stat-value queue-stat-warning">{counts.AWAITING}</span>
           </div>
-          <div className="queue-stat-card">
+          <div className="queue-stat-card" title="APPROVED without scheduledAt">
             <span className="queue-stat-label">Approved</span>
-            <span className="queue-stat-value queue-stat-info">{counts.approved}</span>
+            <span className="queue-stat-value queue-stat-info">{counts.APPROVED}</span>
+          </div>
+          <div
+            className="queue-stat-card"
+            title="Derived client-side: status === APPROVED && scheduledAt != null"
+          >
+            <span className="queue-stat-label">Scheduled*</span>
+            <span className="queue-stat-value queue-stat-scheduled">{counts.SCHEDULED}</span>
           </div>
           <div className="queue-stat-card">
             <span className="queue-stat-label">Published</span>
-            <span className="queue-stat-value queue-stat-success">{counts.published}</span>
+            <span className="queue-stat-value queue-stat-success">{counts.PUBLISHED}</span>
           </div>
           <div className="queue-stat-card">
             <span className="queue-stat-label">Failed</span>
-            <span className="queue-stat-value queue-stat-danger">{counts.failed}</span>
+            <span className="queue-stat-value queue-stat-danger">{counts.FAILED}</span>
           </div>
           {globalDryRun !== null && (
             <div
@@ -588,13 +779,114 @@ export default function QueuePage() {
           </form>
         </section>
 
+        <section className="queue-calendar-controls" aria-label="Calendar filters and range navigation">
+          <div className="queue-filter-bar" role="group" aria-label="Filter jobs by status">
+            {FILTER_PILLS.map((pill) => {
+              const isActive = statusFilter === pill.key;
+              return (
+                <button
+                  key={pill.key}
+                  type="button"
+                  className={`queue-filter-pill${isActive ? ' is-active' : ''}${
+                    pill.key === 'SCHEDULED' ? ' is-scheduled' : ''
+                  }`}
+                  aria-pressed={isActive}
+                  title={pill.title}
+                  data-testid={`filter-pill-${pill.key.toLowerCase()}`}
+                  onClick={() => setStatusFilter(pill.key)}
+                >
+                  <span>{pill.label}</span>
+                  <span className="queue-filter-cnt">{counts[pill.key]}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="queue-range-toolbar">
+            <div className="queue-range-nav">
+              <button
+                type="button"
+                className="btn btn-sm queue-nav-btn"
+                onClick={handlePrevRange}
+                aria-label={viewMode === 'week' ? 'Previous week' : 'Previous month'}
+                data-testid="btn-range-prev"
+              >
+                <ChevronLeft size={15} aria-hidden="true" />
+                Prev
+              </button>
+              <span className="queue-range-title" data-testid="queue-range-title">
+                {activeRange.label}
+              </span>
+              <button
+                type="button"
+                className="btn btn-sm queue-nav-btn"
+                onClick={handleNextRange}
+                aria-label={viewMode === 'week' ? 'Next week' : 'Next month'}
+                data-testid="btn-range-next"
+              >
+                Next
+                <ChevronRight size={15} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={handleJumpToday}
+                disabled={isViewingCurrentRange}
+                data-testid="btn-range-today"
+              >
+                Today
+              </button>
+            </div>
+
+            <div className="queue-view-switcher" role="group" aria-label="Queue view mode">
+              {VIEW_MODES.map((mode) => {
+                const isActive = viewMode === mode.key;
+                const Icon =
+                  mode.key === 'month'
+                    ? CalendarDays
+                    : mode.key === 'week'
+                      ? Calendar
+                      : mode.key === 'timeline'
+                        ? GanttChart
+                        : List;
+                return (
+                  <button
+                    key={mode.key}
+                    type="button"
+                    className={`queue-view-btn${isActive ? ' is-active' : ''}`}
+                    aria-pressed={isActive}
+                    data-testid={`view-btn-${mode.key}`}
+                    onClick={() => setViewMode(mode.key)}
+                  >
+                    <Icon size={14} aria-hidden="true" />
+                    <span>{mode.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <p className="queue-derived-note">
+            <span>
+              <strong>*Scheduled</strong> is derived client-side as <code>APPROVED</code> with{' '}
+              <code>scheduledAt != null</code> (no separate backend enum).
+            </span>
+            <span className="queue-range-bounds">
+              Range: <code>{activeRange.from}</code> → <code>{activeRange.to}</code>
+            </span>
+          </p>
+        </section>
+
         {loadErrorMessage && (
           <div role="alert" className="alert-banner queue-banner" data-testid="queue-load-error">
             <span className="queue-banner-text">
               <WifiOff size={16} aria-hidden="true" />
-              {jobList.length > 0
-                ? `Could not refresh queue: ${loadErrorMessage}`
-                : loadErrorMessage}
+              <span>
+                {jobList.length > 0
+                  ? `Could not refresh queue: ${loadErrorMessage}`
+                  : loadErrorMessage}{' '}
+                Local drafts and Brand Kits remain intact.
+              </span>
             </span>
             <button
               type="button"
@@ -608,22 +900,60 @@ export default function QueuePage() {
         )}
 
         {isLoading ? (
-          <div className="queue-skeleton-list" role="status" aria-label="Loading carousel jobs">
-            <div className="queue-skeleton-card" />
-            <div className="queue-skeleton-card" />
-          </div>
-        ) : jobList.length === 0 && !loadErrorMessage ? (
+          <QueueCalendarSkeleton viewMode={viewMode} />
+        ) : filteredJobs.length === 0 && !loadErrorMessage ? (
           <div className="queue-state-box" data-testid="queue-empty-state">
-            <div className="auto-empty-badge">insta-api • /api/v1/carousels</div>
-            <h2 className="queue-state-title">No carousel jobs yet</h2>
+            <div className="auto-empty-badge">insta-api • {activeRange.label}</div>
+            <h2 className="queue-state-title">
+              {jobList.length === 0
+                ? `No carousel jobs in ${activeRange.label}`
+                : `No ${statusFilter.toLowerCase()} jobs in ${activeRange.label}`}
+            </h2>
             <p className="queue-state-desc">
-              Use <strong>New Generation Job</strong> above or upload from Studio to review,
-              schedule, and publish carousels from this queue.
+              {jobList.length === 0
+                ? 'Paginate to another month or week, jump back to Today, or queue a new generation job above.'
+                : 'Try clearing the active status filter or jumping to another date range.'}
             </p>
+            <div className="queue-empty-actions">
+              {statusFilter !== 'ALL' && (
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  data-testid="btn-reset-filters"
+                  onClick={() => setStatusFilter('ALL')}
+                >
+                  Reset Filters
+                </button>
+              )}
+              {!isViewingCurrentRange && (
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  data-testid="btn-empty-jump-today"
+                  onClick={handleJumpToday}
+                >
+                  Jump to Today
+                </button>
+              )}
+            </div>
           </div>
-        ) : jobList.length > 0 ? (
+        ) : filteredJobs.length > 0 && viewMode !== 'list' ? (
+          <div className="queue-calendar-surface">
+            <QueueCalendarViews
+              viewMode={viewMode}
+              jobs={filteredJobs}
+              year={calYear}
+              month={calMonth}
+              weekRange={weekRange}
+              todayKey={todayKey}
+              highlightedJobId={highlightedJobId}
+              onSelectJob={handleSelectCalendarJob}
+              onDropJobOnDate={handleDropJobOnDate}
+            />
+          </div>
+        ) : filteredJobs.length > 0 ? (
           <div className="queue-job-list" aria-label="Carousel jobs">
-            {jobList.map((job) => {
+            {filteredJobs.map((job) => {
               const thumbnailUrl = getHttpsThumbnailUrl(job.imageUrls);
               const thumbKey = thumbnailUrl ? `${job.jobId}:${thumbnailUrl}` : '';
               const showThumbnail = Boolean(thumbnailUrl && !brokenThumbnails[thumbKey]);
@@ -684,7 +1014,14 @@ export default function QueuePage() {
                   <div className="queue-job-body">
                     <div className="queue-job-top">
                       <div className="queue-job-title-block">
-                        <h2 className="queue-job-topic">{job.topic || 'Untitled carousel'}</h2>
+                        <button
+                          type="button"
+                          className="queue-job-title-trigger"
+                          data-testid="btn-open-job-drawer"
+                          onClick={() => openJobDrawer(job)}
+                        >
+                          <h2 className="queue-job-topic">{job.topic || 'Untitled carousel'}</h2>
+                        </button>
                         <span className="queue-job-id" title={job.jobId}>
                           ID: {shortId(job.jobId)}
                         </span>
@@ -952,6 +1289,15 @@ export default function QueuePage() {
 
                       <button
                         type="button"
+                        className="btn btn-sm"
+                        data-testid="btn-row-details"
+                        onClick={() => openJobDrawer(job)}
+                      >
+                        Details
+                      </button>
+
+                      <button
+                        type="button"
                         className="btn btn-sm queue-reopen-btn"
                         disabled={!hasCarouselJson || isReopening}
                         aria-busy={isReopening}
@@ -983,6 +1329,34 @@ export default function QueuePage() {
           </div>
         ) : null}
       </main>
+
+      <QueueJobDrawer
+        job={activeDrawerJob}
+        initialScheduleValue={drawerInitialSchedule}
+        dropTargetDate={drawerDropTargetDate}
+        isSavingSchedule={Boolean(activeDrawerJob && pendingActions[activeDrawerJob.jobId] === 'approve')}
+        isRetrying={Boolean(activeDrawerJob && pendingActions[activeDrawerJob.jobId] === 'retry')}
+        isPublishing={Boolean(activeDrawerJob && pendingActions[activeDrawerJob.jobId] === 'publish-now')}
+        isReopening={Boolean(activeDrawerJob && reopeningJobs[activeDrawerJob.jobId])}
+        resetContainer={Boolean(activeDrawerJob && resetContainerFlags[activeDrawerJob.jobId])}
+        errorMessage={activeDrawerJob ? actionErrors[activeDrawerJob.jobId] ?? null : null}
+        noticeMessage={activeDrawerJob ? actionNotices[activeDrawerJob.jobId] ?? null : null}
+        onClose={closeJobDrawer}
+        onDismissError={() => {
+          if (activeDrawerJob) clearActionError(activeDrawerJob.jobId);
+        }}
+        onToggleResetContainer={(checked) => {
+          if (!activeDrawerJob) return;
+          setResetContainerFlags((prev) => ({
+            ...prev,
+            [activeDrawerJob.jobId]: checked,
+          }));
+        }}
+        onSaveSchedule={(targetJob, value) => void handleDrawerSaveSchedule(targetJob, value)}
+        onRetry={handleRetry}
+        onPublishNow={handlePublishNow}
+        onReopenInStudio={(targetJob) => void handleReopenInStudio(targetJob)}
+      />
     </div>
   );
 }

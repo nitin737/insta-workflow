@@ -499,7 +499,7 @@ export const validateCarouselJob = (raw: unknown): CarouselJob => {
     imageUrls = raw.imageUrls;
   }
 
-  return {
+  const job: CarouselJob = {
     jobId,
     status: rawStatus,
     imageUrls,
@@ -517,6 +517,10 @@ export const validateCarouselJob = (raw: unknown): CarouselJob => {
     instagramMediaId: asOptionalString(raw.instagramMediaId),
     dryRun: raw.dryRun,
   };
+  if (raw.createdAt !== undefined) {
+    job.createdAt = asOptionalString(raw.createdAt);
+  }
+  return job;
 };
 
 export const validateCarouselJobList = (raw: unknown): CarouselJob[] => {
@@ -537,12 +541,33 @@ const requireJobId = (jobId: string): string => {
   return encodeURIComponent(trimmed);
 };
 
+export interface FetchCarouselJobsOptions extends QueueRequestOptions {
+  from?: string | null;
+  to?: string | null;
+}
+
 export const fetchCarouselJobs = async (
-  options: QueueRequestOptions = {},
+  options: FetchCarouselJobsOptions = {},
 ): Promise<CarouselJob[]> => {
   const baseUrl = getInstaApiBaseUrl(options.baseUrl);
+  const from = typeof options.from === 'string' ? options.from.trim() : '';
+  const to = typeof options.to === 'string' ? options.to.trim() : '';
+
+  if ((from && !to) || (!from && to)) {
+    throw new InstaApiError(
+      "Both 'from' and 'to' query parameters are required when filtering by date range.",
+      'VALIDATION',
+    );
+  }
+
+  let url = `${baseUrl}/api/v1/carousels`;
+  if (from && to) {
+    const params = new URLSearchParams({ from, to });
+    url = `${url}?${params.toString()}`;
+  }
+
   const { data } = await requestInstaApiJson(
-    `${baseUrl}/api/v1/carousels`,
+    url,
     { method: 'GET' },
     options,
     DEFAULT_QUEUE_TIMEOUT_MS,

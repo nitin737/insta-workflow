@@ -30,6 +30,28 @@ public interface JobRepository extends JpaRepository<Job, UUID> {
     @Query("SELECT j FROM Job j WHERE j.status = :status AND (j.scheduledAt IS NULL OR j.scheduledAt <= :now)")
     List<Job> findReadyToPublish(@Param("status") JobStatus status, @Param("now") LocalDateTime now);
 
+    @Query("""
+            SELECT j FROM Job j
+            WHERE (j.scheduledAt IS NOT NULL AND j.scheduledAt >= :from AND j.scheduledAt < :to)
+               OR (j.scheduledAt IS NULL AND j.createdAt >= :from AND j.createdAt < :to)
+            ORDER BY COALESCE(j.scheduledAt, j.createdAt) DESC
+            """)
+    List<Job> findInDateRange(
+            @Param("from") LocalDateTime from,
+            @Param("to") LocalDateTime to);
+
+    @Query("""
+            SELECT j FROM Job j
+            WHERE j.tenantId = :tenantId
+              AND ((j.scheduledAt IS NOT NULL AND j.scheduledAt >= :from AND j.scheduledAt < :to)
+                OR (j.scheduledAt IS NULL AND j.createdAt >= :from AND j.createdAt < :to))
+            ORDER BY COALESCE(j.scheduledAt, j.createdAt) DESC
+            """)
+    List<Job> findByTenantIdInDateRange(
+            @Param("tenantId") Long tenantId,
+            @Param("from") LocalDateTime from,
+            @Param("to") LocalDateTime to);
+
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Transactional
     @Query("UPDATE Job j SET j.status = :next WHERE j.id = :id AND j.status = :expected")
