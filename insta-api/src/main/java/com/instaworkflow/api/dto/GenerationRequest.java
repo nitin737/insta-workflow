@@ -9,5 +9,7 @@ public record GenerationRequest(
         @NotBlank String pillar,
         @NotBlank String tone,
         String targetDate,
-        String templateName) {
+        String templateName,
+        String deckFormat,
+        Integer slideCount) {
 }

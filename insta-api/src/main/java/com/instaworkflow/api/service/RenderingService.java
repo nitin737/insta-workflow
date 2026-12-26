@@ -97,6 +97,12 @@ public class RenderingService {
         if (safeTopic.isBlank()) {
             safeTopic = "topic";
         }
+        boolean hasVariableSlides = data.slides() != null && !data.slides().isEmpty();
+
+        if (hasVariableSlides && rendererClient == null) {
+            throw new IllegalStateException(
+                    "SSR renderer is unreachable (app.renderer.url is not configured); cannot render variable-length slides[] deck.");
+        }
 
         try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
             Browser activeBrowser = getOrLaunchBrowser();
@@ -104,7 +110,8 @@ public class RenderingService {
                     .setViewportSize(VIEWPORT_WIDTH, VIEWPORT_HEIGHT));
                     var page = context.newPage()) {
 
-                SidecarRenderResponse sidecarHtml = tryRenderViaSidecar(data, baseTemplate, pillar, tone, "carousel");
+                SidecarRenderResponse sidecarHtml = tryRenderViaSidecar(
+                        data, baseTemplate, pillar, tone, "carousel", hasVariableSlides);
                 var uploadTasks = new ArrayList<Future<String>>();
                 byte[] firstSlideBytes = null;
 
@@ -149,7 +156,8 @@ public class RenderingService {
 
                 String pdfUrl = null;
                 if (exportPdf) {
-                    SidecarRenderResponse pdfHtml = tryRenderViaSidecar(data, baseTemplate, pillar, tone, "pdf");
+                    SidecarRenderResponse pdfHtml = tryRenderViaSidecar(
+                            data, baseTemplate, pillar, tone, "pdf", hasVariableSlides);
                     if (pdfHtml != null && pdfHtml.html() != null) {
                         page.setContent(pdfHtml.html());
                         page.waitForLoadState();
@@ -172,6 +180,13 @@ public class RenderingService {
 
                 return new RenderArtifacts(urls, pdfUrl, qaReport.score(), qaReport.notes());
             }
+        } catch (IllegalStateException e) {
+            if (hasVariableSlides) {
+                log.error("Variable-length carousel rendering failed for runId: {}: {}", runId, e.getMessage(), e);
+                throw e;
+            }
+            log.error("Carousel rendering process failed for runId: {}", runId, e);
+            throw new RuntimeException("Failed to render carousel: " + runId, e);
         } catch (Exception e) {
             log.error("Carousel rendering process failed for runId: {}", runId, e);
             throw new RuntimeException("Failed to render carousel: " + runId, e);
@@ -179,8 +194,12 @@ public class RenderingService {
     }
 
     private SidecarRenderResponse tryRenderViaSidecar(
-            CarouselData data, String templateName, String pillar, String tone, String format) {
+            CarouselData data, String templateName, String pillar, String tone, String format, boolean requireSidecar) {
         if (rendererClient == null) {
+            if (requireSidecar) {
+                throw new IllegalStateException(
+                        "SSR renderer is unreachable (app.renderer.url is not configured); cannot render variable-length slides[] deck.");
+            }
             return null;
         }
         try {
@@ -200,16 +219,39 @@ public class RenderingService {
                 body.put("slide5", data.slide5());
             }
 
-            return rendererClient.post()
+            SidecarRenderResponse response = rendererClient.post()
                     .uri("/render")
                     .contentType(MediaType.APPLICATION_JSON)
                     .body(body)
                     .retrieve()
                     .body(SidecarRenderResponse.class);
+
+            if (requireSidecar && isInvalidSidecarResponse(response, format)) {
+                throw new IllegalStateException(
+                        "SSR renderer returned an invalid response at " + rendererUrl
+                                + "; cannot render variable-length slides[] deck.");
+            }
+            return response;
         } catch (Exception e) {
+            if (requireSidecar) {
+                if (e instanceof IllegalStateException ise) {
+                    throw ise;
+                }
+                throw new IllegalStateException(
+                        "SSR renderer is unreachable at " + rendererUrl
+                                + "; cannot render variable-length slides[] deck (" + e.getMessage() + ").",
+                        e);
+            }
             log.warn("Renderer SSR sidecar unavailable at {} ({}); falling back to Thymeleaf", rendererUrl, e.getMessage());
             return null;
         }
+    }
+
+    private boolean isInvalidSidecarResponse(SidecarRenderResponse response, String format) {
+        if (response == null || response.html() == null || response.html().isBlank()) {
+            return true;
+        }
+        return !"pdf".equals(format) && (response.slideIds() == null || response.slideIds().isEmpty());
     }
 
     private byte[] renderThymeleafSlideToBytes(Page page, CarouselData carouselData, Object slideData, int slideNumber,
