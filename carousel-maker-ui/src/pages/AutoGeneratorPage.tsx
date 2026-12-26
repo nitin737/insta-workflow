@@ -81,6 +81,7 @@ import {
 } from '../utils/slideFormHelpers';
 import {
   applyAutoHandoffToFields,
+  buildToneSelectOptions,
   formatAutoHandoffNotice,
   parseAutoHandoffState,
 } from '../utils/insightsHelpers';
@@ -155,6 +156,7 @@ export default function AutoGeneratorPage() {
   const [repoUrl, setRepoUrl] = useState<string>(() => readStorage(AUTO_STORAGE_KEYS.repoUrl, ''));
   const [pillar, setPillar] = useState<string>(() => readStorage(AUTO_STORAGE_KEYS.pillar, DEFAULT_PILLAR));
   const [tone, setTone] = useState<string>(() => readStorage(AUTO_STORAGE_KEYS.tone, DEFAULT_TONE));
+  const toneOptions = useMemo(() => buildToneSelectOptions(tone, TONE_OPTIONS), [tone]);
   const [handle, setHandle] = useState<string>(() => readStorage(AUTO_STORAGE_KEYS.handle, '@golang_verse'));
   const [headerTheme, setHeaderTheme] = useState<string>(() => readStorage(AUTO_STORAGE_KEYS.headerTheme, 'classic'));
   const [aspectRatio, setAspectRatio] = useState<AspectRatio>(() =>
@@ -864,7 +866,7 @@ export default function AutoGeneratorPage() {
                   onChange={(e) => setTone(e.target.value)}
                 >
                   <option value="">Default (Educational)</option>
-                  {TONE_OPTIONS.map((option) => (
+                  {toneOptions.map((option) => (
                     <option key={option.value} value={option.value}>
                       {option.label}
                     </option>

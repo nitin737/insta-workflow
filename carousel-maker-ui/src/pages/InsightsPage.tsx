@@ -1,6 +1,6 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
   ArrowRight,
@@ -31,10 +31,10 @@ import {
 import {
   DISCOVERY_PILLAR_SUGGESTIONS,
   DISCOVERY_QUICK_LANGS,
-  DISCOVERY_TONE_OPTIONS,
   buildAutoHandoffState,
   buildBreakdownRows,
   buildCandidateAutoHandoff,
+  buildToneSelectOptions,
   computeBreakdownMean,
   formatDiscoveryLangCode,
   formatEngagementScore,
@@ -49,6 +49,7 @@ import {
 } from '../utils/insightsHelpers';
 
 const ANALYTICS_SUMMARY_QUERY_KEY = ['analytics-summary'] as const;
+const QUEUE_QUERY_KEY_PREFIX = ['carousel-jobs'] as const;
 
 type ChartMode = 'bars' | 'radial';
 
@@ -297,6 +298,8 @@ function InsightsLoadingSkeleton() {
 
 export default function InsightsPage() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const triggerInFlightRef = useRef(false);
   const [chartMode, setChartMode] = useState<ChartMode>('bars');
   const [discoveryPillar, setDiscoveryPillar] = useState<string>(DEFAULT_PILLAR);
   const [discoveryTone, setDiscoveryTone] = useState<string>(DEFAULT_TONE);
@@ -415,10 +418,14 @@ export default function InsightsPage() {
       setQueuedBatch(jobs);
       setDiscoveryError(null);
       setLastFailedAction(null);
+      void queryClient.invalidateQueries({ queryKey: QUEUE_QUERY_KEY_PREFIX });
     },
     onError: (err) => {
       setDiscoveryError(classifyDiscoveryError(err, 'trigger'));
       setLastFailedAction('trigger');
+    },
+    onSettled: () => {
+      triggerInFlightRef.current = false;
     },
   });
 
@@ -431,17 +438,10 @@ export default function InsightsPage() {
     [discoveryPillar],
   );
 
-  const toneOptions = useMemo(() => {
-    const trimmedTone = discoveryTone.trim();
-    const hasMatch = DISCOVERY_TONE_OPTIONS.some((option) => option.value === trimmedTone);
-    if (!trimmedTone || hasMatch) {
-      return DISCOVERY_TONE_OPTIONS;
-    }
-    return [
-      ...DISCOVERY_TONE_OPTIONS,
-      { value: trimmedTone, label: `${trimmedTone} (synced)` },
-    ];
-  }, [discoveryTone]);
+  const toneOptions = useMemo(
+    () => buildToneSelectOptions(discoveryTone),
+    [discoveryTone],
+  );
 
   const previewEndpointDisplay = useMemo(() => {
     const params = new URLSearchParams();
@@ -468,6 +468,10 @@ export default function InsightsPage() {
   };
 
   const runTrigger = () => {
+    if (triggerInFlightRef.current || isDiscoveryBusy) {
+      return;
+    }
+    triggerInFlightRef.current = true;
     const parsedLimit = parseDiscoveryLimitInput(discoveryLimitInput);
     setDiscoveryError(null);
     setLastFailedAction(null);
@@ -877,6 +881,8 @@ export default function InsightsPage() {
                   <input
                     id="discovery-limit-input"
                     type="number"
+                    min={1}
+                    max={10}
                     step="1"
                     className="insights-input"
                     value={discoveryLimitInput}
@@ -926,8 +932,8 @@ export default function InsightsPage() {
               </form>
 
               <div className="insights-endpoint-bar">
-                <code id="discovery-limit-hint">{previewEndpointDisplay}</code>
-                <span className="insights-endpoint-meta">
+                <code>{previewEndpointDisplay}</code>
+                <span id="discovery-limit-hint" className="insights-endpoint-meta">
                   Valid range: 1–10 · no Job created on preview
                 </span>
               </div>

@@ -221,6 +221,27 @@ export const DISCOVERY_TONE_OPTIONS = [
   { value: 'storytelling', label: 'Storytelling' },
 ] as const;
 
+export interface ToneSelectOption {
+  value: string;
+  label: string;
+}
+
+/**
+ * Returns tone `<select>` options, appending a synced option when `currentTone`
+ * is non-blank and not already present in `baseOptions`.
+ */
+export const buildToneSelectOptions = (
+  currentTone: string,
+  baseOptions: ReadonlyArray<ToneSelectOption> = DISCOVERY_TONE_OPTIONS,
+): ReadonlyArray<ToneSelectOption> => {
+  const trimmedTone = currentTone.trim();
+  const hasMatch = baseOptions.some((option) => option.value === trimmedTone);
+  if (!trimmedTone || hasMatch) {
+    return baseOptions;
+  }
+  return [...baseOptions, { value: trimmedTone, label: `${trimmedTone} (synced)` }];
+};
+
 /**
  * Mirrors `GitHubDiscoveryService.mapPillarToLanguage` verbatim for UI quick-pill
  * active states and live preview hints.

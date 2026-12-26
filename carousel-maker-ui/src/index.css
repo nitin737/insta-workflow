@@ -28,6 +28,7 @@
   --rounded-sm: 6px;
   --rounded-md: 16px;
   --rounded-lg: 32px;
+  --rounded-full: 9999px;
 
   --spacing-xs: 8px;
   --spacing-sm: 16px;

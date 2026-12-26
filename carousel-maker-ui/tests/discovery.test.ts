@@ -201,6 +201,47 @@ describe('fetchDiscoveryPreview & triggerDiscovery', () => {
         ),
       (err: unknown) => err instanceof InstaApiError && err.code === 'INVALID_RESPONSE',
     );
+
+    const triggerErrorCases = [
+      { status: 400, error: "'limit' must be between 1 and 10." },
+      { status: 502, error: 'GitHub discovery search failed.' },
+      { status: 503, error: 'GitHub discovery is disabled.' },
+    ];
+    for (const errCase of triggerErrorCases) {
+      await assert.rejects(
+        () =>
+          triggerDiscovery(
+            { pillar: 'Go Bites', limit: 2 },
+            {
+              baseUrl: 'http://localhost:8081',
+              fetchImpl: async () =>
+                new Response(JSON.stringify({ error: errCase.error }), {
+                  status: errCase.status,
+                  headers: { 'Content-Type': 'application/json' },
+                }),
+            },
+          ),
+        (err: unknown) =>
+          err instanceof InstaApiError &&
+          err.code === 'HTTP' &&
+          err.status === errCase.status &&
+          err.message.includes(errCase.error),
+      );
+    }
+
+    await assert.rejects(
+      () =>
+        triggerDiscovery(
+          { pillar: 'Go Bites', limit: 2 },
+          {
+            baseUrl: 'http://localhost:8081',
+            fetchImpl: async () => {
+              throw new TypeError('Failed to fetch');
+            },
+          },
+        ),
+      (err: unknown) => err instanceof InstaApiError && err.code === 'NETWORK',
+    );
   });
 });
 
@@ -267,6 +308,9 @@ describe('discovery helpers & non-destructive candidate /auto handoff', () => {
     assert.equal(isSafeExternalHttpUrl('https://github.com/sharkdp/bat'), true);
     assert.equal(isSafeExternalHttpUrl('http://example.com'), true);
     assert.equal(isSafeExternalHttpUrl('javascript:alert(1)'), false);
+    assert.equal(isSafeExternalHttpUrl('data:text/html,<script>alert(1)</script>'), false);
+    assert.equal(isSafeExternalHttpUrl('ftp://example.com/repo'), false);
+    assert.equal(isSafeExternalHttpUrl('not a url'), false);
     assert.equal(parseDiscoveryLimitInput('5'), 5);
     assert.equal(parseDiscoveryLimitInput('0'), 0);
     assert.equal(parseDiscoveryLimitInput('11'), 11);

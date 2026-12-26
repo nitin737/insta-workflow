@@ -7,9 +7,11 @@ import {
   validateAnalyticsSummary,
 } from '../src/services/instaApi.ts';
 import {
+  DISCOVERY_TONE_OPTIONS,
   applyAutoHandoffToFields,
   buildAutoHandoffState,
   buildBreakdownRows,
+  buildToneSelectOptions,
   clampRingPercent,
   computeBreakdownMean,
   formatAutoHandoffNotice,
@@ -161,6 +163,36 @@ describe('validateAnalyticsSummary & fetchAnalyticsSummary', () => {
         }),
       (err: unknown) => err instanceof InstaApiError && err.code === 'NETWORK',
     );
+
+    await assert.rejects(
+      () =>
+        fetchAnalyticsSummary({
+          baseUrl: 'http://localhost:8081',
+          fetchImpl: async () =>
+            new Response('not-valid-json', {
+              status: 200,
+              headers: { 'Content-Type': 'application/json' },
+            }),
+        }),
+      (err: unknown) => err instanceof InstaApiError && err.code === 'INVALID_RESPONSE',
+    );
+
+    await assert.rejects(
+      () =>
+        fetchAnalyticsSummary({
+          baseUrl: 'http://localhost:8081',
+          timeoutMs: 10,
+          fetchImpl: async (_input, init) =>
+            new Promise<Response>((_resolve, reject) => {
+              init?.signal?.addEventListener(
+                'abort',
+                () => reject(new DOMException('The operation was aborted.', 'AbortError')),
+                { once: true },
+              );
+            }),
+        }),
+      (err: unknown) => err instanceof InstaApiError && err.code === 'TIMEOUT',
+    );
   });
 });
 
@@ -275,5 +307,21 @@ describe('breakdown helpers', () => {
     assert.equal(formatScoreDelta(1.5), '+1.50 vs avg');
     assert.equal(formatScoreDelta(-0.75), '-0.75 vs avg');
     assert.equal(formatScoreDelta(0), '0.00 vs avg');
+  });
+});
+
+describe('buildToneSelectOptions', () => {
+  it('appends a synced option for unknown non-blank tones and avoids duplicates', () => {
+    assert.deepEqual(buildToneSelectOptions(''), DISCOVERY_TONE_OPTIONS);
+    assert.deepEqual(buildToneSelectOptions('   '), DISCOVERY_TONE_OPTIONS);
+    assert.deepEqual(buildToneSelectOptions('educational'), DISCOVERY_TONE_OPTIONS);
+    assert.deepEqual(buildToneSelectOptions('  punchy  '), DISCOVERY_TONE_OPTIONS);
+
+    const withSynced = buildToneSelectOptions('  contrarian  ');
+    assert.equal(withSynced.length, DISCOVERY_TONE_OPTIONS.length + 1);
+    assert.deepEqual(withSynced[withSynced.length - 1], {
+      value: 'contrarian',
+      label: 'contrarian (synced)',
+    });
   });
 });
