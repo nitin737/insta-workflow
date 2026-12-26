@@ -21,6 +21,8 @@ public interface JobRepository extends JpaRepository<Job, UUID> {
 
     boolean existsByTopicIgnoreCase(String topic);
 
+    boolean existsByInstagramAccountId(UUID instagramAccountId);
+
     List<Job> findTop20ByOrderByCreatedAtDesc();
 
     List<Job> findTop20ByTenantIdOrderByCreatedAtDesc(Long tenantId);

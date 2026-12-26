@@ -7,10 +7,12 @@ import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 
 import java.time.Instant;
+import java.util.UUID;
 
 @Entity
 @Table(name = "brand_kits", indexes = {
-        @Index(name = "idx_brand_kits_tenant_updated", columnList = "tenant_id, updated_at")
+        @Index(name = "idx_brand_kits_tenant_updated", columnList = "tenant_id, updated_at"),
+        @Index(name = "idx_brand_kits_ig_account", columnList = "instagram_account_id")
 })
 public class BrandKitEntity {
 
@@ -20,6 +22,9 @@ public class BrandKitEntity {
 
     @Column(name = "tenant_id", nullable = false)
     private Long tenantId;
+
+    @Column(name = "instagram_account_id")
+    private UUID instagramAccountId;
 
     @Column(nullable = false)
     private Integer version = 1;
@@ -73,6 +78,9 @@ public class BrandKitEntity {
 
     public Long getTenantId() { return tenantId; }
     public void setTenantId(Long tenantId) { this.tenantId = tenantId; }
+
+    public UUID getInstagramAccountId() { return instagramAccountId; }
+    public void setInstagramAccountId(UUID instagramAccountId) { this.instagramAccountId = instagramAccountId; }
 
     public Integer getVersion() { return version; }
     public void setVersion(Integer version) { this.version = version; }
