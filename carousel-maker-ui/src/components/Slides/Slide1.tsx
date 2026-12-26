@@ -15,10 +15,14 @@ const AVATAR_INITIALS = ['CO', 'MN', 'DV', 'PR'];
 
 export default function Slide1({
   slideData,
+  slideNumber = 1,
+  totalSlides = 5,
   headerTheme,
   handle,
   isScalingActive,
   aspectRatio,
+  brandTokens,
+  isCustomBrandKit,
   exportSingleSlide,
 }: Slide1Props) {
   const [failedAvatarUrls, setFailedAvatarUrls] = useState<Record<string, true>>({});
@@ -185,9 +189,12 @@ export default function Slide1({
 
   return (
     <SlideWrapper
-      slideNumber={1}
+      slideNumber={slideNumber}
+      totalSlides={totalSlides}
       isScalingActive={isScalingActive}
       aspectRatio={aspectRatio}
+      brandTokens={brandTokens}
+      isCustomBrandKit={isCustomBrandKit}
       exportSingleSlide={exportSingleSlide}
       backgroundImage={backgroundImage}
       showHeader={false}

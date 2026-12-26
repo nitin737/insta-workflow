@@ -1,7 +1,7 @@
 import type { ChangeEvent, ReactNode } from 'react';
 import { Check, Copy } from 'lucide-react';
 import type { CarouselData } from '../types/carousel';
-import type { EditorMode, SlideNumber } from '../utils/slideFormHelpers';
+import type { EditorMode } from '../utils/slideFormHelpers';
 import TabbedSlideEditor from './TabbedSlideEditor';
 
 interface PresetOption {
@@ -25,8 +25,8 @@ interface EditorPanelProps {
   setHeaderTheme: (theme: string) => void;
   editorMode: EditorMode;
   onEditorModeChange: (mode: EditorMode) => void;
-  activeSlideTab: SlideNumber;
-  onActiveSlideTabChange: (slide: SlideNumber) => void;
+  activeSlideTab: number;
+  onActiveSlideTabChange: (slide: number) => void;
   data: CarouselData;
   onDataChange: (next: CarouselData) => void;
   jsonInput: string;
@@ -44,6 +44,7 @@ interface EditorPanelProps {
   captionCopyError: string | null;
   hasCaptionContent: boolean;
   draftLibrarySlot?: ReactNode;
+  brandKitSlot?: ReactNode;
 }
 
 export default function EditorPanel({
@@ -81,10 +82,12 @@ export default function EditorPanel({
   captionCopyError,
   hasCaptionContent,
   draftLibrarySlot,
+  brandKitSlot,
 }: EditorPanelProps) {
   return (
     <aside className="editor-panel" aria-label="Carousel Editor">
       {draftLibrarySlot}
+      {brandKitSlot}
 
       <div className="panel-section">
         <label className="section-title" htmlFor="handle-input">Developer Handle</label>
