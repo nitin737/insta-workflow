@@ -89,10 +89,12 @@ async function buildQrDataUri(payload: CarouselRenderRequest): Promise<string> {
   let targetUrl = '';
   if (payload.slide1?.owner && payload.slide1?.repo) {
     targetUrl = `https://github.com/${payload.slide1.owner}/${payload.slide1.repo}`;
-  } else if (Array.isArray(payload.slides)) {
+  } else if (Array.isArray(payload.slides) && payload.slides.length > 0) {
     const hero = payload.slides.find((s) => s.type === 'REPO_HERO' && s.owner && s.repo);
     if (hero) {
       targetUrl = `https://github.com/${hero.owner}/${hero.repo}`;
+    } else {
+      return '';
     }
   }
   if (!targetUrl && payload.topic && payload.topic.includes('/')) {

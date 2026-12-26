@@ -1,0 +1,60 @@
+# Story breakdown for E01: Dynamic AI Deck Formats
+# Table order is build order. `id` is permanent, never reused.
+
+[[entry]]
+id = 1
+type = "story"
+title = "Generate and validate variable-length non-repo SlideBlock decks in insta-api"
+description = "insta-api generates 3–10 slide polymorphic SlideBlock decks for TUTORIAL, COMPARISON, DIAGRAM_EXPLAINER, and LISTICLE formats while rejecting invalid inputs, honoring app.render.export-pdf, and guarding non-repo QR codes in renderer. Legacy requests omitting deckFormat continue returning 5-slide GitHub repo JSON unchanged."
+verify = "Call GET /api/v1/carousels/json and POST /api/v1/carousels with deckFormat=TUTORIAL&slideCount=7 and a free-text topic and verify 7 valid SlideBlock items; repeat with invalid params expecting JSON 400 and no deckFormat confirming legacy slide1-slide5 output."
+covers = ["E01-REQ-01", "E01-REQ-02", "E01-REQ-03", "E01-REQ-04", "E01-REQ-05", "E01-REQ-06"]
+okrs = ["OKR-1"]
+invariants = ["INV-6", "INV-7"]
+context = [
+  "insta-api/src/main/java/com/instaworkflow/api/dto/CarouselData.java",
+  "insta-api/src/main/java/com/instaworkflow/api/dto/SlideBlock.java",
+  "insta-api/src/main/java/com/instaworkflow/api/dto/GenerationRequest.java",
+  "insta-api/src/main/resources/prompts/carousel-generation-prompt.st",
+  "insta-api/src/main/java/com/instaworkflow/api/service/GenerationService.java",
+  "insta-api/src/main/java/com/instaworkflow/api/service/CodeValidationService.java",
+  "insta-api/src/main/java/com/instaworkflow/api/service/GitHubMetadataService.java",
+  "insta-api/src/main/java/com/instaworkflow/api/service/RenderingService.java",
+  "insta-api/src/main/java/com/instaworkflow/api/controller/GenerationController.java",
+  "renderer/src/renderer/renderTemplate.tsx"
+]
+references = [
+  "parent — _bmad-output/initiative-carousel-studio-v2/tickets/epic-dynamic-ai-deck-formats/epic-dynamic-ai-deck-formats.md, section Requirements",
+  "spec — docs/specs/automation_spec.md, section 3A"
+]
+after = []
+hitl = false
+risk = "low"
+refine = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "Pick deck format, edit slides with SlideStripBar on /#/auto, and verify OKR-1 suite"
+description = "Consuming Story 1's deckFormat and slideCount API contract, operators choose DeckFormat and target slideCount (3–10) on /#/auto with a free-text brief, trim and reorder generated SlideBlock decks with SlideStripBar, and export or queue cleanly with inline non-destructive errors. An automated/batch verification suite confirms all 4 non-repo formats and zero legacy regressions."
+verify = "On /#/auto, pick DIAGRAM_EXPLAINER with 6 slides, enter a non-repo topic brief, generate or paste valid slides, reorder and delete a slide via SlideStripBar, and verify preview count and chrome-free export match."
+covers = ["E01-REQ-07", "E01-REQ-08", "E01-REQ-09", "E01-REQ-10"]
+okrs = ["OKR-1"]
+invariants = ["INV-6"]
+context = [
+  "carousel-maker-ui/DESIGN.md",
+  "carousel-maker-ui/src/pages/AutoGeneratorPage.tsx",
+  "carousel-maker-ui/src/components/SlideStripBar.tsx",
+  "carousel-maker-ui/src/components/TabbedSlideEditor.tsx",
+  "carousel-maker-ui/src/services/instaApi.ts",
+  "carousel-maker-ui/src/utils/slideBlockAdapter.ts",
+  "carousel-maker-ui/src/App.tsx",
+  "insta-api/src/main/java/com/instaworkflow/api/service/VisionQaService.java"
+]
+references = [
+  "design — carousel-maker-ui/DESIGN.md",
+  "parent — _bmad-output/initiative-carousel-studio-v2/tickets/epic-dynamic-ai-deck-formats/epic-dynamic-ai-deck-formats.md, section Requirements"
+]
+after = [1]
+hitl = false
+risk = "low"
+refine = true

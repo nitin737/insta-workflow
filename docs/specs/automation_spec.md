@@ -53,7 +53,7 @@ The system is divided into **4 Core Services**, a centralized **Auth Service**, 
 ### The Orchestrator (State Machine)
 `JobStatus` tracks each job through:
 1. **PENDING** – Job persisted and queued asynchronously on a Java 21 virtual thread (or run synchronously when `?sync=true`).
-2. **GENERATING** – GitHub grounding + Gemini JSON generation + `CodeValidationService` sanitization.
+2. **GENERATING** – GitHub grounding (legacy repo decks only) + Gemini JSON generation + `CodeValidationService` sanitization.
 3. **RENDERING** – HTML SSR (or Thymeleaf `v1` fallback) + Playwright screenshots (+ PDF export & optional `VisionQaService` check) + parallel storage upload.
 4. **COMPLETED** – Artifacts saved; optional webhook notification sent (`NotificationService`).
 5. **APPROVED** – Human approval gate passed (`POST /api/v1/carousels/{jobId}/approve`), optionally with `scheduledAt`.
@@ -70,14 +70,14 @@ Implemented in `insta-api` (Spring Boot 4.1.0, Java 21, port `8081`) using Sprin
 
 - **Carousel Endpoints** (`GenerationController`, `/api/v1`):
   - `GET /api/v1/carousels` (lists top 20 recent jobs by default; accepts optional `from`/`to` ISO date `YYYY-MM-DD`, local datetime `YYYY-MM-DDTHH:mm:ss`, or offset datetime query parameters to filter `[from, to)` on `scheduledAt` when set OR `createdAt` when unscheduled, lifting the top-20 cap and ordering by `COALESCE(scheduledAt, createdAt) DESC`; returns `400 Bad Request` on single, invalid, or inverted bounds)
-  - `POST /api/v1/carousels` (`202 Accepted` async by default, or `200 OK` with `?sync=true`)
+  - `POST /api/v1/carousels` (`202 Accepted` async by default, or `200 OK` with `?sync=true`; accepts optional `deckFormat` and `slideCount` (`3`–`10`, default `6` for non-repo decks); returns `400 Bad Request` `{"error": "..."}` for invalid `deckFormat` or out-of-range/non-numeric `slideCount` before calling the LLM or persisting a job)
   - `POST /api/v1/carousels/upload` (`201 Created`, multipart PNG upload: 1–10 validated PNGs + `topic`, optional `caption`, `hashtags`, `scheduledAt`, `approveImmediately`; stores via `StorageService` and persists `COMPLETED` or `APPROVED`; returns `400 Bad Request` on invalid count/content-type/magic bytes/timestamp without persisting; limits configurable via `MAX_UPLOAD_FILE_SIZE=15MB` / `MAX_UPLOAD_REQUEST_SIZE=60MB`)
   - `GET /api/v1/carousels/{jobId}` (job status, `imageUrls`, `pdfUrl`, `caption`, `hashtags`, `carouselJson`, `qaScore`, `qaNotes`, `scheduledAt`, `errorMessage`, `instagramContainerId`, `instagramMediaId`, `dryRun`, `createdAt`)
   - `POST /api/v1/carousels/{jobId}/approve` (approval gate + optional `scheduledAt`)
   - `POST /api/v1/carousels/{jobId}/publish-now` (immediate publish trigger for `APPROVED` jobs; atomically claims `APPROVED -> PUBLISHING`, returns `409 Conflict` otherwise)
   - `POST /api/v1/carousels/{jobId}/retry?resetContainer=false` (resets `PUBLISH_FAILED -> APPROVED`, clears `errorMessage`, optionally clears `instagramContainerId`, returns `409 Conflict` otherwise)
   - `GET /api/v1/carousels/{jobId}/events` (SSE real-time status stream)
-  - `GET /api/v1/carousels/json` (preview generated `CarouselData` JSON without rendering/persisting)
+  - `GET /api/v1/carousels/json` (preview generated `CarouselData` JSON without rendering/persisting; accepts optional `deckFormat` and `slideCount` (`3`–`10`, default `6` for non-repo decks); returns `400 Bad Request` `{"error": "..."}` on invalid `deckFormat` or out-of-range/non-numeric `slideCount` without calling the LLM)
 - **Discovery Endpoints** (`DiscoveryController`, `/api/v1/discovery`, `@CrossOrigin(origins = "*")`):
   - `GET /api/v1/discovery/preview?pillar=Go%20Bites&tone=educational&limit=5` (`200 OK`; read-only bare array of `{ fullName, sourceUrl, language, alreadyCovered }` via dedicated failing GitHub Search lookup with `stars:>500`, 14-day recency, blank `pillar` defaulting to `"Go Bites"`, zero `Job` rows created, and already-covered repos included; returns `400 Bad Request` `{"error": "'limit' must be between 1 and 10."}` when `limit` is outside `1..10`, `502 Bad Gateway` `{"error": "GitHub discovery search failed: ..."}` on upstream HTTP/403/429/timeout/network/malformed-payload errors, and `503 Service Unavailable` `{"error": "GitHub discovery is disabled."}` when `app.github.grounding-enabled=false`)
   - `POST /api/v1/discovery/trigger?pillar=Go%20Bites&tone=educational&limit=2` (`202 Accepted`; searches trending GitHub repos with existing silent `List.of()` fallback and queues uncovered ones)
@@ -89,22 +89,24 @@ Implemented in `insta-api` (Spring Boot 4.1.0, Java 21, port `8081`) using Sprin
   - `GET /api/v1/drafts`, `GET /api/v1/drafts/{id}`, `PUT /api/v1/drafts/{id}` (idempotent upsert preserving full `data` JSON object), `DELETE /api/v1/drafts/{id}`
   - `GET /api/v1/brand-kits`, `GET /api/v1/brand-kits/{id}`, `PUT /api/v1/brand-kits/{id}` (validates `#RRGGBB` colors, `bgStyle`, `fontPair`, and <=512 KB raster-only `logoDataUrl`), `DELETE /api/v1/brand-kits/{id}` (rejects deleting `builtin-go-ai-tech-neon`)
   - `carousel-maker-ui` keeps IndexedDB as the offline-first local store (`INV-5`) and performs best-effort write-through + last-write-wins merge sync on mount via `src/utils/workspaceSync.ts`.
-- **Request Body** (`GenerationRequest` — `topic`, `pillar`, and `tone` are `@NotBlank`; `targetDate` and `templateName` are optional):
+- **Request Body** (`GenerationRequest` — `topic`, `pillar`, and `tone` are `@NotBlank`; `targetDate`, `templateName`, `deckFormat`, and `slideCount` are optional; `deckFormat` supports `REPO_CARD_LEGACY` (default), `TUTORIAL`, `COMPARISON`, `DIAGRAM_EXPLAINER`, and `LISTICLE`, and is request-only with no `jobs` DB column):
   ```json
   {
     "topic": "spf13/cobra",
     "pillar": "Go Bites",
     "tone": "educational",
     "targetDate": "2026-07-01T09:00:00Z",
-    "templateName": "v1"
+    "templateName": "v1",
+    "deckFormat": "REPO_CARD_LEGACY",
+    "slideCount": 6
   }
   ```
 - **Internal Logic**:
-  1. Ground `owner/repo` topics against the GitHub REST API (`GitHubMetadataService`, `app.github.grounding-enabled=true`) for verified stars, forks, watchers, license, latest release, language breakdown, contributor avatars, and README excerpt.
-  2. Inject `topic`, `pillar`, `tone`, and `githubContext` into `prompts/carousel-generation-prompt.st`.
-  3. Call Gemini via Spring AI `ChatModel`, convert to `CarouselData` (5-slide schema + optional polymorphic `SlideBlock` list + `caption` and `hashtags`), and overwrite `slide1` metadata fields with verified GitHub stats when available.
-  4. Run `CodeValidationService` to strip markdown fences, check balanced delimiters, and format Go snippets via `gofmt` if installed.
-  5. Persist the job and enriched JSON to PostgreSQL (`Job` entity), trigger rendering (currently passing `exportPdf = true` unconditionally in `GenerationService`, ignoring `app.render.export-pdf`), and send an optional webhook via `NotificationService` (`app.notifications.webhook-url`) when `COMPLETED`.
+  1. Validate optional `deckFormat` (defaults to `REPO_CARD_LEGACY`) and `slideCount` (`3`–`10`, defaulting to `6` for non-repo decks; ignored for legacy decks) via `DeckFormat` before creating any `Job` or calling the LLM. Malformed parameter types on `GenerationController` return `400 Bad Request` `{"error": "..."}` via `GenerationControllerAdvice`.
+  2. **Legacy path (`REPO_CARD_LEGACY`):** Ground `owner/repo` topics against the GitHub REST API (`GitHubMetadataService`, `app.github.grounding-enabled=true`), inject into `prompts/carousel-generation-prompt.st`, call Gemini via Spring AI `ChatModel` into `CarouselData` (5-slide schema + optional `slides` + `caption`/`hashtags`), and overwrite `slide1` metadata fields with verified GitHub stats when available.
+  3. **Non-repo dynamic path (`TUTORIAL`, `COMPARISON`, `DIAGRAM_EXPLAINER`, `LISTICLE`):** Skip `GitHubMetadataService` unconditionally (even when `topic` contains `/`), select the matching prompt (`prompts/deck-{tutorial,comparison,diagram-explainer,listicle}-prompt.st`), call Gemini via `BeanOutputConverter<DynamicDeckPayload>`, and map into `CarouselData.slides[]` without populating `slide1`–`slide5`.
+  4. Run `CodeValidationService` to strip markdown fences (`slide3`/`slide5` and `slides[]` `CODE_DIFF`/`QUICKSTART_CTA` blocks), warn (without failing) on unbalanced delimiters, format valid Go snippets via `gofmt` if installed, allow legacy `slides == null`, and reject non-repo outputs missing/empty/unsupported or outside `3`–`10` slides (naming the format and invalid count).
+  5. Persist the job (`tenant_id = 1L`, no `deckFormat` column) and enriched JSON to PostgreSQL (`Job` entity), trigger rendering passing the configured `app.render.export-pdf` flag (`exportPdfEnabled`), and send an optional webhook via `NotificationService` (`app.notifications.webhook-url`) when `COMPLETED`.
 
 ---
 
@@ -112,7 +114,7 @@ Implemented in `insta-api` (Spring Boot 4.1.0, Java 21, port `8081`) using Sprin
 
 **Current Approach: Live React SSR Sidecar + Warm Playwright Pool**
 - `renderer` runs as a Node.js SSR HTTP service (`POST /render` on port `3001`) using `ReactDOMServer.renderToStaticMarkup` with live Prism syntax highlighting (`Slide3`, `Slide5`), pillar/tone CSS theme tokens, SVG architecture diagrams (`DiagramSlide`), and inlined base64 background assets.
-- `RenderingService` in `insta-api` requests the single-pass multi-slide HTML from `renderer` (falling back to Thymeleaf templates in `src/main/resources/templates/v1` if the sidecar is unreachable).
+- `RenderingService` in `insta-api` requests the single-pass multi-slide HTML from `renderer`. For legacy 5-slide payloads it falls back to Thymeleaf templates in `src/main/resources/templates/v1` if the sidecar is unreachable; for variable-length `slides[]` decks it fails fast with an `IllegalStateException` naming the unreachable/invalid SSR renderer and variable-length deck instead of falling back to empty legacy templates. In `renderer/src/renderer/renderTemplate.tsx`, `buildQrDataUri` omits automatic GitHub QR codes for non-repo `slides[]` decks containing no `REPO_HERO` slide even when `topic` contains `/`.
 - A warm, persistent headless Chromium `Browser` instance (Java Playwright) loads the HTML, runs a DOM overflow QA check (`scrollHeight > clientHeight + 4`) that auto-scales `--code-font-size` / `--body-font-scale` if needed, screenshots each `#slide-i` locator at `1080x1080`, optionally generates a `1080x1080` PDF via the sidecar (`format: "pdf"`), optionally scores slide 1 with `VisionQaService` (`app.qa.vision-enabled=false` by default), and uploads PNGs in parallel on Java 21 virtual threads via `StorageService`.
 - **Storage default:** `app.render.use-cloudinary` defaults to `false` (`LocalStorageService` writes to `./output/`). Set `app.render.use-cloudinary=true` for `CloudinaryStorageService` public HTTPS URLs (required for live Instagram Graph API publishing).
 

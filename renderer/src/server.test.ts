@@ -88,3 +88,60 @@ test('renders polymorphic slides including DiagramSlide, Rust theme, PDF and Ree
   assert.ok(reelResult.html.includes('class="reel-stage"'));
   assert.ok(reelResult.html.includes('@keyframes slideInUp'));
 });
+
+test('omits automatic GitHub QR code for non-repo slides[] decks even when topic contains slash', async () => {
+  const result = await renderCarouselHtml({
+    topic: 'HTTP/2 vs HTTP/3',
+    pillar: 'Backend',
+    tone: 'educational',
+    slides: [
+      {
+        type: 'PAIN_CURE',
+        headline: 'Why HTTP/3?',
+        pain: 'Head-of-line blocking over TCP',
+        cure: 'Multiplexed streams over QUIC',
+        features: ['0-RTT: faster setup', 'QUIC: UDP-based', 'Migration: survives IP change'],
+      },
+      {
+        type: 'QUICKSTART_CTA',
+        headline: 'Try It Today',
+        quickstart: 'curl --http3 https://cloudflare-quic.com',
+        minimalSetup: 'http3.Server{Addr: ":443"}',
+        resources: [{ label: 'RFC 9114', url: 'https://www.rfc-editor.org/rfc/rfc9114' }],
+      },
+    ],
+  });
+
+  assert.equal(result.slideCount, 2);
+  assert.ok(!result.html.includes('data:image/png;base64,'));
+  assert.ok(!result.html.includes('SCAN REPO'));
+});
+
+test('keeps automatic GitHub QR code for slides[] decks that include a REPO_HERO slide', async () => {
+  const result = await renderCarouselHtml({
+    topic: 'spf13/cobra',
+    pillar: 'Go Bites',
+    tone: 'educational',
+    slides: [
+      {
+        type: 'REPO_HERO',
+        owner: 'spf13',
+        repo: 'cobra',
+        stars: '39k',
+        bigTitle: 'Cobra',
+        highlightedText: 'Go',
+        description: 'Modern CLI library',
+      },
+      {
+        type: 'QUICKSTART_CTA',
+        headline: 'Get Started',
+        quickstart: 'go get github.com/spf13/cobra',
+        minimalSetup: 'package main',
+      },
+    ],
+  });
+
+  assert.equal(result.slideCount, 2);
+  assert.ok(result.html.includes('data:image/png;base64,'));
+  assert.ok(result.html.includes('SCAN REPO'));
+});

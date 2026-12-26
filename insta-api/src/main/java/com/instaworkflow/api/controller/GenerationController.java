@@ -2,6 +2,7 @@ package com.instaworkflow.api.controller;
 
 import com.instaworkflow.api.config.InstagramProperties;
 import com.instaworkflow.api.dto.CarouselData;
+import com.instaworkflow.api.dto.DeckFormat;
 import com.instaworkflow.api.dto.GenerationRequest;
 import com.instaworkflow.api.entity.Job;
 import com.instaworkflow.api.service.GenerationService;
@@ -108,9 +109,15 @@ public class GenerationController {
     }
 
     @PostMapping("/carousels")
-    public ResponseEntity<CarouselResponse> generate(
+    public ResponseEntity<?> generate(
             @Valid @RequestBody GenerationRequest request,
             @RequestParam(defaultValue = "false") boolean sync) {
+        try {
+            DeckFormat format = DeckFormat.parseOrDefault(request.deckFormat());
+            DeckFormat.resolveSlideCount(format, request.slideCount());
+        } catch (IllegalArgumentException ex) {
+            return ResponseEntity.badRequest().body(Map.of("error", ex.getMessage()));
+        }
         boolean dryRun = instagramProperties.isDryRun();
         if (sync) {
             Job job = generationService.processGeneration(request, DEFAULT_TENANT_ID);
@@ -229,16 +236,26 @@ public class GenerationController {
     }
 
     @GetMapping("/carousels/json")
-    public ResponseEntity<CarouselData> getCarouselJSON(
+    public ResponseEntity<?> getCarouselJSON(
             @RequestParam String topic,
             @RequestParam(defaultValue = "default") String pillar,
             @RequestParam(defaultValue = "default") String tone,
-            @RequestParam(required = false) String targetDate) {
+            @RequestParam(required = false) String targetDate,
+            @RequestParam(required = false) String deckFormat,
+            @RequestParam(required = false) Integer slideCount) {
+        try {
+            DeckFormat format = DeckFormat.parseOrDefault(deckFormat);
+            DeckFormat.resolveSlideCount(format, slideCount);
+        } catch (IllegalArgumentException ex) {
+            return ResponseEntity.badRequest().body(Map.of("error", ex.getMessage()));
+        }
         GenerationRequest request = GenerationRequest.builder()
                 .topic(topic)
                 .pillar(pillar)
                 .tone(tone)
                 .targetDate(targetDate)
+                .deckFormat(deckFormat)
+                .slideCount(slideCount)
                 .build();
         CarouselData data = generationService.generateCarouselJSON(request);
         return ResponseEntity.ok(data);

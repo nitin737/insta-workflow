@@ -1,0 +1,1519 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Carousel Studio v2 — Initiative PRD</title>
+<style>
+  :root {
+    --void: #05070C;
+    --obsidian: #0B0F19;
+    --nav: #070A12;
+    --card: #111827;
+    --card-elev: #151F32;
+    --code-bg: #0D1117;
+    --border: #1E293B;
+    --border-hair: #30363D;
+    --cyan: #00ADD8;
+    --cyan-soft: rgba(0, 173, 216, 0.14);
+    --violet: #8B5CF6;
+    --violet-soft: rgba(139, 92, 246, 0.15);
+    --scheduled: #A78BFA;
+    --emerald: #34D399;
+    --emerald-soft: rgba(52, 211, 153, 0.14);
+    --amber: #FBBF24;
+    --amber-soft: rgba(251, 191, 36, 0.14);
+    --rose: #F87171;
+    --rose-soft: rgba(248, 113, 113, 0.14);
+    --text: #F8FAFC;
+    --text-sec: #CBD5E1;
+    --muted: #94A3B8;
+    --sans: "Space Grotesk", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", "SFMono-Regular", Menlo, Consolas, monospace;
+    --radius-sm: 6px;
+    --radius-md: 14px;
+    --radius-lg: 22px;
+    --radius-full: 9999px;
+  }
+
+  * { box-sizing: border-box; }
+
+  html {
+    scroll-behavior: smooth;
+    background: var(--void);
+    color: var(--text);
+    font-family: var(--sans);
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background:
+      radial-gradient(900px 420px at 8% -4%, rgba(0, 173, 216, 0.13), transparent 60%),
+      radial-gradient(760px 380px at 92% 4%, rgba(139, 92, 246, 0.12), transparent 58%),
+      var(--void);
+    overflow-x: hidden;
+  }
+
+  a { color: var(--cyan); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+
+  code {
+    font-family: var(--mono);
+    font-size: 0.84em;
+    background: var(--code-bg);
+    border: 1px solid var(--border-hair);
+    border-radius: 5px;
+    padding: 0.1em 0.36em;
+    color: #E2E8F0;
+    word-break: break-word;
+  }
+
+  /* Top Sticky Nav */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    background: rgba(7, 10, 18, 0.9);
+    backdrop-filter: blur(14px);
+    border-bottom: 1px solid var(--border);
+  }
+  .topbar-inner {
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 0.65rem 1.25rem;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    justify-content: space-between;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    font-weight: 700;
+    font-size: 0.92rem;
+    white-space: nowrap;
+    letter-spacing: -0.01em;
+  }
+  .brand-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--cyan), var(--violet));
+    box-shadow: 0 0 12px rgba(0, 173, 216, 0.6);
+    flex-shrink: 0;
+  }
+  .status-pill {
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 0.22rem 0.6rem;
+    border-radius: var(--radius-full);
+    background: var(--emerald-soft);
+    color: var(--emerald);
+    border: 1px solid rgba(52, 211, 153, 0.35);
+    white-space: nowrap;
+  }
+  .nav-links {
+    display: flex;
+    align-items: center;
+    gap: 0.2rem;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding: 2px 0;
+  }
+  .nav-links::-webkit-scrollbar { display: none; }
+  .nav-links a {
+    font-size: 0.78rem;
+    font-weight: 500;
+    color: var(--muted);
+    padding: 0.32rem 0.62rem;
+    border-radius: var(--radius-full);
+    white-space: nowrap;
+    transition: color 0.15s, background 0.15s;
+  }
+  .nav-links a:hover,
+  .nav-links a.active {
+    color: var(--text);
+    background: var(--border);
+    text-decoration: none;
+  }
+
+  /* Main container */
+  .wrap {
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 2rem 1.25rem 5rem;
+  }
+
+  /* Hero */
+  .hero {
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: linear-gradient(145deg, rgba(17, 24, 39, 0.94), rgba(11, 15, 25, 0.96));
+    padding: 2rem;
+    margin-bottom: 1.5rem;
+    position: relative;
+    overflow: hidden;
+  }
+  .hero::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-image:
+      linear-gradient(rgba(30, 41, 59, 0.35) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(30, 41, 59, 0.35) 1px, transparent 1px);
+    background-size: 36px 36px;
+    mask-image: linear-gradient(115deg, transparent 40%, rgba(0,0,0,0.45) 100%);
+  }
+  .hero-content { position: relative; z-index: 1; }
+  .eyebrow {
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--cyan);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    align-items: center;
+    margin-bottom: 0.7rem;
+  }
+  .hero h1 {
+    margin: 0 0 0.75rem;
+    font-size: clamp(1.75rem, 3.3vw, 2.75rem);
+    line-height: 1.12;
+    letter-spacing: -0.03em;
+    max-width: 22ch;
+  }
+  .hero-sub {
+    margin: 0 0 1.35rem;
+    color: var(--text-sec);
+    font-size: 1rem;
+    max-width: 72ch;
+  }
+  .kpi-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 0.75rem;
+  }
+  .kpi {
+    background: rgba(5, 7, 12, 0.68);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 0.85rem 1rem;
+  }
+  .kpi-val {
+    font-family: var(--mono);
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: var(--text);
+    line-height: 1.2;
+  }
+  .kpi-val.cyan { color: var(--cyan); }
+  .kpi-val.violet { color: var(--scheduled); }
+  .kpi-val.emerald { color: var(--emerald); }
+  .kpi-lbl {
+    font-size: 0.74rem;
+    color: var(--muted);
+    margin-top: 0.25rem;
+  }
+
+  /* Filter Toolbar */
+  .focus-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    background: var(--nav);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 0.7rem 1rem;
+    margin-bottom: 2rem;
+  }
+  .focus-label {
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .chip-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    align-items: center;
+  }
+  .btn-chip {
+    font-family: var(--mono);
+    font-size: 0.74rem;
+    font-weight: 600;
+    color: var(--text-sec);
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-full);
+    padding: 0.34rem 0.75rem;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .btn-chip:hover { border-color: var(--cyan); color: var(--text); }
+  .btn-chip.active {
+    background: var(--cyan-soft);
+    border-color: var(--cyan);
+    color: var(--cyan);
+  }
+  .btn-chip.violet.active {
+    background: var(--violet-soft);
+    border-color: var(--violet);
+    color: var(--scheduled);
+  }
+  .btn-chip.amber.active {
+    background: var(--amber-soft);
+    border-color: var(--amber);
+    color: var(--amber);
+  }
+  .btn-chip.emerald.active {
+    background: var(--emerald-soft);
+    border-color: var(--emerald);
+    color: var(--emerald);
+  }
+
+  /* Sections */
+  section {
+    scroll-margin-top: 76px;
+    margin-bottom: 2.5rem;
+  }
+  .sec-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 0.55rem;
+    margin-bottom: 1.1rem;
+  }
+  .sec-head h2 {
+    margin: 0;
+    font-size: 1.38rem;
+    letter-spacing: -0.02em;
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+  }
+  .sec-tag {
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    color: var(--muted);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  /* ID Badges */
+  .id {
+    display: inline-flex;
+    align-items: center;
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    font-weight: 700;
+    padding: 0.14rem 0.48rem;
+    border-radius: 5px;
+    border: 1px solid transparent;
+    white-space: nowrap;
+    cursor: pointer;
+    vertical-align: middle;
+    text-decoration: none;
+  }
+  .id:hover { text-decoration: none; filter: brightness(1.18); }
+  .id-okr { background: var(--emerald-soft); color: var(--emerald); border-color: rgba(52, 211, 153, 0.35); }
+  .id-inv { background: var(--rose-soft); color: var(--rose); border-color: rgba(248, 113, 113, 0.35); }
+  .id-cap { background: var(--violet-soft); color: var(--scheduled); border-color: rgba(139, 92, 246, 0.38); }
+  .id-epic { background: var(--cyan-soft); color: var(--cyan); border-color: rgba(0, 173, 216, 0.4); }
+  .id-oq { background: var(--amber-soft); color: var(--amber); border-color: rgba(251, 191, 36, 0.38); }
+  .id-uj { background: rgba(203, 213, 225, 0.12); color: var(--text-sec); border-color: rgba(203, 213, 225, 0.28); }
+
+  /* Cards & Grids */
+  .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+  .grid-4 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+  @media (max-width: 900px) {
+    .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; }
+  }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 1.1rem 1.2rem;
+    transition: border-color 0.2s, opacity 0.2s, transform 0.2s;
+  }
+  .card h3 {
+    margin: 0 0 0.45rem;
+    font-size: 1rem;
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    flex-wrap: wrap;
+  }
+  .card p { margin: 0.35rem 0; color: var(--text-sec); font-size: 0.9rem; }
+  .card ul { margin: 0.45rem 0 0; padding-left: 1.15rem; color: var(--text-sec); font-size: 0.88rem; }
+  .card li { margin: 0.3rem 0; }
+
+  .card.epic-first {
+    border-color: rgba(0, 173, 216, 0.55);
+    box-shadow: 0 0 0 1px rgba(0, 173, 216, 0.2), 0 10px 28px rgba(0, 173, 216, 0.08);
+  }
+  .card.dimmed, tr.dimmed, .inv-item.dimmed {
+    opacity: 0.28;
+    filter: grayscale(0.35);
+  }
+  .pulse {
+    animation: targetPulse 1.5s ease-out;
+  }
+  @keyframes targetPulse {
+    0% { box-shadow: 0 0 0 0 rgba(0, 173, 216, 0.75); border-color: var(--cyan); }
+    100% { box-shadow: 0 0 0 10px rgba(0, 173, 216, 0); }
+  }
+
+  /* Limit cards */
+  .limit-num {
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--cyan);
+    margin-bottom: 0.3rem;
+  }
+
+  /* Callout */
+  .callout {
+    border-left: 3px solid var(--cyan);
+    background: rgba(0, 173, 216, 0.07);
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+    padding: 0.75rem 1rem;
+    margin-top: 1rem;
+    font-size: 0.89rem;
+    color: var(--text-sec);
+  }
+  .callout.violet {
+    border-left-color: var(--violet);
+    background: rgba(139, 92, 246, 0.08);
+  }
+
+  /* Tables */
+  .table-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--card);
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.84rem;
+    min-width: 660px;
+  }
+  th, td {
+    text-align: left;
+    vertical-align: top;
+    padding: 0.72rem 0.85rem;
+    border-bottom: 1px solid var(--border);
+  }
+  th {
+    font-family: var(--mono);
+    font-size: 0.69rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    background: var(--nav);
+    white-space: nowrap;
+  }
+  tr:last-child td { border-bottom: none; }
+  td { color: var(--text-sec); }
+  td strong { color: var(--text); }
+
+  /* OKR Band highlight */
+  table.band-passable .col-passable { background: rgba(251, 191, 36, 0.1); color: var(--text); }
+  table.band-good .col-good { background: rgba(0, 173, 216, 0.11); color: var(--text); }
+  table.band-excellent .col-excellent { background: rgba(52, 211, 153, 0.11); color: var(--text); }
+  .band-head { font-weight: 700; }
+  .band-head.p { color: var(--amber); }
+  .band-head.g { color: var(--cyan); }
+  .band-head.e { color: var(--emerald); }
+
+  /* Invariants list */
+  .inv-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 0.75rem;
+  }
+  .inv-item {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--rose);
+    border-radius: var(--radius-sm);
+    padding: 0.85rem 1rem;
+    font-size: 0.87rem;
+    color: var(--text-sec);
+    transition: opacity 0.2s, border-color 0.2s;
+  }
+  .inv-item.inherited { border-left-color: var(--muted); }
+  .inv-title {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    margin-bottom: 0.35rem;
+    color: var(--text);
+    font-weight: 600;
+    font-size: 0.9rem;
+  }
+
+  /* Diagrams */
+  .diagram-card {
+    background: var(--obsidian);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 1rem;
+    margin-top: 1rem;
+    overflow-x: auto;
+  }
+  .diagram-card svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    min-width: 580px;
+  }
+  .diagram-caption {
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    color: var(--muted);
+    margin-top: 0.55rem;
+    letter-spacing: 0.03em;
+  }
+
+  /* Collapsible details */
+  details {
+    margin-top: 0.75rem;
+    background: var(--code-bg);
+    border: 1px solid var(--border-hair);
+    border-radius: var(--radius-sm);
+    padding: 0.45rem 0.75rem;
+  }
+  summary {
+    cursor: pointer;
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.05em;
+    color: var(--cyan);
+    font-weight: 600;
+    user-select: none;
+  }
+  details ul { margin: 0.5rem 0 0.25rem; padding-left: 1.1rem; font-size: 0.83rem; color: var(--text-sec); }
+
+  /* Build order ribbon */
+  .order-flow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem;
+    margin-bottom: 1rem;
+    font-family: var(--mono);
+    font-size: 0.78rem;
+  }
+  .order-step {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-full);
+    padding: 0.32rem 0.75rem;
+    color: var(--text);
+  }
+  .order-step.first {
+    border-color: var(--cyan);
+    background: var(--cyan-soft);
+    color: var(--cyan);
+    font-weight: 700;
+  }
+  .order-arrow { color: var(--muted); }
+
+  /* Footer */
+  footer {
+    border-top: 1px solid var(--border);
+    padding: 1.5rem 0 0.5rem;
+    margin-top: 2rem;
+    font-size: 0.8rem;
+    color: var(--muted);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+  .src-links { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    right: 1rem;
+    bottom: 1rem;
+    background: var(--card-elev);
+    border: 1px solid var(--cyan);
+    color: var(--text);
+    padding: 0.55rem 0.9rem;
+    border-radius: var(--radius-sm);
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    opacity: 0;
+    transform: translateY(8px);
+    pointer-events: none;
+    transition: opacity 0.2s, transform 0.2s;
+    z-index: 60;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+
+  /* Mobile tweaks */
+  @media (max-width: 640px) {
+    .topbar-inner { flex-wrap: wrap; gap: 0.45rem; }
+    .hero { padding: 1.3rem; }
+    .wrap { padding: 1.25rem 0.9rem 3.5rem; }
+    .btn-chip { min-height: 36px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    .pulse { animation: none; }
+    * { transition: none !important; }
+  }
+
+  @media print {
+    .topbar, .focus-bar, .toast { display: none !important; }
+    body { background: #fff; color: #111; }
+    .card, .table-wrap, .inv-item, .hero, .diagram-card {
+      background: #fff !important;
+      color: #111 !important;
+      border-color: #ccc !important;
+      break-inside: avoid;
+    }
+    td, p, li, .kpi-lbl, .sec-tag { color: #333 !important; }
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <span class="brand-dot" aria-hidden="true"></span>
+      <span>Carousel Studio v2</span>
+      <span class="status-pill">Final PRD</span>
+    </div>
+    <nav class="nav-links" aria-label="Document sections">
+      <a href="#problem">Problem</a>
+      <a href="#okrs">OKRs</a>
+      <a href="#scope">Scope</a>
+      <a href="#invariants">Invariants</a>
+      <a href="#nouns">Nouns &amp; Seams</a>
+      <a href="#journeys">Journeys</a>
+      <a href="#capabilities">Capabilities</a>
+      <a href="#epics">Epic Map</a>
+      <a href="#risks">OQ &amp; Risks</a>
+      <a href="#assumptions">Assumptions</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="hero" aria-label="Initiative overview">
+    <div class="hero-content">
+      <div class="eyebrow">
+        <span>initiative-carousel-studio-v2</span>
+        <span>·</span>
+        <span>PRD v1.5.0</span>
+        <span>·</span>
+        <span>2026-12-26</span>
+      </div>
+      <h1>Multi-Account Dynamic Content Platform</h1>
+      <p class="hero-sub">
+        Turns Carousel Studio from a single-account 5-slide GitHub-repo generator into a multi-account, multi-format Instagram studio for a solo operator — building clean seams for a future creator product without adding SaaS auth today.
+      </p>
+      <div class="kpi-row">
+        <div class="kpi">
+          <div class="kpi-val cyan">4 Epics</div>
+          <div class="kpi-lbl">E01 → E02 → E03 → E04</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-val emerald">4 OKRs</div>
+          <div class="kpi-lbl">3 graded bands + 3 counter-metrics</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-val">7 Rules</div>
+          <div class="kpi-lbl">New EARS invariants + 3 MVP</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-val violet">5 OQs</div>
+          <div class="kpi-lbl">Deferred to inception / Winston</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-val cyan">First: E01</div>
+          <div class="kpi-lbl">Dynamic AI Deck Formats</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Interactive Epic Focus Filter -->
+  <div class="focus-bar" role="region" aria-label="Filter view by epic">
+    <span class="focus-label">Spotlight Epic:</span>
+    <div class="chip-group" id="epicFilters">
+      <button class="btn-chip active" data-epic="all" type="button">All Epics</button>
+      <button class="btn-chip" data-epic="E01" type="button">E01 · Dynamic Decks</button>
+      <button class="btn-chip" data-epic="E02" type="button">E02 · Multi-Account</button>
+      <button class="btn-chip" data-epic="E03" type="button">E03 · Single &amp; Story</button>
+      <button class="btn-chip" data-epic="E04" type="button">E04 · Reels Video</button>
+    </div>
+  </div>
+
+  <!-- 1. Problem and users -->
+  <section id="problem">
+    <div class="sec-head">
+      <h2>Problem and users</h2>
+      <span class="sec-tag">Context &amp; target</span>
+    </div>
+    <p style="color: var(--text-sec); font-size: 0.92rem; margin-top: 0;">
+      Audience: solo product owner, architects, and coding agents implementing <a class="id id-epic" href="#epic-E01">E01</a>–<a class="id id-epic" href="#epic-E04">E04</a> on top of
+      <a href="../initiative-carousel-studio-mvp/initiative-carousel-studio-mvp.md">initiative-carousel-studio-mvp.md</a> (<code>12/12</code> stories done) and
+      <a href="../../docs/specs/automation_spec.md">automation_spec.md</a>.
+    </p>
+    <div class="grid-3">
+      <article class="card" data-epics="E01">
+        <div class="limit-num">LIMIT 01 · PROMPT BOTTLENECK</div>
+        <h3>Locked 5-slide repo schema</h3>
+        <p><code>carousel-generation-prompt.st</code> forces 5-slide GitHub repo cards (<code>slide1</code>–<code>slide5</code>), even though <code>SlideBlock.java</code> and <code>RenderingService.java</code> already support variable-length polymorphic slides.</p>
+      </article>
+      <article class="card" data-epics="E02">
+        <div class="limit-num">LIMIT 02 · ACCOUNT BOTTLENECK</div>
+        <h3>Single global IG credentials</h3>
+        <p><code>InstagramProperties.java</code> binds publishing and analytics to one global account and token, so running multiple niche brands requires swapping environment variables.</p>
+      </article>
+      <article class="card" data-epics="E03 E04">
+        <div class="limit-num">LIMIT 03 · FORMAT BOTTLENECK</div>
+        <h3>Static carousels only</h3>
+        <p>Studio and publishing output static carousels only, leaving single-image feed posts, <code>9:16</code> Stories, and Reels outside the tool.</p>
+      </article>
+    </div>
+    <div class="grid-2" style="margin-top: 1rem;">
+      <div class="card">
+        <h3>Who it serves now</h3>
+        <p>The <strong>solo operator</strong> running multiple niche Instagram accounts and brands from one Studio workspace, proving a workflow that can evolve into a creator product later.</p>
+      </div>
+      <div class="card">
+        <h3>Non-users for now</h3>
+        <p>External creators, multi-seat agencies, and client-approval stakeholders — deferred until multi-tenant auth lands in a future initiative. Existing indexed <code>tenant_id</code> columns keep that path cheap.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. OKRs -->
+  <section id="okrs">
+    <div class="sec-head">
+      <h2>OKRs &amp; Counter-metrics</h2>
+      <div class="chip-group" role="group" aria-label="Highlight OKR band">
+        <span class="sec-tag" style="margin-right: 0.25rem;">Highlight band:</span>
+        <button class="btn-chip amber" data-band="passable" type="button">Passable</button>
+        <button class="btn-chip active" data-band="good" type="button">Good</button>
+        <button class="btn-chip emerald" data-band="excellent" type="button">Excellent</button>
+      </div>
+    </div>
+    <p style="color: var(--text-sec); font-size: 0.9rem; margin-top: 0;">
+      <strong>Objective:</strong> Turn Carousel Studio into a multi-account, multi-format Instagram creation and publishing tool where a solo creator goes from topic to published post across accounts without leaving the workspace.
+      <span style="color: var(--muted);">Judge: Solo operator evaluating live dry-run and real-account flows.</span>
+    </p>
+
+    <div class="table-wrap">
+      <table id="okrTable" class="band-good">
+        <thead>
+          <tr>
+            <th>ID &amp; Measure</th>
+            <th>Baseline</th>
+            <th><span class="band-head p">Passable</span> (floor)</th>
+            <th><span class="band-head g">Good</span> (target)</th>
+            <th><span class="band-head e">Excellent</span> (stretch)</th>
+            <th>How measured &amp; when</th>
+            <th>Epics</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr id="okr-OKR-1" data-epics="E01">
+            <td><span class="id id-okr">OKR-1</span><br><strong>Non-repo dynamic deck output</strong><br><span style="color:var(--muted);font-size:0.8em;">AI <code>SlideBlock</code> decks rendered, trimmed in <code>/auto</code>, and exported without manual JSON edits.</span></td>
+            <td><code>0</code> (locked to 5-slide repo format)</td>
+            <td class="col-passable"><code>&gt;= 3</code> non-repo deck types generating valid variable-length <code>slides[]</code> (3–10 slides), editable via <code>SlideStripBar</code> on <code>/#/auto</code></td>
+            <td class="col-good"><code>&gt;= 4</code> deck types passing automatic <code>QA &gt;= 80</code> and zero overflow on <code>&gt;= 80%</code> of test prompts</td>
+            <td class="col-excellent">Mixes <code>DIAGRAM</code> + <code>CODE_DIFF</code> + narrative blocks automatically from a single brief with 1-click deck-length selector</td>
+            <td>Batch prompt suite + live <code>/#/auto</code> smoke check at <a class="id id-epic" href="#epic-E01">E01</a> close</td>
+            <td><a class="id id-epic" href="#epic-E01">E01</a></td>
+          </tr>
+          <tr id="okr-OKR-2" data-epics="E02">
+            <td><span class="id id-okr">OKR-2</span><br><strong>Multi-account publish isolation</strong><br><span style="color:var(--muted);font-size:0.8em;">Brand Kits publishing to distinct IG accounts with isolated schedules &amp; insights.</span></td>
+            <td><code>1</code> global env account (<code>InstagramProperties</code>)</td>
+            <td class="col-passable"><code>&gt;= 2</code> Brand Kits routed to distinct IG accounts (dry-run or live) with <code>0</code> cross-account misroutes</td>
+            <td class="col-good">Per-account schedule filtering in <code>/queue</code> and per-account breakdown in <code>/insights</code> with automatic token-expiry alert</td>
+            <td class="col-excellent">Add or rotate a new IG account connection from Studio with zero server restart</td>
+            <td>Automated isolation tests + live 2-account dry-run/publish check at <a class="id id-epic" href="#epic-E02">E02</a> close</td>
+            <td><a class="id id-epic" href="#epic-E02">E02</a></td>
+          </tr>
+          <tr id="okr-OKR-3" data-epics="E03">
+            <td><span class="id id-okr">OKR-3</span><br><strong>Static format expansion</strong><br><span style="color:var(--muted);font-size:0.8em;">Non-carousel static IG formats created, previewed, exported &amp; published.</span></td>
+            <td><code>0</code> (<code>CAROUSEL</code> only)</td>
+            <td class="col-passable">Single-image (<code>1:1</code> / <code>4:5</code>) and <code>9:16</code> Story formats both generated fresh and repurposed from an existing deck</td>
+            <td class="col-good">Both formats publish end-to-end via Meta Graph API (dry-run verified; <code>&gt;= 1</code> live post per format)</td>
+            <td class="col-excellent">One-click “Repurpose deck → Story teaser + Feed single” batch queued from Studio</td>
+            <td>Unit/contract tests + live dry-run &amp; Meta container check at <a class="id id-epic" href="#epic-E03">E03</a> close</td>
+            <td><a class="id id-epic" href="#epic-E03">E03</a></td>
+          </tr>
+          <tr id="okr-OKR-4" data-epics="E04">
+            <td><span class="id id-okr">OKR-4</span><br><strong>Reels video delivery</strong><br><span style="color:var(--muted);font-size:0.8em;">End-to-end Reel generation (fresh + animated from deck), preview &amp; publish.</span></td>
+            <td><code>0</code> (no video deps in <code>renderer</code>)</td>
+            <td class="col-passable"><code>&gt;= 1</code> valid H.264/AAC MP4 (<code>9:16</code>, Meta-compliant duration) from both fresh prompt and existing deck, passing dry-run container check</td>
+            <td class="col-good"><code>&gt;= 1</code> unattended live Reel published via Graph API with audio/brand-kit outro and zero manual re-encoding</td>
+            <td class="col-excellent">Render p95 <code>&lt; 90s</code> per 15–30s Reel with preview scrubbing inside Studio</td>
+            <td>Video spec probe (<code>ffprobe</code>) + live dry-run/publish test at <a class="id id-epic" href="#epic-E04">E04</a> close</td>
+            <td><a class="id id-epic" href="#epic-E04">E04</a></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="grid-3" style="margin-top: 1rem;">
+      <div class="card" data-epics="E01 E03 E04">
+        <div class="limit-num">COUNTER-METRIC</div>
+        <h3>Legacy 5-slide regressions</h3>
+        <p><code>0</code> broken existing presets, <code>1:1</code>/<code>4:5</code> exports, or legacy <code>slide1</code>–<code>slide5</code> payloads. Keeps <a class="id id-okr" href="#okr-OKR-1">OKR-1</a>, <a class="id id-okr" href="#okr-OKR-3">OKR-3</a>, <a class="id id-okr" href="#okr-OKR-4">OKR-4</a> honest (<a class="id id-inv" href="#inv-INV-6">INV-6</a>).</p>
+      </div>
+      <div class="card" data-epics="E02">
+        <div class="limit-num">COUNTER-METRIC</div>
+        <h3>Cross-account bleed</h3>
+        <p><code>0</code> jobs published or insights attributed to the wrong Instagram account. Keeps <a class="id id-okr" href="#okr-OKR-2">OKR-2</a> honest (<a class="id id-inv" href="#inv-INV-4">INV-4</a>).</p>
+      </div>
+      <div class="card" data-epics="E04">
+        <div class="limit-num">COUNTER-METRIC</div>
+        <h3>Reel retry failure rate</h3>
+        <p><code>&lt;= 10%</code> terminal <code>PUBLISH_FAILED</code> rate across 10 consecutive Reel dry-run/live runs before marking <a class="id id-epic" href="#epic-E04">E04</a> Good. Keeps <a class="id id-okr" href="#okr-OKR-4">OKR-4</a> honest.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. Scope and non-goals -->
+  <section id="scope">
+    <div class="sec-head">
+      <h2>Scope and non-goals</h2>
+      <span class="sec-tag">In · Later · Never</span>
+    </div>
+    <div class="grid-3">
+      <div class="card" style="border-top: 3px solid var(--emerald);">
+        <h3>In now (confirmed)</h3>
+        <ul>
+          <li><a class="id id-epic" href="#epic-E01">E01</a> Variable-length non-repo <code>SlideBlock</code> generation + <code>SlideStripBar</code> on <code>/#/auto</code></li>
+          <li><a class="id id-epic" href="#epic-E02">E02</a> Brand Kit → IG account ID, credentials, schedule &amp; analytics routing</li>
+          <li><a class="id id-epic" href="#epic-E03">E03</a> <code>SINGLE_IMAGE</code> (<code>1:1</code>/<code>4:5</code>) &amp; <code>STORY</code> (<code>9:16</code>), fresh + repurposed</li>
+          <li><a class="id id-epic" href="#epic-E04">E04</a> Decoupled Reels MP4 video pipeline, fresh + animated from deck</li>
+        </ul>
+      </div>
+      <div class="card" style="border-top: 3px solid var(--amber);">
+        <h3>Later (with revisit trigger)</h3>
+        <ul>
+          <li><strong>External creators, agencies &amp; SaaS auth</strong> — pulls back <code>auth-service</code> JWT, login UI, RBAC &amp; tenant isolation when opening beyond solo use</li>
+          <li><strong>Cross-platform publishing</strong> (LinkedIn, X, YouTube Shorts, TikTok) — after <a class="id id-okr" href="#okr-OKR-1">OKR-1</a>–<a class="id id-okr" href="#okr-OKR-4">OKR-4</a> hit Good</li>
+          <li><strong>AI voiceover cloning / avatars</strong> — after text/motion Reels prove engagement lift</li>
+        </ul>
+      </div>
+      <div class="card" style="border-top: 3px solid var(--rose);">
+        <h3>Never (hard boundaries)</h3>
+        <ul>
+          <li>Paid ad boosting or Meta Ads Manager integration</li>
+          <li>Direct DM automation or comment auto-replies</li>
+          <li>Real-time multiplayer editing inside Studio</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="table-wrap" style="margin-top: 1rem;">
+      <table>
+        <thead>
+          <tr>
+            <th>Service / Area</th>
+            <th>Stays as is</th>
+            <th>Changes</th>
+            <th>Added</th>
+            <th>Must not change</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>carousel-maker-ui</strong></td>
+            <td>Routes <code>/</code>, <code>/auto</code>, <code>/queue</code>, <code>/insights</code>; IndexedDB + Postgres sync; <code>DESIGN.md</code> tokens</td>
+            <td><code>/auto</code> adds format/deck-type picker + <code>SlideStripBar</code>; Brand Kits gain IG account link; <code>/queue</code> &amp; <code>/insights</code> filter by account &amp; format</td>
+            <td>Single-image, Story (<code>9:16</code>), and Reel preview/repurpose actions</td>
+            <td>Draft/brand-kit recovery (MVP <code>INV-5</code>) &amp; chrome-free exports (MVP <code>INV-2</code>)</td>
+          </tr>
+          <tr>
+            <td><strong>insta-api</strong></td>
+            <td><code>/api/v1/carousels</code>, <code>/discovery</code>, <code>/analytics</code>, <code>/drafts</code>, <code>/brand-kits</code> (additive fields only)</td>
+            <td>Prompt expands to format/deck-type family; <code>Job</code> gains account/format metadata; publisher resolves credentials per job</td>
+            <td><code>InstagramAccount</code> registry + encrypted/env-ref credentials; single/Story/Reel container flows; repurpose action</td>
+            <td>Legacy <code>slide1</code>–<code>slide5</code> compatibility; <code>INSTAGRAM_DRY_RUN=true</code> default; <code>tenant_id</code> indexing</td>
+          </tr>
+          <tr>
+            <td><strong>renderer</strong></td>
+            <td>React SSR HTML/SVG sidecar (<code>:3001</code>), Prism highlighting, Tailwind</td>
+            <td>Aspect-ratio presets add <code>9:16</code> (<code>1080×1920</code>) Story/Reel frames</td>
+            <td>Separate video rendering worker/sidecar for MP4 Reels</td>
+            <td>Existing <code>1080×1080</code> &amp; <code>1080×1350</code> fidelity</td>
+          </tr>
+          <tr>
+            <td><strong>auth-service</strong></td>
+            <td>Standalone service (<code>:8083</code>)</td>
+            <td>None</td>
+            <td>None</td>
+            <td>Do not couple <code>insta-api</code> startup to <code>auth-service</code> in v2</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- 4. Invariants -->
+  <section id="invariants">
+    <div class="sec-head">
+      <h2>Invariants</h2>
+      <span class="sec-tag">Binary EARS rules</span>
+    </div>
+    <p style="color: var(--muted); font-size: 0.85rem; margin-top: 0;">
+      Inherited from <a href="../initiative-carousel-studio-mvp/initiative-carousel-studio-mvp.md#invariants">MVP invariants</a> (grey border) plus 7 new single-<code>shall</code> v2 rules (rose border).
+    </p>
+    <div class="inv-grid">
+      <div class="inv-item inherited" data-epics="E01 E02 E03 E04">
+        <div class="inv-title"><span class="id id-uj">MVP INV-1</span> Studio &amp; API compatibility</div>
+        Existing routes, legacy 5-slide JSON, <code>1:1</code>/<code>4:5</code> export behavior, and endpoint contracts remain backwards-compatible (new v2 fields are additive).
+      </div>
+      <div class="inv-item inherited" data-epics="E01 E03 E04">
+        <div class="inv-title"><span class="id id-uj">MVP INV-2</span> Export fidelity</div>
+        Exported PNG, ZIP, PDF, Story, and Reel frames exclude editor chrome, drag handles, and overflow badges.
+      </div>
+      <div class="inv-item inherited" data-epics="E01 E02 E03 E04">
+        <div class="inv-title"><span class="id id-uj">MVP INV-5</span> Graceful degradation</div>
+        Backend or render errors never discard local drafts or Brand Kits.
+      </div>
+      <div class="inv-item" id="inv-INV-1" data-epics="E02">
+        <div class="inv-title"><span class="id id-inv">INV-1</span> Secret storage</div>
+        <code>insta-api</code> shall store Instagram account access tokens encrypted at rest or resolved from named server environment variables.
+      </div>
+      <div class="inv-item" id="inv-INV-2" data-epics="E02">
+        <div class="inv-title"><span class="id id-inv">INV-2</span> Secret redaction</div>
+        <code>insta-api</code> shall omit raw Instagram access tokens from every API response, error payload, and log entry.
+      </div>
+      <div class="inv-item" id="inv-INV-3" data-epics="E02">
+        <div class="inv-title"><span class="id id-inv">INV-3</span> Browser credential boundary</div>
+        <code>carousel-maker-ui</code> shall never persist Instagram access tokens, app secrets, or encryption keys in <code>IndexedDB</code>, <code>localStorage</code>, or client bundles.
+      </div>
+      <div class="inv-item" id="inv-INV-4" data-epics="E02">
+        <div class="inv-title"><span class="id id-inv">INV-4</span> Account-routed publishing</div>
+        IF a <code>Job</code> references a <code>BrandKit</code> or <code>InstagramAccount</code>, THEN <code>InstagramPublisherService</code> shall execute publishing and insight fetches solely with that account's credentials, recording <code>PUBLISH_FAILED</code> when credentials are unavailable instead of falling back to a global account.
+      </div>
+      <div class="inv-item" id="inv-INV-5" data-epics="E02 E03 E04">
+        <div class="inv-title"><span class="id id-inv">INV-5</span> Dry-run safety across formats</div>
+        WHILE <code>INSTAGRAM_DRY_RUN=true</code>, <code>InstagramPublisherService</code> shall validate media URLs, format dimensions, codecs, and container payloads without calling Meta's <code>media_publish</code> endpoint for any format (<code>CAROUSEL</code>, <code>SINGLE_IMAGE</code>, <code>STORY</code>, <code>REEL</code>).
+      </div>
+      <div class="inv-item" id="inv-INV-6" data-epics="E01 E03 E04">
+        <div class="inv-title"><span class="id id-inv">INV-6</span> Legacy carousel preservation</div>
+        WHEN a request omits <code>mediaFormat</code> or <code>deckFormat</code>, <code>insta-api</code> shall default to <code>CAROUSEL</code> and legacy 5-slide compatible behavior.
+      </div>
+      <div class="inv-item" id="inv-INV-7" data-epics="E02 E03 E04">
+        <div class="inv-title"><span class="id id-inv">INV-7</span> Future tenant readiness</div>
+        <code>insta-api</code> shall persist <code>tenant_id</code> on every new v2 entity (<code>instagram_accounts</code> and extended <code>jobs</code> rows).
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. Shared nouns and seams -->
+  <section id="nouns">
+    <div class="sec-head">
+      <h2>Shared nouns and seams</h2>
+      <span class="sec-tag">Domain model &amp; architecture</span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Noun</th>
+            <th>Definition</th>
+            <th>Major states / values</th>
+            <th>System of record</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr data-epics="E02">
+            <td><strong>BrandKit</strong></td>
+            <td>Reusable visual identity (handle, palette, fonts, bg, CTA footer) optionally bound to one <code>InstagramAccount</code></td>
+            <td><code>default</code>, <code>custom</code>, <code>linked</code> / <code>unlinked</code></td>
+            <td><code>insta-api</code> (<code>brand_kits</code>) + <code>IndexedDB</code> cache</td>
+          </tr>
+          <tr data-epics="E02">
+            <td><strong>InstagramAccount</strong></td>
+            <td>Connected Meta IG Business/Creator profile (<code>igUserId</code>, handle, credential ref/encrypted token, expiry)</td>
+            <td><code>ACTIVE</code>, <code>EXPIRING_SOON</code>, <code>EXPIRED</code>, <code>DISCONNECTED</code></td>
+            <td><code>insta-api</code> (<code>instagram_accounts</code>, new)</td>
+          </tr>
+          <tr data-epics="E03 E04">
+            <td><strong>MediaFormat</strong></td>
+            <td>Publishable Instagram post format carried on every <code>Job</code> and draft</td>
+            <td><code>CAROUSEL</code>, <code>SINGLE_IMAGE</code>, <code>STORY</code>, <code>REEL</code></td>
+            <td><code>insta-api</code> (<code>Job.mediaFormat</code>) + UI</td>
+          </tr>
+          <tr data-epics="E01">
+            <td><strong>DeckFormat</strong></td>
+            <td>AI generation blueprint driving variable-length <code>SlideBlock</code> output</td>
+            <td><code>REPO_CARD_LEGACY</code>, <code>TUTORIAL</code>, <code>COMPARISON</code>, <code>DIAGRAM_EXPLAINER</code>, <code>LISTICLE</code></td>
+            <td><code>insta-api</code> prompt registry + UI</td>
+          </tr>
+          <tr data-epics="E01">
+            <td><strong>SlideBlock</strong></td>
+            <td>Polymorphic union (<code>REPO_HERO</code>, <code>PAIN_CURE</code>, <code>CODE_DIFF</code>, <code>DEEP_DIVE_GRID</code>, <code>DIAGRAM</code>, <code>QUICKSTART_CTA</code>)</td>
+            <td><code>1..N</code> ordered blocks (<code>1..10</code> for IG carousel upload)</td>
+            <td><code>insta-api</code> DTO + UI / <code>renderer</code></td>
+          </tr>
+          <tr data-epics="E01 E02 E03 E04">
+            <td><strong>Job</strong></td>
+            <td>Generation, render, repurpose, approval &amp; publish unit with <code>tenantId</code>, <code>brandKitId</code>, <code>instagramAccountId</code>, <code>mediaFormat</code>, optional <code>sourceJobId</code></td>
+            <td><code>PENDING</code> → <code>GENERATING</code> → <code>RENDERING</code> → <code>COMPLETED</code> → <code>APPROVED</code> → <code>PUBLISHING</code> → <code>PUBLISHED</code> / <code>FAILED</code> / <code>PUBLISH_FAILED</code></td>
+            <td><code>insta-api</code> (<code>jobs</code>)</td>
+          </tr>
+          <tr data-epics="E02">
+            <td><strong>PostInsight</strong></td>
+            <td>Captured Meta Graph API engagement snapshot linked to a <code>Job</code> and <code>InstagramAccount</code></td>
+            <td>Append-only time-stamped metric row</td>
+            <td><code>insta-api</code> (<code>post_insights</code>)</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- SVG ER Diagram -->
+    <div class="diagram-card">
+      <svg viewBox="0 0 880 255" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Entity relationship diagram for InstagramAccount, BrandKit, Job, and PostInsight">
+        <defs>
+          <marker id="arr-cyan" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#00ADD8"/>
+          </marker>
+          <marker id="arr-violet" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#8B5CF6"/>
+          </marker>
+        </defs>
+        <!-- Connectors -->
+        <line x1="210" y1="88" x2="318" y2="88" stroke="#00ADD8" stroke-width="2" marker-end="url(#arr-cyan)"/>
+        <text x="264" y="79" fill="#94A3B8" font-family="monospace" font-size="11" text-anchor="middle">1 : 0..N routes</text>
+
+        <path d="M 115 135 L 115 200 L 538 200 L 538 148" fill="none" stroke="#00ADD8" stroke-width="2" marker-end="url(#arr-cyan)"/>
+        <text x="325" y="191" fill="#94A3B8" font-family="monospace" font-size="11" text-anchor="middle">1 : 0..N publishes to</text>
+
+        <line x1="472" y1="88" x2="518" y2="88" stroke="#8B5CF6" stroke-width="2" marker-end="url(#arr-violet)"/>
+        <text x="495" y="78" fill="#A78BFA" font-family="monospace" font-size="10" text-anchor="middle">styles</text>
+
+        <path d="M 605 42 C 605 8, 650 8, 650 42" fill="none" stroke="#FBBF24" stroke-width="1.8" marker-end="url(#arr-cyan)"/>
+        <text x="627" y="14" fill="#FBBF24" font-family="monospace" font-size="10" text-anchor="middle">sourceJobId</text>
+
+        <line x1="680" y1="88" x2="720" y2="88" stroke="#34D399" stroke-width="2" marker-end="url(#arr-cyan)"/>
+        <text x="700" y="78" fill="#34D399" font-family="monospace" font-size="10" text-anchor="middle">1:N</text>
+
+        <path d="M 115 135 L 115 232 L 795 232 L 795 148" fill="none" stroke="#34D399" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#arr-cyan)"/>
+        <text x="455" y="224" fill="#34D399" font-family="monospace" font-size="10.5" text-anchor="middle">scopes analytics</text>
+
+        <!-- Entity boxes -->
+        <g transform="translate(20,42)">
+          <rect width="190" height="92" rx="10" fill="#111827" stroke="#00ADD8" stroke-width="1.6"/>
+          <rect width="190" height="28" rx="10" fill="rgba(0,173,216,0.16)"/>
+          <text x="12" y="19" fill="#00ADD8" font-family="monospace" font-size="11.5" font-weight="700">INSTAGRAM_ACCOUNT</text>
+          <text x="12" y="48" fill="#CBD5E1" font-family="monospace" font-size="10.5">tenant_id · igUserId</text>
+          <text x="12" y="65" fill="#CBD5E1" font-family="monospace" font-size="10.5">handle · token_ref</text>
+          <text x="12" y="82" fill="#94A3B8" font-family="monospace" font-size="10">ACTIVE | EXPIRING | EXPIRED</text>
+        </g>
+
+        <g transform="translate(320,42)">
+          <rect width="152" height="92" rx="10" fill="#111827" stroke="#8B5CF6" stroke-width="1.6"/>
+          <rect width="152" height="28" rx="10" fill="rgba(139,92,246,0.18)"/>
+          <text x="12" y="19" fill="#A78BFA" font-family="monospace" font-size="11.5" font-weight="700">BRAND_KIT</text>
+          <text x="12" y="48" fill="#CBD5E1" font-family="monospace" font-size="10.5">tenant_id · handle</text>
+          <text x="12" y="65" fill="#CBD5E1" font-family="monospace" font-size="10.5">palette · fonts</text>
+          <text x="12" y="82" fill="#94A3B8" font-family="monospace" font-size="10">instagramAccountId?</text>
+        </g>
+
+        <g transform="translate(520,42)">
+          <rect width="160" height="104" rx="10" fill="#111827" stroke="#38BDF8" stroke-width="1.6"/>
+          <rect width="160" height="28" rx="10" fill="rgba(56,189,248,0.15)"/>
+          <text x="12" y="19" fill="#F8FAFC" font-family="monospace" font-size="11.5" font-weight="700">JOB</text>
+          <text x="12" y="48" fill="#CBD5E1" font-family="monospace" font-size="10.5">tenant_id · status</text>
+          <text x="12" y="65" fill="#CBD5E1" font-family="monospace" font-size="10.5">mediaFormat</text>
+          <text x="12" y="82" fill="#CBD5E1" font-family="monospace" font-size="10.5">brandKitId · igAcctId</text>
+          <text x="12" y="96" fill="#FBBF24" font-family="monospace" font-size="10">sourceJobId? (repurpose)</text>
+        </g>
+
+        <g transform="translate(722,42)">
+          <rect width="140" height="104" rx="10" fill="#111827" stroke="#34D399" stroke-width="1.6"/>
+          <rect width="140" height="28" rx="10" fill="rgba(52,211,153,0.16)"/>
+          <text x="12" y="19" fill="#34D399" font-family="monospace" font-size="11.5" font-weight="700">POST_INSIGHT</text>
+          <text x="12" y="48" fill="#CBD5E1" font-family="monospace" font-size="10.5">jobId · igAcctId</text>
+          <text x="12" y="65" fill="#CBD5E1" font-family="monospace" font-size="10.5">pillar · tone</text>
+          <text x="12" y="82" fill="#CBD5E1" font-family="monospace" font-size="10.5">engagementScore</text>
+          <text x="12" y="96" fill="#94A3B8" font-family="monospace" font-size="10">capturedAt</text>
+        </g>
+      </svg>
+      <div class="diagram-caption">FIG 1 · Shared entity relationships across E01–E04 (all tables retain tenant_id per INV-7).</div>
+    </div>
+
+    <!-- External Seams Table + SVG Architecture Diagram -->
+    <div class="table-wrap" style="margin-top: 1rem;">
+      <table>
+        <thead>
+          <tr>
+            <th>External Seam</th>
+            <th>Crosses boundary</th>
+            <th>Owner / constraint</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>Meta Graph API (v25.0+)</strong></td><td>Image/Carousel/Story/Reel containers, polling, <code>media_publish</code>, Insights API</td><td>Meta (rate limits, token expiry, HTTPS URLs, Reel MP4 spec)</td></tr>
+          <tr><td><strong>Cloudinary / Object Storage</strong></td><td>Uploaded PNGs (<code>1:1</code>, <code>4:5</code>, <code>9:16</code>) and MP4 Reels</td><td>Storage provider (file-size caps, video URL delivery)</td></tr>
+          <tr><td><strong>Gemini / Spring AI <code>ChatModel</code></strong></td><td>Structured <code>SlideBlock[]</code>, caption/hashtag, and Reel script prompts</td><td>LLM provider (schema compliance, latency)</td></tr>
+          <tr><td><strong>Static SSR <code>renderer</code> (<code>:3001</code>)</strong></td><td>HTML/SVG rendering for <code>1:1</code>, <code>4:5</code>, and <code>9:16</code> frames</td><td>Internal service (<code>renderer/</code>)</td></tr>
+          <tr><td><strong>Video worker (new, E04)</strong></td><td>Frame sequence + motion/audio spec → H.264/AAC MP4 + cover thumbnail</td><td>Internal sidecar (decoupled from <code>:3001</code> SSR)</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="diagram-card">
+      <svg viewBox="0 0 880 280" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="System architecture and external seams flowchart">
+        <defs>
+          <marker id="arr-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#94A3B8"/>
+          </marker>
+          <marker id="arr-v2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#A78BFA"/>
+          </marker>
+        </defs>
+
+        <!-- UI -->
+        <rect x="20" y="96" width="185" height="84" rx="12" fill="#111827" stroke="#00ADD8" stroke-width="1.8"/>
+        <text x="112" y="128" fill="#00ADD8" font-family="sans-serif" font-size="13" font-weight="700" text-anchor="middle">carousel-maker-ui</text>
+        <text x="112" y="148" fill="#94A3B8" font-family="monospace" font-size="10.5" text-anchor="middle">Studio · /auto · /queue</text>
+        <text x="112" y="164" fill="#94A3B8" font-family="monospace" font-size="10.5" text-anchor="middle">/insights · IndexedDB</text>
+
+        <!-- API -->
+        <rect x="275" y="84" width="205" height="108" rx="12" fill="#151F32" stroke="#F8FAFC" stroke-width="1.8"/>
+        <text x="377" y="118" fill="#F8FAFC" font-family="sans-serif" font-size="14" font-weight="700" text-anchor="middle">insta-api</text>
+        <text x="377" y="138" fill="#CBD5E1" font-family="monospace" font-size="10.5" text-anchor="middle">Orchestrator · Scheduler</text>
+        <text x="377" y="155" fill="#94A3B8" font-family="monospace" font-size="10" text-anchor="middle">Prompt registry · Redaction</text>
+        <text x="377" y="172" fill="#34D399" font-family="monospace" font-size="10" text-anchor="middle">DRY_RUN default = true</text>
+
+        <!-- Right column targets -->
+        <g font-family="monospace" font-size="10.5">
+          <rect x="575" y="14" width="275" height="36" rx="8" fill="#111827" stroke="#8B5CF6" stroke-width="1.4"/>
+          <text x="712" y="36" fill="#A78BFA" text-anchor="middle">Gemini / Spring AI (SlideBlock[] + scripts)</text>
+
+          <rect x="575" y="60" width="275" height="36" rx="8" fill="#111827" stroke="#00ADD8" stroke-width="1.4"/>
+          <text x="712" y="82" fill="#00ADD8" text-anchor="middle">renderer :3001 (1:1 · 4:5 · 9:16 SSR)</text>
+
+          <rect x="575" y="106" width="275" height="36" rx="8" fill="#111827" stroke="#FBBF24" stroke-width="1.5" stroke-dasharray="5 3"/>
+          <text x="712" y="128" fill="#FBBF24" text-anchor="middle">video-renderer [NEW E04] (MP4 sidecar)</text>
+
+          <rect x="575" y="152" width="275" height="36" rx="8" fill="#111827" stroke="#30363D" stroke-width="1.4"/>
+          <text x="712" y="174" fill="#CBD5E1" text-anchor="middle">Cloudinary / HTTPS Object Storage</text>
+
+          <rect x="575" y="198" width="275" height="36" rx="8" fill="#111827" stroke="#34D399" stroke-width="1.4"/>
+          <text x="712" y="220" fill="#34D399" text-anchor="middle">Meta Graph API (per-account token)</text>
+
+          <rect x="575" y="242" width="275" height="30" rx="8" fill="#0D1117" stroke="#30363D" stroke-width="1.4"/>
+          <text x="712" y="261" fill="#94A3B8" text-anchor="middle">PostgreSQL (jobs · brand_kits · ig_accts)</text>
+        </g>
+
+        <!-- Arrows -->
+        <line x1="205" y1="138" x2="273" y2="138" stroke="#00ADD8" stroke-width="2" marker-end="url(#arr-w)"/>
+        <path d="M 480 112 L 530 112 L 530 32 L 573 32" fill="none" stroke="#A78BFA" stroke-width="1.5" marker-end="url(#arr-v2)"/>
+        <path d="M 480 124 L 542 124 L 542 78 L 573 78" fill="none" stroke="#94A3B8" stroke-width="1.5" marker-end="url(#arr-w)"/>
+        <line x1="480" y1="134" x2="573" y2="124" stroke="#FBBF24" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arr-w)"/>
+        <path d="M 480 148 L 542 148 L 542 170 L 573 170" fill="none" stroke="#94A3B8" stroke-width="1.5" marker-end="url(#arr-w)"/>
+        <path d="M 480 162 L 530 162 L 530 216 L 573 216" fill="none" stroke="#34D399" stroke-width="1.5" marker-end="url(#arr-w)"/>
+        <path d="M 480 176 L 516 176 L 516 257 L 573 257" fill="none" stroke="#94A3B8" stroke-width="1.5" marker-end="url(#arr-w)"/>
+      </svg>
+      <div class="diagram-caption">FIG 2 · Service boundaries and external seams (dashed box indicates new E04 video sidecar decoupled from HTML SSR).</div>
+    </div>
+  </section>
+
+  <!-- 6. Journeys -->
+  <section id="journeys">
+    <div class="sec-head">
+      <h2>Journeys</h2>
+      <span class="sec-tag">End-to-end flows</span>
+    </div>
+    <div class="grid-3">
+      <div class="card" data-epics="E01">
+        <h3><span class="id id-uj">UJ-1</span> <a class="id id-epic" href="#epic-E01">E01</a></h3>
+        <p><strong>Generate &amp; refine a non-repo dynamic deck.</strong> Open <code>/#/auto</code>, pick a <code>DeckFormat</code> (e.g., <code>TUTORIAL</code> or <code>DIAGRAM_EXPLAINER</code>) and target slide count (e.g., 7 slides), generate polymorphic <code>SlideBlock[]</code> slides, trim/reorder with <code>SlideStripBar</code>, and export or queue.</p>
+      </div>
+      <div class="card" data-epics="E02">
+        <h3><span class="id id-uj">UJ-2</span> <a class="id id-epic" href="#epic-E02">E02</a></h3>
+        <p><strong>Route &amp; publish across multiple accounts.</strong> Connect two IG accounts, bind Brand Kit A → Account A and B → Account B, schedule posts, verify isolated <code>/queue</code> and <code>/insights</code> views, and get explicit expiry/error alerts without affecting the other account.</p>
+      </div>
+      <div class="card" data-epics="E03 E04">
+        <h3><span class="id id-uj">UJ-3</span> <a class="id id-epic" href="#epic-E03">E03</a> <a class="id id-epic" href="#epic-E04">E04</a></h3>
+        <p><strong>Create or repurpose Single-Image, Story, or Reel.</strong> From a fresh prompt in <code>/#/auto</code> or an existing carousel job in Studio/<code>/queue</code>, pick <code>SINGLE_IMAGE</code>, <code>STORY</code> (<code>9:16</code>), or <code>REEL</code> (<code>9:16</code> MP4), preview, approve in <code>/queue</code>, and publish to the linked IG account.</p>
+      </div>
+    </div>
+
+    <div class="diagram-card">
+      <svg viewBox="0 0 880 220" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Creator journey flowchart from topic brief to published post and scoped insights">
+        <defs>
+          <marker id="arr-j" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#00ADD8"/>
+          </marker>
+        </defs>
+        <rect x="16" y="80" width="150" height="58" rx="10" fill="#111827" stroke="#CBD5E1" stroke-width="1.5"/>
+        <text x="91" y="105" fill="#F8FAFC" font-family="sans-serif" font-size="12" font-weight="700" text-anchor="middle">Topic brief or</text>
+        <text x="91" y="122" fill="#94A3B8" font-family="sans-serif" font-size="11" text-anchor="middle">existing Carousel Job</text>
+
+        <!-- Branches -->
+        <rect x="218" y="16" width="195" height="46" rx="8" fill="#111827" stroke="#00ADD8" stroke-width="1.6"/>
+        <text x="315" y="36" fill="#00ADD8" font-family="monospace" font-size="10.5" font-weight="700" text-anchor="middle">E01 · CAROUSEL</text>
+        <text x="315" y="52" fill="#CBD5E1" font-family="sans-serif" font-size="10.5" text-anchor="middle">SlideBlock[] + SlideStripBar</text>
+
+        <rect x="218" y="86" width="195" height="46" rx="8" fill="#111827" stroke="#8B5CF6" stroke-width="1.6"/>
+        <text x="315" y="106" fill="#A78BFA" font-family="monospace" font-size="10.5" font-weight="700" text-anchor="middle">E03 · SINGLE / STORY</text>
+        <text x="315" y="122" fill="#CBD5E1" font-family="sans-serif" font-size="10.5" text-anchor="middle">1:1 · 4:5 · 9:16 static frame</text>
+
+        <rect x="218" y="156" width="195" height="46" rx="8" fill="#111827" stroke="#FBBF24" stroke-width="1.6"/>
+        <text x="315" y="176" fill="#FBBF24" font-family="monospace" font-size="10.5" font-weight="700" text-anchor="middle">E04 · REEL</text>
+        <text x="315" y="192" fill="#CBD5E1" font-family="sans-serif" font-size="10.5" text-anchor="middle">9:16 H.264/AAC MP4</text>
+
+        <!-- E02 -->
+        <rect x="478" y="76" width="175" height="66" rx="10" fill="#151F32" stroke="#00ADD8" stroke-width="1.8"/>
+        <text x="565" y="102" fill="#00ADD8" font-family="monospace" font-size="11" font-weight="700" text-anchor="middle">E02 · ROUTE</text>
+        <text x="565" y="119" fill="#F8FAFC" font-family="sans-serif" font-size="11" text-anchor="middle">BrandKit → IG Account</text>
+        <text x="565" y="133" fill="#94A3B8" font-family="monospace" font-size="9.5" text-anchor="middle">isolated credentials</text>
+
+        <!-- Publish -->
+        <rect x="700" y="76" width="164" height="66" rx="10" fill="#111827" stroke="#34D399" stroke-width="1.8"/>
+        <text x="782" y="102" fill="#34D399" font-family="monospace" font-size="11" font-weight="700" text-anchor="middle">PUBLISH &amp; LEARN</text>
+        <text x="782" y="119" fill="#F8FAFC" font-family="sans-serif" font-size="11" text-anchor="middle">Approve in /queue</text>
+        <text x="782" y="133" fill="#94A3B8" font-family="monospace" font-size="9.5" text-anchor="middle">Scoped /insights</text>
+
+        <!-- Lines -->
+        <path d="M 166 100 L 192 100 L 192 39 L 216 39" fill="none" stroke="#00ADD8" stroke-width="1.6" marker-end="url(#arr-j)"/>
+        <line x1="166" y1="109" x2="216" y2="109" stroke="#00ADD8" stroke-width="1.6" marker-end="url(#arr-j)"/>
+        <path d="M 166 118 L 192 118 L 192 179 L 216 179" fill="none" stroke="#00ADD8" stroke-width="1.6" marker-end="url(#arr-j)"/>
+
+        <!-- Repurpose dashed loop -->
+        <path d="M 275 62 L 275 84" fill="none" stroke="#A78BFA" stroke-width="1.4" stroke-dasharray="3 2" marker-end="url(#arr-j)"/>
+        <text x="270" y="77" fill="#A78BFA" font-family="monospace" font-size="8.5" text-anchor="end">repurpose</text>
+
+        <path d="M 413 39 L 448 39 L 448 96 L 476 96" fill="none" stroke="#00ADD8" stroke-width="1.6" marker-end="url(#arr-j)"/>
+        <line x1="413" y1="109" x2="476" y2="109" stroke="#00ADD8" stroke-width="1.6" marker-end="url(#arr-j)"/>
+        <path d="M 413 179 L 448 179 L 448 122 L 476 122" fill="none" stroke="#00ADD8" stroke-width="1.6" marker-end="url(#arr-j)"/>
+
+        <line x1="653" y1="109" x2="698" y2="109" stroke="#34D399" stroke-width="1.8" marker-end="url(#arr-j)"/>
+      </svg>
+      <div class="diagram-caption">FIG 3 · End-to-end creator workflow showing fresh generation, carousel repurposing, account routing, and scoped insights.</div>
+    </div>
+  </section>
+
+  <!-- 7. Capabilities Matrix -->
+  <section id="capabilities">
+    <div class="sec-head">
+      <h2>Capabilities Matrix</h2>
+      <span class="sec-tag">Durable CAP → Epic → OKR map</span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>ID</th><th>Capability</th><th>Owning Epics</th><th>OKRs Moved</th></tr>
+        </thead>
+        <tbody>
+          <tr data-epics="E01">
+            <td><span class="id id-cap">CAP-1</span></td>
+            <td>Dynamic non-repo AI deck generation (<code>SlideBlock[]</code>, variable length, <code>/#/auto</code> <code>SlideStripBar</code>)</td>
+            <td><a class="id id-epic" href="#epic-E01">E01</a></td>
+            <td><a class="id id-okr" href="#okr-OKR-1">OKR-1</a></td>
+          </tr>
+          <tr data-epics="E02">
+            <td><span class="id id-cap">CAP-2</span></td>
+            <td>Multi-account Instagram connection, Brand Kit routing, isolated schedules &amp; analytics</td>
+            <td><a class="id id-epic" href="#epic-E02">E02</a></td>
+            <td><a class="id id-okr" href="#okr-OKR-2">OKR-2</a></td>
+          </tr>
+          <tr data-epics="E03">
+            <td><span class="id id-cap">CAP-3</span></td>
+            <td>Static format expansion (<code>SINGLE_IMAGE</code>, <code>9:16</code> <code>STORY</code>, fresh + repurposed from deck)</td>
+            <td><a class="id id-epic" href="#epic-E03">E03</a></td>
+            <td><a class="id id-okr" href="#okr-OKR-3">OKR-3</a></td>
+          </tr>
+          <tr data-epics="E04">
+            <td><span class="id id-cap">CAP-4</span></td>
+            <td>Reels video pipeline (fresh + animated from deck, MP4 render, preview, Meta publish)</td>
+            <td><a class="id id-epic" href="#epic-E04">E04</a></td>
+            <td><a class="id id-okr" href="#okr-OKR-4">OKR-4</a></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- 8. Epic map -->
+  <section id="epics">
+    <div class="sec-head">
+      <h2>Epic map</h2>
+      <span class="sec-tag">Confirmed 4-epic split</span>
+    </div>
+    <div class="order-flow" aria-label="Recommended build order">
+      <span class="order-step first">1 · E01 Dynamic Decks (START HERE)</span>
+      <span class="order-arrow">→</span>
+      <span class="order-step">2 · E02 Multi-Account</span>
+      <span class="order-arrow">→</span>
+      <span class="order-step">3 · E03 Single &amp; Story</span>
+      <span class="order-arrow">→</span>
+      <span class="order-step">4 · E04 Reels Video</span>
+    </div>
+    <p style="color: var(--muted); font-size: 0.85rem; margin-top: 0;">
+      <code>E01</code> and <code>E02</code> can parallelize only if <code>Job</code> schema migrations and <code>AutoGeneratorPage.tsx</code> edits are coordinated.
+    </p>
+
+    <div class="grid-4">
+      <article class="card epic-first" id="epic-E01" data-epics="E01">
+        <h3><span class="id id-epic">E01</span> Dynamic AI Deck Formats <span class="status-pill" style="background:var(--cyan-soft);color:var(--cyan);border-color:rgba(0,173,216,0.4);">First Epic</span></h3>
+        <p><span class="id id-cap">CAP-1</span> · Moves <a class="id id-okr" href="#okr-OKR-1">OKR-1</a> · <strong>Needs:</strong> None (builds on MVP <code>SlideBlock</code> &amp; <code>RenderingService</code>).</p>
+        <p>Delivers variable-length non-repo AI generation (<code>TUTORIAL</code>, <code>COMPARISON</code>, <code>DIAGRAM_EXPLAINER</code>, <code>LISTICLE</code>) directly into <code>slides: SlideBlock[]</code>, plus <code>SlideStripBar</code> mounted on <code>/#/auto</code>.</p>
+        <p><strong>Done check:</strong> At least 3 non-repo deck types generate 3–10 valid <code>SlideBlock</code> slides, trim/reorder in <code>/#/auto</code>, and export/queue without breaking legacy 5-slide GitHub repo decks.</p>
+        <details open>
+          <summary>Saved for this epic</summary>
+          <ul>
+            <li>Mount <code>SlideStripBar</code> on <code>/#/auto</code> (<code>AutoGeneratorPage.tsx</code>) so generated decks can be trimmed/reordered before queueing (from E03 MVP deferred note).</li>
+            <li>Align <code>GenerationService</code> with <code>app.render.export-pdf</code> if touched during pipeline edits.</li>
+          </ul>
+        </details>
+      </article>
+
+      <article class="card" id="epic-E02" data-epics="E02">
+        <h3><span class="id id-epic">E02</span> Multi-Account Publishing &amp; Brand Kit Routing</h3>
+        <p><span class="id id-cap">CAP-2</span> · Moves <a class="id id-okr" href="#okr-OKR-2">OKR-2</a> · <strong>Needs:</strong> None (<code>BrandKitEntity</code> &amp; <code>Job</code> have <code>tenant_id</code>).</p>
+        <p>Delivers <code>InstagramAccount</code> registry with safe credential storage (<a class="id id-inv" href="#inv-INV-1">INV-1</a>–<a class="id id-inv" href="#inv-INV-3">INV-3</a>), Brand Kit-to-account binding, account-scoped publishing/retry/insights (<a class="id id-inv" href="#inv-INV-4">INV-4</a>), and account filters in <code>/queue</code> and <code>/insights</code>.</p>
+        <p><strong>Done check:</strong> Two Brand Kits linked to two separate IG accounts publish, schedule, fail independently, and display isolated analytics with zero cross-account misroutes.</p>
+        <details>
+          <summary>Saved for this epic</summary>
+          <ul>
+            <li>Keep <code>useInstaApiStatus</code> health probe clean if backend CORS/actuator health is revisited (from E02 MVP deferred note).</li>
+            <li>Resolve per-account env-ref vs. AES-GCM encrypted DB column (<a class="id id-oq" href="#oq-OQ-1">OQ-1</a>).</li>
+          </ul>
+        </details>
+      </article>
+
+      <article class="card" id="epic-E03" data-epics="E03">
+        <h3><span class="id id-epic">E03</span> Single-Image &amp; Story Export/Publish</h3>
+        <p><span class="id id-cap">CAP-3</span> · Moves <a class="id id-okr" href="#okr-OKR-3">OKR-3</a> · <strong>Needs:</strong> <a class="id id-epic" href="#epic-E02">E02</a> (account routing + <code>Job.mediaFormat</code>).</p>
+        <p>Delivers <code>SINGLE_IMAGE</code> (<code>1:1</code>/<code>4:5</code>) and <code>STORY</code> (<code>9:16</code>, <code>1080×1920</code>) generation, repurposing from an existing carousel <code>Job</code>, preview/export in Studio, and Meta Graph API publishing flows (<a class="id id-inv" href="#inv-INV-5">INV-5</a>).</p>
+        <p><strong>Done check:</strong> Both single-image and Story posts render from a fresh prompt and from a repurposed carousel deck, passing dry-run container validation (plus live publish check when credentials are set).</p>
+        <details>
+          <summary>Saved for this epic</summary>
+          <ul>
+            <li>Confirm Meta Graph API Story caption/sticker limitations before finalizing Story UI fields (<a class="id id-oq" href="#oq-OQ-3">OQ-3</a>).</li>
+          </ul>
+        </details>
+      </article>
+
+      <article class="card" id="epic-E04" data-epics="E04">
+        <h3><span class="id id-epic">E04</span> Reels Video Pipeline</h3>
+        <p><span class="id id-cap">CAP-4</span> · Moves <a class="id id-okr" href="#okr-OKR-4">OKR-4</a> · <strong>Needs:</strong> <a class="id id-epic" href="#epic-E02">E02</a> &amp; <a class="id id-epic" href="#epic-E03">E03</a> (<code>9:16</code> assets + <code>sourceJobId</code>).</p>
+        <p>Delivers a decoupled video rendering worker/sidecar (<a class="id id-oq" href="#oq-OQ-2">OQ-2</a>), Reel script/storyboard generation, carousel-to-Reel animation, Cloudinary video upload, Studio preview, and Meta <code>REELS</code> container publishing.</p>
+        <p><strong>Done check:</strong> Both a fresh-prompt Reel and a deck-repurposed Reel produce a valid H.264/AAC <code>9:16</code> MP4 passing Meta Graph API validation (dry-run and live publish check).</p>
+        <details>
+          <summary>Saved for this epic</summary>
+          <ul>
+            <li>Evaluate Remotion vs. Playwright-frames + FFmpeg pipeline (<a class="id id-oq" href="#oq-OQ-2">OQ-2</a>) and hosting CPU/RAM footprint (<a class="id id-oq" href="#oq-OQ-5">OQ-5</a>).</li>
+          </ul>
+        </details>
+      </article>
+    </div>
+
+    <div class="callout">
+      <strong>Why start with E01:</strong> Highest immediate creator leverage on code already built (<code>SlideBlock.java</code>, <code>RenderingService.java</code>, <code>SlideStripBar</code>), zero new infrastructure, and zero Meta token setup risk.
+    </div>
+  </section>
+
+  <!-- 9. Deferred decisions and risks -->
+  <section id="risks">
+    <div class="sec-head">
+      <h2>Deferred decisions &amp; risks</h2>
+      <span class="sec-tag">Open questions · Mitigations</span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>ID</th><th>Decision / Open Question</th><th>Owner</th><th>Needed by</th></tr>
+        </thead>
+        <tbody>
+          <tr id="oq-OQ-1" data-epics="E02">
+            <td><span class="id id-oq">OQ-1</span></td>
+            <td>Store per-account IG tokens as AES-GCM encrypted DB columns (master key in env) vs. named env-var references per account?</td>
+            <td>Winston (Architect) / User</td>
+            <td>Before slicing <a class="id id-epic" href="#epic-E02">E02</a></td>
+          </tr>
+          <tr id="oq-OQ-2" data-epics="E04">
+            <td><span class="id id-oq">OQ-2</span></td>
+            <td>Reels rendering engine: Remotion (React motion templates, Node) vs. headless frame capture + FFmpeg (simpler, lower deps)?</td>
+            <td>Winston (Architect) / User</td>
+            <td>Before slicing <a class="id id-epic" href="#epic-E04">E04</a></td>
+          </tr>
+          <tr id="oq-OQ-3" data-epics="E03">
+            <td><span class="id id-oq">OQ-3</span></td>
+            <td>Meta Graph API support &amp; safe-zone constraints for <code>9:16</code> Story publishing (caption/link sticker restrictions, video vs. static)?</td>
+            <td>Engineer / User</td>
+            <td>Inception of <a class="id id-epic" href="#epic-E03">E03</a></td>
+          </tr>
+          <tr id="oq-OQ-4" data-epics="E04">
+            <td><span class="id id-oq">OQ-4</span></td>
+            <td>Audio strategy for Reels (silent motion, bundled royalty-free tracks, or TTS voiceover)?</td>
+            <td>User</td>
+            <td>Inception of <a class="id id-epic" href="#epic-E04">E04</a></td>
+          </tr>
+          <tr id="oq-OQ-5" data-epics="E04">
+            <td><span class="id id-oq">OQ-5</span></td>
+            <td>Hosting resource ceiling (CPU/memory/storage) and video upload size limits on Cloudinary/Render for MP4 Reels?</td>
+            <td>User / DevOps</td>
+            <td>Before building <a class="id id-epic" href="#epic-E04">E04</a></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="grid-2" style="margin-top: 1rem;">
+      <div class="card" data-epics="E02">
+        <h3>Token sprawl / accidental leak</h3>
+        <p>Enforce <a class="id id-inv" href="#inv-INV-1">INV-1</a>–<a class="id id-inv" href="#inv-INV-3">INV-3</a> from day one; run redaction/log assertions in <code>E02</code> tests; keep <code>INSTAGRAM_DRY_RUN=true</code> default (<a class="id id-inv" href="#inv-INV-5">INV-5</a>).</p>
+      </div>
+      <div class="card" data-epics="E04">
+        <h3>Video rendering OOM / slow builds</h3>
+        <p>Isolate video rendering in a dedicated sidecar/worker instead of expanding the <code>:3001</code> HTML SSR <code>renderer</code> or <code>insta-api</code> JVM container.</p>
+      </div>
+      <div class="card" data-epics="E03 E04">
+        <h3>Meta container rejections (Story / Reel)</h3>
+        <p>Validate aspect ratio, duration, codec, and public HTTPS URLs pre-flight in dry-run mode before calling <code>media_publish</code> (<a class="id id-inv" href="#inv-INV-5">INV-5</a>).</p>
+      </div>
+      <div class="card" data-epics="E01 E02 E03 E04">
+        <h3>Premature SaaS auth scope drift</h3>
+        <p>Keep <code>tenant_id</code> columns populated (<a class="id id-inv" href="#inv-INV-7">INV-7</a>) so future creator SaaS stays cheap, while holding login/RBAC/multi-tenant wiring out of <code>E01</code>–<code>E04</code>.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 10. Assumptions -->
+  <section id="assumptions">
+    <div class="sec-head">
+      <h2>Assumptions</h2>
+      <span class="sec-tag">Blanket-approved 2026-12-26</span>
+    </div>
+    <div class="callout violet" style="margin-top: 0;">
+      <ul style="margin: 0; padding-left: 1.15rem;">
+        <li><strong>OKR-1–OKR-4 numeric bands &amp; &lt;= 10% Reel retry counter-metric</strong> — PM-proposed Passable/Good/Excellent thresholds (<code>&gt;= 3</code> non-repo deck types / 3–10 slides, <code>&gt;= 2</code> routed IG accounts, <code>&gt;= 1</code> live post per new format, <code>&lt; 90s</code> Reel render stretch).</li>
+        <li><strong>Non-goals (“Never” list)</strong> — paid ad boosting, DM/comment automation, and real-time multiplayer editing excluded as standard scope boundaries.</li>
+        <li><strong>Standard invariants (INV-1–INV-7)</strong> — secret storage/redaction, browser credential boundary, fail-closed account routing, dry-run across formats, legacy default, and <code>tenant_id</code> continuity.</li>
+        <li><strong>Cross-metric citation note</strong> — in the MVP doc, <code>INV-1</code> is compatibility, <code>INV-2</code> is export fidelity, and <code>INV-5</code> is graceful degradation; v2 uses fresh <code>INV-1</code>–<code>INV-7</code> numbering with explicit <code>MVP INV-X</code> references for inherited rules.</li>
+      </ul>
+    </div>
+  </section>
+
+  <footer>
+    <span>Canonical source: <a href="initiative-carousel-studio-v2.md">initiative-carousel-studio-v2.md</a> · Self-contained offline view (zero external requests)</span>
+    <div class="src-links">
+      <a href="../initiative-carousel-studio-mvp/initiative-carousel-studio-mvp.md">MVP PRD</a>
+      <a href="../../docs/specs/automation_spec.md">automation_spec.md</a>
+      <a href="../../carousel-maker-ui/DESIGN.md">DESIGN.md</a>
+    </div>
+  </footer>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  // 1. Epic spotlight filter
+  const epicBtns = document.querySelectorAll('#epicFilters .btn-chip');
+  const filterables = document.querySelectorAll('[data-epics]');
+  const toast = document.getElementById('toast');
+  let toastTimer = null;
+
+  function showToast(msg) {
+    toast.textContent = msg;
+    toast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.classList.remove('show'), 2200);
+  }
+
+  epicBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      const target = btn.dataset.epic;
+      epicBtns.forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      filterables.forEach(el => {
+        if (target === 'all') {
+          el.classList.remove('dimmed');
+          return;
+        }
+        const epics = (el.dataset.epics || '').split(/\s+/);
+        el.classList.toggle('dimmed', !epics.includes(target));
+      });
+      showToast(target === 'all' ? 'Showing all 4 epics' : 'Spotlighting ' + target + ' dependencies');
+    });
+  });
+
+  // 2. OKR band highlighter
+  const bandBtns = document.querySelectorAll('[data-band]');
+  const okrTable = document.getElementById('okrTable');
+  bandBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      const band = btn.dataset.band;
+      bandBtns.forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      okrTable.classList.remove('band-passable', 'band-good', 'band-excellent');
+      okrTable.classList.add('band-' + band);
+    });
+  });
+
+  // 3. Smooth anchor pulse on ID badge clicks
+  document.querySelectorAll('a.id[href^="#"]').forEach(link => {
+    link.addEventListener('click', () => {
+      const id = link.getAttribute('href').slice(1);
+      const target = document.getElementById(id);
+      if (target) {
+        target.classList.remove('dimmed', 'pulse');
+        void target.offsetWidth;
+        target.classList.add('pulse');
+      }
+    });
+  });
+
+  // 4. Active top-nav highlighting
+  const navLinks = Array.from(document.querySelectorAll('.nav-links a'));
+  const sections = navLinks.map(a => document.querySelector(a.getAttribute('href'))).filter(Boolean);
+  if ('IntersectionObserver' in window) {
+    const observer = new IntersectionObserver(entries => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          navLinks.forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#' + entry.target.id));
+        }
+      });
+    }, { rootMargin: '-25% 0px -65% 0px', threshold: 0 });
+    sections.forEach(sec => observer.observe(sec));
+  }
+})();
+</script>
+</body>
+</html>

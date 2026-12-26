@@ -2,6 +2,8 @@ package com.instaworkflow.api.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.instaworkflow.api.dto.CarouselData;
+import com.instaworkflow.api.dto.DeckFormat;
+import com.instaworkflow.api.dto.DynamicDeckPayload;
 import com.instaworkflow.api.dto.GenerationRequest;
 import com.instaworkflow.api.entity.Job;
 import com.instaworkflow.api.entity.JobStatus;
@@ -14,6 +16,7 @@ import org.springframework.ai.chat.prompt.PromptTemplate;
 import org.springframework.ai.converter.BeanOutputConverter;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
@@ -44,6 +47,9 @@ public class GenerationService {
 
     @Value("classpath:prompts/carousel-generation-prompt.st")
     private Resource promptResource;
+
+    @Value("${app.render.export-pdf:false}")
+    private boolean exportPdfEnabled;
 
     private final ChatModel chatModel;
     private final RenderingService renderingService;
@@ -83,6 +89,7 @@ public class GenerationService {
     }
 
     public Job submitGenerationAsync(final GenerationRequest request, final Long tenantId) {
+        validateFormatAndSlideCount(request);
         Job job = createInitialJob(request, tenantId);
         UUID jobId = job.getId();
         CompletableFuture.runAsync(() -> executeJobPipeline(jobId, request), Executors.newVirtualThreadPerTaskExecutor());
@@ -94,6 +101,7 @@ public class GenerationService {
     }
 
     public Job processGeneration(final GenerationRequest request, final Long tenantId) {
+        validateFormatAndSlideCount(request);
         Job job = createInitialJob(request, tenantId);
         return executeJobPipeline(job.getId(), request);
     }
@@ -358,10 +366,14 @@ public class GenerationService {
     private Job executeJobPipeline(UUID jobId, GenerationRequest request) {
         Job job = getJob(jobId);
         try {
-            updateJobStatus(job, JobStatus.GENERATING, "Generating carousel content with AI + GitHub grounding");
+            DeckFormat format = DeckFormat.parseOrDefault(request.deckFormat());
+            updateJobStatus(job, JobStatus.GENERATING, format.isLegacy()
+                    ? "Generating carousel content with AI + GitHub grounding"
+                    : "Generating " + format.name() + " deck content with AI");
             var rawData = generateCarouselJSON(request);
-            var validation = codeValidationService.sanitizeAndValidate(rawData, request.pillar());
-            var data = validation.data();
+            var data = format.isLegacy()
+                    ? codeValidationService.sanitizeAndValidate(rawData, request.pillar(), format).data()
+                    : rawData;
 
             job.setCaption(data.caption());
             if (data.hashtags() != null && !data.hashtags().isEmpty()) {
@@ -375,7 +387,7 @@ public class GenerationService {
 
             updateJobStatus(job, JobStatus.RENDERING, "Rendering slides and running visual QA");
             var artifacts = renderingService.renderCarouselWithArtifacts(
-                    data, request.templateName(), request.pillar(), request.tone(), true);
+                    data, request.templateName(), request.pillar(), request.tone(), exportPdfEnabled);
 
             job.setImageUrls(artifacts.imageUrls());
             job.setPdfUrl(artifacts.pdfUrl());
@@ -394,18 +406,31 @@ public class GenerationService {
         }
     }
 
+    private DeckFormat validateFormatAndSlideCount(GenerationRequest request) {
+        DeckFormat format = DeckFormat.parseOrDefault(request != null ? request.deckFormat() : null);
+        DeckFormat.resolveSlideCount(format, request != null ? request.slideCount() : null);
+        return format;
+    }
+
     public CarouselData generateCarouselJSON(final GenerationRequest request) {
-        var outputConverter = new BeanOutputConverter<>(CarouselData.class);
-        var format = outputConverter.getFormat();
+        DeckFormat format = validateFormatAndSlideCount(request);
+        int targetSlideCount = DeckFormat.resolveSlideCount(format, request.slideCount());
         var topic = request.topic();
         var pillar = request.pillar() != null ? request.pillar() : "Go Bites";
         var tone = request.tone() != null ? request.tone() : "educational";
 
+        if (format.isNonRepo()) {
+            return generateDynamicDeckJSON(topic, pillar, tone, format, targetSlideCount);
+        }
+
+        var outputConverter = new BeanOutputConverter<>(CarouselData.class);
+        var schemaFormat = outputConverter.getFormat();
+
         Optional<GitHubMetadataService.GitHubRepoStats> ghStats = gitHubMetadataService.fetchRepoStats(topic);
         String githubContext = ghStats.map(GitHubMetadataService.GitHubRepoStats::toPromptContext).orElse("");
 
-        log.info("Starting JSON generation for topic: {} (pillar={}, tone={}, githubGrounded={})",
-                topic, pillar, tone, ghStats.isPresent());
+        log.info("Starting JSON generation for topic: {} (pillar={}, tone={}, deckFormat={}, githubGrounded={})",
+                topic, pillar, tone, format.name(), ghStats.isPresent());
 
         var promptTemplate = new PromptTemplate(promptResource);
         var prompt = promptTemplate.create(Map.of(
@@ -413,7 +438,7 @@ public class GenerationService {
                 "pillar", pillar,
                 "tone", tone,
                 "githubContext", githubContext,
-                "format", format));
+                "format", schemaFormat));
 
         log.debug("Calling chat model for topic");
         var response = chatModel.call(prompt).getResult().getOutput().getText();
@@ -426,6 +451,39 @@ public class GenerationService {
                     .build();
         }
         return data;
+    }
+
+    private CarouselData generateDynamicDeckJSON(
+            String topic, String pillar, String tone, DeckFormat deckFormat, int targetSlideCount) {
+        var outputConverter = new BeanOutputConverter<>(DynamicDeckPayload.class);
+        var schemaFormat = outputConverter.getFormat();
+
+        log.info("Starting dynamic deck JSON generation for topic: {} (pillar={}, tone={}, deckFormat={}, slideCount={}, githubGrounded=false)",
+                topic, pillar, tone, deckFormat.name(), targetSlideCount);
+
+        Resource dynamicPrompt = new ClassPathResource(deckFormat.promptPath());
+        var promptTemplate = new PromptTemplate(dynamicPrompt);
+        var prompt = promptTemplate.create(Map.of(
+                "topic", topic,
+                "pillar", pillar,
+                "tone", tone,
+                "slideCount", targetSlideCount,
+                "format", schemaFormat));
+
+        log.debug("Calling chat model for dynamic deck {}", deckFormat.name());
+        var response = chatModel.call(prompt).getResult().getOutput().getText();
+
+        DynamicDeckPayload payload;
+        try {
+            payload = outputConverter.convert(response);
+        } catch (RuntimeException ex) {
+            throw new IllegalArgumentException(
+                    "Deck format " + deckFormat.name() + " produced unsupported or invalid slides payload (expected "
+                            + targetSlideCount + " slides): " + ex.getMessage(),
+                    ex);
+        }
+        CarouselData rawData = payload != null ? payload.toCarouselData(topic) : null;
+        return codeValidationService.sanitizeAndValidate(rawData, pillar, deckFormat).data();
     }
 
     private void updateJobStatus(Job job, JobStatus status, String message) {
