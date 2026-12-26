@@ -5,9 +5,13 @@ export type Slide4Props = BaseSlideProps<Slide4Data>;
 
 export default function Slide4({
   slideData,
+  slideNumber = 4,
+  totalSlides = 5,
   handle,
   isScalingActive,
   aspectRatio,
+  brandTokens,
+  isCustomBrandKit,
   exportSingleSlide,
 }: Slide4Props) {
   const headline = slideData?.headline || '';
@@ -16,9 +20,12 @@ export default function Slide4({
 
   return (
     <SlideWrapper
-      slideNumber={4}
+      slideNumber={slideNumber}
+      totalSlides={totalSlides}
       isScalingActive={isScalingActive}
       aspectRatio={aspectRatio}
+      brandTokens={brandTokens}
+      isCustomBrandKit={isCustomBrandKit}
       exportSingleSlide={exportSingleSlide}
       backgroundImage={backgroundImage}
       badgeText="INTEGRATION"
