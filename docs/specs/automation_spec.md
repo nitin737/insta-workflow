@@ -47,7 +47,7 @@ The system is divided into **4 Core Services**, a centralized **Auth Service**, 
 ### Authentication & Authorization (`auth-service`)
 - Dedicated Spring Boot service (`auth-service/`, port `8083`) owns tenants, hashed API keys (`api_keys`), roles, and scopes.
 - Issues short-lived **RS256 JWTs** at `POST /api/v1/auth/token` and exposes public keys at `GET /.well-known/jwks.json`.
-- **Current integration status:** Neither `insta-api` nor `resume-api` currently includes Spring Security / OAuth2 Resource Server dependencies or a `SecurityConfig` class. `insta-api` accepts unauthenticated requests (`@CrossOrigin(origins = "*")` on `GenerationController`) and hardcodes `DEFAULT_TENANT_ID = 1L`, though `Job.tenantId` and tenant-scoped repository/service overloads are already present for future wiring.
+- **Current integration status:** Neither `insta-api` nor `resume-api` currently includes Spring Security / OAuth2 Resource Server dependencies or a `SecurityConfig` class. `insta-api` accepts unauthenticated requests (`@CrossOrigin(origins = "*")` on `GenerationController`, `AnalyticsController`, and `DiscoveryController`) and hardcodes `DEFAULT_TENANT_ID = 1L`, though `Job.tenantId` and tenant-scoped repository/service overloads are already present for future wiring.
 - See `docs/auth-service-setup.md` for full `auth-service` setup, claims contract, and planned resource-server migration details.
 
 ### The Orchestrator (State Machine)
@@ -78,10 +78,11 @@ Implemented in `insta-api` (Spring Boot 4.1.0, Java 21, port `8081`) using Sprin
   - `POST /api/v1/carousels/{jobId}/retry?resetContainer=false` (resets `PUBLISH_FAILED -> APPROVED`, clears `errorMessage`, optionally clears `instagramContainerId`, returns `409 Conflict` otherwise)
   - `GET /api/v1/carousels/{jobId}/events` (SSE real-time status stream)
   - `GET /api/v1/carousels/json` (preview generated `CarouselData` JSON without rendering/persisting)
-- **Discovery Endpoints** (`DiscoveryController`, `/api/v1/discovery`):
-  - `POST /api/v1/discovery/trigger?pillar=Go%20Bites&tone=educational&limit=2` (`202 Accepted`; searches trending GitHub repos and queues uncovered ones)
-- **Analytics Endpoints** (`AnalyticsController`, `/api/v1/analytics`):
-  - `GET /api/v1/analytics/summary` (total samples, average engagement by pillar, recommended pillar)
+- **Discovery Endpoints** (`DiscoveryController`, `/api/v1/discovery`, `@CrossOrigin(origins = "*")`):
+  - `GET /api/v1/discovery/preview?pillar=Go%20Bites&tone=educational&limit=5` (`200 OK`; read-only bare array of `{ fullName, sourceUrl, language, alreadyCovered }` via dedicated failing GitHub Search lookup with `stars:>500`, 14-day recency, blank `pillar` defaulting to `"Go Bites"`, zero `Job` rows created, and already-covered repos included; returns `400 Bad Request` `{"error": "'limit' must be between 1 and 10."}` when `limit` is outside `1..10`, `502 Bad Gateway` `{"error": "GitHub discovery search failed: ..."}` on upstream HTTP/403/429/timeout/network/malformed-payload errors, and `503 Service Unavailable` `{"error": "GitHub discovery is disabled."}` when `app.github.grounding-enabled=false`)
+  - `POST /api/v1/discovery/trigger?pillar=Go%20Bites&tone=educational&limit=2` (`202 Accepted`; searches trending GitHub repos with existing silent `List.of()` fallback and queues uncovered ones)
+- **Analytics Endpoints** (`AnalyticsController`, `/api/v1/analytics`, `@CrossOrigin(origins = "*")`):
+  - `GET /api/v1/analytics/summary` (`totalSamples` across all rows, `avgEngagementByPillar`, `avgEngagementByTone` — both excluding `null`/blank keys, preserving verbatim casing, rounded to 2 decimals — and `recommendedPillar`)
   - `GET /api/v1/analytics/recommended-pillar?candidates=...` (80/20 epsilon-greedy recommendation)
   - `POST /api/v1/analytics/insights` (records a manual `PostInsight` and computes `engagementScore`)
 - **Request Body** (`GenerationRequest` — `topic`, `pillar`, and `tone` are `@NotBlank`; `targetDate` and `templateName` are optional):

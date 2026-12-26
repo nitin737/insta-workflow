@@ -9,6 +9,7 @@ import {
   type TouchEvent,
 } from 'react';
 import { useMutation } from '@tanstack/react-query';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { jsonrepair } from 'jsonrepair';
 import {
   Check,
@@ -78,6 +79,12 @@ import {
   parseStrictCarouselObject,
   type EditorMode,
 } from '../utils/slideFormHelpers';
+import {
+  applyAutoHandoffToFields,
+  buildToneSelectOptions,
+  formatAutoHandoffNotice,
+  parseAutoHandoffState,
+} from '../utils/insightsHelpers';
 
 import {
   DEFAULT_ASPECT_RATIO,
@@ -142,9 +149,14 @@ interface GenerateMutationResult {
 }
 
 export default function AutoGeneratorPage() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const handledHandoffKeyRef = useRef<string | null>(null);
+
   const [repoUrl, setRepoUrl] = useState<string>(() => readStorage(AUTO_STORAGE_KEYS.repoUrl, ''));
   const [pillar, setPillar] = useState<string>(() => readStorage(AUTO_STORAGE_KEYS.pillar, DEFAULT_PILLAR));
   const [tone, setTone] = useState<string>(() => readStorage(AUTO_STORAGE_KEYS.tone, DEFAULT_TONE));
+  const toneOptions = useMemo(() => buildToneSelectOptions(tone, TONE_OPTIONS), [tone]);
   const [handle, setHandle] = useState<string>(() => readStorage(AUTO_STORAGE_KEYS.handle, '@golang_verse'));
   const [headerTheme, setHeaderTheme] = useState<string>(() => readStorage(AUTO_STORAGE_KEYS.headerTheme, 'classic'));
   const [aspectRatio, setAspectRatio] = useState<AspectRatio>(() =>
@@ -304,6 +316,39 @@ export default function AutoGeneratorPage() {
   useEffect(() => {
     latestJsonInputRef.current = jsonInput;
   }, [jsonInput]);
+
+  // Apply non-destructive handoff from /insights without overwriting slide JSON, active draft, or brand kit
+  useEffect(() => {
+    const handoff = parseAutoHandoffState(location.state);
+    if (!handoff) {
+      return;
+    }
+    if (handledHandoffKeyRef.current === location.key) {
+      return;
+    }
+    handledHandoffKeyRef.current = location.key;
+
+    const result = applyAutoHandoffToFields({ repoUrl, pillar, tone }, handoff);
+    if (result.appliedFields.includes('repoUrl')) {
+      setRepoUrl(result.repoUrl);
+      writeStorage(AUTO_STORAGE_KEYS.repoUrl, result.repoUrl);
+    }
+    if (result.appliedFields.includes('pillar')) {
+      setPillar(result.pillar);
+      writeStorage(AUTO_STORAGE_KEYS.pillar, result.pillar);
+    }
+    if (result.appliedFields.includes('tone')) {
+      setTone(result.tone);
+      writeStorage(AUTO_STORAGE_KEYS.tone, result.tone);
+    }
+
+    const notice = formatAutoHandoffNotice(result.appliedFields, result);
+    if (notice) {
+      setStatusMessage(notice);
+    }
+
+    navigate(location.pathname, { replace: true, state: null });
+  }, [location.key, location.pathname, location.state, navigate, pillar, repoUrl, tone]);
 
   // Persist Auto-Generate page state separately from Classic Studio
   useEffect(() => writeStorage(AUTO_STORAGE_KEYS.handle, handle), [handle]);
@@ -821,7 +866,7 @@ export default function AutoGeneratorPage() {
                   onChange={(e) => setTone(e.target.value)}
                 >
                   <option value="">Default (Educational)</option>
-                  {TONE_OPTIONS.map((option) => (
+                  {toneOptions.map((option) => (
                     <option key={option.value} value={option.value}>
                       {option.label}
                     </option>
