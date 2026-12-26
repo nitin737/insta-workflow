@@ -1,0 +1,59 @@
+# Approved story breakdown for epic-content-calendar-views
+# Table order is build order. `id` is permanent, never reused.
+next_id = 3
+
+[[entry]]
+id = 1
+type = "story"
+title = "Date-range GET /api/v1/carousels query, status filters, and calendar views"
+description = "Adds optional from/to range filtering and createdAt to GET /api/v1/carousels (preserving top-20 default) and extends /queue with status filter pills including derived Scheduled plus Month, Week, Timeline, and List views with range pagination and empty/loading/error states."
+verify = "Call GET /api/v1/carousels with and without from/to (plus invalid range returning 400); in /queue switch Month/Week/Timeline/List, filter by derived Scheduled, paginate months, and verify empty/error states."
+covers = ["E05-REQ-01", "E05-REQ-02", "E05-REQ-03", "E05-REQ-04", "E05-REQ-05"]
+okrs = ["OKR-3"]
+invariants = ["INV-1", "INV-3", "INV-4", "INV-5"]
+context = [
+  "carousel-maker-ui/DESIGN.md",
+  "_bmad-output/initiative-carousel-studio-mvp/mockups/carousel-studio-mvp-prototype.html",
+  "insta-api/src/main/java/com/instaworkflow/api/controller/GenerationController.java",
+  "insta-api/src/main/java/com/instaworkflow/api/service/GenerationService.java",
+  "insta-api/src/main/java/com/instaworkflow/api/repository/JobRepository.java",
+  "carousel-maker-ui/src/pages/QueuePage.tsx",
+  "carousel-maker-ui/src/services/instaApi.ts",
+  "carousel-maker-ui/src/utils/queueHelpers.ts"
+]
+references = [
+  "design — carousel-maker-ui/DESIGN.md, section Components",
+  "design — _bmad-output/initiative-carousel-studio-mvp/mockups/carousel-studio-mvp-prototype.html",
+  "code — insta-api/src/main/java/com/instaworkflow/api/controller/GenerationController.java",
+  "parent — _bmad-output/initiative-carousel-studio-mvp/tickets/epic-content-calendar-views/epic-content-calendar-views.md, section Requirements"
+]
+after = ["epic-job-pipeline-sse-review"]
+hitl = false
+risk = "low"
+refine = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "Slide-over job drawer and drag-and-drop rescheduling via approveJob"
+description = "Adds the slide-over job detail and reschedule drawer (raw status + derived Scheduled rule, QA score/notes, quick presets, Retry, Reopen in Studio) and drag-and-drop calendar rescheduling wired to POST /api/v1/carousels/{jobId}/approve with rollback on error."
+verify = "Click an event pill to open the drawer and reschedule via approveJob, drag another pill onto a new calendar day, verify failure leaves the job in its prior slot with inline error, and test Retry/Reopen buttons."
+covers = ["E05-REQ-06", "E05-REQ-07"]
+okrs = ["OKR-3"]
+invariants = ["INV-1", "INV-2", "INV-3", "INV-5"]
+context = [
+  "carousel-maker-ui/DESIGN.md",
+  "_bmad-output/initiative-carousel-studio-mvp/mockups/carousel-studio-mvp-prototype.html",
+  "carousel-maker-ui/src/pages/QueuePage.tsx",
+  "carousel-maker-ui/src/services/instaApi.ts",
+  "carousel-maker-ui/src/utils/queueHelpers.ts"
+]
+references = [
+  "design — carousel-maker-ui/DESIGN.md, section Components",
+  "design — _bmad-output/initiative-carousel-studio-mvp/mockups/carousel-studio-mvp-prototype.html",
+  "parent — _bmad-output/initiative-carousel-studio-mvp/tickets/epic-content-calendar-views/epic-content-calendar-views.md, section Requirements"
+]
+after = [1]
+hitl = false
+risk = "low"
+refine = true

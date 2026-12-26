@@ -1,0 +1,55 @@
+# Approved story breakdown for epic-reusable-brand-kits
+# Table order is build order. `id` is permanent, never reused.
+next_id = 3
+
+[[entry]]
+id = 1
+type = "story"
+title = "Persist brand kits in IndexedDB and apply tokens across /, /auto, and exports"
+description = "Creators create, edit, and switch named brand kits stored in an async IndexedDB BrandKitRepository, attach them to drafts on / and /auto, and export PNG/ZIP/PDF with matching background and styling tokens. Exposes the BrandKitTokens contract for E03."
+verify = "Create a custom brand kit with a distinct accent, bgHex, font pair, and CTA footer; apply it on / and /auto; reload to confirm persistence; export a PNG/ZIP and confirm the captured canvas uses the kit bgHex with zero editor chrome."
+covers = ["E02-REQ-01", "E02-REQ-02", "E02-REQ-03", "E02-REQ-04", "E02-REQ-09"]
+okrs = ["OKR-5"]
+invariants = ["INV-1", "INV-2", "INV-4", "INV-5"]
+context = [
+  "carousel-maker-ui/DESIGN.md",
+  "_bmad-output/initiative-carousel-studio-mvp/mockups/carousel-studio-mvp-prototype.html",
+  "carousel-maker-ui/src/components/Slides/SlideWrapper.tsx",
+  "carousel-maker-ui/src/utils/exportCarousel.ts",
+  "carousel-maker-ui/src/App.tsx",
+  "carousel-maker-ui/src/pages/AutoGeneratorPage.tsx"
+]
+references = [
+  "design — carousel-maker-ui/DESIGN.md, section Components",
+  "design — _bmad-output/initiative-carousel-studio-mvp/mockups/carousel-studio-mvp-prototype.html",
+  "parent — _bmad-output/initiative-carousel-studio-mvp/tickets/epic-reusable-brand-kits/epic-reusable-brand-kits.md, section Requirements"
+]
+after = ["1.1"]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "Manage brand kit lifecycle with duplicate, guarded delete, contrast check, and offline recovery"
+description = "Creators duplicate brand kits, delete with inline confirmation (blocking removal of the final kit), see live WCAG AA contrast feedback while picking accents, and encounter clear empty, loading, and non-destructive error states when storage fails or insta-api is offline."
+verify = "Duplicate a kit, test low-contrast vs passing accent hex readouts, confirm inline delete refuses the last kit without window.confirm, simulate quota/API-offline errors verifying kits remain intact, and run node --test."
+covers = ["E02-REQ-05", "E02-REQ-06", "E02-REQ-07", "E02-REQ-08", "E02-REQ-09"]
+okrs = ["OKR-5"]
+invariants = ["INV-1", "INV-2", "INV-5"]
+context = [
+  "carousel-maker-ui/DESIGN.md",
+  "_bmad-output/initiative-carousel-studio-mvp/mockups/carousel-studio-mvp-prototype.html",
+  "carousel-maker-ui/src/App.tsx",
+  "carousel-maker-ui/src/pages/AutoGeneratorPage.tsx"
+]
+references = [
+  "design — carousel-maker-ui/DESIGN.md, section Do's and Don'ts",
+  "design — _bmad-output/initiative-carousel-studio-mvp/mockups/carousel-studio-mvp-prototype.html",
+  "parent — _bmad-output/initiative-carousel-studio-mvp/tickets/epic-reusable-brand-kits/epic-reusable-brand-kits.md, section Requirements"
+]
+after = [1]
+hitl = false
+risk = "low"
+refine = true

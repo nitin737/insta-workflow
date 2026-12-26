@@ -1,0 +1,57 @@
+# Approved story breakdown for epic-variable-deck-composer
+# Table order is build order. `id` is permanent, never reused.
+next_id = 3
+
+[[entry]]
+id = 1
+type = "story"
+title = "Unified SlideBlock schema, legacy 5-slide adapter, and 6-layout renderer/inspector"
+description = "Adds the TypeScript SlideBlock union matching SlideBlock.java, a lossless legacy slide1-slide5 adapter, live renderers and context-aware inspector for all 6 layouts inheriting E02 BrandKitTokens, and slides[] support in instaApi payload validation for E04."
+verify = "Load a legacy 5-slide preset and a 6-slide variable deck containing DIAGRAM; verify all 6 layouts render with active Brand Kit tokens, edit inspector fields live, and run node --test on adapter and instaApi payload validation."
+covers = ["E03-REQ-01", "E03-REQ-02", "E03-REQ-03", "E03-REQ-04", "E03-REQ-05"]
+okrs = ["OKR-4"]
+invariants = ["INV-1", "INV-2", "INV-4", "INV-5"]
+context = [
+  "carousel-maker-ui/DESIGN.md",
+  "_bmad-output/initiative-carousel-studio-mvp/mockups/carousel-studio-mvp-prototype.html",
+  "insta-api/src/main/java/com/instaworkflow/api/dto/SlideBlock.java",
+  "carousel-maker-ui/src/types/carousel.ts",
+  "carousel-maker-ui/src/services/instaApi.ts",
+  "carousel-maker-ui/src/components/Slides/SlideWrapper.tsx"
+]
+references = [
+  "design — carousel-maker-ui/DESIGN.md, section Components",
+  "design — _bmad-output/initiative-carousel-studio-mvp/mockups/carousel-studio-mvp-prototype.html",
+  "code — insta-api/src/main/java/com/instaworkflow/api/dto/SlideBlock.java",
+  "parent — _bmad-output/initiative-carousel-studio-mvp/tickets/epic-variable-deck-composer/epic-variable-deck-composer.md, section Requirements"
+]
+after = ["1.1", "2.1"]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "Reorderable variable-length slide strip, add/duplicate/delete, and chrome-free exports"
+description = "Adds the interactive slide strip with + Add Slide picker, drag-and-drop and button reordering, duplicate and guarded delete, empty/loading/error recovery states, dynamic 1..N chrome-free ZIP/PDF/PNG export, and the 10-slide direct-upload warning guard."
+verify = "Add a 6th slide via modal, reorder by drag and arrow buttons, duplicate and delete slides (confirming 1-slide guard), export ZIP/PDF confirming exact slide count and zero editor chrome, and test >10 slides direct-upload warning."
+covers = ["E03-REQ-06", "E03-REQ-07", "E03-REQ-08", "E03-REQ-09"]
+okrs = ["OKR-4"]
+invariants = ["INV-1", "INV-2", "INV-5"]
+context = [
+  "carousel-maker-ui/DESIGN.md",
+  "_bmad-output/initiative-carousel-studio-mvp/mockups/carousel-studio-mvp-prototype.html",
+  "carousel-maker-ui/src/utils/exportCarousel.ts",
+  "carousel-maker-ui/src/components/Slides/SlideWrapper.tsx",
+  "carousel-maker-ui/src/App.tsx"
+]
+references = [
+  "design — carousel-maker-ui/DESIGN.md, section Do's and Don'ts",
+  "design — _bmad-output/initiative-carousel-studio-mvp/mockups/carousel-studio-mvp-prototype.html",
+  "parent — _bmad-output/initiative-carousel-studio-mvp/tickets/epic-variable-deck-composer/epic-variable-deck-composer.md, section Requirements"
+]
+after = [1]
+hitl = false
+risk = "medium"
+refine = true

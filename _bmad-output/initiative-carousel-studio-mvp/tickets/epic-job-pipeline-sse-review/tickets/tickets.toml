@@ -1,0 +1,59 @@
+# Approved story breakdown for epic-job-pipeline-sse-review
+# Table order is build order. `id` is permanent, never reused.
+next_id = 3
+
+[[entry]]
+id = 1
+type = "story"
+title = "Async POST /api/v1/carousels trigger and live SSE status streaming in /queue"
+description = "Adds submitCarouselJob, fetchCarouselJobById, and subscribeToJobEvents helpers in instaApi.ts and extends /queue with a New Generation Job form, live SSE progress badges for in-flight jobs, clean EventSource teardown, and fallback polling/refresh on stream failure."
+verify = "Submit a new job from /queue (verifying validation on blank fields and 202 prepend), stream live status events via SSE for PENDING→GENERATING→RENDERING→COMPLETED, simulate SSE drop to verify GET /{jobId} fallback, and verify existing queue actions still pass."
+covers = ["E04-REQ-01", "E04-REQ-02", "E04-REQ-03", "E04-REQ-07", "E04-REQ-08"]
+okrs = ["OKR-2"]
+invariants = ["INV-1", "INV-3", "INV-4", "INV-5"]
+context = [
+  "carousel-maker-ui/DESIGN.md",
+  "docs/specs/automation_spec.md",
+  "insta-api/src/main/java/com/instaworkflow/api/controller/GenerationController.java",
+  "insta-api/src/main/java/com/instaworkflow/api/service/JobEventService.java",
+  "insta-api/src/main/java/com/instaworkflow/api/dto/GenerationRequest.java",
+  "carousel-maker-ui/src/pages/QueuePage.tsx",
+  "carousel-maker-ui/src/services/instaApi.ts",
+  "carousel-maker-ui/src/utils/queueHelpers.ts"
+]
+references = [
+  "parent — _bmad-output/initiative-carousel-studio-mvp/tickets/epic-job-pipeline-sse-review/epic-job-pipeline-sse-review.md, section Requirements",
+  "spec — docs/specs/automation_spec.md",
+  "code — insta-api/src/main/java/com/instaworkflow/api/controller/GenerationController.java",
+  "code — insta-api/src/main/java/com/instaworkflow/api/service/JobEventService.java"
+]
+after = ["1.1", "3.1"]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "QA score/notes, PDF link inspection, and one-click Reopen in Studio"
+description = "Displays qaScore, qaNotes, validated pdfUrl links, and errorMessage details on /queue job cards and adds a shared reopenJobInStudio helper/hook that imports valid legacy or variable carouselJson via E01's importCarouselDraft and opens it on /."
+verify = "Verify QA score thresholds, safe PDF URL filtering, and errorMessage display on /queue; click Reopen in Studio on both legacy 5-slide and variable slides[] jobs to confirm Studio loads the imported draft; verify invalid/missing carouselJson is guarded without creating corrupt drafts."
+covers = ["E04-REQ-04", "E04-REQ-05", "E04-REQ-06", "E04-REQ-07"]
+okrs = ["OKR-2"]
+invariants = ["INV-1", "INV-2", "INV-3", "INV-5"]
+context = [
+  "carousel-maker-ui/DESIGN.md",
+  "carousel-maker-ui/src/pages/QueuePage.tsx",
+  "carousel-maker-ui/src/services/instaApi.ts",
+  "carousel-maker-ui/src/utils/draftStore.ts",
+  "carousel-maker-ui/src/utils/slideBlockAdapter.ts",
+  "carousel-maker-ui/src/App.tsx"
+]
+references = [
+  "parent — _bmad-output/initiative-carousel-studio-mvp/tickets/epic-job-pipeline-sse-review/epic-job-pipeline-sse-review.md, section Requirements",
+  "companion — _bmad-output/initiative-carousel-studio-mvp/tickets/epic-content-calendar-views/epic-content-calendar-views.md, section Requirements"
+]
+after = [1]
+hitl = false
+risk = "low"
+refine = true
