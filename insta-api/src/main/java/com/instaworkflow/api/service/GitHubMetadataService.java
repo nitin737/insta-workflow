@@ -5,8 +5,11 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.http.converter.HttpMessageConversionException;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientResponseException;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -145,6 +148,100 @@ public class GitHubMetadataService {
             log.warn("GitHub discovery search failed for language={}: {}", language, e.getMessage());
         }
         return List.of();
+    }
+
+    public List<String> searchTrendingReposOrThrow(String language, int minStars, int limit) {
+        if (!enabled) {
+            throw new DiscoveryDisabledException("GitHub discovery is disabled.");
+        }
+        try {
+            String since = LocalDate.now().minusDays(14).toString();
+            String q = "language:" + language + " stars:>" + minStars + " pushed:>=" + since;
+            @SuppressWarnings("unchecked")
+            Map<String, Object> result = restClient.get()
+                    .uri(uriBuilder -> uriBuilder
+                            .path("/search/repositories")
+                            .queryParam("q", q)
+                            .queryParam("sort", "stars")
+                            .queryParam("order", "desc")
+                            .queryParam("per_page", Math.min(limit, 10))
+                            .build())
+                    .retrieve()
+                    .body(Map.class);
+
+            if (result == null) {
+                throw new DiscoverySearchException("GitHub discovery search failed: empty response payload.");
+            }
+            Object itemsObj = result.get("items");
+            if (!(itemsObj instanceof List<?> items)) {
+                throw new DiscoverySearchException("GitHub discovery search failed: missing or invalid 'items' array.");
+            }
+            return items.stream()
+                    .filter(Map.class::isInstance)
+                    .map(item -> ((Map<?, ?>) item).get("full_name"))
+                    .filter(java.util.Objects::nonNull)
+                    .map(Object::toString)
+                    .filter(name -> !name.isBlank())
+                    .limit(limit)
+                    .toList();
+        } catch (DiscoveryDisabledException | DiscoverySearchException e) {
+            throw e;
+        } catch (RestClientResponseException e) {
+            log.warn("GitHub discovery preview failed for language={} with HTTP {}", language, e.getStatusCode().value());
+            throw new DiscoverySearchException(
+                    "GitHub discovery search failed: upstream returned HTTP " + e.getStatusCode().value() + ".",
+                    e);
+        } catch (ResourceAccessException e) {
+            boolean timeout = isTimeoutCause(e);
+            log.warn("GitHub discovery preview failed for language={}: {}", language, timeout ? "timeout" : "network error");
+            throw new DiscoverySearchException(
+                    timeout
+                            ? "GitHub discovery search failed: request timed out."
+                            : "GitHub discovery search failed: could not reach GitHub API.",
+                    e);
+        } catch (HttpMessageConversionException e) {
+            log.warn("GitHub discovery preview failed for language={}: malformed JSON payload", language);
+            throw new DiscoverySearchException(
+                    "GitHub discovery search failed: malformed JSON response from GitHub.",
+                    e);
+        } catch (Exception e) {
+            log.warn("GitHub discovery preview failed for language={}: {}", language, e.getClass().getSimpleName());
+            throw new DiscoverySearchException(
+                    "GitHub discovery search failed: unexpected upstream error.",
+                    e);
+        }
+    }
+
+    private static boolean isTimeoutCause(Throwable error) {
+        Throwable cursor = error;
+        while (cursor != null) {
+            if (cursor instanceof java.net.SocketTimeoutException
+                    || cursor instanceof java.net.http.HttpTimeoutException) {
+                return true;
+            }
+            String msg = cursor.getMessage();
+            if (msg != null && msg.toLowerCase().contains("timed out")) {
+                return true;
+            }
+            cursor = cursor.getCause();
+        }
+        return false;
+    }
+
+    public static class DiscoveryDisabledException extends RuntimeException {
+        public DiscoveryDisabledException(String message) {
+            super(message);
+        }
+    }
+
+    public static class DiscoverySearchException extends RuntimeException {
+        public DiscoverySearchException(String message) {
+            super(message);
+        }
+
+        public DiscoverySearchException(String message, Throwable cause) {
+            super(message, cause);
+        }
     }
 
     private Optional<String> fetchLatestRelease(String owner, String repo) {

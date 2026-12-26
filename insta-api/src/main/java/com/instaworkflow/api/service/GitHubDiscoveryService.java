@@ -67,7 +67,26 @@ public class GitHubDiscoveryService {
         return queued;
     }
 
-    private String mapPillarToLanguage(String pillar) {
+    public record DiscoveryCandidate(
+            String fullName,
+            String sourceUrl,
+            String language,
+            boolean alreadyCovered) {}
+
+    public List<DiscoveryCandidate> previewCandidates(String pillar, String tone, int limit) {
+        String effectivePillar = (pillar == null || pillar.isBlank()) ? "Go Bites" : pillar;
+        String language = mapPillarToLanguage(effectivePillar);
+        List<String> fullNames = gitHubMetadataService.searchTrendingReposOrThrow(language, 500, limit);
+        return fullNames.stream()
+                .map(fullName -> new DiscoveryCandidate(
+                        fullName,
+                        "https://github.com/" + fullName,
+                        language,
+                        jobRepository.existsByTopicIgnoreCase(fullName)))
+                .toList();
+    }
+
+    String mapPillarToLanguage(String pillar) {
         String lower = pillar != null ? pillar.toLowerCase() : "";
         if (lower.contains("rust")) return "Rust";
         if (lower.contains("ai") || lower.contains("python")) return "Python";

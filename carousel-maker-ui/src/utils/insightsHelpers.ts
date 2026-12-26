@@ -198,3 +198,106 @@ export const formatScoreDelta = (delta: number): string => {
   }
   return `${delta > 0 ? '+' : ''}${delta.toFixed(2)} vs avg`;
 };
+
+export const DISCOVERY_QUICK_LANGS = [
+  { key: 'go', label: 'Go', pillar: 'Go Bites' },
+  { key: 'rust', label: 'Rust', pillar: 'Rust Systems' },
+  { key: 'python', label: 'Python', pillar: 'AI Systems' },
+  { key: 'java', label: 'Java', pillar: 'Java Systems' },
+] as const;
+
+export const DISCOVERY_PILLAR_SUGGESTIONS = [
+  'Go Bites',
+  'Rust Systems',
+  'AI Systems',
+  'Java Systems',
+  'DevOps',
+] as const;
+
+export const DISCOVERY_TONE_OPTIONS = [
+  { value: 'educational', label: 'Educational' },
+  { value: 'punchy', label: 'Punchy' },
+  { value: 'deep-dive', label: 'Deep Dive' },
+  { value: 'storytelling', label: 'Storytelling' },
+] as const;
+
+/**
+ * Mirrors `GitHubDiscoveryService.mapPillarToLanguage` verbatim for UI quick-pill
+ * active states and live preview hints.
+ */
+export const mapPillarToDiscoveryLanguage = (pillar: string): string => {
+  const lower = (pillar ?? '').toLowerCase();
+  if (lower.includes('rust')) return 'Rust';
+  if (lower.includes('ai') || lower.includes('python')) return 'Python';
+  if (lower.includes('java')) return 'Java';
+  return 'Go';
+};
+
+export const formatDiscoveryLangCode = (language: string): string => {
+  switch (language.toLowerCase()) {
+    case 'rust':
+      return 'RS';
+    case 'python':
+      return 'PY';
+    case 'java':
+      return 'JV';
+    case 'go':
+      return 'GO';
+    default:
+      return language.slice(0, 2).toUpperCase() || 'GH';
+  }
+};
+
+export interface DiscoveryCoverageSummary {
+  total: number;
+  ready: number;
+  alreadyCovered: number;
+  readyPct: number;
+  coveredPct: number;
+}
+
+export const summarizeDiscoveryCoverage = (
+  candidates: ReadonlyArray<{ alreadyCovered: boolean }>,
+): DiscoveryCoverageSummary => {
+  const total = candidates.length;
+  if (total === 0) {
+    return { total: 0, ready: 0, alreadyCovered: 0, readyPct: 0, coveredPct: 0 };
+  }
+  const alreadyCovered = candidates.filter((item) => item.alreadyCovered).length;
+  const ready = total - alreadyCovered;
+  return {
+    total,
+    ready,
+    alreadyCovered,
+    readyPct: Math.round((ready / total) * 100),
+    coveredPct: Math.round((alreadyCovered / total) * 100),
+  };
+};
+
+export const buildCandidateAutoHandoff = (
+  candidate: { sourceUrl: string },
+  pillar: string,
+  tone: string,
+): AutoGeneratorHandoff | null =>
+  buildAutoHandoffState({
+    repoUrl: candidate.sourceUrl,
+    pillar,
+    tone,
+  });
+
+export const isSafeExternalHttpUrl = (rawUrl: string): boolean => {
+  try {
+    const parsed = new URL(rawUrl);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch {
+    return false;
+  }
+};
+
+export const parseDiscoveryLimitInput = (raw: string): number => {
+  const trimmed = raw.trim();
+  if (!trimmed || !/^-?\d+$/.test(trimmed)) {
+    return Number.NaN;
+  }
+  return Number(trimmed);
+};

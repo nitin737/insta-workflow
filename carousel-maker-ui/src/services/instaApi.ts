@@ -1004,3 +1004,154 @@ export const fetchAnalyticsSummary = async (
   );
   return validateAnalyticsSummary(data);
 };
+
+export const DEFAULT_DISCOVERY_LIMIT = 5;
+export const MIN_DISCOVERY_LIMIT = 1;
+export const MAX_DISCOVERY_LIMIT = 10;
+
+export interface DiscoveryCandidate {
+  fullName: string;
+  sourceUrl: string;
+  language: string;
+  alreadyCovered: boolean;
+}
+
+export interface DiscoveryQueryParams {
+  pillar?: string;
+  tone?: string;
+  limit?: number;
+}
+
+export const validateDiscoveryLimit = (limit?: number): number => {
+  if (limit === undefined) {
+    return DEFAULT_DISCOVERY_LIMIT;
+  }
+  if (
+    typeof limit !== 'number' ||
+    !Number.isInteger(limit) ||
+    limit < MIN_DISCOVERY_LIMIT ||
+    limit > MAX_DISCOVERY_LIMIT
+  ) {
+    throw new InstaApiError("'limit' must be between 1 and 10.", 'VALIDATION');
+  }
+  return limit;
+};
+
+export const validateDiscoveryCandidate = (raw: unknown): DiscoveryCandidate => {
+  if (!isPlainObject(raw)) {
+    throw new InstaApiError(
+      'API returned an unexpected discovery candidate: expected an object.',
+      'INVALID_RESPONSE',
+    );
+  }
+
+  const fullName = typeof raw.fullName === 'string' ? raw.fullName.trim() : '';
+  if (!fullName) {
+    throw new InstaApiError(
+      "API returned a discovery candidate without a non-blank 'fullName'.",
+      'INVALID_RESPONSE',
+    );
+  }
+
+  const sourceUrl = typeof raw.sourceUrl === 'string' ? raw.sourceUrl.trim() : '';
+  if (!sourceUrl) {
+    throw new InstaApiError(
+      "API returned a discovery candidate without a non-blank 'sourceUrl'.",
+      'INVALID_RESPONSE',
+    );
+  }
+
+  const language = typeof raw.language === 'string' ? raw.language.trim() : '';
+  if (!language) {
+    throw new InstaApiError(
+      "API returned a discovery candidate without a non-blank 'language'.",
+      'INVALID_RESPONSE',
+    );
+  }
+
+  if (typeof raw.alreadyCovered !== 'boolean') {
+    throw new InstaApiError(
+      "API returned a discovery candidate without a boolean 'alreadyCovered' flag.",
+      'INVALID_RESPONSE',
+    );
+  }
+
+  return {
+    fullName,
+    sourceUrl,
+    language,
+    alreadyCovered: raw.alreadyCovered,
+  };
+};
+
+export const validateDiscoveryCandidateList = (raw: unknown): DiscoveryCandidate[] => {
+  if (!Array.isArray(raw)) {
+    throw new InstaApiError(
+      'API returned an unexpected discovery preview response: expected a JSON array.',
+      'INVALID_RESPONSE',
+    );
+  }
+  return raw.map((item) => validateDiscoveryCandidate(item));
+};
+
+const buildDiscoveryUrl = (
+  baseUrl: string,
+  path: '/api/v1/discovery/preview' | '/api/v1/discovery/trigger',
+  params: DiscoveryQueryParams,
+): string => {
+  const limit = validateDiscoveryLimit(params.limit);
+  const url = new URL(`${baseUrl.replace(/\/+$/, '')}${path}`);
+  url.searchParams.set('pillar', (params.pillar ?? '').trim() || DEFAULT_PILLAR);
+  url.searchParams.set('tone', (params.tone ?? '').trim() || DEFAULT_TONE);
+  url.searchParams.set('limit', String(limit));
+  return url.toString();
+};
+
+export const buildDiscoveryPreviewUrl = (
+  params: DiscoveryQueryParams = {},
+  baseUrl?: string,
+): string =>
+  buildDiscoveryUrl(
+    getInstaApiBaseUrl(baseUrl),
+    '/api/v1/discovery/preview',
+    params,
+  );
+
+export const fetchDiscoveryPreview = async (
+  params: DiscoveryQueryParams = {},
+  options: QueueRequestOptions = {},
+): Promise<DiscoveryCandidate[]> => {
+  const url = buildDiscoveryPreviewUrl(params, options.baseUrl);
+  const { data } = await requestInstaApiJson(
+    url,
+    { method: 'GET' },
+    options,
+    DEFAULT_QUEUE_TIMEOUT_MS,
+  );
+  return validateDiscoveryCandidateList(data);
+};
+
+export const triggerDiscovery = async (
+  params: DiscoveryQueryParams = {},
+  options: QueueRequestOptions = {},
+): Promise<CarouselJob[]> => {
+  const url = buildDiscoveryUrl(
+    getInstaApiBaseUrl(options.baseUrl),
+    '/api/v1/discovery/trigger',
+    params,
+  );
+  const { data, status } = await requestInstaApiJson(
+    url,
+    { method: 'POST' },
+    options,
+    DEFAULT_QUEUE_TIMEOUT_MS,
+  );
+  if (status !== 202) {
+    throw new InstaApiError(
+      `Expected HTTP 202 Accepted when triggering discovery, got ${status}.`,
+      'INVALID_RESPONSE',
+      status,
+    );
+  }
+  return validateCarouselJobList(data);
+};

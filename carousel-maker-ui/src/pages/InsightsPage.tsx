@@ -1,23 +1,49 @@
-import { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useMemo, useState, type FormEvent } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import {
   AlertTriangle,
   ArrowRight,
   BarChart3,
+  CheckCircle2,
+  Compass,
+  ExternalLink,
   Loader2,
+  Play,
+  Radar,
   RefreshCw,
   RotateCcw,
   Sparkles,
 } from 'lucide-react';
-import { fetchAnalyticsSummary, getInstaApiBaseUrl, type AnalyticsSummary } from '../services/instaApi';
 import {
+  DEFAULT_DISCOVERY_LIMIT,
+  DEFAULT_PILLAR,
+  DEFAULT_TONE,
+  InstaApiError,
+  fetchAnalyticsSummary,
+  fetchDiscoveryPreview,
+  getInstaApiBaseUrl,
+  triggerDiscovery,
+  type AnalyticsSummary,
+  type CarouselJob,
+  type DiscoveryCandidate,
+} from '../services/instaApi';
+import {
+  DISCOVERY_PILLAR_SUGGESTIONS,
+  DISCOVERY_QUICK_LANGS,
+  DISCOVERY_TONE_OPTIONS,
   buildAutoHandoffState,
   buildBreakdownRows,
+  buildCandidateAutoHandoff,
   computeBreakdownMean,
+  formatDiscoveryLangCode,
   formatEngagementScore,
   formatScoreDelta,
   getTopBreakdownEntry,
+  isSafeExternalHttpUrl,
+  mapPillarToDiscoveryLanguage,
+  parseDiscoveryLimitInput,
+  summarizeDiscoveryCoverage,
   type AutoGeneratorHandoff,
   type BreakdownRow,
 } from '../utils/insightsHelpers';
@@ -36,6 +62,7 @@ interface BreakdownPanelProps {
   totalSamples: number;
   emptyFieldLabel: string;
   footnote: string;
+  selectedKey: string;
   onSelectRow: (key: string) => void;
 }
 
@@ -128,9 +155,11 @@ function BreakdownPanel({
   totalSamples,
   emptyFieldLabel,
   footnote,
+  selectedKey,
   onSelectRow,
 }: BreakdownPanelProps) {
   const accentClass = accent === 'cyan' ? 'cyan-accent' : 'violet-accent';
+  const normalizedSelected = selectedKey.trim();
 
   return (
     <article className={`insights-panel-card ${accentClass}`}>
@@ -158,59 +187,89 @@ function BreakdownPanel({
         </div>
       ) : chartMode === 'bars' ? (
         <div className="insights-bar-list">
-          {rows.map((row, index) => (
-            <button
-              key={row.key}
-              type="button"
-              className={`insights-bar-row ${row.isRecommended ? 'is-recommended' : ''}`}
-              onClick={() => onSelectRow(row.key)}
-              aria-label={`Open ${row.key} in Auto-Generate (${formatEngagementScore(row.score)})`}
-            >
-              <div className="insights-bar-row-top">
-                <span className="insights-bar-name">
-                  <span className="insights-bar-rank">#{index + 1}</span>
-                  <span>{row.key}</span>
-                  {row.isRecommended && (
-                    <span className="insights-badge insights-badge-cyan">Recommended</span>
-                  )}
-                </span>
-                <span className="insights-bar-score-wrap">
-                  <span className="insights-bar-score">{formatEngagementScore(row.score)}</span>
-                  <span className="insights-bar-delta">{formatScoreDelta(row.deltaFromMean)}</span>
-                </span>
-              </div>
-              <div className="insights-bar-track" aria-hidden="true">
-                <div
-                  className={`insights-bar-fill ${accent}`}
-                  style={{ width: `${row.percentOfMax}%` }}
-                />
-              </div>
-            </button>
-          ))}
+          {rows.map((row, index) => {
+            const isSelected = normalizedSelected.length > 0 && row.key === normalizedSelected;
+            return (
+              <button
+                key={row.key}
+                type="button"
+                className={`insights-bar-row ${row.isRecommended ? 'is-recommended' : ''} ${
+                  isSelected ? `is-selected-${accent}` : ''
+                }`}
+                aria-pressed={isSelected}
+                onClick={() => onSelectRow(row.key)}
+                aria-label={`Sync ${row.key} to Discovery controls (${formatEngagementScore(row.score)})`}
+              >
+                <div className="insights-bar-row-top">
+                  <span className="insights-bar-name">
+                    <span className="insights-bar-rank">#{index + 1}</span>
+                    <span>{row.key}</span>
+                    {row.isRecommended && (
+                      <span className="insights-badge insights-badge-cyan">Recommended</span>
+                    )}
+                    {isSelected && (
+                      <span
+                        className={`insights-badge ${
+                          accent === 'cyan' ? 'insights-badge-cyan' : 'insights-badge-violet'
+                        }`}
+                      >
+                        Selected
+                      </span>
+                    )}
+                  </span>
+                  <span className="insights-bar-score-wrap">
+                    <span className="insights-bar-score">{formatEngagementScore(row.score)}</span>
+                    <span className="insights-bar-delta">{formatScoreDelta(row.deltaFromMean)}</span>
+                  </span>
+                </div>
+                <div className="insights-bar-track" aria-hidden="true">
+                  <div
+                    className={`insights-bar-fill ${accent}`}
+                    style={{ width: `${row.percentOfMax}%` }}
+                  />
+                </div>
+              </button>
+            );
+          })}
         </div>
       ) : (
         <div className="insights-radial-grid">
-          {rows.map((row) => (
-            <button
-              key={row.key}
-              type="button"
-              className={`insights-radial-tile ${row.isRecommended ? 'is-recommended' : ''}`}
-              onClick={() => onSelectRow(row.key)}
-              aria-label={`Open ${row.key} in Auto-Generate (${formatEngagementScore(row.score)})`}
-            >
-              <div className="insights-mini-ring">
-                <MiniProgressRing percent={row.percentOfMax} accent={accent} />
-                <span className="insights-mini-ring-val">{formatEngagementScore(row.score)}</span>
-              </div>
-              <div className="insights-radial-meta">
-                <span className="insights-radial-key">{row.key}</span>
-                <span className="insights-radial-sub">{formatScoreDelta(row.deltaFromMean)}</span>
-                {row.isRecommended && (
-                  <span className="insights-badge insights-badge-cyan">Recommended</span>
-                )}
-              </div>
-            </button>
-          ))}
+          {rows.map((row) => {
+            const isSelected = normalizedSelected.length > 0 && row.key === normalizedSelected;
+            return (
+              <button
+                key={row.key}
+                type="button"
+                className={`insights-radial-tile ${row.isRecommended ? 'is-recommended' : ''} ${
+                  isSelected ? `is-selected-${accent}` : ''
+                }`}
+                aria-pressed={isSelected}
+                onClick={() => onSelectRow(row.key)}
+                aria-label={`Sync ${row.key} to Discovery controls (${formatEngagementScore(row.score)})`}
+              >
+                <div className="insights-mini-ring">
+                  <MiniProgressRing percent={row.percentOfMax} accent={accent} />
+                  <span className="insights-mini-ring-val">{formatEngagementScore(row.score)}</span>
+                </div>
+                <div className="insights-radial-meta">
+                  <span className="insights-radial-key">{row.key}</span>
+                  <span className="insights-radial-sub">{formatScoreDelta(row.deltaFromMean)}</span>
+                  {row.isRecommended && (
+                    <span className="insights-badge insights-badge-cyan">Recommended</span>
+                  )}
+                  {isSelected && (
+                    <span
+                      className={`insights-badge ${
+                        accent === 'cyan' ? 'insights-badge-cyan' : 'insights-badge-violet'
+                      }`}
+                    >
+                      Selected
+                    </span>
+                  )}
+                </div>
+              </button>
+            );
+          })}
         </div>
       )}
 
@@ -239,6 +298,25 @@ function InsightsLoadingSkeleton() {
 export default function InsightsPage() {
   const navigate = useNavigate();
   const [chartMode, setChartMode] = useState<ChartMode>('bars');
+  const [discoveryPillar, setDiscoveryPillar] = useState<string>(DEFAULT_PILLAR);
+  const [discoveryTone, setDiscoveryTone] = useState<string>(DEFAULT_TONE);
+  const [discoveryLimitInput, setDiscoveryLimitInput] = useState<string>(
+    String(DEFAULT_DISCOVERY_LIMIT),
+  );
+  const [syncNotice, setSyncNotice] = useState<string | null>(null);
+  const [previewCandidates, setPreviewCandidates] = useState<DiscoveryCandidate[] | null>(null);
+  const [lastPreviewMeta, setLastPreviewMeta] = useState<{
+    pillar: string;
+    tone: string;
+    limit: number;
+  } | null>(null);
+  const [lastFailedAction, setLastFailedAction] = useState<'preview' | 'trigger' | null>(null);
+  const [discoveryError, setDiscoveryError] = useState<{
+    title: string;
+    message: string;
+    status?: number;
+  } | null>(null);
+  const [queuedBatch, setQueuedBatch] = useState<CarouselJob[] | null>(null);
   const apiBaseUrl = getInstaApiBaseUrl();
 
   const summaryQuery = useQuery<AnalyticsSummary, Error>({
@@ -246,6 +324,183 @@ export default function InsightsPage() {
     queryFn: ({ signal }) => fetchAnalyticsSummary({ signal }),
     retry: false,
   });
+
+  const classifyDiscoveryError = (
+    err: unknown,
+    action: 'preview' | 'trigger',
+  ): { title: string; message: string; status?: number } => {
+    const label = action === 'preview' ? 'discovery preview' : 'discovery queue trigger';
+    if (err instanceof InstaApiError) {
+      if (err.code === 'VALIDATION') {
+        return {
+          title: 'Invalid discovery parameters',
+          message: err.message,
+          status: 400,
+        };
+      }
+      if (err.status === 400) {
+        return {
+          title: 'Invalid discovery request (HTTP 400)',
+          message: err.message,
+          status: 400,
+        };
+      }
+      if (err.status === 503) {
+        return {
+          title: 'GitHub discovery is disabled (HTTP 503)',
+          message: err.message,
+          status: 503,
+        };
+      }
+      if (err.status === 502) {
+        return {
+          title: 'Upstream GitHub search failed (HTTP 502)',
+          message: err.message,
+          status: 502,
+        };
+      }
+      if (err.code === 'TIMEOUT') {
+        return {
+          title: 'Discovery request timed out',
+          message: err.message,
+        };
+      }
+      if (err.code === 'NETWORK') {
+        return {
+          title: 'Could not reach insta-api',
+          message: err.message,
+        };
+      }
+      return {
+        title: `Could not complete ${label}`,
+        message: err.message,
+        status: err.status,
+      };
+    }
+    return {
+      title: `Could not complete ${label}`,
+      message: err instanceof Error ? err.message : 'Unexpected discovery failure.',
+    };
+  };
+
+  const previewMutation = useMutation<
+    DiscoveryCandidate[],
+    Error,
+    { pillar: string; tone: string; limit: number }
+  >({
+    mutationFn: (params) => fetchDiscoveryPreview(params),
+    onSuccess: (candidates, params) => {
+      setPreviewCandidates(candidates);
+      setLastPreviewMeta({
+        pillar: params.pillar.trim() || DEFAULT_PILLAR,
+        tone: params.tone.trim() || DEFAULT_TONE,
+        limit: params.limit,
+      });
+      setDiscoveryError(null);
+      setLastFailedAction(null);
+    },
+    onError: (err) => {
+      setDiscoveryError(classifyDiscoveryError(err, 'preview'));
+      setLastFailedAction('preview');
+    },
+  });
+
+  const triggerMutation = useMutation<
+    CarouselJob[],
+    Error,
+    { pillar: string; tone: string; limit: number }
+  >({
+    mutationFn: (params) => triggerDiscovery(params),
+    onSuccess: (jobs) => {
+      setQueuedBatch(jobs);
+      setDiscoveryError(null);
+      setLastFailedAction(null);
+    },
+    onError: (err) => {
+      setDiscoveryError(classifyDiscoveryError(err, 'trigger'));
+      setLastFailedAction('trigger');
+    },
+  });
+
+  const isPreviewLoading = previewMutation.isPending;
+  const isTriggerLoading = triggerMutation.isPending;
+  const isDiscoveryBusy = isPreviewLoading || isTriggerLoading;
+
+  const activeDiscoveryLanguage = useMemo(
+    () => mapPillarToDiscoveryLanguage(discoveryPillar),
+    [discoveryPillar],
+  );
+
+  const toneOptions = useMemo(() => {
+    const trimmedTone = discoveryTone.trim();
+    const hasMatch = DISCOVERY_TONE_OPTIONS.some((option) => option.value === trimmedTone);
+    if (!trimmedTone || hasMatch) {
+      return DISCOVERY_TONE_OPTIONS;
+    }
+    return [
+      ...DISCOVERY_TONE_OPTIONS,
+      { value: trimmedTone, label: `${trimmedTone} (synced)` },
+    ];
+  }, [discoveryTone]);
+
+  const previewEndpointDisplay = useMemo(() => {
+    const params = new URLSearchParams();
+    params.set('pillar', discoveryPillar.trim() || DEFAULT_PILLAR);
+    params.set('tone', discoveryTone.trim() || DEFAULT_TONE);
+    params.set('limit', discoveryLimitInput.trim() || String(DEFAULT_DISCOVERY_LIMIT));
+    return `GET /api/v1/discovery/preview?${params.toString()}`;
+  }, [discoveryLimitInput, discoveryPillar, discoveryTone]);
+
+  const coverageSummary = useMemo(
+    () => summarizeDiscoveryCoverage(previewCandidates ?? []),
+    [previewCandidates],
+  );
+
+  const runPreview = () => {
+    const parsedLimit = parseDiscoveryLimitInput(discoveryLimitInput);
+    setDiscoveryError(null);
+    setLastFailedAction(null);
+    previewMutation.mutate({
+      pillar: discoveryPillar,
+      tone: discoveryTone,
+      limit: parsedLimit,
+    });
+  };
+
+  const runTrigger = () => {
+    const parsedLimit = parseDiscoveryLimitInput(discoveryLimitInput);
+    setDiscoveryError(null);
+    setLastFailedAction(null);
+    setQueuedBatch(null);
+    triggerMutation.mutate({
+      pillar: discoveryPillar,
+      tone: discoveryTone,
+      limit: parsedLimit,
+    });
+  };
+
+  const handlePreviewSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    runPreview();
+  };
+
+  const handleRetryDiscovery = () => {
+    if (lastFailedAction === 'trigger') {
+      runTrigger();
+    } else {
+      runPreview();
+    }
+  };
+
+  const handleSyncPillar = (pillar: string) => {
+    setDiscoveryPillar(pillar);
+    setSyncNotice(`Synced Pillar "${pillar}" (${mapPillarToDiscoveryLanguage(pillar)}) to Discovery.`);
+  };
+
+  const handleSyncTone = (tone: string) => {
+    setDiscoveryTone(tone);
+    setSyncNotice(`Synced Tone "${tone}" to Discovery.`);
+  };
 
   const summary = summaryQuery.data;
   const isInitialLoading = summaryQuery.isPending && !summary;
@@ -486,7 +741,7 @@ export default function InsightsPage() {
                   <div className="insights-breakdown-grid">
                     <BreakdownPanel
                       title="Engagement by Pillar"
-                      subtitle="avgEngagementByPillar · click any row to pre-fill /auto"
+                      subtitle="avgEngagementByPillar · click any row to sync Discovery pillar"
                       accent="cyan"
                       rows={pillarRows}
                       meanScore={pillarMean}
@@ -494,12 +749,13 @@ export default function InsightsPage() {
                       totalSamples={summary.totalSamples}
                       emptyFieldLabel="pillar"
                       footnote="Null and blank pillar rows are excluded from this breakdown; persisted key casing is preserved verbatim."
-                      onSelectRow={(pillar) => openInAuto({ pillar })}
+                      selectedKey={discoveryPillar}
+                      onSelectRow={handleSyncPillar}
                     />
 
                     <BreakdownPanel
                       title="Engagement by Tone"
-                      subtitle="avgEngagementByTone · click any row to pre-fill /auto"
+                      subtitle="avgEngagementByTone · click any row to sync Discovery tone"
                       accent="violet"
                       rows={toneRows}
                       meanScore={toneMean}
@@ -507,7 +763,8 @@ export default function InsightsPage() {
                       totalSamples={summary.totalSamples}
                       emptyFieldLabel="tone"
                       footnote="Null and blank tone rows are excluded from this breakdown; persisted key casing is preserved verbatim."
-                      onSelectRow={(tone) => openInAuto({ tone })}
+                      selectedKey={discoveryTone}
+                      onSelectRow={handleSyncTone}
                     />
                   </div>
                 </section>
@@ -516,7 +773,354 @@ export default function InsightsPage() {
           )}
 
           {/* Story 6.2 mount slot: GitHub Discovery Radar card renders directly below Breakdowns */}
-          <section className="insights-discovery-slot" aria-label="Discovery slot" data-slot="discovery-radar" />
+          <section
+            className="insights-discovery-slot"
+            aria-label="GitHub Discovery Radar"
+            data-slot="discovery-radar"
+          >
+            <article className="insights-discovery-card">
+              <div
+                className={`insights-discovery-scanline ${isPreviewLoading ? 'scanning' : ''}`}
+                aria-hidden="true"
+              />
+
+              <div className="insights-discovery-head">
+                <div>
+                  <div className="insights-section-eyebrow">Read-Only Preview · Async Trigger</div>
+                  <h2 className="insights-discovery-title">
+                    <Radar size={18} aria-hidden="true" />
+                    <span>GitHub Discovery Radar</span>
+                  </h2>
+                  <p className="insights-discovery-sub">
+                    Preview trending repos pushed within 14 days (<code>stars:&gt;500</code>) without
+                    creating jobs, open any candidate in <strong>/auto</strong>, or queue a batch
+                    into <strong>/queue</strong>.
+                  </p>
+                </div>
+                <span className="insights-badge insights-badge-cyan">
+                  Search lang: {activeDiscoveryLanguage}
+                </span>
+              </div>
+
+              <div className="insights-lang-row">
+                <div className="insights-lang-pills" role="group" aria-label="Quick language presets">
+                  {DISCOVERY_QUICK_LANGS.map((preset) => {
+                    const isActive = activeDiscoveryLanguage === preset.label;
+                    return (
+                      <button
+                        key={preset.key}
+                        type="button"
+                        className={`insights-lang-pill ${isActive ? 'active' : ''}`}
+                        aria-pressed={isActive}
+                        onClick={() => {
+                          setDiscoveryPillar(preset.pillar);
+                          setSyncNotice(null);
+                        }}
+                      >
+                        <span>{preset.label}</span>
+                        <span className="insights-lang-pill-pillar">{preset.pillar}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                {syncNotice && (
+                  <span className="insights-sync-note" role="status" aria-live="polite">
+                    {syncNotice}
+                  </span>
+                )}
+              </div>
+
+              <form className="insights-discovery-controls" onSubmit={handlePreviewSubmit} noValidate>
+                <div className="insights-field">
+                  <label htmlFor="discovery-pillar-input">Pillar</label>
+                  <input
+                    id="discovery-pillar-input"
+                    type="text"
+                    list="insights-discovery-pillar-options"
+                    className="insights-input"
+                    value={discoveryPillar}
+                    onChange={(e) => {
+                      setDiscoveryPillar(e.target.value);
+                      setSyncNotice(null);
+                    }}
+                    placeholder="Go Bites"
+                    autoComplete="off"
+                  />
+                  <datalist id="insights-discovery-pillar-options">
+                    {DISCOVERY_PILLAR_SUGGESTIONS.map((item) => (
+                      <option key={item} value={item} />
+                    ))}
+                  </datalist>
+                </div>
+
+                <div className="insights-field">
+                  <label htmlFor="discovery-tone-select">Tone</label>
+                  <select
+                    id="discovery-tone-select"
+                    className="insights-select"
+                    value={discoveryTone}
+                    onChange={(e) => {
+                      setDiscoveryTone(e.target.value);
+                      setSyncNotice(null);
+                    }}
+                  >
+                    {toneOptions.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="insights-field">
+                  <label htmlFor="discovery-limit-input">Limit (1–10)</label>
+                  <input
+                    id="discovery-limit-input"
+                    type="number"
+                    step="1"
+                    className="insights-input"
+                    value={discoveryLimitInput}
+                    onChange={(e) => setDiscoveryLimitInput(e.target.value)}
+                    aria-describedby="discovery-limit-hint"
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  className="btn btn-primary"
+                  disabled={isDiscoveryBusy}
+                  aria-busy={isPreviewLoading}
+                >
+                  {isPreviewLoading ? (
+                    <>
+                      <Loader2 size={15} className="auto-icon-spin" aria-hidden="true" />
+                      Previewing…
+                    </>
+                  ) : (
+                    <>
+                      <Compass size={15} aria-hidden="true" />
+                      Preview Candidates
+                    </>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  className="btn insights-btn-violet"
+                  disabled={isDiscoveryBusy}
+                  aria-busy={isTriggerLoading}
+                  onClick={runTrigger}
+                >
+                  {isTriggerLoading ? (
+                    <>
+                      <Loader2 size={15} className="auto-icon-spin" aria-hidden="true" />
+                      Queueing…
+                    </>
+                  ) : (
+                    <>
+                      <Play size={14} aria-hidden="true" />
+                      Queue Batch (202)
+                    </>
+                  )}
+                </button>
+              </form>
+
+              <div className="insights-endpoint-bar">
+                <code id="discovery-limit-hint">{previewEndpointDisplay}</code>
+                <span className="insights-endpoint-meta">
+                  Valid range: 1–10 · no Job created on preview
+                </span>
+              </div>
+
+              {discoveryError && (
+                <div role="alert" className="alert-banner insights-error-banner">
+                  <div className="insights-error-copy">
+                    <div className="insights-error-title">
+                      <AlertTriangle size={16} aria-hidden="true" />
+                      <span>{discoveryError.title}</span>
+                    </div>
+                    <p className="insights-error-detail">{discoveryError.message}</p>
+                    <p className="insights-error-safe-note">
+                      Your locally saved drafts, slide JSON, and Brand Kits remain intact.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    disabled={isDiscoveryBusy}
+                    onClick={handleRetryDiscovery}
+                  >
+                    <RotateCcw size={14} aria-hidden="true" />
+                    Retry
+                  </button>
+                </div>
+              )}
+
+              {queuedBatch && (
+                <div
+                  role="status"
+                  aria-live="polite"
+                  className="insights-success-banner"
+                >
+                  <div className="insights-success-copy">
+                    <div className="insights-success-title">
+                      <CheckCircle2 size={16} aria-hidden="true" />
+                      <span>
+                        {queuedBatch.length === 0
+                          ? 'Batch trigger accepted (202) — 0 new jobs queued'
+                          : `Queued ${queuedBatch.length} carousel job${
+                              queuedBatch.length === 1 ? '' : 's'
+                            } (202 Accepted)`}
+                      </span>
+                    </div>
+                    <p className="insights-success-detail">
+                      {queuedBatch.length === 0
+                        ? 'Trending matches may already be covered, or upstream GitHub search returned no queueable candidates.'
+                        : 'Jobs are running asynchronously in insta-api.'}
+                    </p>
+                    {queuedBatch.length > 0 && (
+                      <div className="insights-topic-chips">
+                        {queuedBatch.map((job) => (
+                          <span key={job.jobId} className="insights-topic-chip">
+                            {job.topic}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                  <Link to="/queue" className="btn btn-sm insights-queue-link">
+                    View in /queue
+                    <ArrowRight size={14} aria-hidden="true" />
+                  </Link>
+                </div>
+              )}
+
+              {isPreviewLoading && (
+                <div className="insights-candidate-grid" aria-busy="true" aria-label="Loading discovery candidates">
+                  <div className="insights-skeleton-block insights-skeleton-candidate" />
+                  <div className="insights-skeleton-block insights-skeleton-candidate" />
+                </div>
+              )}
+
+              {!isPreviewLoading && previewCandidates === null && !discoveryError && (
+                <div className="insights-empty-card insights-discovery-idle">
+                  <h3 className="insights-empty-title">Ready to scan trending repositories</h3>
+                  <p className="insights-empty-desc">
+                    Choose a pillar, tone, and limit, then click <strong>Preview Candidates</strong> to
+                    inspect matching GitHub repos and see which ones are already covered before queueing.
+                  </p>
+                </div>
+              )}
+
+              {!isPreviewLoading && previewCandidates !== null && previewCandidates.length === 0 && (
+                <div className="insights-empty-card insights-discovery-zero" role="status">
+                  <h3 className="insights-empty-title">No trending repositories matched</h3>
+                  <p className="insights-empty-desc">
+                    GitHub returned <code>200 []</code> for{' '}
+                    <strong>{lastPreviewMeta?.pillar ?? (discoveryPillar.trim() || DEFAULT_PILLAR)}</strong>{' '}
+                    (<code>stars:&gt;500</code>, pushed within 14 days). Try a different quick language
+                    pill or broaden your pillar name.
+                  </p>
+                </div>
+              )}
+
+              {!isPreviewLoading && previewCandidates !== null && previewCandidates.length > 0 && (
+                <>
+                  <div className="insights-coverage-wrap">
+                    <div className="insights-coverage-meta">
+                      <span>
+                        <strong>{coverageSummary.ready} ready to queue</strong> ·{' '}
+                        {coverageSummary.alreadyCovered} already covered
+                      </span>
+                      <span>
+                        {coverageSummary.total} candidate{coverageSummary.total === 1 ? '' : 's'} ·{' '}
+                        {lastPreviewMeta?.pillar ?? discoveryPillar}
+                      </span>
+                    </div>
+                    <div className="insights-coverage-track" aria-hidden="true">
+                      <div
+                        className="insights-coverage-seg-ready"
+                        style={{ width: `${coverageSummary.readyPct}%` }}
+                      />
+                      <div
+                        className="insights-coverage-seg-covered"
+                        style={{ width: `${coverageSummary.coveredPct}%` }}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="insights-candidate-grid">
+                    {previewCandidates.map((candidate) => {
+                      const handoff = buildCandidateAutoHandoff(
+                        candidate,
+                        lastPreviewMeta?.pillar ?? discoveryPillar,
+                        lastPreviewMeta?.tone ?? discoveryTone,
+                      );
+                      const isSafeUrl = isSafeExternalHttpUrl(candidate.sourceUrl);
+                      return (
+                        <article
+                          key={candidate.fullName}
+                          className={`insights-candidate-card ${
+                            candidate.alreadyCovered ? 'is-covered' : ''
+                          }`}
+                        >
+                          <div className="insights-candidate-top">
+                            <div className="insights-lang-tile" aria-hidden="true">
+                              {formatDiscoveryLangCode(candidate.language)}
+                            </div>
+                            <div className="insights-candidate-info">
+                              <div className="insights-candidate-fullname">{candidate.fullName}</div>
+                              {isSafeUrl ? (
+                                <a
+                                  href={candidate.sourceUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="insights-candidate-url"
+                                >
+                                  <span>{candidate.sourceUrl}</span>
+                                  <ExternalLink size={11} aria-hidden="true" />
+                                </a>
+                              ) : (
+                                <span className="insights-candidate-url">{candidate.sourceUrl}</span>
+                              )}
+                              <div className="insights-candidate-badges">
+                                <span className="insights-badge insights-badge-neutral">
+                                  {candidate.language}
+                                </span>
+                                <span
+                                  className={`insights-badge ${
+                                    candidate.alreadyCovered
+                                      ? 'insights-badge-amber'
+                                      : 'insights-badge-emerald'
+                                  }`}
+                                >
+                                  {candidate.alreadyCovered ? 'Already Covered' : 'New Candidate'}
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="insights-candidate-footer">
+                            <span className="insights-candidate-hint">
+                              Preserves unsaved drafts &amp; Brand Kits
+                            </span>
+                            <button
+                              type="button"
+                              className="btn btn-sm"
+                              onClick={() => handoff && openInAuto(handoff)}
+                            >
+                              Open in /auto
+                              <ArrowRight size={13} aria-hidden="true" />
+                            </button>
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </div>
+                </>
+              )}
+            </article>
+          </section>
         </main>
       </div>
     </div>
