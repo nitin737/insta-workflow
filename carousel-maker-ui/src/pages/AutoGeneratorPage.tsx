@@ -651,6 +651,13 @@ export default function AutoGeneratorPage() {
             })}
             onSave={handleSaveActiveDraft}
             onSaveAsNew={handleSaveAsNewDraft}
+            onRenameDraft={async (id, name) => {
+              await draftLibrary.renameDraft(id, name);
+            }}
+            onDuplicateDraft={async (id) => {
+              await draftLibrary.duplicateDraft(id);
+            }}
+            onDeleteDraft={draftLibrary.deleteDraft}
             onOpenDraft={handleOpenDraft}
             onRefresh={draftLibrary.refreshDrafts}
             onResetCorruptStore={draftLibrary.resetCorruptStore}

@@ -10,6 +10,7 @@ import {
   createInMemoryDraftRepository,
   createIndexedDbDraftRepository,
   deriveDefaultDraftName,
+  filterDrafts,
   importCarouselDraft,
   mapDraftStorageError,
   normalizeDraftName,
@@ -513,5 +514,271 @@ describe('createInMemoryDraftRepository (E01-REQ-01, 02, 08, 09, 11, 12)', () =>
     lastDb?.onversionchange?.();
     await repo.list();
     assert.equal(openCount, 2);
+  });
+});
+
+describe('Story 1.2 — search, sort, rename, duplicate, and delete (E01-REQ-04..07, 12)', () => {
+  it('filters drafts case-insensitively across name, topic, pillar, and tone sorted newest-first (E01-REQ-07)', async () => {
+    const times = [
+      '2026-12-25T09:00:00.000Z',
+      '2026-12-25T11:00:00.000Z',
+      '2026-12-25T10:00:00.000Z',
+    ];
+    let t = 0;
+    let id = 0;
+    const repo = createInMemoryDraftRepository({
+      idFactory: () => `d-${++id}`,
+      nowFactory: () => times[t++],
+    });
+
+    await repo.create({
+      name: 'Cobra CLI Guide',
+      source: 'classic',
+      topic: 'spf13/cobra',
+      pillar: 'Go Bites',
+      tone: 'educational',
+      data: sampleData({ topic: 'spf13/cobra' }),
+    });
+    await repo.create({
+      name: 'Tokio Runtime',
+      source: 'auto',
+      topic: 'tokio-rs/tokio',
+      pillar: 'Rust Systems',
+      tone: 'deep-dive',
+      data: sampleData({ topic: 'tokio-rs/tokio' }),
+    });
+    await repo.create({
+      name: 'Docker Slimming',
+      source: 'auto',
+      topic: 'slimtoolkit/slim',
+      pillar: 'DevOps',
+      tone: 'punchy',
+      data: sampleData({ topic: 'slimtoolkit/slim' }),
+    });
+
+    const all = await repo.list();
+    assert.deepEqual(
+      filterDrafts(all, '').map((d) => d.name),
+      ['Tokio Runtime', 'Docker Slimming', 'Cobra CLI Guide'],
+    );
+    assert.deepEqual(
+      filterDrafts(all, 'RUST').map((d) => d.name),
+      ['Tokio Runtime'],
+    );
+    assert.deepEqual(
+      filterDrafts(all, 'punchy').map((d) => d.name),
+      ['Docker Slimming'],
+    );
+    assert.deepEqual(
+      filterDrafts(all, 'spf13').map((d) => d.name),
+      ['Cobra CLI Guide'],
+    );
+    assert.deepEqual(filterDrafts(all, 'zzz-none'), []);
+  });
+
+  it('duplicates a draft with (Copy) suffix, cloned slides/brandKitId, and fresh timestamps leaving source untouched (E01-REQ-04)', async () => {
+    const times = ['2026-12-25T10:00:00.000Z', '2026-12-25T14:00:00.000Z'];
+    let t = 0;
+    let id = 0;
+    const backingStore = new Map<string, unknown>();
+    const repo = createInMemoryDraftRepository({
+      backingStore,
+      idFactory: () => `dup-${++id}`,
+      nowFactory: () => times[t++],
+    });
+
+    const slides = [{ type: 'DIAGRAM', headline: 'Original' }];
+    const source = await repo.create({
+      name: 'Cobra',
+      source: 'auto',
+      pillar: 'Go Bites',
+      tone: 'educational',
+      aspectRatio: '4:5',
+      brandKitId: 'kit-1',
+      data: sampleData({ slides }),
+    });
+
+    const copy = await repo.duplicate(source.id);
+    assert.notEqual(copy.id, source.id);
+    assert.equal(copy.name, 'Cobra (Copy)');
+    assert.equal(copy.source, 'auto');
+    assert.equal(copy.pillar, 'Go Bites');
+    assert.equal(copy.tone, 'educational');
+    assert.equal(copy.aspectRatio, '4:5');
+    assert.equal(copy.brandKitId, 'kit-1');
+    assert.deepEqual(copy.data.slides, slides);
+    assert.equal(copy.createdAt, '2026-12-25T14:00:00.000Z');
+    assert.equal(copy.updatedAt, '2026-12-25T14:00:00.000Z');
+
+    // Source remains untouched across simulated reload
+    const reloaded = createInMemoryDraftRepository({ backingStore });
+    const list = await reloaded.list();
+    assert.equal(list.length, 2);
+    assert.equal(list[0].id, copy.id);
+    assert.equal(list[1].name, 'Cobra');
+    assert.equal(list[1].createdAt, '2026-12-25T10:00:00.000Z');
+
+    await assert.rejects(
+      () => repo.duplicate('missing-id'),
+      (err: unknown) => err instanceof DraftStoreError && err.code === 'NOT_FOUND',
+    );
+  });
+
+  it('renames a draft trimmed, advances updatedAt to top, and rejects blank names (E01-REQ-05)', async () => {
+    const times = [
+      '2026-12-25T09:00:00.000Z',
+      '2026-12-25T10:00:00.000Z',
+      '2026-12-25T12:00:00.000Z',
+    ];
+    let t = 0;
+    let id = 0;
+    const repo = createInMemoryDraftRepository({
+      idFactory: () => `r-${++id}`,
+      nowFactory: () => times[t++],
+    });
+
+    const older = await repo.create({ name: 'Cobra', source: 'classic', data: sampleData() });
+    await repo.create({ name: 'Other', source: 'classic', data: sampleData({ topic: 'other' }) });
+
+    await assert.rejects(
+      () => repo.update(older.id, { name: '   ' }),
+      (err: unknown) => err instanceof DraftStoreError && err.code === 'VALIDATION',
+    );
+    assert.equal((await repo.get(older.id))?.name, 'Cobra');
+
+    const renamed = await repo.update(older.id, { name: '  Cobra CLI  ' });
+    assert.equal(renamed.name, 'Cobra CLI');
+    assert.equal(renamed.updatedAt, '2026-12-25T12:00:00.000Z');
+
+    const list = await repo.list();
+    assert.equal(list[0].id, older.id);
+    assert.equal(list[0].name, 'Cobra CLI');
+  });
+
+  it('deletes only target draft and persists deletions across simulated reload (E01-REQ-06, E01-REQ-12)', async () => {
+    const backingStore = new Map<string, unknown>();
+    let id = 0;
+    const repo = createInMemoryDraftRepository({
+      backingStore,
+      idFactory: () => `del-${++id}`,
+      nowFactory: () => '2026-12-25T10:00:00.000Z',
+    });
+
+    const first = await repo.create({ name: 'First', source: 'classic', data: sampleData() });
+    const second = await repo.create({ name: 'Second', source: 'auto', data: sampleData() });
+
+    await repo.delete(first.id);
+    await assert.rejects(
+      () => repo.delete(first.id),
+      (err: unknown) => err instanceof DraftStoreError && err.code === 'NOT_FOUND',
+    );
+
+    const reloaded = createInMemoryDraftRepository({ backingStore });
+    const remaining = await reloaded.list();
+    assert.deepEqual(
+      remaining.map((d) => d.id),
+      [second.id],
+    );
+  });
+
+  it('runs IndexedDB duplicate and delete atomically inside single readwrite transactions', async () => {
+    const backing = new Map<string, unknown>();
+    let txModes: string[] = [];
+    let seq = 0;
+
+    const mockFactory = {
+      open() {
+        const storeNames = new Set<string>();
+        const req: Record<string, unknown> = { result: null, error: null };
+        const db = {
+          objectStoreNames: { contains: (n: string) => storeNames.has(n) },
+          createObjectStore: (n: string) => {
+            storeNames.add(n);
+          },
+          onversionchange: null,
+          onclose: null,
+          close() {},
+          transaction(_store: string, mode: string) {
+            txModes.push(mode);
+            const ops: Array<() => void> = [];
+            let aborted = false;
+            const tx: Record<string, unknown> = {
+              error: null,
+              oncomplete: null,
+              onerror: null,
+              onabort: null,
+              abort() {
+                aborted = true;
+                queueMicrotask(() => (tx.onabort as (() => void) | null)?.());
+              },
+              objectStore() {
+                return {
+                  getAll() {
+                    const r: Record<string, unknown> = { result: null, error: null };
+                    queueMicrotask(() => {
+                      r.result = Array.from(backing.values());
+                      (r.onsuccess as (() => void) | null)?.();
+                    });
+                    return r;
+                  },
+                  get(id: string) {
+                    const r: Record<string, unknown> = { result: null, error: null };
+                    queueMicrotask(() => {
+                      r.result = backing.has(id) ? backing.get(id) : undefined;
+                      (r.onsuccess as (() => void) | null)?.();
+                    });
+                    return r;
+                  },
+                  add(val: { id: string }) {
+                    ops.push(() => backing.set(val.id, val));
+                  },
+                  put(val: { id: string }) {
+                    ops.push(() => backing.set(val.id, val));
+                  },
+                  delete(id: string) {
+                    ops.push(() => backing.delete(id));
+                  },
+                  clear() {
+                    ops.push(() => backing.clear());
+                  },
+                };
+              },
+            };
+            queueMicrotask(() =>
+              queueMicrotask(() => {
+                if (aborted) return;
+                for (const op of ops) op();
+                (tx.oncomplete as (() => void) | null)?.();
+              }),
+            );
+            return tx;
+          },
+        };
+        req.result = db;
+        queueMicrotask(() => {
+          (req.onupgradeneeded as (() => void) | null)?.();
+          (req.onsuccess as (() => void) | null)?.();
+        });
+        return req;
+      },
+    } as unknown as IDBFactory;
+
+    const repo = createIndexedDbDraftRepository({
+      idbFactory: mockFactory,
+      idFactory: () => `idb-${++seq}`,
+      nowFactory: () => '2026-12-25T10:00:00.000Z',
+    });
+
+    const created = await repo.create({ name: 'Alpha', source: 'classic', data: sampleData() });
+    txModes = [];
+    const copy = await repo.duplicate(created.id);
+    assert.equal(copy.name, 'Alpha (Copy)');
+    assert.deepEqual(txModes, ['readwrite']);
+
+    txModes = [];
+    await repo.delete(created.id);
+    assert.deepEqual(txModes, ['readwrite']);
+    assert.equal(await repo.get(created.id), null);
+    assert.equal((await repo.get(copy.id))?.name, 'Alpha (Copy)');
   });
 });

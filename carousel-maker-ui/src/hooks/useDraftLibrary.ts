@@ -230,6 +230,94 @@ export const useDraftLibrary = ({
     [refreshDrafts, repo, setActiveDraftPointer, showNotice],
   );
 
+  const renameDraft = useCallback(
+    async (id: string, nextName: string): Promise<CarouselDraft> => {
+      setIsSaving(true);
+      setStoreError(null);
+      try {
+        const updated = await repo.update(id, { name: nextName });
+        setDrafts((prev) => {
+          const next = prev.map((item) => (item.id === updated.id ? updated : item));
+          return sortDraftsByUpdatedDesc(next);
+        });
+        if (activeDraft?.id === updated.id) {
+          setActiveDraftPointer(updated);
+        }
+        showNotice(`Renamed draft to "${updated.name}".`);
+        try {
+          const list = await repo.list();
+          setDrafts(list);
+        } catch (refreshErr: unknown) {
+          setStoreError(toErrorState(refreshErr));
+        }
+        return updated;
+      } catch (err: unknown) {
+        const mapped = toErrorState(err);
+        if (mapped.code !== 'VALIDATION') {
+          setStoreError(mapped);
+        }
+        throw err;
+      } finally {
+        setIsSaving(false);
+      }
+    },
+    [activeDraft?.id, repo, setActiveDraftPointer, showNotice],
+  );
+
+  const duplicateDraft = useCallback(
+    async (id: string): Promise<CarouselDraft> => {
+      setIsSaving(true);
+      setStoreError(null);
+      try {
+        const copy = await repo.duplicate(id);
+        setDrafts((prev) =>
+          sortDraftsByUpdatedDesc([copy, ...prev.filter((item) => item.id !== copy.id)]),
+        );
+        showNotice(`Duplicated as "${copy.name}".`);
+        try {
+          const list = await repo.list();
+          setDrafts(list);
+        } catch (refreshErr: unknown) {
+          setStoreError(toErrorState(refreshErr));
+        }
+        return copy;
+      } catch (err: unknown) {
+        setStoreError(toErrorState(err));
+        throw err;
+      } finally {
+        setIsSaving(false);
+      }
+    },
+    [repo, showNotice],
+  );
+
+  const deleteDraft = useCallback(
+    async (id: string, name?: string): Promise<void> => {
+      setIsSaving(true);
+      setStoreError(null);
+      try {
+        await repo.delete(id);
+        setDrafts((prev) => prev.filter((item) => item.id !== id));
+        if (activeDraft?.id === id) {
+          setActiveDraftPointer(null);
+        }
+        showNotice(name ? `Deleted "${name}".` : 'Deleted draft.');
+        try {
+          const list = await repo.list();
+          setDrafts(list);
+        } catch (refreshErr: unknown) {
+          setStoreError(toErrorState(refreshErr));
+        }
+      } catch (err: unknown) {
+        setStoreError(toErrorState(err));
+        throw err;
+      } finally {
+        setIsSaving(false);
+      }
+    },
+    [activeDraft?.id, repo, setActiveDraftPointer, showNotice],
+  );
+
   const resetCorruptStore = useCallback(async (): Promise<boolean> => {
     setIsSaving(true);
     try {
@@ -259,6 +347,9 @@ export const useDraftLibrary = ({
     refreshDrafts,
     updateActiveDraft,
     createNewDraft,
+    renameDraft,
+    duplicateDraft,
+    deleteDraft,
     openDraftById,
     resetCorruptStore,
     clearActiveDraft: () => setActiveDraftPointer(null),

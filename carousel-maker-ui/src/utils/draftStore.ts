@@ -111,6 +111,8 @@ export interface DraftRepository {
   get(id: string): Promise<CarouselDraft | null>;
   create(input: CreateDraftInput): Promise<CarouselDraft>;
   update(id: string, input: UpdateDraftInput): Promise<CarouselDraft>;
+  duplicate(id: string): Promise<CarouselDraft>;
+  delete(id: string): Promise<void>;
   /** Explicit destructive reset intended only for corrupt-store recovery. */
   clearAll(): Promise<void>;
 }
@@ -279,9 +281,9 @@ export const applyDraftUpdate = (
   input: UpdateDraftInput,
   options: { nowFactory?: () => string } = {},
 ): CarouselDraft => {
-  const now = (options.nowFactory ?? (() => new Date().toISOString()))();
   const nextData = input.data !== undefined ? validateCarouselDataPayload(input.data) : cloneJsonValue(existing.data);
   const nextName = input.name !== undefined ? normalizeDraftName(input.name) : existing.name;
+  const now = (options.nowFactory ?? (() => new Date().toISOString()))();
 
   const nextTopic = (() => {
     if (input.topic !== undefined) {
@@ -432,6 +434,43 @@ export const sortDraftsByUpdatedDesc = (drafts: readonly CarouselDraft[]): Carou
     }
     return b.updatedAt.localeCompare(a.updatedAt);
   });
+
+export const filterDrafts = (
+  drafts: readonly CarouselDraft[],
+  rawQuery: string,
+): CarouselDraft[] => {
+  const sorted = sortDraftsByUpdatedDesc(drafts);
+  const query = rawQuery.trim().toLowerCase();
+  if (!query) {
+    return sorted;
+  }
+  return sorted.filter((draft) => {
+    const haystack = [
+      draft.name,
+      draft.topic,
+      draft.pillar ?? '',
+      draft.tone ?? '',
+    ];
+    return haystack.some((field) => field.toLowerCase().includes(query));
+  });
+};
+
+export const buildDuplicatedDraftRecord = (
+  source: CarouselDraft,
+  options: { idFactory?: () => string; nowFactory?: () => string } = {},
+): CarouselDraft => {
+  const now = (options.nowFactory ?? (() => new Date().toISOString()))();
+  const id = (options.idFactory ?? generateDraftId)();
+  return {
+    ...source,
+    version: DRAFT_SCHEMA_VERSION,
+    id,
+    name: `${source.name} (Copy)`,
+    data: cloneJsonValue(source.data),
+    createdAt: now,
+    updatedAt: now,
+  };
+};
 
 export const mapDraftStorageError = (err: unknown, context: 'read' | 'write' | 'open'): DraftStoreError => {
   if (err instanceof DraftStoreError) {
@@ -597,6 +636,30 @@ export const createInMemoryDraftRepository = (
       ensureWritable();
       store.set(id, cloneJsonValue(updated));
       return cloneJsonValue(updated);
+    },
+
+    async duplicate(id: string) {
+      ensureAvailable();
+      if (!store.has(id)) {
+        throw new DraftStoreError('NOT_FOUND', `Draft "${id}" was not found.`);
+      }
+      const source = validateCarouselDraftRecord(store.get(id));
+      const copy = buildDuplicatedDraftRecord(source, {
+        idFactory: options.idFactory,
+        nowFactory: options.nowFactory,
+      });
+      ensureWritable();
+      store.set(copy.id, cloneJsonValue(copy));
+      return cloneJsonValue(copy);
+    },
+
+    async delete(id: string) {
+      ensureAvailable();
+      if (!store.has(id)) {
+        throw new DraftStoreError('NOT_FOUND', `Draft "${id}" was not found.`);
+      }
+      ensureWritable();
+      store.delete(id);
     },
 
     async clearAll() {
@@ -875,6 +938,169 @@ export const createIndexedDbDraftRepository = (
               // Ignore abort errors
             }
             fail(err, err instanceof DraftStoreError && err.code === 'CORRUPT' ? 'read' : 'write');
+          }
+        };
+      });
+    },
+
+    async duplicate(id: string) {
+      const db = await getDb();
+      return new Promise<CarouselDraft>((resolve, reject) => {
+        let tx: IDBTransaction;
+        try {
+          tx = db.transaction(storeName, 'readwrite');
+        } catch (err: unknown) {
+          reject(mapDraftStorageError(err, 'open'));
+          return;
+        }
+
+        let settled = false;
+        let copyRecord: CarouselDraft | null = null;
+
+        const fail = (err: unknown, context: 'read' | 'write' = 'write') => {
+          if (settled) return;
+          settled = true;
+          reject(mapDraftStorageError(err, context));
+        };
+
+        tx.oncomplete = () => {
+          if (settled) return;
+          settled = true;
+          if (!copyRecord) {
+            reject(new DraftStoreError('NOT_FOUND', `Draft "${id}" was not found.`));
+            return;
+          }
+          resolve(cloneJsonValue(copyRecord));
+        };
+        tx.onerror = () => fail(tx.error, 'write');
+        tx.onabort = () => fail(tx.error ?? new Error('Transaction aborted.'), 'write');
+
+        let store: IDBObjectStore;
+        let getReq: IDBRequest<unknown>;
+        try {
+          store = tx.objectStore(storeName);
+          getReq = store.get(id);
+        } catch (err: unknown) {
+          try {
+            tx.abort();
+          } catch {
+            // Ignore abort errors after synchronous failure
+          }
+          fail(err, 'write');
+          return;
+        }
+
+        getReq.onerror = () => {
+          try {
+            tx.abort();
+          } catch {
+            // Ignore abort errors
+          }
+          fail(getReq.error, 'read');
+        };
+
+        getReq.onsuccess = () => {
+          const raw = getReq.result;
+          if (raw === undefined || raw === null) {
+            settled = true;
+            try {
+              tx.abort();
+            } catch {
+              // Ignore abort errors
+            }
+            reject(new DraftStoreError('NOT_FOUND', `Draft "${id}" was not found.`));
+            return;
+          }
+
+          try {
+            const source = validateCarouselDraftRecord(raw);
+            copyRecord = buildDuplicatedDraftRecord(source, {
+              idFactory: options.idFactory,
+              nowFactory: options.nowFactory,
+            });
+            store.add(copyRecord);
+          } catch (err: unknown) {
+            try {
+              tx.abort();
+            } catch {
+              // Ignore abort errors
+            }
+            fail(err, err instanceof DraftStoreError && err.code === 'CORRUPT' ? 'read' : 'write');
+          }
+        };
+      });
+    },
+
+    async delete(id: string) {
+      const db = await getDb();
+      return new Promise<void>((resolve, reject) => {
+        let tx: IDBTransaction;
+        try {
+          tx = db.transaction(storeName, 'readwrite');
+        } catch (err: unknown) {
+          reject(mapDraftStorageError(err, 'open'));
+          return;
+        }
+
+        let settled = false;
+        const fail = (err: unknown, context: 'read' | 'write' = 'write') => {
+          if (settled) return;
+          settled = true;
+          reject(mapDraftStorageError(err, context));
+        };
+
+        tx.oncomplete = () => {
+          if (settled) return;
+          settled = true;
+          resolve();
+        };
+        tx.onerror = () => fail(tx.error, 'write');
+        tx.onabort = () => fail(tx.error ?? new Error('Transaction aborted.'), 'write');
+
+        let store: IDBObjectStore;
+        let getReq: IDBRequest<unknown>;
+        try {
+          store = tx.objectStore(storeName);
+          getReq = store.get(id);
+        } catch (err: unknown) {
+          try {
+            tx.abort();
+          } catch {
+            // Ignore abort errors after synchronous failure
+          }
+          fail(err, 'write');
+          return;
+        }
+
+        getReq.onerror = () => {
+          try {
+            tx.abort();
+          } catch {
+            // Ignore abort errors
+          }
+          fail(getReq.error, 'read');
+        };
+
+        getReq.onsuccess = () => {
+          if (getReq.result === undefined || getReq.result === null) {
+            settled = true;
+            try {
+              tx.abort();
+            } catch {
+              // Ignore abort errors
+            }
+            reject(new DraftStoreError('NOT_FOUND', `Draft "${id}" was not found.`));
+            return;
+          }
+          try {
+            store.delete(id);
+          } catch (err: unknown) {
+            try {
+              tx.abort();
+            } catch {
+              // Ignore abort errors
+            }
+            fail(err, 'write');
           }
         };
       });
