@@ -2,7 +2,7 @@
 type: story-result
 parent: "epic-discovery-analytics-dashboard"
 ticket: "story-discovery-preview-and-queue-trigger"
-status: built
+status: done
 interactive: false
 review: none
 baseline_revision: "3c528ebdf517133a8a9d651c2cb29d54576699c3"

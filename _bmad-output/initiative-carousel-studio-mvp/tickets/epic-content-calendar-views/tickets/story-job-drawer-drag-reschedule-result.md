@@ -1,7 +1,7 @@
 ---
 title: "Slide-over job drawer and drag-and-drop rescheduling via approveJob"
 ticket: "2"
-status: built
+status: done
 interactive: false
 review: "medium"
 baseline_revision: "3a5daeaf6d7e0aa2db5a8ad22942e8636fa79034"

@@ -2,7 +2,7 @@
 type: story-result
 parent: "epic-discovery-analytics-dashboard"
 ticket: "story-analytics-summary-insights-dashboard"
-status: built
+status: done
 interactive: false
 review: none
 baseline_revision: "3a5daeaf6d7e0aa2db5a8ad22942e8636fa79034"

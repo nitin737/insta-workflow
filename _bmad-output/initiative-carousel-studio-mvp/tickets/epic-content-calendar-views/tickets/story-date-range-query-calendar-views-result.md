@@ -1,7 +1,7 @@
 ---
 title: "Date-range GET /api/v1/carousels query, status filters, and calendar views"
 ticket: "1"
-status: built
+status: done
 interactive: false
 review: "medium"
 baseline_revision: "3a5daeaf6d7e0aa2db5a8ad22942e8636fa79034"
