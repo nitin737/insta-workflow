@@ -92,26 +92,32 @@ export interface Slide5Data {
 }
 
 export interface RepoHeroSlideBlock extends Slide1Data {
+  id?: string;
   type: 'REPO_HERO';
 }
 
 export interface PainCureSlideBlock extends Slide2Data {
+  id?: string;
   type: 'PAIN_CURE';
 }
 
 export interface CodeDiffSlideBlock extends Slide3Data {
+  id?: string;
   type: 'CODE_DIFF';
 }
 
 export interface DeepDiveGridSlideBlock extends Slide4Data {
+  id?: string;
   type: 'DEEP_DIVE_GRID';
 }
 
 export interface DiagramSlideBlock extends DiagramSlideData {
+  id?: string;
   type: 'DIAGRAM';
 }
 
 export interface QuickstartCtaSlideBlock extends Slide5Data {
+  id?: string;
   type: 'QUICKSTART_CTA';
 }
 

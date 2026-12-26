@@ -1,0 +1,213 @@
+/* Reorderable variable-length slide strip & Add Slide modal (outside #slide-N export frame) */
+
+.slide-strip-bar {
+  background: rgba(17, 24, 39, 0.72);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--rounded-sm);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.slide-strip-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.slide-strip-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--color-text-secondary);
+}
+
+.slide-strip-scroll {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+
+.slide-strip-item {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 142px;
+  padding: 8px 9px;
+  border-radius: var(--rounded-sm);
+  border: 1px solid var(--color-border-subtle);
+  background: rgba(15, 23, 42, 0.75);
+  transition: border-color 0.14s ease, background-color 0.14s ease, opacity 0.14s ease;
+}
+
+.slide-strip-item.is-active {
+  border-color: var(--color-tertiary);
+  background: rgba(0, 173, 216, 0.1);
+}
+
+.slide-strip-item.is-dragging {
+  opacity: 0.45;
+}
+
+.slide-strip-item.is-drag-over {
+  border-color: var(--color-neon-ai);
+  box-shadow: 0 0 0 1px var(--color-neon-ai);
+}
+
+.slide-strip-select-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.slide-strip-drag-handle {
+  color: var(--color-neutral-muted);
+  cursor: grab;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.slide-strip-drag-handle:active {
+  cursor: grabbing;
+}
+
+.slide-strip-select-btn {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  background: transparent;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--color-neutral-bright);
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 600;
+}
+
+.slide-strip-item-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.slide-strip-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 22px;
+  border-radius: var(--rounded-sm);
+  border: 1px solid var(--color-border-subtle);
+  background: rgba(30, 41, 59, 0.65);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  padding: 0;
+}
+
+.slide-strip-icon-btn:hover:not(:disabled) {
+  border-color: var(--color-tertiary);
+  color: var(--color-neutral-bright);
+}
+
+.slide-strip-icon-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.slide-strip-icon-btn--danger:hover:not(:disabled) {
+  border-color: #f87171;
+  color: #fecaca;
+  background: rgba(239, 68, 68, 0.16);
+}
+
+.slide-strip-warning {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 10px;
+  border-radius: var(--rounded-sm);
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  background: rgba(245, 158, 11, 0.12);
+  color: #fde68a;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  line-height: 1.35;
+}
+
+.slide-strip-empty {
+  border: 1px dashed var(--color-border-subtle);
+  border-radius: var(--rounded-sm);
+  padding: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  color: var(--color-text-secondary);
+  font-size: 0.8rem;
+}
+
+.add-slide-modal {
+  max-width: 680px;
+}
+
+.add-slide-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.add-slide-option {
+  text-align: left;
+  background: rgba(15, 23, 42, 0.75);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--rounded-sm);
+  padding: 12px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.add-slide-option:hover {
+  border-color: var(--color-tertiary);
+  background: rgba(0, 173, 216, 0.08);
+}
+
+.add-slide-option-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--color-neutral-bright);
+  font-weight: 600;
+  font-size: 0.86rem;
+}
+
+.add-slide-option-desc {
+  color: var(--color-text-secondary);
+  font-size: 0.74rem;
+  line-height: 1.4;
+}
+
+@media (max-width: 560px) {
+  .add-slide-grid {
+    grid-template-columns: 1fr;
+  }
+}

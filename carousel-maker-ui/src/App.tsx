@@ -40,6 +40,7 @@ import AspectRatioToggle from './components/AspectRatioToggle';
 import BrandKitBar from './components/BrandKitBar';
 import PublishToInstagramAction from './components/PublishToInstagramAction';
 import DraftLibraryBar from './components/DraftLibraryBar';
+import SlideStripBar from './components/SlideStripBar';
 import { useBrandKits } from './hooks/useBrandKits';
 import { useDraftLibrary } from './hooks/useDraftLibrary';
 import { useInstaApiStatus } from './hooks/useInstaApiStatus';
@@ -61,7 +62,11 @@ import SlideBlockRenderer from './components/Slides/SlideBlockRenderer';
 import {
   SAMPLE_VARIABLE_DECK_6_SLIDES,
   SLIDE_BLOCK_META,
+  appendSlideBlock,
+  deleteSlideBlockAt,
+  duplicateSlideBlockAt,
   hasVariableSlides,
+  moveSlideBlock,
   resolveDeckSlides,
 } from './utils/slideBlockAdapter';
 
@@ -259,8 +264,47 @@ export default function App() {
     () => (hasVariableSlides(data) ? resolveDeckSlides(data) : null),
     [data],
   );
-  const effectiveTotalSlides = deckSlides ? deckSlides.length : TOTAL_SLIDES;
-  const effectiveActiveSlide = Math.min(Math.max(1, activeSlide), effectiveTotalSlides);
+  const stripSlides = useMemo(() => deckSlides ?? resolveDeckSlides(data), [data, deckSlides]);
+  const isEmptyDeck = stripSlides.length === 0;
+  const effectiveTotalSlides = isEmptyDeck ? 0 : deckSlides ? deckSlides.length : TOTAL_SLIDES;
+  const effectiveActiveSlide = isEmptyDeck
+    ? 1
+    : Math.min(Math.max(1, activeSlide), effectiveTotalSlides);
+
+  const applyDeckMutation = (nextData: CarouselData, nextIndex: number) => {
+    if (jsonError) return;
+    setData(nextData);
+    setJsonInput(JSON.stringify(nextData, null, 2));
+    setJsonError(null);
+    setActiveSlide(nextIndex + 1);
+    setActiveSlideTab(nextIndex + 1);
+  };
+
+  const handleSelectStripSlide = (slideNumber: number) => {
+    setActiveSlide(slideNumber);
+    setActiveSlideTab(slideNumber);
+  };
+
+  const handleAddSlide = (type: Parameters<typeof appendSlideBlock>[1]) => {
+    const { data: nextData, nextIndex } = appendSlideBlock(data, type);
+    applyDeckMutation(nextData, nextIndex);
+  };
+
+  const handleDuplicateSlide = (index: number) => {
+    const { data: nextData, nextIndex } = duplicateSlideBlockAt(data, index);
+    applyDeckMutation(nextData, nextIndex);
+  };
+
+  const handleDeleteSlide = (index: number) => {
+    if (stripSlides.length <= 1) return;
+    const { data: nextData, nextIndex } = deleteSlideBlockAt(data, index);
+    applyDeckMutation(nextData, nextIndex);
+  };
+
+  const handleMoveSlide = (fromIndex: number, toIndex: number) => {
+    const { data: nextData, nextIndex } = moveSlideBlock(data, fromIndex, toIndex);
+    applyDeckMutation(nextData, nextIndex);
+  };
 
   // Keyboard navigation in Instagram Swiper mode
   useEffect(() => {
@@ -590,7 +634,7 @@ export default function App() {
         onExportBundle={handleExportBundle}
         exportingFormat={exportingFormat}
         exportedFormat={exportedFormat}
-        disabled={isSingleExporting}
+        disabled={isSingleExporting || isEmptyDeck}
         publishAction={
           <PublishToInstagramAction
             defaultTopic={defaultPublishTopic}
@@ -600,7 +644,7 @@ export default function App() {
             totalSlides={effectiveTotalSlides}
             backgroundColor={brandKits.activeTokens.bgHex}
             baseFileName={resolveBaseFileName()}
-            disabled={isExporting || Boolean(jsonError)}
+            disabled={isExporting || Boolean(jsonError) || isEmptyDeck}
           />
         }
       />
@@ -759,9 +803,11 @@ export default function App() {
 
           <div className="preview-header">
             <div className="preview-title">
-              {deckSlides
-                ? `Slides Preview (${effectiveTotalSlides} Slides · Variable Deck)`
-                : 'Slides Preview (5 Slide System)'}
+              {isEmptyDeck
+                ? 'Slides Preview (Empty Deck)'
+                : deckSlides
+                  ? `Slides Preview (${effectiveTotalSlides} Slides · Variable Deck)`
+                  : 'Slides Preview (5 Slide System)'}
             </div>
 
             <div className="view-mode-selector">
@@ -867,7 +913,32 @@ export default function App() {
             </div>
           )}
 
+          <SlideStripBar
+            slides={stripSlides}
+            activeSlideIndex={Math.min(
+              Math.max(0, (viewMode === 'simulator' ? effectiveActiveSlide : activeSlideTab) - 1),
+              Math.max(0, stripSlides.length - 1),
+            )}
+            isLoading={draftLibrary.isLoading}
+            jsonError={jsonError}
+            onSelectSlide={handleSelectStripSlide}
+            onAddSlide={handleAddSlide}
+            onDuplicateSlide={handleDuplicateSlide}
+            onDeleteSlide={handleDeleteSlide}
+            onMoveSlide={handleMoveSlide}
+          />
+
           <ErrorBoundary resetKey={data}>
+            {isEmptyDeck ? (
+              <div className="auto-empty-state" data-testid="empty-deck-preview">
+                <div className="auto-empty-badge">Variable Deck Composer</div>
+                <h2 className="auto-empty-title">Your deck has 0 slides</h2>
+                <p className="auto-empty-desc">
+                  Use <strong>Add Slide</strong> above to pick any of the 6 <code>SlideBlock</code>{' '}
+                  layouts, or load a preset from the left panel.
+                </p>
+              </div>
+            ) : (
             <div
               className={`carousel-grid ${viewMode === 'simulator' ? 'simulator-layout' : ''} ${!isScalingActive ? 'actual-size-grid' : ''}`}
               id="carousel-container"
@@ -879,7 +950,7 @@ export default function App() {
                   const num = idx + 1;
                   return (
                     <div
-                      key={`${block.type}-${idx}`}
+                      key={block.id ?? `${block.type}-${idx}`}
                       className={`slide-slot ${isSlideHidden(num) ? 'hidden-slide' : ''}`}
                       aria-hidden={isSlideHidden(num) || undefined}
                       inert={isSlideHidden(num)}
@@ -984,6 +1055,7 @@ export default function App() {
                 </>
               )}
             </div>
+            )}
           </ErrorBoundary>
         </main>
       </div>

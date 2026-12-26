@@ -1048,7 +1048,7 @@ export default function TabbedSlideEditor({
                   const isActive = safeVariableIndex === idx;
                   return (
                     <button
-                      key={`${block.type}-${idx}`}
+                      key={block.id ?? `${block.type}-${idx}`}
                       id={fieldId(`slide-tab-${num}`)}
                       type="button"
                       role="tab"
