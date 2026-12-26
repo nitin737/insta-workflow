@@ -127,6 +127,7 @@ export const isValidDiagramEdge = (item: Record<string, unknown>): boolean =>
 export const isValidSlideBlock = (raw: unknown): raw is SlideBlock => {
   if (!isPlainObject(raw)) return false;
   if (typeof raw.type !== 'string' || !SLIDE_BLOCK_TYPE_SET.has(raw.type)) return false;
+  if (!isOptionalNullableString(raw.id)) return false;
   if (!isOptionalNullableString(raw.backgroundImage)) return false;
 
   switch (raw.type as SlideBlockType) {
@@ -425,6 +426,124 @@ export const updateDiagramEdgeList = (
   ...block,
   edges: updater(Array.isArray(block.edges) ? [...block.edges] : []),
 });
+
+export const deepCloneSlideBlock = (block: SlideBlock): SlideBlock =>
+  JSON.parse(JSON.stringify(block)) as SlideBlock;
+
+const withVariableSlides = (
+  base: CarouselData | null | undefined,
+  slides: SlideBlock[],
+): CarouselData => {
+  const next: CarouselData = isPlainObject(base) ? { ...(base as CarouselData) } : {};
+  delete next.slide1;
+  delete next.slide2;
+  delete next.slide3;
+  delete next.slide4;
+  delete next.slide5;
+  return { ...next, slides };
+};
+
+const generateSlideBlockCopyId = (): string => {
+  if (typeof globalThis.crypto !== 'undefined' && typeof globalThis.crypto.randomUUID === 'function') {
+    return `slide_${globalThis.crypto.randomUUID()}`;
+  }
+  return `slide_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+};
+
+export interface DeckMutationResult {
+  data: CarouselData;
+  nextIndex: number;
+}
+
+export const appendSlideBlock = (
+  data: CarouselData | null | undefined,
+  type: SlideBlockType,
+): DeckMutationResult => {
+  const current = resolveDeckSlides(data).map(deepCloneSlideBlock);
+  const nextBlock = createDefaultSlideBlock(type);
+  const nextSlides = [...current, nextBlock];
+  return {
+    data: withVariableSlides(data, nextSlides),
+    nextIndex: nextSlides.length - 1,
+  };
+};
+
+export const duplicateSlideBlockAt = (
+  data: CarouselData | null | undefined,
+  index: number,
+  options: { idFactory?: () => string } = {},
+): DeckMutationResult => {
+  const current = resolveDeckSlides(data).map(deepCloneSlideBlock);
+  if (current.length === 0) {
+    throw new Error('Cannot duplicate from an empty deck.');
+  }
+  const safeIndex = Math.min(Math.max(0, index), current.length - 1);
+  const existingIds = new Set(
+    current.map((slide) => slide.id).filter((val): val is string => typeof val === 'string' && val.length > 0),
+  );
+  const cloned = deepCloneSlideBlock(current[safeIndex]);
+  const makeId = options.idFactory ?? generateSlideBlockCopyId;
+  let nextId = makeId();
+  let suffix = 1;
+  while (existingIds.has(nextId)) {
+    nextId = `${makeId()}_${suffix++}`;
+  }
+  cloned.id = nextId;
+  const nextSlides = [
+    ...current.slice(0, safeIndex + 1),
+    cloned,
+    ...current.slice(safeIndex + 1),
+  ];
+  return {
+    data: withVariableSlides(data, nextSlides),
+    nextIndex: safeIndex + 1,
+  };
+};
+
+export const deleteSlideBlockAt = (
+  data: CarouselData | null | undefined,
+  index: number,
+): DeckMutationResult => {
+  const current = resolveDeckSlides(data).map(deepCloneSlideBlock);
+  if (current.length <= 1) {
+    throw new Error('At least one slide must remain in the deck.');
+  }
+  const safeIndex = Math.min(Math.max(0, index), current.length - 1);
+  const nextSlides = current.filter((_, idx) => idx !== safeIndex);
+  return {
+    data: withVariableSlides(data, nextSlides),
+    nextIndex: Math.min(safeIndex, nextSlides.length - 1),
+  };
+};
+
+export const moveSlideBlock = (
+  data: CarouselData | null | undefined,
+  fromIndex: number,
+  toIndex: number,
+): DeckMutationResult => {
+  const current = resolveDeckSlides(data).map(deepCloneSlideBlock);
+  if (current.length <= 1) {
+    return { data: withVariableSlides(data, current), nextIndex: 0 };
+  }
+  if (fromIndex < 0 || fromIndex >= current.length) {
+    return { data: isPlainObject(data) ? { ...data } : { slides: current }, nextIndex: 0 };
+  }
+  const clampedTo = Math.min(Math.max(0, toIndex), current.length - 1);
+  if (fromIndex === clampedTo) {
+    return { data: isPlainObject(data) ? { ...data } : { slides: current }, nextIndex: fromIndex };
+  }
+  const [moved] = current.splice(fromIndex, 1);
+  current.splice(clampedTo, 0, moved);
+  return {
+    data: withVariableSlides(data, current),
+    nextIndex: clampedTo,
+  };
+};
+
+export const isDirectUploadSlideCountAllowed = (
+  totalSlides: number,
+  maxSlides = 10,
+): boolean => Number.isFinite(totalSlides) && totalSlides > 0 && totalSlides <= maxSlides;
 
 export const SAMPLE_VARIABLE_DECK_6_SLIDES: CarouselData = {
   topic: 'Event-Driven Go Worker Architecture',

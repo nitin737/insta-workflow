@@ -5,15 +5,24 @@ import type { CarouselData, SlideBlock } from '../src/types/carousel.ts';
 import {
   SAMPLE_VARIABLE_DECK_6_SLIDES,
   SLIDE_BLOCK_TYPES,
+  appendSlideBlock,
   createDefaultSlideBlock,
+  deleteSlideBlockAt,
+  duplicateSlideBlockAt,
   hasVariableSlides,
+  isDirectUploadSlideCountAllowed,
   isValidSlideBlock,
   isValidSlideBlockArray,
   legacyCarouselToSlideBlocks,
+  moveSlideBlock,
   resolveDeckSlides,
   slideBlocksToLegacyCarousel,
   updateSlideBlockAt,
 } from '../src/utils/slideBlockAdapter.ts';
+import {
+  exportCarouselAsPdf,
+  exportCarouselAsZip,
+} from '../src/utils/exportCarousel.ts';
 
 const LEGACY_PRESET: CarouselData = {
   topic: 'spf13/cobra',
@@ -164,5 +173,107 @@ describe('SlideBlock schema & legacy 5-slide adapter (E03-REQ-01, E03-REQ-02)', 
     };
     assert.equal(hasVariableSlides(mixed), false);
     assert.equal(resolveDeckSlides(mixed).length, 5);
+  });
+});
+
+describe('Story 3.2 — add, duplicate, guarded delete, reorder, and 6-slide export/upload guards (E03-REQ-06..08)', () => {
+  it('appends any SlideBlock type, duplicates with unique copy id & deep clone, and guards deleting the last slide', () => {
+    const added = appendSlideBlock(LEGACY_PRESET, 'DIAGRAM');
+    assert.equal(added.data.slides?.length, 6);
+    assert.equal(added.nextIndex, 5);
+    assert.equal(added.data.slides?.[5]?.type, 'DIAGRAM');
+    assert.equal(added.data.slide1, undefined);
+
+    const dup = duplicateSlideBlockAt(added.data, 1);
+    assert.equal(dup.data.slides?.length, 7);
+    assert.equal(dup.nextIndex, 2);
+    assert.equal(dup.data.slides?.[2]?.type, 'PAIN_CURE');
+    assert.equal(typeof dup.data.slides?.[2]?.id, 'string');
+    assert.ok((dup.data.slides?.[2]?.id?.length ?? 0) > 0);
+    assert.notEqual(dup.data.slides?.[2]?.id, dup.data.slides?.[1]?.id);
+
+    const dupWithFactory = duplicateSlideBlockAt(dup.data, 2, { idFactory: () => 'copy-id-1' });
+    assert.equal(dupWithFactory.data.slides?.[3]?.id, 'copy-id-1');
+
+    // Deep clone check: mutating nested features array on copy does not mutate source
+    const srcSlide = dup.data.slides?.[1];
+    const copySlide = dup.data.slides?.[2];
+    assert.ok(srcSlide && srcSlide.type === 'PAIN_CURE');
+    assert.ok(copySlide && copySlide.type === 'PAIN_CURE');
+    copySlide.features?.push('Isolated mutation');
+    assert.equal(srcSlide.features?.includes('Isolated mutation'), false);
+
+    // Delete down to 1 slide, then verify final delete throws
+    let state: CarouselData = dup.data;
+    while ((state.slides?.length ?? 0) > 1) {
+      state = deleteSlideBlockAt(state, 0).data;
+    }
+    assert.equal(state.slides?.length, 1);
+    assert.throws(() => deleteSlideBlockAt(state, 0), /At least one slide/);
+  });
+
+  it('reorders slides cleanly in both directions and tracks moved slide index', () => {
+    const movedLeft = moveSlideBlock(SAMPLE_VARIABLE_DECK_6_SLIDES, 3, 0);
+    assert.equal(movedLeft.nextIndex, 0);
+    assert.equal(movedLeft.data.slides?.[0]?.type, 'DEEP_DIVE_GRID');
+    assert.equal(movedLeft.data.slides?.[1]?.type, 'REPO_HERO');
+
+    const movedRight = moveSlideBlock(movedLeft.data, 0, 5);
+    assert.equal(movedRight.nextIndex, 5);
+    assert.equal(movedRight.data.slides?.[5]?.type, 'DEEP_DIVE_GRID');
+  });
+
+  it('exports exactly 6 slides for ZIP and PDF at 1080x1080 and 1080x1350, and caps direct upload at 10', async () => {
+    const validPngDataUrl =
+      'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+    const fakeCanvas = {
+      toBlob(cb: (blob: Blob | null) => void) {
+        cb(new Blob([Buffer.from(validPngDataUrl.split(',')[1], 'base64')], { type: 'image/png' }));
+      },
+      toDataURL() {
+        return validPngDataUrl;
+      },
+    } as unknown as HTMLCanvasElement;
+
+    const zipCalls: Array<{ slideIndex: number; width: number; height: number }> = [];
+    await exportCarouselAsZip({
+      baseFileName: 'six_slide_deck',
+      totalSlides: 6,
+      width: 1080,
+      height: 1080,
+      captureSlide: async ({ slideIndex, width, height }) => {
+        zipCalls.push({ slideIndex, width, height });
+        return fakeCanvas;
+      },
+      downloadBlob: () => {},
+    });
+    assert.deepEqual(
+      zipCalls.map((c) => c.slideIndex),
+      [1, 2, 3, 4, 5, 6],
+    );
+    assert.equal(zipCalls.every((c) => c.width === 1080 && c.height === 1080), true);
+
+    const pdfCalls: Array<{ slideIndex: number; width: number; height: number }> = [];
+    await exportCarouselAsPdf({
+      baseFileName: 'six_slide_deck',
+      totalSlides: 6,
+      width: 1080,
+      height: 1350,
+      captureSlide: async ({ slideIndex, width, height }) => {
+        pdfCalls.push({ slideIndex, width, height });
+        return fakeCanvas;
+      },
+      downloadBlob: () => {},
+    });
+    assert.deepEqual(
+      pdfCalls.map((c) => c.slideIndex),
+      [1, 2, 3, 4, 5, 6],
+    );
+    assert.equal(pdfCalls.every((c) => c.width === 1080 && c.height === 1350), true);
+
+    assert.equal(isDirectUploadSlideCountAllowed(6), true);
+    assert.equal(isDirectUploadSlideCountAllowed(10), true);
+    assert.equal(isDirectUploadSlideCountAllowed(11), false);
+    assert.equal(isDirectUploadSlideCountAllowed(0), false);
   });
 });
