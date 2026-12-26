@@ -76,6 +76,8 @@ export interface CarouselData {
   slide3?: Slide3Data;
   slide4?: Slide4Data;
   slide5?: Slide5Data;
+  /** Optional polymorphic slide blocks (pass-through reserved for variable-length decks). */
+  slides?: unknown[];
 }
 
 export interface BaseSlideProps<T> {

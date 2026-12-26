@@ -2,6 +2,7 @@ import {
   useState,
   useEffect,
   useCallback,
+  useMemo,
   useRef,
   type ChangeEvent,
   type FormEvent,
@@ -22,10 +23,18 @@ import {
 
 // Reused existing components (unmodified)
 import AspectRatioToggle from '../components/AspectRatioToggle';
+import DraftLibraryBar from '../components/DraftLibraryBar';
 import ErrorBoundary from '../components/ErrorBoundary';
 import ExportBundleButtons from '../components/ExportBundleButtons';
 import PublishToInstagramAction from '../components/PublishToInstagramAction';
 import TabbedSlideEditor from '../components/TabbedSlideEditor';
+import { useDraftLibrary } from '../hooks/useDraftLibrary';
+import {
+  computeDraftSignature,
+  deriveDefaultDraftName,
+  type CarouselDraft,
+  type DraftWorkspaceSnapshot,
+} from '../utils/draftStore';
 import Slide1 from '../components/Slides/Slide1';
 import Slide2 from '../components/Slides/Slide2';
 import Slide3 from '../components/Slides/Slide3';
@@ -79,6 +88,7 @@ const AUTO_STORAGE_KEYS = {
   jsonInput: 'carousel-maker-ui:auto:jsonInput',
   aspectRatio: 'carousel-maker-ui:auto:aspectRatio',
   editorMode: 'carousel-maker-ui:auto:editorMode',
+  activeDraftId: 'carousel-maker-ui:auto:activeDraftId',
 } as const;
 
 const PILLAR_SUGGESTIONS = [
@@ -188,6 +198,44 @@ export default function AutoGeneratorPage() {
   const touchStartX = useRef<number | null>(null);
   const apiBaseUrl = getInstaApiBaseUrl();
 
+  const draftLibrary = useDraftLibrary({
+    routeSource: 'auto',
+    activeDraftStorageKey: AUTO_STORAGE_KEYS.activeDraftId,
+  });
+
+  const currentSnapshot = useMemo<DraftWorkspaceSnapshot | null>(() => {
+    if (!data) return null;
+    return {
+      data,
+      aspectRatio,
+      handle,
+      headerTheme,
+      customFileName,
+      pillar,
+      tone,
+    };
+  }, [aspectRatio, customFileName, data, handle, headerTheme, pillar, tone]);
+
+  const isDirty = useMemo(() => {
+    if (jsonError) return true;
+    if (!currentSnapshot) return Boolean(jsonInput.trim() || draftLibrary.activeDraft);
+    if (draftLibrary.activeDraft) {
+      return (
+        computeDraftSignature(currentSnapshot) !==
+        computeDraftSignature({
+          data: draftLibrary.activeDraft.data,
+          aspectRatio: draftLibrary.activeDraft.aspectRatio,
+          handle: draftLibrary.activeDraft.handle,
+          headerTheme: draftLibrary.activeDraft.headerTheme,
+          customFileName: draftLibrary.activeDraft.customFileName,
+          pillar: draftLibrary.activeDraft.pillar,
+          tone: draftLibrary.activeDraft.tone,
+        })
+      );
+    }
+    return Boolean(jsonInput.trim());
+  }, [currentSnapshot, draftLibrary.activeDraft, jsonError, jsonInput]);
+
   useEffect(() => {
     return () => {
       if (exportedTimerRef.current !== null) {
@@ -220,6 +268,7 @@ export default function AutoGeneratorPage() {
       setActiveSlide(1);
       setStatusMessage(`Generated slide data for ${repo.topic}.`);
       setMobileTab('preview');
+      draftLibrary.clearActiveDraft();
     },
     onSettled: () => {
       abortControllerRef.current = null;
@@ -286,6 +335,12 @@ export default function AutoGeneratorPage() {
 
   const handleGenerate = (e?: FormEvent<HTMLFormElement>) => {
     e?.preventDefault();
+    if (
+      isDirty &&
+      !window.confirm('Replace your current unsaved slide changes with newly generated JSON?')
+    ) {
+      return;
+    }
     setStatusMessage(null);
     generateMutation.mutate({
       repoInput: repoUrl,
@@ -343,15 +398,59 @@ export default function AutoGeneratorPage() {
 
   const handleClearJson = () => {
     if (!jsonInput.trim()) return;
-    if (window.confirm('Clear the generated slide content and preview?')) {
+    const message = isDirty
+      ? 'Discard your unsaved changes and clear the slide content and preview?'
+      : 'Clear the generated slide content and preview?';
+    if (window.confirm(message)) {
       latestJsonInputRef.current = '';
       writeStorage(AUTO_STORAGE_KEYS.jsonInput, '');
       setJsonInput('');
       setData(null);
       setJsonError(null);
       setStatusMessage(null);
+      draftLibrary.clearActiveDraft();
       generateMutation.reset();
     }
+  };
+
+  const handleOpenDraft = async (draft: CarouselDraft): Promise<boolean> => {
+    if (
+      isDirty &&
+      !window.confirm('Replace your current unsaved changes with this saved draft?')
+    ) {
+      return false;
+    }
+    const loaded = await draftLibrary.openDraftById(draft.id);
+    if (!loaded) return false;
+    const formatted = JSON.stringify(loaded.data, null, 2);
+    latestJsonInputRef.current = formatted;
+    writeStorage(AUTO_STORAGE_KEYS.jsonInput, formatted);
+    setData(loaded.data as GeneratedCarouselPayload);
+    setJsonInput(formatted);
+    setAspectRatio(loaded.aspectRatio);
+    setHandle(loaded.handle);
+    setHeaderTheme(loaded.headerTheme);
+    setCustomFileName(loaded.customFileName ?? '');
+    setPillar(loaded.pillar ?? '');
+    setTone(loaded.tone ?? '');
+    if (loaded.topic && loaded.topic !== 'Untitled carousel') {
+      setRepoUrl(loaded.topic);
+    }
+    setJsonError(null);
+    setActiveSlide(1);
+    setStatusMessage(`Opened saved draft "${loaded.name}".`);
+    setMobileTab('preview');
+    return true;
+  };
+
+  const handleSaveActiveDraft = async () => {
+    if (jsonError || !currentSnapshot) return;
+    await draftLibrary.updateActiveDraft(currentSnapshot);
+  };
+
+  const handleSaveAsNewDraft = async (name: string) => {
+    if (jsonError || !currentSnapshot) return;
+    await draftLibrary.createNewDraft(name, currentSnapshot);
   };
 
   const copyText = (text: string, onSuccess: () => void) => {
@@ -534,6 +633,30 @@ export default function AutoGeneratorPage() {
 
       <div className="main-container" data-mobile-tab={mobileTab}>
         <aside className="editor-panel" aria-label="Auto Carousel Generator Controls">
+          <DraftLibraryBar
+            drafts={draftLibrary.drafts}
+            activeDraft={draftLibrary.activeDraft}
+            isDirty={isDirty}
+            isLoading={draftLibrary.isLoading}
+            isSaving={draftLibrary.isSaving}
+            storeError={draftLibrary.storeError}
+            isCorrupt={draftLibrary.isCorrupt}
+            statusNotice={draftLibrary.statusNotice}
+            hasJsonError={Boolean(jsonError)}
+            hasValidData={Boolean(data) && !jsonError}
+            defaultDraftName={deriveDefaultDraftName({
+              data,
+              topic: repoUrl.trim() || undefined,
+              fallback: 'Auto Carousel',
+            })}
+            onSave={handleSaveActiveDraft}
+            onSaveAsNew={handleSaveAsNewDraft}
+            onOpenDraft={handleOpenDraft}
+            onRefresh={draftLibrary.refreshDrafts}
+            onResetCorruptStore={draftLibrary.resetCorruptStore}
+            onDismissError={draftLibrary.clearStoreError}
+          />
+
           <form className="auto-generator-card" onSubmit={handleGenerate} noValidate>
             <label className="section-title auto-section-accent" htmlFor="auto-repo-url-input">
               GitHub Repository URL
@@ -585,6 +708,7 @@ export default function AutoGeneratorPage() {
                   value={tone}
                   onChange={(e) => setTone(e.target.value)}
                 >
+                  <option value="">Default (Educational)</option>
                   {TONE_OPTIONS.map((option) => (
                     <option key={option.value} value={option.value}>
                       {option.label}
