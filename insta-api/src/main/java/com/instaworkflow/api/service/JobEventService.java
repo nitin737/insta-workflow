@@ -47,13 +47,14 @@ public class JobEventService {
     }
 
     private void sendToEmitter(UUID jobId, SseEmitter emitter, JobStatus status, String message) {
+        String safeMessage = message != null ? SecretRedactor.redact(message) : "";
         try {
             emitter.send(SseEmitter.event()
                     .name("status")
                     .data(Map.of(
                             "jobId", jobId.toString(),
                             "status", status.name(),
-                            "message", message != null ? message : "",
+                            "message", safeMessage,
                             "timestamp", Instant.now().toString())));
         } catch (IOException e) {
             log.debug("Removing closed SSE emitter for job {}", jobId);

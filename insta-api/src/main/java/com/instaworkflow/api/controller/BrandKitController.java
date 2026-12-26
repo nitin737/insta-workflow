@@ -1,16 +1,24 @@
 package com.instaworkflow.api.controller;
 
+import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.instaworkflow.api.entity.BrandKitEntity;
 import com.instaworkflow.api.repository.BrandKitRepository;
+import com.instaworkflow.api.repository.InstagramAccountRepository;
+import com.instaworkflow.api.service.SecretRedactor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
@@ -20,6 +28,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.regex.Pattern;
 
 @RestController
@@ -41,9 +50,15 @@ public class BrandKitController {
             "data:image/webp;base64,");
 
     private final BrandKitRepository brandKitRepository;
+    private final InstagramAccountRepository instagramAccountRepository;
+    private final ObjectMapper objectMapper = new ObjectMapper()
+            .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
 
-    public BrandKitController(BrandKitRepository brandKitRepository) {
+    public BrandKitController(
+            BrandKitRepository brandKitRepository,
+            InstagramAccountRepository instagramAccountRepository) {
         this.brandKitRepository = brandKitRepository;
+        this.instagramAccountRepository = instagramAccountRepository;
     }
 
     @GetMapping
@@ -64,57 +79,126 @@ public class BrandKitController {
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<?> upsertBrandKit(@PathVariable String id, @RequestBody(required = false) BrandKitUpsertRequest request) {
+    public ResponseEntity<?> upsertBrandKit(@PathVariable String id, @RequestBody(required = false) String rawBody) {
         if (id == null || id.isBlank() || id.length() > MAX_ID_LENGTH) {
-            return ResponseEntity.badRequest().body(Map.of("error", "Brand Kit 'id' must be non-blank and at most 128 characters."));
+            return badRequest("Brand Kit 'id' must be non-blank and at most 128 characters.");
         }
-        if (request == null) {
-            return ResponseEntity.badRequest().body(Map.of("error", "Request body is required."));
-        }
-        if (request.name() == null || request.name().isBlank()) {
-            return ResponseEntity.badRequest().body(Map.of("error", "Brand Kit 'name' is required."));
-        }
-        if (request.handle() == null || request.handle().isBlank()) {
-            return ResponseEntity.badRequest().body(Map.of("error", "Brand Kit 'handle' is required."));
+        if (rawBody == null || rawBody.isBlank()) {
+            return badRequest("Request body is required.");
         }
 
-        String accent = request.accent() == null || request.accent().isBlank() ? "#00ADD8" : request.accent().trim();
-        String secondaryAccent = request.secondaryAccent() == null || request.secondaryAccent().isBlank() ? "#8B5CF6" : request.secondaryAccent().trim();
-        String bgHex = request.bgHex() == null || request.bgHex().isBlank() ? "#0B0F19" : request.bgHex().trim();
-        String surfaceHex = request.surfaceHex() == null || request.surfaceHex().isBlank() ? "#1E293B" : request.surfaceHex().trim();
+        final JsonNode root;
+        try {
+            root = objectMapper.readTree(rawBody);
+        } catch (Exception ex) {
+            return badRequest("Invalid JSON request body.");
+        }
+        if (root == null || !root.isObject()) {
+            return badRequest("Request body must be a JSON object.");
+        }
+
+        final String name;
+        final String handle;
+        final String rawAccent;
+        final String rawSecondaryAccent;
+        final String rawBgHex;
+        final String rawSurfaceHex;
+        final String rawBgStyle;
+        final String rawFontPair;
+        final String rawLogoDataUrl;
+        final String rawInitials;
+        final String rawCtaFooter;
+        final String rawCreatedAt;
+        final String rawUpdatedAt;
+        final Integer version;
+        final Boolean isDefault;
+        try {
+            name = readOptionalString(root, "name");
+            handle = readOptionalString(root, "handle");
+            rawAccent = readOptionalString(root, "accent");
+            rawSecondaryAccent = readOptionalString(root, "secondaryAccent");
+            rawBgHex = readOptionalString(root, "bgHex");
+            rawSurfaceHex = readOptionalString(root, "surfaceHex");
+            rawBgStyle = readOptionalString(root, "bgStyle");
+            rawFontPair = readOptionalString(root, "fontPair");
+            rawLogoDataUrl = readOptionalString(root, "logoDataUrl");
+            rawInitials = readOptionalString(root, "initials");
+            rawCtaFooter = readOptionalString(root, "ctaFooter");
+            rawCreatedAt = readOptionalString(root, "createdAt");
+            rawUpdatedAt = readOptionalString(root, "updatedAt");
+            version = readOptionalInt(root, "version");
+            isDefault = readOptionalBoolean(root, "isDefault");
+        } catch (IllegalArgumentException ex) {
+            return badRequest(ex.getMessage());
+        }
+
+        if (name == null || name.isBlank()) {
+            return badRequest("Brand Kit 'name' is required.");
+        }
+        if (handle == null || handle.isBlank()) {
+            return badRequest("Brand Kit 'handle' is required.");
+        }
+
+        String accent = rawAccent == null || rawAccent.isBlank() ? "#00ADD8" : rawAccent.trim();
+        String secondaryAccent = rawSecondaryAccent == null || rawSecondaryAccent.isBlank() ? "#8B5CF6" : rawSecondaryAccent.trim();
+        String bgHex = rawBgHex == null || rawBgHex.isBlank() ? "#0B0F19" : rawBgHex.trim();
+        String surfaceHex = rawSurfaceHex == null || rawSurfaceHex.isBlank() ? "#1E293B" : rawSurfaceHex.trim();
 
         if (!isValidHex(accent) || !isValidHex(secondaryAccent) || !isValidHex(bgHex) || !isValidHex(surfaceHex)) {
-            return ResponseEntity.badRequest().body(Map.of("error", "Brand Kit color fields must be valid #RRGGBB hex values."));
+            return badRequest("Brand Kit color fields must be valid #RRGGBB hex values.");
         }
 
-        String bgStyle = request.bgStyle() == null || request.bgStyle().isBlank() ? "radial" : request.bgStyle().trim();
+        String bgStyle = rawBgStyle == null || rawBgStyle.isBlank() ? "radial" : rawBgStyle.trim();
         if (!VALID_BG_STYLES.contains(bgStyle)) {
-            return ResponseEntity.badRequest().body(Map.of("error", "Brand Kit 'bgStyle' must be one of: solid, grid, radial."));
+            return badRequest("Brand Kit 'bgStyle' must be one of: solid, grid, radial.");
         }
-        String fontPair = request.fontPair() == null || request.fontPair().isBlank() ? "space-jetbrains" : request.fontPair().trim();
+        String fontPair = rawFontPair == null || rawFontPair.isBlank() ? "space-jetbrains" : rawFontPair.trim();
         if (!VALID_FONT_PAIRS.contains(fontPair)) {
-            return ResponseEntity.badRequest().body(Map.of("error", "Brand Kit 'fontPair' must be one of: space-jetbrains, system-mono, editorial-mono."));
+            return badRequest("Brand Kit 'fontPair' must be one of: space-jetbrains, system-mono, editorial-mono.");
         }
 
-        String logoDataUrl = normalizeOptional(request.logoDataUrl());
+        String logoDataUrl = normalizeOptional(rawLogoDataUrl);
         if (logoDataUrl != null && !isValidLogoDataUrl(logoDataUrl)) {
-            return ResponseEntity.badRequest().body(Map.of("error", "Brand Kit 'logoDataUrl' must be a PNG, JPEG, or WebP base64 data URL under 512 KB."));
+            return badRequest("Brand Kit 'logoDataUrl' must be a PNG, JPEG, or WebP base64 data URL under 512 KB.");
         }
 
         Optional<BrandKitEntity> existing = brandKitRepository.findByIdAndTenantId(id, DEFAULT_TENANT_ID);
+
+        boolean hasInstagramAccountId = root.has("instagramAccountId");
+        UUID resolvedInstagramAccountId = existing.map(BrandKitEntity::getInstagramAccountId).orElse(null);
+        if (hasInstagramAccountId) {
+            JsonNode accountNode = root.get("instagramAccountId");
+            if (accountNode.isNull()) {
+                resolvedInstagramAccountId = null;
+            } else if (!accountNode.isTextual() || accountNode.asText().isBlank()) {
+                return badRequest("Brand Kit 'instagramAccountId' must be a valid UUID or null.");
+            } else {
+                final UUID parsedAccountId;
+                try {
+                    parsedAccountId = UUID.fromString(accountNode.asText().trim());
+                } catch (IllegalArgumentException ex) {
+                    return badRequest("Brand Kit 'instagramAccountId' must be a valid UUID or null.");
+                }
+                if (instagramAccountRepository.findByIdAndTenantId(parsedAccountId, DEFAULT_TENANT_ID).isEmpty()) {
+                    return badRequest("Instagram account '" + parsedAccountId + "' was not found.");
+                }
+                resolvedInstagramAccountId = parsedAccountId;
+            }
+        }
+
         if (existing.isEmpty() && brandKitRepository.existsById(id)) {
             return ResponseEntity.status(409).body(Map.of("error", "Brand Kit id is already in use."));
         }
 
         Instant now = Instant.now();
         Instant createdAt = parseInstantOrFallback(
-                request.createdAt(),
+                rawCreatedAt,
                 existing.map(BrandKitEntity::getCreatedAt).orElse(now));
-        Instant updatedAt = parseInstantOrFallback(request.updatedAt(), now);
+        Instant updatedAt = parseInstantOrFallback(rawUpdatedAt, now);
 
-        String initials = normalizeOptional(request.initials());
+        String initials = normalizeOptional(rawInitials);
         if (initials == null) {
-            initials = deriveInitials(request.name().trim());
+            initials = deriveInitials(name.trim());
         } else if (initials.length() > 4) {
             initials = initials.substring(0, 4);
         }
@@ -122,9 +206,10 @@ public class BrandKitController {
         BrandKitEntity entity = existing.orElseGet(BrandKitEntity::new);
         entity.setId(id);
         entity.setTenantId(DEFAULT_TENANT_ID);
-        entity.setVersion(request.version() != null && request.version() > 0 ? request.version() : 1);
-        entity.setName(request.name().trim());
-        entity.setHandle(request.handle().trim());
+        entity.setInstagramAccountId(resolvedInstagramAccountId);
+        entity.setVersion(version != null && version > 0 ? version : 1);
+        entity.setName(name.trim());
+        entity.setHandle(handle.trim());
         entity.setInitials(initials.toUpperCase(Locale.ROOT));
         entity.setLogoDataUrl(logoDataUrl);
         entity.setAccent(accent.toUpperCase(Locale.ROOT));
@@ -133,8 +218,8 @@ public class BrandKitController {
         entity.setSurfaceHex(surfaceHex.toUpperCase(Locale.ROOT));
         entity.setBgStyle(bgStyle);
         entity.setFontPair(fontPair);
-        entity.setCtaFooter(request.ctaFooter() == null ? "" : request.ctaFooter().trim());
-        entity.setDefault(Boolean.TRUE.equals(request.isDefault()));
+        entity.setCtaFooter(rawCtaFooter == null ? "" : rawCtaFooter.trim());
+        entity.setDefault(Boolean.TRUE.equals(isDefault));
         entity.setCreatedAt(createdAt);
         entity.setUpdatedAt(updatedAt);
 
@@ -145,7 +230,7 @@ public class BrandKitController {
     @DeleteMapping("/{id}")
     public ResponseEntity<?> deleteBrandKit(@PathVariable String id) {
         if (DEFAULT_BRAND_KIT_ID.equals(id)) {
-            return ResponseEntity.badRequest().body(Map.of("error", "The built-in Brand Kit cannot be deleted."));
+            return badRequest("The built-in Brand Kit cannot be deleted.");
         }
         Optional<BrandKitEntity> existing = brandKitRepository.findByIdAndTenantId(id, DEFAULT_TENANT_ID);
         if (existing.isEmpty()) {
@@ -153,6 +238,55 @@ public class BrandKitController {
         }
         brandKitRepository.delete(existing.get());
         return ResponseEntity.noContent().build();
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<Map<String, String>> handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
+        String param = ex.getName() != null ? ex.getName() : "parameter";
+        String value = ex.getValue() != null ? String.valueOf(ex.getValue()) : "null";
+        return badRequest("Invalid '" + param + "' value '" + value + "'.");
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<Map<String, String>> handleUnreadableBody() {
+        return badRequest("Invalid JSON request body.");
+    }
+
+    private static ResponseEntity<Map<String, String>> badRequest(String message) {
+        return ResponseEntity.badRequest().body(Map.of("error", SecretRedactor.redact(message)));
+    }
+
+    private static String readOptionalString(JsonNode root, String field) {
+        if (!root.has(field) || root.get(field).isNull()) {
+            return null;
+        }
+        JsonNode node = root.get(field);
+        if (!node.isTextual()) {
+            throw new IllegalArgumentException("Brand Kit '" + field + "' must be a string or null.");
+        }
+        return node.asText();
+    }
+
+    private static Integer readOptionalInt(JsonNode root, String field) {
+        if (!root.has(field) || root.get(field).isNull()) {
+            return null;
+        }
+        JsonNode node = root.get(field);
+        if (!node.isIntegralNumber() || !node.canConvertToInt()) {
+            throw new IllegalArgumentException("Brand Kit '" + field + "' must be an integer.");
+        }
+        return node.asInt();
+    }
+
+    private static Boolean readOptionalBoolean(JsonNode root, String field) {
+        if (!root.has(field) || root.get(field).isNull()) {
+            return null;
+        }
+        JsonNode node = root.get(field);
+        if (!node.isBoolean()) {
+            throw new IllegalArgumentException("Brand Kit '" + field + "' must be a boolean.");
+        }
+        return node.asBoolean();
     }
 
     private static boolean isValidHex(String value) {
@@ -195,23 +329,6 @@ public class BrandKitController {
         }
     }
 
-    public record BrandKitUpsertRequest(
-            Integer version,
-            String name,
-            String handle,
-            String initials,
-            String logoDataUrl,
-            String accent,
-            String secondaryAccent,
-            String bgHex,
-            String surfaceHex,
-            String bgStyle,
-            String fontPair,
-            String ctaFooter,
-            Boolean isDefault,
-            String createdAt,
-            String updatedAt) {}
-
     public record BrandKitResponse(
             int version,
             String id,
@@ -227,6 +344,7 @@ public class BrandKitController {
             String fontPair,
             String ctaFooter,
             boolean isDefault,
+            UUID instagramAccountId,
             String createdAt,
             String updatedAt) {
 
@@ -246,6 +364,7 @@ public class BrandKitController {
                     entity.getFontPair(),
                     entity.getCtaFooter(),
                     entity.isDefault(),
+                    entity.getInstagramAccountId(),
                     entity.getCreatedAt().toString(),
                     entity.getUpdatedAt().toString());
         }

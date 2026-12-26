@@ -1,12 +1,17 @@
 package com.instaworkflow.api.controller;
 
+import com.instaworkflow.api.dto.CreatePostInsightRequest;
 import com.instaworkflow.api.entity.PostInsight;
 import com.instaworkflow.api.service.AnalyticsService;
+import com.instaworkflow.api.service.SecretRedactor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 @RestController
 @CrossOrigin(origins = "*")
@@ -20,8 +25,9 @@ public class AnalyticsController {
     }
 
     @GetMapping("/summary")
-    public ResponseEntity<AnalyticsService.AnalyticsSummary> getSummary() {
-        return ResponseEntity.ok(analyticsService.getSummary());
+    public ResponseEntity<AnalyticsService.AnalyticsSummary> getSummary(
+            @RequestParam(value = "instagramAccountId", required = false) UUID instagramAccountId) {
+        return ResponseEntity.ok(analyticsService.getSummary(instagramAccountId));
     }
 
     @GetMapping("/recommended-pillar")
@@ -31,7 +37,29 @@ public class AnalyticsController {
     }
 
     @PostMapping("/insights")
-    public ResponseEntity<PostInsight> recordInsight(@RequestBody PostInsight insight) {
-        return ResponseEntity.ok(analyticsService.recordManualInsight(insight));
+    public ResponseEntity<PostInsight> recordInsight(
+            @RequestBody(required = false) CreatePostInsightRequest request) {
+        return ResponseEntity.ok(analyticsService.recordManualInsight(request));
+    }
+
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<Map<String, String>> handleIllegalArgument(IllegalArgumentException ex) {
+        return badRequest(ex.getMessage());
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<Map<String, String>> handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
+        String name = ex.getName() != null ? ex.getName() : "parameter";
+        String value = ex.getValue() != null ? String.valueOf(ex.getValue()) : "null";
+        return badRequest("Invalid '" + name + "' value '" + value + "'.");
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<Map<String, String>> handleUnreadableBody() {
+        return badRequest("Invalid JSON request body.");
+    }
+
+    private static ResponseEntity<Map<String, String>> badRequest(String message) {
+        return ResponseEntity.badRequest().body(Map.of("error", SecretRedactor.redact(message)));
     }
 }

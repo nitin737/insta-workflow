@@ -72,26 +72,35 @@ public class PublisherScheduler {
             publisherService.publishCarousel(job);
             updateJobStatus(job, JobStatus.PUBLISHED, "Published to Instagram");
             return job;
+        } catch (AccountCredentialException ex) {
+            String safeMessage = SecretRedactor.redact(ex.getMessage());
+            log.error("Credential failure publishing job {}: {}", job.getId(), safeMessage);
+            job.setErrorMessage(safeMessage);
+            updateJobStatus(job, JobStatus.PUBLISH_FAILED, safeMessage);
+            return job;
         } catch (IllegalStateException conflict) {
             if (throwIfAlreadyClaimed && job.getStatus() == JobStatus.APPROVED) {
                 throw conflict;
             }
-            log.error("Failed to publish job {}: {}", job.getId(), conflict.getMessage(), conflict);
-            job.setErrorMessage(conflict.getMessage());
-            updateJobStatus(job, JobStatus.PUBLISH_FAILED, conflict.getMessage());
+            String safeMessage = SecretRedactor.redact(conflict.getMessage());
+            log.error("Failed to publish job {}: {}", job.getId(), safeMessage);
+            job.setErrorMessage(safeMessage);
+            updateJobStatus(job, JobStatus.PUBLISH_FAILED, safeMessage);
             return job;
         } catch (Exception e) {
-            log.error("Failed to publish job {}: {}", job.getId(), e.getMessage(), e);
-            job.setErrorMessage(e.getMessage());
-            updateJobStatus(job, JobStatus.PUBLISH_FAILED, e.getMessage());
+            String safeMessage = SecretRedactor.redact(e.getMessage());
+            log.error("Failed to publish job {}: {}", job.getId(), safeMessage);
+            job.setErrorMessage(safeMessage);
+            updateJobStatus(job, JobStatus.PUBLISH_FAILED, safeMessage);
             return job;
         }
     }
 
     private void updateJobStatus(Job job, JobStatus status, String message) {
+        String safeMessage = SecretRedactor.redact(message);
         job.setStatus(status);
         jobRepository.save(job);
-        jobEventService.publish(job.getId(), status, message);
+        jobEventService.publish(job.getId(), status, safeMessage);
         log.debug("Updated job {} status to {}", job.getId(), status);
     }
 }
