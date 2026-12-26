@@ -7,7 +7,9 @@ import java.time.LocalDateTime;
 import java.util.UUID;
 
 @Entity
-@Table(name = "post_insights")
+@Table(name = "post_insights", indexes = {
+        @Index(name = "idx_post_insights_ig_account_id", columnList = "instagram_account_id")
+})
 public class PostInsight {
 
     @Id
@@ -15,6 +17,9 @@ public class PostInsight {
     private UUID id;
 
     private UUID jobId;
+
+    @Column(name = "instagram_account_id")
+    private UUID instagramAccountId;
 
     private String instagramMediaId;
 
@@ -45,6 +50,9 @@ public class PostInsight {
 
     public UUID getJobId() { return jobId; }
     public void setJobId(UUID jobId) { this.jobId = jobId; }
+
+    public UUID getInstagramAccountId() { return instagramAccountId; }
+    public void setInstagramAccountId(UUID instagramAccountId) { this.instagramAccountId = instagramAccountId; }
 
     public String getInstagramMediaId() { return instagramMediaId; }
     public void setInstagramMediaId(String instagramMediaId) { this.instagramMediaId = instagramMediaId; }

@@ -10,7 +10,9 @@ import java.util.UUID;
 
 @Entity
 @Table(name = "jobs", indexes = {
-        @Index(name = "idx_jobs_tenant_id", columnList = "tenant_id")
+        @Index(name = "idx_jobs_tenant_id", columnList = "tenant_id"),
+        @Index(name = "idx_jobs_brand_kit_id", columnList = "brand_kit_id"),
+        @Index(name = "idx_jobs_ig_account_id", columnList = "instagram_account_id")
 })
 public class Job {
 
@@ -20,6 +22,15 @@ public class Job {
 
     @Column(name = "tenant_id")
     private Long tenantId;
+
+    @Column(name = "brand_kit_id", length = 128)
+    private String brandKitId;
+
+    @Column(name = "instagram_account_id")
+    private UUID instagramAccountId;
+
+    @Column(name = "media_format", length = 32, nullable = false)
+    private String mediaFormat = "CAROUSEL";
 
     private String topic;
 
@@ -76,6 +87,14 @@ public class Job {
         this.status = status;
     }
 
+    @PrePersist
+    @PreUpdate
+    void ensureMediaFormatDefault() {
+        if (this.mediaFormat == null || this.mediaFormat.isBlank()) {
+            this.mediaFormat = "CAROUSEL";
+        }
+    }
+
     public UUID getId() {
         return id;
     }
@@ -90,6 +109,30 @@ public class Job {
 
     public void setTenantId(Long tenantId) {
         this.tenantId = tenantId;
+    }
+
+    public String getBrandKitId() {
+        return brandKitId;
+    }
+
+    public void setBrandKitId(String brandKitId) {
+        this.brandKitId = brandKitId;
+    }
+
+    public UUID getInstagramAccountId() {
+        return instagramAccountId;
+    }
+
+    public void setInstagramAccountId(UUID instagramAccountId) {
+        this.instagramAccountId = instagramAccountId;
+    }
+
+    public String getMediaFormat() {
+        return mediaFormat;
+    }
+
+    public void setMediaFormat(String mediaFormat) {
+        this.mediaFormat = mediaFormat;
     }
 
     public String getTopic() {
