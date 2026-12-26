@@ -1,6 +1,21 @@
 import { useState, type ChangeEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { Code2, Plus, SlidersHorizontal, Trash2, Wrench } from 'lucide-react';
-import type { CarouselData, Slide4Point, Slide5Cta, Slide5Resource } from '../types/carousel';
+import type {
+  CarouselData,
+  DiagramSlideBlock,
+  Slide4Point,
+  Slide5Cta,
+  Slide5Resource,
+  SlideBlock,
+  SlideBlockType,
+} from '../types/carousel';
+import {
+  SLIDE_BLOCK_META,
+  hasVariableSlides,
+  resolveDeckSlides,
+  updateSlideBlockAt,
+} from '../utils/slideBlockAdapter';
+import DiagramSlideForm from './DiagramSlideForm';
 import {
   SLIDE_TABS,
   addSlideListItem,
@@ -25,8 +40,8 @@ interface TabbedSlideEditorProps {
   jsonTextareaId: string;
   editorMode: EditorMode;
   onEditorModeChange: (mode: EditorMode) => void;
-  activeSlideTab: SlideNumber;
-  onActiveSlideTabChange: (slide: SlideNumber) => void;
+  activeSlideTab: number;
+  onActiveSlideTabChange: (slide: number) => void;
   data: CarouselData | null;
   onDataChange: (next: CarouselData) => void;
   jsonInput: string;
@@ -113,8 +128,8 @@ export default function TabbedSlideEditor({
   onEditorModeChange,
   activeSlideTab,
   onActiveSlideTabChange,
-  data,
-  onDataChange,
+  data: rawData,
+  onDataChange: onRawDataChange,
   jsonInput,
   onJsonInputChange,
   onRepairJson,
@@ -133,7 +148,44 @@ export default function TabbedSlideEditor({
     blockedSnapshot !== null && blockedSnapshot.input === jsonInput ? blockedSnapshot : null;
   const effectiveError = jsonError ?? activeBlockedSnapshot?.error ?? null;
   const switchBlockedMessage = activeBlockedSnapshot?.message ?? null;
-  const currentTab = SLIDE_TABS[activeSlideTab - 1] ?? SLIDE_TABS[0];
+  const isVariableDeck = hasVariableSlides(rawData);
+  const deckSlides = isVariableDeck ? resolveDeckSlides(rawData) : [];
+  const safeVariableIndex = isVariableDeck
+    ? Math.min(Math.max(0, activeSlideTab - 1), Math.max(0, deckSlides.length - 1))
+    : 0;
+  const activeBlock: SlideBlock | null = isVariableDeck ? (deckSlides[safeVariableIndex] ?? null) : null;
+  const blockTypeToLegacyKey: Partial<Record<SlideBlockType, SlideKey>> = {
+    REPO_HERO: 'slide1',
+    PAIN_CURE: 'slide2',
+    CODE_DIFF: 'slide3',
+    DEEP_DIVE_GRID: 'slide4',
+    QUICKSTART_CTA: 'slide5',
+  };
+  const activeLegacyKey = activeBlock ? blockTypeToLegacyKey[activeBlock.type] : undefined;
+  const stripBlockType = (block: SlideBlock): Record<string, unknown> => {
+    const { type: _omit, ...rest } = block as SlideBlock & Record<string, unknown>;
+    void _omit;
+    return rest;
+  };
+  const data: CarouselData | null =
+    isVariableDeck && activeBlock && activeLegacyKey
+      ? ({ [activeLegacyKey]: stripBlockType(activeBlock) } as CarouselData)
+      : rawData;
+  const onDataChange = (nextMapped: CarouselData) => {
+    if (isVariableDeck && activeBlock && activeLegacyKey) {
+      const nextPayload = nextMapped[activeLegacyKey];
+      const mergedBlock = {
+        ...(nextPayload && typeof nextPayload === 'object' ? nextPayload : {}),
+        type: activeBlock.type,
+      } as SlideBlock;
+      onRawDataChange(updateSlideBlockAt(rawData, safeVariableIndex, mergedBlock));
+      return;
+    }
+    onRawDataChange(nextMapped);
+  };
+  const tabCount = isVariableDeck ? deckSlides.length : SLIDE_TABS.length;
+  const safeLegacyTab = Math.min(Math.max(1, activeSlideTab), SLIDE_TABS.length) as SlideNumber;
+  const currentTab = SLIDE_TABS[safeLegacyTab - 1] ?? SLIDE_TABS[0];
   const fieldId = (name: string) => `${idPrefix}-${name}`;
 
   const handleModeSelect = (nextMode: EditorMode) => {
@@ -154,18 +206,19 @@ export default function TabbedSlideEditor({
   };
 
   const handleTabKeyDown = (e: KeyboardEvent<HTMLButtonElement>, index: number) => {
+    if (tabCount === 0) return;
     if (e.key === 'ArrowRight') {
       e.preventDefault();
       e.stopPropagation();
-      const next = SLIDE_TABS[(index + 1) % SLIDE_TABS.length];
-      onActiveSlideTabChange(next.num);
-      document.getElementById(fieldId(`slide-tab-${next.num}`))?.focus();
+      const nextNum = ((index + 1) % tabCount) + 1;
+      onActiveSlideTabChange(nextNum);
+      document.getElementById(fieldId(`slide-tab-${nextNum}`))?.focus();
     } else if (e.key === 'ArrowLeft') {
       e.preventDefault();
       e.stopPropagation();
-      const prev = SLIDE_TABS[(index - 1 + SLIDE_TABS.length) % SLIDE_TABS.length];
-      onActiveSlideTabChange(prev.num);
-      document.getElementById(fieldId(`slide-tab-${prev.num}`))?.focus();
+      const prevNum = ((index - 1 + tabCount) % tabCount) + 1;
+      onActiveSlideTabChange(prevNum);
+      document.getElementById(fieldId(`slide-tab-${prevNum}`))?.focus();
     }
   };
 
@@ -912,7 +965,31 @@ export default function TabbedSlideEditor({
   };
 
   const renderActiveSlideForm = () => {
-    switch (activeSlideTab) {
+    if (isVariableDeck && activeBlock) {
+      switch (activeBlock.type) {
+        case 'REPO_HERO':
+          return renderSlide1Form();
+        case 'PAIN_CURE':
+          return renderSlide2Form();
+        case 'CODE_DIFF':
+          return renderSlide3Form();
+        case 'DEEP_DIVE_GRID':
+          return renderSlide4Form();
+        case 'DIAGRAM':
+          return (
+            <DiagramSlideForm
+              idPrefix={idPrefix}
+              block={activeBlock as DiagramSlideBlock}
+              onChange={(nextBlock) =>
+                onRawDataChange(updateSlideBlockAt(rawData, safeVariableIndex, nextBlock))
+              }
+            />
+          );
+        case 'QUICKSTART_CTA':
+          return renderSlide5Form();
+      }
+    }
+    switch (safeLegacyTab) {
       case 1:
         return renderSlide1Form();
       case 2:
@@ -959,36 +1036,72 @@ export default function TabbedSlideEditor({
 
       {editorMode === 'form' ? (
         <div className="form-editor-shell">
-          <div className="slide-form-tabs" role="tablist" aria-label="Slide tabs">
-            {SLIDE_TABS.map((tab, idx) => (
-              <button
-                key={tab.num}
-                id={fieldId(`slide-tab-${tab.num}`)}
-                type="button"
-                role="tab"
-                aria-selected={activeSlideTab === tab.num}
-                aria-controls={fieldId(`slide-tabpanel-${tab.num}`)}
-                tabIndex={activeSlideTab === tab.num ? 0 : -1}
-                className={`slide-form-tab ${activeSlideTab === tab.num ? 'active' : ''}`}
-                title={`Slide ${tab.num}: ${tab.label}`}
-                onClick={() => onActiveSlideTabChange(tab.num)}
-                onKeyDown={(e) => handleTabKeyDown(e, idx)}
-              >
-                {tab.shortLabel}
-              </button>
-            ))}
+          <div
+            className={`slide-form-tabs ${isVariableDeck ? 'slide-form-tabs--variable' : ''}`}
+            role="tablist"
+            aria-label="Slide tabs"
+          >
+            {isVariableDeck
+              ? deckSlides.map((block, idx) => {
+                  const num = idx + 1;
+                  const meta = SLIDE_BLOCK_META[block.type];
+                  const isActive = safeVariableIndex === idx;
+                  return (
+                    <button
+                      key={`${block.type}-${idx}`}
+                      id={fieldId(`slide-tab-${num}`)}
+                      type="button"
+                      role="tab"
+                      aria-selected={isActive}
+                      aria-controls={fieldId(`slide-tabpanel-${num}`)}
+                      tabIndex={isActive ? 0 : -1}
+                      className={`slide-form-tab ${isActive ? 'active' : ''}`}
+                      title={`Slide ${num}: ${meta.label} (${block.type})`}
+                      onClick={() => onActiveSlideTabChange(num)}
+                      onKeyDown={(e) => handleTabKeyDown(e, idx)}
+                    >
+                      S{num} · {meta.shortLabel}
+                    </button>
+                  );
+                })
+              : SLIDE_TABS.map((tab, idx) => (
+                  <button
+                    key={tab.num}
+                    id={fieldId(`slide-tab-${tab.num}`)}
+                    type="button"
+                    role="tab"
+                    aria-selected={safeLegacyTab === tab.num}
+                    aria-controls={fieldId(`slide-tabpanel-${tab.num}`)}
+                    tabIndex={safeLegacyTab === tab.num ? 0 : -1}
+                    className={`slide-form-tab ${safeLegacyTab === tab.num ? 'active' : ''}`}
+                    title={`Slide ${tab.num}: ${tab.label}`}
+                    onClick={() => onActiveSlideTabChange(tab.num)}
+                    onKeyDown={(e) => handleTabKeyDown(e, idx)}
+                  >
+                    {tab.shortLabel}
+                  </button>
+                ))}
           </div>
 
           <div
-            id={fieldId(`slide-tabpanel-${activeSlideTab}`)}
+            id={fieldId(`slide-tabpanel-${isVariableDeck ? safeVariableIndex + 1 : safeLegacyTab}`)}
             role="tabpanel"
-            aria-labelledby={fieldId(`slide-tab-${activeSlideTab}`)}
+            aria-labelledby={fieldId(`slide-tab-${isVariableDeck ? safeVariableIndex + 1 : safeLegacyTab}`)}
             className="slide-form-panel"
           >
             <div className="slide-form-panel-title">
-              Slide {currentTab.num} — {currentTab.label}
+              {isVariableDeck && activeBlock ? (
+                <>
+                  Slide {safeVariableIndex + 1} — {SLIDE_BLOCK_META[activeBlock.type].label}
+                  <span className="slide-type-pill">{activeBlock.type}</span>
+                </>
+              ) : (
+                <>
+                  Slide {currentTab.num} — {currentTab.label}
+                </>
+              )}
             </div>
-            {data === null && (
+            {rawData === null && (
               <p className="caption-field-hint">
                 Generate JSON above or edit any field below to start building slides.
               </p>

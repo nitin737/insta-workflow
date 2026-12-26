@@ -35,6 +35,7 @@ export interface Slide3Data {
   beforeCode?: string;
   afterCode?: string;
   takeaway?: string;
+  language?: string;
   backgroundImage?: string;
 }
 
@@ -46,6 +47,27 @@ export interface Slide4Point {
 export interface Slide4Data {
   headline?: string;
   points?: Slide4Point[];
+  backgroundImage?: string;
+}
+
+export interface DiagramNode {
+  id: string;
+  label: string;
+  sublabel?: string;
+  kind?: string;
+}
+
+export interface DiagramEdge {
+  from: string;
+  to: string;
+  label?: string;
+}
+
+export interface DiagramSlideData {
+  headline?: string;
+  nodes?: DiagramNode[];
+  edges?: DiagramEdge[];
+  caption?: string;
   backgroundImage?: string;
 }
 
@@ -63,10 +85,48 @@ export interface Slide5Data {
   headline?: string;
   quickstart?: string;
   minimalSetup?: string;
+  language?: string;
   resources?: Slide5Resource[];
   ctas?: Slide5Cta[];
   backgroundImage?: string;
 }
+
+export interface RepoHeroSlideBlock extends Slide1Data {
+  type: 'REPO_HERO';
+}
+
+export interface PainCureSlideBlock extends Slide2Data {
+  type: 'PAIN_CURE';
+}
+
+export interface CodeDiffSlideBlock extends Slide3Data {
+  type: 'CODE_DIFF';
+}
+
+export interface DeepDiveGridSlideBlock extends Slide4Data {
+  type: 'DEEP_DIVE_GRID';
+}
+
+export interface DiagramSlideBlock extends DiagramSlideData {
+  type: 'DIAGRAM';
+}
+
+export interface QuickstartCtaSlideBlock extends Slide5Data {
+  type: 'QUICKSTART_CTA';
+}
+
+/**
+ * Discriminated union matching `insta-api`'s `SlideBlock.java` sealed interface.
+ */
+export type SlideBlock =
+  | RepoHeroSlideBlock
+  | PainCureSlideBlock
+  | CodeDiffSlideBlock
+  | DeepDiveGridSlideBlock
+  | DiagramSlideBlock
+  | QuickstartCtaSlideBlock;
+
+export type SlideBlockType = SlideBlock['type'];
 
 export interface CarouselData {
   topic?: string;
@@ -77,12 +137,14 @@ export interface CarouselData {
   slide3?: Slide3Data;
   slide4?: Slide4Data;
   slide5?: Slide5Data;
-  /** Optional polymorphic slide blocks (pass-through reserved for variable-length decks). */
-  slides?: unknown[];
+  /** Optional polymorphic slide blocks for variable-length decks. */
+  slides?: SlideBlock[];
 }
 
 export interface BaseSlideProps<T> {
   slideData?: T;
+  slideNumber?: number;
+  totalSlides?: number;
   headerTheme?: string;
   handle?: string;
   isScalingActive: boolean;

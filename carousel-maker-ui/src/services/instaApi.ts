@@ -1,10 +1,11 @@
-import type { CarouselData } from '../types/carousel';
+import type { CarouselData, SlideBlock } from '../types/carousel';
 import {
   isKnownJobStatus,
   normalizeScheduledAtInput,
   type CarouselJob,
   type JobStatus,
 } from '../utils/queueHelpers.ts';
+import { isValidSlideBlockArray } from '../utils/slideBlockAdapter.ts';
 
 export type { CarouselJob, JobStatus };
 
@@ -18,7 +19,7 @@ export const DEFAULT_PUBLISH_TIMEOUT_MS = 120_000;
 export interface GeneratedCarouselPayload extends CarouselData {
   caption?: string;
   hashtags?: string[];
-  slides?: unknown[];
+  slides?: SlideBlock[];
 }
 
 export interface NormalizedGitHubRepo {
@@ -212,10 +213,11 @@ export const validateGeneratedCarouselPayload = (
     isPlainObject(candidate.slide3) ||
     isPlainObject(candidate.slide4) ||
     isPlainObject(candidate.slide5);
+  const hasValidVariableSlides = isValidSlideBlockArray(candidate.slides);
 
-  if (!hasSupportedSlide) {
+  if (!hasSupportedSlide && !hasValidVariableSlides) {
     throw new InstaApiError(
-      'API response did not contain any supported 5-slide objects (slide1–slide5).',
+      'API response did not contain supported slide1–slide5 objects or a non-empty valid slides[] array.',
       'INVALID_RESPONSE',
     );
   }

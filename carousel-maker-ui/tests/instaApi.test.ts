@@ -104,13 +104,24 @@ describe('buildCarouselJsonUrl', () => {
 });
 
 describe('validateGeneratedCarouselPayload', () => {
-  it('accepts payloads containing at least one plain-object slide1..slide5', () => {
+  it('accepts payloads containing at least one plain-object slide1..slide5 or a non-empty valid slides[] array', () => {
     assert.deepEqual(validateGeneratedCarouselPayload(SAMPLE_SLIDES), SAMPLE_SLIDES);
     const slide3Only = { topic: 'test', slide3: { headline: 'Before / After' } };
     assert.deepEqual(validateGeneratedCarouselPayload(slide3Only), slide3Only);
+    const diagramOnly = {
+      slides: [
+        {
+          type: 'DIAGRAM',
+          headline: 'Flow',
+          nodes: [{ id: 'a', label: 'API', kind: 'service' }],
+          edges: [],
+        },
+      ],
+    };
+    assert.deepEqual(validateGeneratedCarouselPayload(diagramOnly), diagramOnly);
   });
 
-  it('rejects null, primitives, arrays, slides-only payloads, and non-object slide fields', () => {
+  it('rejects null, primitives, arrays, empty/invalid slides-only payloads, and non-object slide fields', () => {
     for (const bad of [
       null,
       undefined,
@@ -121,6 +132,7 @@ describe('validateGeneratedCarouselPayload', () => {
       { topic: 'empty' },
       { slides: [] },
       { topic: 'dynamic-only', slides: [{ type: 'hero' }] },
+      { topic: 'bad-diagram-node', slides: [{ type: 'DIAGRAM', nodes: [{ id: '', label: 'Bad' }] }] },
       { topic: 'bad-slide', slide1: 'not-an-object' },
       { topic: 'bad-slide-array', slide2: [] },
       { topic: 'bad-slide-null', slide3: null },
