@@ -903,12 +903,13 @@
 
 .insights-endpoint-bar code {
   color: #7dd3fc;
-  white-space: nowrap;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .insights-endpoint-meta {
   color: var(--color-neutral-muted);
-  white-space: nowrap;
 }
 
 /* Trigger 202 Success Banner */
