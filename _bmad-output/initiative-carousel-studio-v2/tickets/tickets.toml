@@ -1,0 +1,39 @@
+# Epic breakdown for initiative-carousel-studio-v2 (verbatim from prd-carousel-studio-v2.md Epic Map)
+# Table order is build order. `id` is permanent, never reused.
+
+[[epic]]
+id = 1
+slug = "epic-dynamic-ai-deck-formats"
+title = "Dynamic AI Deck Formats"
+description = "Variable-length non-repo AI generation (TUTORIAL, COMPARISON, DIAGRAM_EXPLAINER, LISTICLE) into SlideBlock[] plus SlideStripBar mounted on /#/auto without breaking legacy 5-slide GitHub repo decks."
+covers = ["CAP-1"]
+okrs = ["OKR-1"]
+
+[[epic]]
+id = 2
+slug = "epic-multi-account-publishing"
+title = "Multi-Account Publishing & Brand Kit Routing"
+description = "InstagramAccount registry with safe credential storage, Brand Kit-to-account binding, isolated publishing/retry/insights, Job.mediaFormat exposure for E03/E04, and account filters in /queue and /insights."
+covers = ["CAP-2"]
+okrs = ["OKR-2"]
+
+[[epic]]
+id = 3
+slug = "epic-single-image-story-formats"
+title = "Single-Image & Story Export/Publish"
+description = "SINGLE_IMAGE (1:1/4:5) and STORY (9:16) fresh generation and carousel repurposing (via sourceJobId for E04) with preview, export, and dry-run/live Meta Graph API publishing."
+covers = ["CAP-3"]
+okrs = ["OKR-3"]
+after = [{ epic = 2, needs = "account-routed publishing and Job.mediaFormat field" }]
+
+[[epic]]
+id = 4
+slug = "epic-reels-video-pipeline"
+title = "Reels Video Pipeline"
+description = "Decoupled MP4 video rendering sidecar producing Meta-compliant 9:16 H.264/AAC Reels from both fresh prompts and existing carousel decks with preview and publishing."
+covers = ["CAP-4"]
+okrs = ["OKR-4"]
+after = [
+  { epic = 2, needs = "account-routed publishing and Job.mediaFormat field" },
+  { epic = 3, needs = "9:16 frame assets and sourceJobId repurposing pattern" }
+]
