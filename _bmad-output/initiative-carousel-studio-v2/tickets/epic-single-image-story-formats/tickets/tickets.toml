@@ -1,0 +1,88 @@
+# Story breakdown for E03: Single-Image & Story Export/Publish
+# Table order is build order. `id` is permanent, never reused.
+
+[[entry]]
+id = 1
+type = "story"
+title = "Add V3 schema, 9:16 SSR safe-zone frames, and Playwright JPEG rendering"
+description = "insta-api adds Flyway V3 (jobs.source_job_id, jobs.aspect_ratio), opens MediaFormat to SINGLE_IMAGE and STORY (keeping REEL rejected), renders 1:1/4:5/9:16 single frames with >=250px Story safe zones via renderer, and captures <=8 MB sRGB JPEGs while leaving CAROUSEL PNG decks unchanged."
+verify = "Run insta-api tests (Flyway V3 on H2 MODE=PostgreSQL, MediaFormat/aspectRatio validation, single-frame JPEG capture <=8 MB, upload file-count guard, CAROUSEL unchanged) and renderer tests covering 1:1, 4:5, and 9:16 Story safe-zone padding."
+covers = ["E03-REQ-01", "E03-REQ-02", "E03-REQ-03", "E03-REQ-04"]
+okrs = ["OKR-3"]
+invariants = ["INV-6", "INV-7"]
+context = [
+  "insta-api/src/main/resources/db/migration/V2__multi_account_publishing.sql",
+  "insta-api/src/main/java/com/instaworkflow/api/entity/Job.java",
+  "insta-api/src/main/java/com/instaworkflow/api/dto/MediaFormat.java",
+  "insta-api/src/main/java/com/instaworkflow/api/dto/GenerationRequest.java",
+  "insta-api/src/main/java/com/instaworkflow/api/controller/GenerationController.java",
+  "insta-api/src/main/java/com/instaworkflow/api/service/GenerationService.java",
+  "insta-api/src/main/java/com/instaworkflow/api/service/RenderingService.java",
+  "insta-api/src/main/java/com/instaworkflow/api/service/storage/CloudinaryStorageService.java",
+  "renderer/src/renderer/renderTemplate.tsx"
+]
+references = [
+  "parent — _bmad-output/initiative-carousel-studio-v2/tickets/epic-single-image-story-formats/epic-single-image-story-formats.md, section Requirements",
+  "spec — docs/specs/automation_spec.md, section 3B"
+]
+after = []
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "Format-aware Meta publishing and carousel repurposing API"
+description = "Consuming Story 1's V3 schema and JPEG rendering, InstagramPublisherService publishes SINGLE_IMAGE and STORY (media_type=STORIES, JPEG-only, omitting caption/stickers) with per-account credentials and dry-run validation, and GenerationController exposes POST /api/v1/carousels/{jobId}/repurpose persisting sourceJobId for E04."
+verify = "Run insta-api tests proving SINGLE_IMAGE/STORY dry-run and live Meta container payloads (omitting caption on STORY, rejecting non-JPEG URLs), INV-4 credential isolation with redacted PUBLISH_FAILED, CAROUSEL unchanged, and /repurpose happy/400/404 paths."
+covers = ["E03-REQ-05", "E03-REQ-06", "E03-REQ-07", "E03-REQ-08"]
+okrs = ["OKR-3"]
+invariants = ["INV-2", "INV-4", "INV-5", "INV-6", "INV-7"]
+context = [
+  "insta-api/src/main/java/com/instaworkflow/api/service/InstagramPublisherService.java",
+  "insta-api/src/main/java/com/instaworkflow/api/service/PublisherScheduler.java",
+  "insta-api/src/main/java/com/instaworkflow/api/service/GenerationService.java",
+  "insta-api/src/main/java/com/instaworkflow/api/controller/GenerationController.java",
+  "insta-api/src/main/java/com/instaworkflow/api/dto/MediaFormat.java",
+  "insta-api/src/main/java/com/instaworkflow/api/entity/Job.java"
+]
+references = [
+  "parent — _bmad-output/initiative-carousel-studio-v2/tickets/epic-single-image-story-formats/epic-single-image-story-formats.md, section Requirements",
+  "spec — docs/specs/automation_spec.md, section 3C"
+]
+after = [1]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 3
+type = "story"
+title = "Studio 9:16 preview, JPEG export, /queue repurpose batch UI, and spec close"
+description = "Consuming Stories 1 and 2, carousel-maker-ui adds 9:16 aspect ratio with toggleable Story safe-zone guides excluded from chrome-free JPEG exports, /#/auto format selector honoring Story no-caption/no-sticker rules, /queue format badges and 1-click Story + Feed Single repurposing, and updates automation_spec.md."
+verify = "Run carousel-maker-ui tests, tsc, oxlint, vite build, and verify live /#/auto 9:16 safe-zone toggle (excluded from export), JPEG download <=8 MB, Story notice, /queue format badges + repurpose batch call, and updated automation_spec.md sections 3A/3B/3C."
+covers = ["E03-REQ-09", "E03-REQ-10", "E03-REQ-11", "E03-REQ-12"]
+okrs = ["OKR-3"]
+invariants = ["INV-4", "INV-5", "INV-6"]
+context = [
+  "carousel-maker-ui/DESIGN.md",
+  "carousel-maker-ui/src/utils/slideHelpers.ts",
+  "carousel-maker-ui/src/utils/exportCarousel.ts",
+  "carousel-maker-ui/src/services/instaApi.ts",
+  "carousel-maker-ui/src/pages/AutoGeneratorPage.tsx",
+  "carousel-maker-ui/src/pages/QueuePage.tsx",
+  "carousel-maker-ui/src/components/QueueJobDrawer.tsx",
+  "carousel-maker-ui/src/components/QueueCalendarViews.tsx",
+  "carousel-maker-ui/src/components/PublishToInstagramAction.tsx",
+  "docs/specs/automation_spec.md"
+]
+references = [
+  "parent — _bmad-output/initiative-carousel-studio-v2/tickets/epic-single-image-story-formats/epic-single-image-story-formats.md, section Requirements",
+  "design — carousel-maker-ui/DESIGN.md",
+  "spec — docs/specs/automation_spec.md, sections 3A, 3B, 3C"
+]
+after = [1, 2]
+hitl = false
+risk = "low"
+refine = true
