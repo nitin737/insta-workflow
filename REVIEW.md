@@ -11,6 +11,8 @@ Reviewer-facing checks distilled from recurring findings in `initiative-carousel
 - **Docker env forwarding:** Any new variable added to `.env.example` for a containerized service must also be forwarded under that service's `environment:` block in `docker-compose.yml`.
 - **Secret redaction proofs:** Verify redaction of `access_token=` on actual emitted artifacts — Logback `ListAppender` for logs **and** a capturing `SseEmitter` spy for SSE events — not only on log output.
 - **Idempotency before credential resolution:** On publish retries, check persisted `instagramMediaId` short-circuit before resolving account credentials so already-published jobs do not flip to `PUBLISH_FAILED` when tokens expire.
+- **Streaming uploads & pre-read size checks:** Outbound multipart video uploads must use `JdkClientHttpRequestFactory` (never `SimpleClientHttpRequestFactory` buffering 50 MB in heap); inbound upload handlers must check `file.getSize()` before calling `file.getBytes()`.
+- **Partial-upload cleanup on all exceptions:** Best-effort storage cleanup (`deleteImage`/`deleteVideo`) must run in `IllegalArgumentException` catch blocks as well as `Exception`/5xx paths.
 
 ## `carousel-maker-ui` (React 19 / Vite 8 / TypeScript 6)
 
@@ -18,3 +20,4 @@ Reviewer-facing checks distilled from recurring findings in `initiative-carousel
 - **Account filter & optimistic cache hygiene:** Reset active `accountFilter` to `'ALL'` when the selected account disappears after load (e.g., after delete). Guard optimistic `setQueryData` prepends against active account filters (`backendAccountFilter` / `LEGACY`).
 - **Browser credential boundary:** Never persist Instagram access tokens, app secrets, or encryption keys in `localStorage`, `sessionStorage`, `IndexedDB`, or Vite client bundles. Keep token fields ephemeral and clear on submit, cancel, close, and unmount.
 - **Sub-minute timestamp diffing:** On `PATCH` forms, compare formatted inputs against the formatted original value so untouched sub-minute timestamps are omitted rather than rewritten.
+- **Mode-switched `<form>` & persisted `<select>` values:** Bind `<form onSubmit>` to the active mode so pressing Enter triggers the right handler; guard `localStorage`-persisted `<select>` values against the fetched options list (`effectiveValue`); keep numeric inputs as clearable string drafts clamped on blur/submit.

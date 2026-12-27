@@ -540,6 +540,111 @@ class ReelsApiStorageAndPublishTests {
         assertThat(Files.readAllBytes(Path.of(savedPath))).containsExactly(1, 2, 3, 4);
         localStorage.deleteVideo(localName);
         assertThat(Path.of(savedPath)).doesNotExist();
+
+        // Unreachable video-renderer during upload probe -> 503 Service Unavailable
+        when(videoClient.probeFile(any(Path.class)))
+                .thenThrow(new VideoRendererUnavailableException("video-renderer is unreachable"));
+        mvc.perform(multipart("/api/v1/carousels/upload")
+                        .file(mp4)
+                        .param("topic", "Sidecar down")
+                        .param("mediaFormat", "REEL"))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.error", containsString("video-renderer")));
+
+        // Partial upload cleanup also runs on IllegalArgumentException after cover uploaded
+        StorageService cleanupStorage = mock(StorageService.class);
+        when(videoClient.probeFile(any(Path.class))).thenReturn(COMPLIANT_PROBE);
+        when(cleanupStorage.saveImage(any(byte[].class), anyString())).thenReturn("https://res.cloudinary.com/demo/c.jpg");
+        when(cleanupStorage.saveVideo(any(Path.class), anyString())).thenThrow(new IllegalArgumentException("bad video key"));
+        GenerationService cleanupGenService = newGenerationService(
+                mock(ChatModel.class), cleanupStorage, mock(ReelStoryboardService.class), mock(ReelRenderingService.class), videoClient);
+        MockMvc cleanupMvc = MockMvcBuilders.standaloneSetup(new GenerationController(cleanupGenService, mock(JobEventService.class), props))
+                .setControllerAdvice(new GenerationControllerAdvice())
+                .build();
+        cleanupMvc.perform(multipart("/api/v1/carousels/upload")
+                        .file(mp4).file(cover)
+                        .param("topic", "IAE cleanup")
+                        .param("mediaFormat", "REEL"))
+                .andExpect(status().isBadRequest());
+        verify(cleanupStorage).deleteImage(anyString());
+    }
+
+    @Test
+    void reelRenderingRewritesUniqueWrapperIdsAndPageCountersAndDeletesSidecarArtifact() throws Exception {
+        RestClient.Builder ssrBuilder = RestClient.builder().baseUrl("http://renderer:3001");
+        MockRestServiceServer ssrServer = MockRestServiceServer.bindTo(ssrBuilder).build();
+        String ssrDoc = """
+                {"html":"<!DOCTYPE html><html><head><style>.slide-wrapper{width:1080px;}</style></head><body><div class=\\"story-stage\\"><div class=\\"slide-wrapper actual-size\\" id=\\"slide-1-wrap\\"><div class=\\"slide-inner\\" id=\\"slide-1\\"><div class=\\"footer-page\\">1 / 1</div></div></div></div></body></html>","slideCount":1,"slideIds":["slide-1"]}
+                """;
+        for (int i = 0; i < 3; i++) {
+            ssrServer.expect(requestTo("http://renderer:3001/render"))
+                    .andExpect(method(HttpMethod.POST))
+                    .andExpect(org.springframework.test.web.client.match.MockRestRequestMatchers.content()
+                            .string(containsString("\"type\":\"PAIN_CURE\"")))
+                    .andRespond(withSuccess(ssrDoc, MediaType.APPLICATION_JSON));
+        }
+
+        VideoRendererClient videoClient = mock(VideoRendererClient.class);
+        ArgumentCaptor<VideoRendererClient.RenderReelRequest> reqCaptor =
+                ArgumentCaptor.forClass(VideoRendererClient.RenderReelRequest.class);
+        when(videoClient.renderReel(reqCaptor.capture()))
+                .thenReturn(new VideoRendererClient.RenderReelResponse(
+                        "11111111-1111-4111-8111-111111111111",
+                        "/artifacts/11111111-1111-4111-8111-111111111111",
+                        null,
+                        COMPLIANT_PROBE,
+                        2100L,
+                        "silent"));
+
+        StorageService storage = mock(StorageService.class);
+        when(storage.saveVideo(any(Path.class), anyString())).thenReturn("https://res.cloudinary.com/demo/reel.mp4");
+
+        Constructor<ReelRenderingService> ctor = ReelRenderingService.class.getDeclaredConstructor(
+                String.class, RestClient.class, VideoRendererClient.class, StorageService.class, BrandKitRepository.class);
+        ctor.setAccessible(true);
+        ReelRenderingService service = ctor.newInstance(
+                "http://renderer:3001", ssrBuilder.build(), videoClient, storage, brandKitRepository);
+
+        com.instaworkflow.api.dto.SlideBlock block = new com.instaworkflow.api.dto.SlideBlock.PainCureSlide(
+                "Hook", "Pain", "Cure", List.of("a", "b", "c"), "/background.png");
+        ReelStoryboard board = new ReelStoryboard(
+                "Go Channels", "Cap", List.of("go"),
+                List.of(
+                        new ReelStoryboard.ReelScene("S1", null, null, "go", List.of(), 4.0, block),
+                        new ReelStoryboard.ReelScene("S2", null, null, "go", List.of(), 4.0, block),
+                        new ReelStoryboard.ReelScene("S3", null, null, "go", List.of(), 4.0, block)),
+                false, "none", 12.0);
+
+        ReelRenderingService.ReelRenderArtifacts result = service.renderReel(
+                board, "v1", "Go Bites", "educational", null, 1L, "FRESH");
+
+        assertThat(result.videoUrl()).isEqualTo("https://res.cloudinary.com/demo/reel.mp4");
+        String html = reqCaptor.getValue().html();
+        assertThat(html)
+                .contains("id=\"slide-1-wrap\"").contains("id=\"slide-1\"")
+                .contains("id=\"slide-2-wrap\"").contains("id=\"slide-2\"")
+                .contains("id=\"slide-3-wrap\"").contains("id=\"slide-3\"")
+                .contains(">1 / 3<").contains(">2 / 3<").contains(">3 / 3<");
+        verify(videoClient).deleteArtifact("11111111-1111-4111-8111-111111111111");
+        ssrServer.verify();
+    }
+
+    @Test
+    void req17_reelTerminalStatusesAreQueryableByMediaFormatForOkr4() throws Exception {
+        Job pub1 = saveReelJob(null, "https://res.cloudinary.com/demo/r1.mp4", null);
+        pub1.setStatus(JobStatus.PUBLISHED);
+        Job pub2 = saveReelJob(null, "https://res.cloudinary.com/demo/r2.mp4", null);
+        pub2.setStatus(JobStatus.PUBLISHED);
+        Job fail1 = saveReelJob(null, "https://res.cloudinary.com/demo/r3.mp4", null);
+        fail1.setStatus(JobStatus.PUBLISH_FAILED);
+        Job carousel = new Job("Not a reel", JobStatus.PUBLISHED);
+        carousel.setTenantId(1L);
+        carousel.setMediaFormat(MediaFormat.CAROUSEL.name());
+        jobRepository.saveAllAndFlush(List.of(pub1, pub2, fail1, carousel));
+
+        assertThat(jobRepository.countByMediaFormatAndStatus("REEL", JobStatus.PUBLISHED)).isEqualTo(2L);
+        assertThat(jobRepository.countByMediaFormatAndStatus("REEL", JobStatus.PUBLISH_FAILED)).isEqualTo(1L);
+        assertThat(jobRepository.countByMediaFormatAndStatus("CAROUSEL", JobStatus.PUBLISHED)).isEqualTo(1L);
     }
 
     @Test

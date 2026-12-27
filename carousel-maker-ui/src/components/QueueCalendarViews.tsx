@@ -4,6 +4,9 @@ import {
   canRescheduleJob,
   extractJobTimeLabel,
   formatDayHeading,
+  formatReelDuration,
+  formatShortSourceJobId,
+  formatVideoSize,
   getDerivedQueueCategory,
   getDerivedQueueCategoryLabel,
   getFormatChipVariant,
@@ -12,6 +15,7 @@ import {
   getStatusLabel,
   groupJobsByDateKey,
   isDerivedScheduled,
+  isReelJob,
   type CarouselJob,
   type QueueViewMode,
   type WeekDateRange,
@@ -224,7 +228,9 @@ export default function QueueCalendarViews({
                       data-job-id={job.jobId}
                       data-category={category}
                       aria-label={getEventAriaLabel(job)}
-                      title={`${job.topic || 'Untitled'} • ${accountBadge.label} • ${job.mediaFormat || 'CAROUSEL'} • ${getDerivedQueueCategoryLabel(category)}${
+                      title={`${job.topic || 'Untitled'} • ${accountBadge.label} • ${job.mediaFormat || 'CAROUSEL'}${
+                        job.sourceJobId ? ` • from ${formatShortSourceJobId(job.sourceJobId)}` : ''
+                      } • ${getDerivedQueueCategoryLabel(category)}${
                         isDerivedScheduled(job) ? ' (APPROVED + scheduledAt)' : ''
                       }${draggable ? ' • Drag to another day to reschedule' : ''}`}
                       onClick={() => onSelectJob(job)}
@@ -253,10 +259,15 @@ export default function QueueCalendarViews({
                         className={`ig-format-chip ig-format-chip--compact${
                           getFormatChipVariant(job.mediaFormat) === 'story'
                             ? ' ig-format-chip--story'
-                            : ''
+                            : getFormatChipVariant(job.mediaFormat) === 'reel'
+                              ? ' ig-format-chip--reel'
+                              : ''
                         }`}
                       >
                         {job.mediaFormat || 'CAROUSEL'}
+                        {isReelJob(job) && formatReelDuration(job.durationSeconds)
+                          ? ` · ${formatReelDuration(job.durationSeconds)}`
+                          : ''}
                       </span>
                       <span className="cal-event-title">{job.topic || 'Untitled carousel'}</span>
                     </button>
@@ -320,6 +331,8 @@ export default function QueueCalendarViews({
                       data-category={category}
                       aria-label={getEventAriaLabel(job)}
                       title={`${job.topic || 'Untitled'} • ${accountBadge.label} • ${job.mediaFormat || 'CAROUSEL'}${
+                        job.sourceJobId ? ` • from ${formatShortSourceJobId(job.sourceJobId)}` : ''
+                      }${
                         draggable
                           ? ' • Click for details or drag to another day to reschedule'
                           : ' • Click for details'
@@ -347,10 +360,15 @@ export default function QueueCalendarViews({
                         className={`ig-format-chip ig-format-chip--compact${
                           getFormatChipVariant(job.mediaFormat) === 'story'
                             ? ' ig-format-chip--story'
-                            : ''
+                            : getFormatChipVariant(job.mediaFormat) === 'reel'
+                              ? ' ig-format-chip--reel'
+                              : ''
                         }`}
                       >
                         {job.mediaFormat || 'CAROUSEL'}
+                        {isReelJob(job) && formatReelDuration(job.durationSeconds)
+                          ? ` · ${formatReelDuration(job.durationSeconds)}`
+                          : ''}
                       </span>
                       <span className="cal-event-title cal-event-title--wrap">
                         {job.topic || 'Untitled carousel'}
@@ -443,11 +461,31 @@ export default function QueueCalendarViews({
                               className={`ig-format-chip${
                                 getFormatChipVariant(job.mediaFormat) === 'story'
                                   ? ' ig-format-chip--story'
-                                  : ''
+                                  : getFormatChipVariant(job.mediaFormat) === 'reel'
+                                    ? ' ig-format-chip--reel'
+                                    : ''
                               }`}
                             >
                               {job.mediaFormat || 'CAROUSEL'}
                             </span>
+                            {isReelJob(job) && formatReelDuration(job.durationSeconds) && (
+                              <span className="reel-meta-chip">
+                                {formatReelDuration(job.durationSeconds)}
+                              </span>
+                            )}
+                            {isReelJob(job) && formatVideoSize(job.videoSizeBytes) && (
+                              <span className="reel-meta-chip">
+                                {formatVideoSize(job.videoSizeBytes)}
+                              </span>
+                            )}
+                            {job.sourceJobId && (
+                              <span
+                                className="reel-meta-chip"
+                                title={`Repurposed from job ${job.sourceJobId}`}
+                              >
+                                from {formatShortSourceJobId(job.sourceJobId)}
+                              </span>
+                            )}
                           </>
                         );
                       })()}

@@ -7,12 +7,14 @@ on:
       - "insta-api/**"
       - "carousel-maker-ui/**"
       - "renderer/**"
+      - "video-renderer/**"
       - ".github/workflows/ci.yml"
   pull_request:
     paths:
       - "insta-api/**"
       - "carousel-maker-ui/**"
       - "renderer/**"
+      - "video-renderer/**"
       - ".github/workflows/ci.yml"
 
 jobs:
@@ -63,4 +65,19 @@ jobs:
           cache-dependency-path: ./renderer/package-lock.json
       - run: npm ci
       - run: npm run build:css
+      - run: npm test
+
+  video-renderer:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./video-renderer
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: ./video-renderer/package-lock.json
+      - run: npm ci
       - run: npm test

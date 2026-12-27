@@ -10,6 +10,7 @@ import com.instaworkflow.api.entity.Job;
 import com.instaworkflow.api.service.GenerationService;
 import com.instaworkflow.api.service.JobEventService;
 import com.instaworkflow.api.service.SecretRedactor;
+import com.instaworkflow.api.service.VideoRendererUnavailableException;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -171,6 +172,9 @@ public class GenerationController {
                     .body(CarouselResponse.from(job, instagramProperties.isDryRun()));
         } catch (IllegalArgumentException ex) {
             return ResponseEntity.badRequest().body(Map.of("error", SecretRedactor.redact(ex.getMessage())));
+        } catch (VideoRendererUnavailableException ex) {
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .body(Map.of("error", SecretRedactor.redact(ex.getMessage())));
         } catch (IllegalStateException ex) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(Map.of("error", SecretRedactor.redact(ex.getMessage())));

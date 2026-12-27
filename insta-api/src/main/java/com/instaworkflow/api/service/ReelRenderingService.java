@@ -236,16 +236,41 @@ public class ReelRenderingService {
             if (handle != null) {
                 body.put("handle", handle);
             }
-            body.put("slides", List.of(block));
+            String payloadJson;
+            try {
+                // Use writerFor(SlideBlock.class) so Jackson 2 always emits the @JsonTypeInfo("type") discriminator
+                String slideJson = objectMapper.writerFor(SlideBlock.class).writeValueAsString(block);
+                var slideNode = objectMapper.readTree(slideJson);
+                body.put("slides", List.of(slideNode));
+                payloadJson = objectMapper.writeValueAsString(body);
+            } catch (Exception ex) {
+                throw new IllegalArgumentException(
+                        "Failed to serialize REEL scene " + slideNum + " payload for SSR renderer.", ex);
+            }
 
             RenderingService.SidecarRenderResponse res;
             try {
-                res = ssrRendererClient.post()
+                String rawRes = ssrRendererClient.post()
                         .uri("/render")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .body(body)
+                        .body(payloadJson)
                         .retrieve()
-                        .body(RenderingService.SidecarRenderResponse.class);
+                        .body(String.class);
+                if (rawRes == null || rawRes.isBlank()) {
+                    res = null;
+                } else {
+                    var node = objectMapper.readTree(rawRes);
+                    List<String> ids = new ArrayList<>();
+                    if (node.path("slideIds").isArray()) {
+                        for (var idNode : node.path("slideIds")) {
+                            ids.add(idNode.asText());
+                        }
+                    }
+                    res = new RenderingService.SidecarRenderResponse(
+                            node.path("html").asText(null),
+                            node.path("slideCount").asInt(0),
+                            ids);
+                }
             } catch (Exception ex) {
                 throw new IllegalStateException(
                         "SSR renderer is unreachable at " + ssrRendererUrl
@@ -267,10 +292,29 @@ public class ReelRenderingService {
 
             Matcher stageMatcher = STAGE_PATTERN.matcher(res.html());
             String inner = stageMatcher.find() ? stageMatcher.group(1).trim() : res.html();
-            // Rewrite SSR's single-frame id="slide-1" to a unique id="slide-N" so video-renderer isolates each scene
-            String rewritten = inner.replace("id=\"slide-1\"", "id=\"slide-" + slideNum + "\"");
+            // Rewrite SSR single-frame IDs and page counter so every scene wrapper/inner has unique IDs and shows slideNum / total
+            String rewritten = inner
+                    .replace("id=\"slide-1-wrap\"", "id=\"slide-" + slideNum + "-wrap\"")
+                    .replace("id=\"slide-1\"", "id=\"slide-" + slideNum + "\"")
+                    .replace(">1 / 1<", ">" + slideNum + " / " + storyboard.scenes().size() + "<");
             fragments.add(rewritten);
         }
+
+        String reelFrameOverrides = """
+                .story-stage .slide-inner {
+                  background-size: cover !important;
+                  background-position: center !important;
+                  background-repeat: no-repeat !important;
+                }
+                .story-stage .slide-inner::after,
+                .story-stage .footer-action,
+                .story-stage .github-avatar {
+                  display: none !important;
+                }
+                .story-stage .github-avatar-row {
+                  justify-content: center !important;
+                }
+                """;
 
         return """
                 <!DOCTYPE html>
@@ -280,6 +324,7 @@ public class ReelRenderingService {
                   <title>Reel</title>
                   <style>
                     %s
+                    %s
                   </style>
                 </head>
                 <body style="margin: 0; padding: 0;">
@@ -288,7 +333,7 @@ public class ReelRenderingService {
                   </div>
                 </body>
                 </html>
-                """.formatted(String.join("\n", mergedCss), String.join("\n", fragments));
+                """.formatted(String.join("\n", mergedCss), reelFrameOverrides, String.join("\n", fragments));
     }
 
     static String buildOutroHtml(BrandKitEntity brandKit, String topic) {

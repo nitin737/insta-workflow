@@ -633,6 +633,24 @@ export const validateCarouselJob = (raw: unknown): CarouselJob => {
   if (raw.createdAt !== undefined) {
     job.createdAt = asOptionalString(raw.createdAt);
   }
+  if (raw.videoUrl !== undefined) {
+    job.videoUrl = asOptionalString(raw.videoUrl);
+  }
+  if (raw.coverUrl !== undefined) {
+    job.coverUrl = asOptionalString(raw.coverUrl);
+  }
+  if (raw.durationSeconds !== undefined) {
+    job.durationSeconds = asOptionalNumber(raw.durationSeconds);
+  }
+  if (raw.videoSizeBytes !== undefined) {
+    job.videoSizeBytes = asOptionalNumber(raw.videoSizeBytes);
+  }
+  if (raw.audioTrackId !== undefined) {
+    job.audioTrackId = asOptionalString(raw.audioTrackId);
+  }
+  if (raw.reelSpecJson !== undefined) {
+    job.reelSpecJson = asOptionalString(raw.reelSpecJson);
+  }
   return job;
 };
 
@@ -708,7 +726,61 @@ export interface SubmitCarouselJobParams {
   instagramAccountId?: string | null;
   mediaFormat?: MediaFormat;
   aspectRatio?: AspectRatio;
+  audioTrackId?: string | null;
+  targetDurationSeconds?: number | null;
 }
+
+export interface AudioTrack {
+  id: string;
+  label: string;
+  mood: string;
+  durationSeconds: number;
+  license: string;
+}
+
+export const validateAudioTrackList = (raw: unknown): AudioTrack[] => {
+  const list = Array.isArray(raw)
+    ? raw
+    : isPlainObject(raw) && Array.isArray(raw.items)
+      ? raw.items
+      : null;
+  if (!list) {
+    throw new InstaApiError(
+      'API returned an unexpected audio track catalog: expected a JSON array.',
+      'INVALID_RESPONSE',
+    );
+  }
+  const tracks: AudioTrack[] = [];
+  for (const item of list) {
+    if (!isPlainObject(item)) continue;
+    const id = typeof item.id === 'string' ? item.id.trim() : '';
+    if (!id) continue;
+    tracks.push({
+      id,
+      label: typeof item.label === 'string' && item.label.trim() ? item.label.trim() : id,
+      mood: typeof item.mood === 'string' ? item.mood.trim() : '',
+      durationSeconds:
+        typeof item.durationSeconds === 'number' && Number.isFinite(item.durationSeconds)
+          ? item.durationSeconds
+          : 0,
+      license: typeof item.license === 'string' ? item.license.trim() : '',
+    });
+  }
+  return tracks;
+};
+
+export const fetchReelAudioTracks = async (
+  options: QueueRequestOptions = {},
+): Promise<AudioTrack[]> => {
+  const baseUrl = getInstaApiBaseUrl(options.baseUrl);
+  const { data } = await requestInstaApiJson(
+    `${baseUrl}/api/v1/reels/audio-tracks`,
+    { method: 'GET' },
+    options,
+    DEFAULT_QUEUE_TIMEOUT_MS,
+  );
+  return validateAudioTrackList(data);
+};
 
 export interface JobStatusEvent {
   jobId: string;
@@ -781,7 +853,30 @@ export const submitCarouselJob = async (
   if (params.mediaFormat) {
     body.mediaFormat = params.mediaFormat;
   }
-  if (params.aspectRatio && (params.mediaFormat === 'SINGLE_IMAGE' || params.mediaFormat === 'STORY')) {
+  if (params.mediaFormat === 'REEL') {
+    body.aspectRatio = '9:16';
+    if (params.targetDurationSeconds !== undefined && params.targetDurationSeconds !== null) {
+      if (
+        typeof params.targetDurationSeconds !== 'number' ||
+        !Number.isFinite(params.targetDurationSeconds) ||
+        params.targetDurationSeconds < 3 ||
+        params.targetDurationSeconds > 60
+      ) {
+        throw new InstaApiError(
+          'targetDurationSeconds must be between 3 and 60 seconds.',
+          'VALIDATION',
+        );
+      }
+      body.targetDurationSeconds = params.targetDurationSeconds;
+    }
+    body.audioTrackId =
+      typeof params.audioTrackId === 'string' && params.audioTrackId.trim()
+        ? params.audioTrackId.trim()
+        : 'none';
+  } else if (
+    params.aspectRatio &&
+    (params.mediaFormat === 'SINGLE_IMAGE' || params.mediaFormat === 'STORY')
+  ) {
     body.aspectRatio = params.aspectRatio;
   }
 
@@ -1123,12 +1218,15 @@ export const uploadCarouselSlides = async (
 };
 
 export interface RepurposeCarouselJobParams {
-  targetFormat: 'SINGLE_IMAGE' | 'STORY';
+  targetFormat: 'SINGLE_IMAGE' | 'STORY' | 'REEL';
   aspectRatio?: AspectRatio;
   slideIndex?: number;
   instagramAccountId?: string | null;
   brandKitId?: string | null;
   scheduledAt?: string | null;
+  audioTrackId?: string | null;
+  targetDurationSeconds?: number | null;
+  includeOutro?: boolean;
 }
 
 export const repurposeCarouselJob = async (
@@ -1137,15 +1235,34 @@ export const repurposeCarouselJob = async (
   options: QueueRequestOptions = {},
 ): Promise<CarouselJob> => {
   const encodedId = requireJobId(sourceJobId);
-  if (params.targetFormat !== 'SINGLE_IMAGE' && params.targetFormat !== 'STORY') {
+  if (
+    params.targetFormat !== 'SINGLE_IMAGE' &&
+    params.targetFormat !== 'STORY' &&
+    params.targetFormat !== 'REEL'
+  ) {
     throw new InstaApiError(
-      `Invalid targetFormat '${String(params.targetFormat)}'. Supported values: SINGLE_IMAGE, STORY.`,
+      `Invalid targetFormat '${String(params.targetFormat)}'. Supported values: SINGLE_IMAGE, STORY, REEL.`,
       'VALIDATION',
     );
   }
+  const isReel = params.targetFormat === 'REEL';
   const slideIndex = params.slideIndex ?? 1;
-  if (!Number.isInteger(slideIndex) || slideIndex < 1) {
+  if (!isReel && (!Number.isInteger(slideIndex) || slideIndex < 1)) {
     throw new InstaApiError('slideIndex must be a positive integer (1-based).', 'VALIDATION');
+  }
+  if (
+    isReel &&
+    params.targetDurationSeconds !== undefined &&
+    params.targetDurationSeconds !== null &&
+    (typeof params.targetDurationSeconds !== 'number' ||
+      !Number.isFinite(params.targetDurationSeconds) ||
+      params.targetDurationSeconds < 3 ||
+      params.targetDurationSeconds > 60)
+  ) {
+    throw new InstaApiError(
+      'targetDurationSeconds must be between 3 and 60 seconds.',
+      'VALIDATION',
+    );
   }
   let normalizedSchedule: string | null = null;
   if (typeof params.scheduledAt === 'string' && params.scheduledAt.trim()) {
@@ -1159,12 +1276,27 @@ export const repurposeCarouselJob = async (
     }
   }
 
-  const body: Record<string, string | number> = {
+  const body: Record<string, string | number | boolean> = {
     targetFormat: params.targetFormat,
-    slideIndex,
   };
-  if (params.aspectRatio) {
-    body.aspectRatio = params.aspectRatio;
+  if (isReel) {
+    body.aspectRatio = '9:16';
+    if (typeof params.audioTrackId === 'string' && params.audioTrackId.trim()) {
+      body.audioTrackId = params.audioTrackId.trim();
+    } else {
+      body.audioTrackId = 'none';
+    }
+    if (params.targetDurationSeconds !== undefined && params.targetDurationSeconds !== null) {
+      body.targetDurationSeconds = params.targetDurationSeconds;
+    }
+    if (params.includeOutro !== undefined) {
+      body.includeOutro = Boolean(params.includeOutro);
+    }
+  } else {
+    body.slideIndex = slideIndex;
+    if (params.aspectRatio) {
+      body.aspectRatio = params.aspectRatio;
+    }
   }
   if (typeof params.instagramAccountId === 'string' && params.instagramAccountId.trim()) {
     body.instagramAccountId = params.instagramAccountId.trim();
@@ -1177,7 +1309,7 @@ export const repurposeCarouselJob = async (
   }
 
   const baseUrl = getInstaApiBaseUrl(options.baseUrl);
-  const { data } = await requestInstaApiJson(
+  const { data, status } = await requestInstaApiJson(
     `${baseUrl}/api/v1/carousels/${encodedId}/repurpose`,
     {
       method: 'POST',
@@ -1187,6 +1319,13 @@ export const repurposeCarouselJob = async (
     options,
     DEFAULT_PUBLISH_TIMEOUT_MS,
   );
+  if (isReel && status !== 202) {
+    throw new InstaApiError(
+      `Expected HTTP 202 Accepted when queueing a REEL repurpose job, got ${status}.`,
+      'INVALID_RESPONSE',
+      status,
+    );
+  }
   return validateCarouselJob(data);
 };
 

@@ -1,7 +1,9 @@
 package com.instaworkflow.api.service;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.instaworkflow.api.dto.CarouselData;
 import com.instaworkflow.api.dto.MediaFormat;
+import com.instaworkflow.api.dto.SlideBlock;
 import com.instaworkflow.api.service.storage.StorageService;
 import com.microsoft.playwright.Browser;
 import com.microsoft.playwright.BrowserType;
@@ -52,6 +54,7 @@ public class RenderingService {
     private final String rendererUrl;
     private final String fallbackBaseUrl;
     private final boolean exportPdfByDefault;
+    private final ObjectMapper objectMapper = new ObjectMapper();
 
     private Playwright playwright;
     private Browser browser;
@@ -332,7 +335,12 @@ public class RenderingService {
                 body.put("aspectRatio", aspectRatio);
             }
             if (data.slides() != null && !data.slides().isEmpty()) {
-                body.put("slides", data.slides());
+                List<Object> serializedSlides = new ArrayList<>(data.slides().size());
+                var slideWriter = objectMapper.writerFor(SlideBlock.class);
+                for (SlideBlock block : data.slides()) {
+                    serializedSlides.add(objectMapper.readTree(slideWriter.writeValueAsString(block)));
+                }
+                body.put("slides", serializedSlides);
             } else {
                 body.put("slide1", data.slide1());
                 body.put("slide2", data.slide2());
@@ -341,12 +349,14 @@ public class RenderingService {
                 body.put("slide5", data.slide5());
             }
 
-            SidecarRenderResponse response = rendererClient.post()
+            String payloadJson = objectMapper.writeValueAsString(body);
+            String rawResponse = rendererClient.post()
                     .uri("/render")
                     .contentType(MediaType.APPLICATION_JSON)
-                    .body(body)
+                    .body(payloadJson)
                     .retrieve()
-                    .body(SidecarRenderResponse.class);
+                    .body(String.class);
+            SidecarRenderResponse response = parseSidecarResponse(rawResponse);
 
             if (requireSidecar && isInvalidSidecarResponse(response, format)) {
                 throw new IllegalStateException(
@@ -367,6 +377,23 @@ public class RenderingService {
             log.warn("Renderer SSR sidecar unavailable at {} ({}); falling back to Thymeleaf", rendererUrl, e.getMessage());
             return null;
         }
+    }
+
+    private SidecarRenderResponse parseSidecarResponse(String rawResponse) throws Exception {
+        if (rawResponse == null || rawResponse.isBlank()) {
+            return null;
+        }
+        var node = objectMapper.readTree(rawResponse);
+        List<String> slideIds = new ArrayList<>();
+        if (node.path("slideIds").isArray()) {
+            for (var idNode : node.path("slideIds")) {
+                slideIds.add(idNode.asText());
+            }
+        }
+        return new SidecarRenderResponse(
+                node.path("html").asText(null),
+                node.path("slideCount").asInt(0),
+                slideIds);
     }
 
     private boolean isInvalidSidecarResponse(SidecarRenderResponse response, String format) {

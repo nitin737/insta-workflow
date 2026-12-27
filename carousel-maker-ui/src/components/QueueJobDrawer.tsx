@@ -19,12 +19,15 @@ import {
   buildSchedulePresets,
   canRepurposeJob,
   canRescheduleJob,
+  formatReelDuration,
   formatScheduledAt,
   formatShortSourceJobId,
+  formatVideoSize,
   getDerivedQueueCategory,
   getDerivedQueueCategoryLabel,
   getFormatChipVariant,
   getHttpsThumbnailUrl,
+  getHttpsVideoUrl,
   getQaScoreLabel,
   getQaScoreTone,
   getSafePdfUrl,
@@ -32,6 +35,7 @@ import {
   getStatusTone,
   isDerivedScheduled,
   isInFlightJobStatus,
+  isReelJob,
   toDatetimeLocalValue,
   type CarouselJob,
 } from '../utils/queueHelpers';
@@ -176,7 +180,12 @@ export default function QueueJobDrawer({
   const isBusy = isSavingSchedule || isRetrying || isPublishing;
   const isInFlight = isInFlightJobStatus(job.status);
 
-  const thumbnailUrl = getHttpsThumbnailUrl(job.imageUrls);
+  const isReel = isReelJob(job);
+  const safeVideoUrl = isReel ? getHttpsVideoUrl(job.videoUrl) : null;
+  const safeCoverUrl = isReel ? getHttpsVideoUrl(job.coverUrl) : null;
+  const reelDurationLabel = isReel ? formatReelDuration(job.durationSeconds) : null;
+  const reelSizeLabel = isReel ? formatVideoSize(job.videoSizeBytes) : null;
+  const thumbnailUrl = safeCoverUrl ?? getHttpsThumbnailUrl(job.imageUrls);
   const safePdfUrl = getSafePdfUrl(job.pdfUrl);
   const hasQaScore = typeof job.qaScore === 'number' && Number.isFinite(job.qaScore);
   const qaTone = hasQaScore ? getQaScoreTone(job.qaScore as number) : null;
@@ -302,12 +311,24 @@ export default function QueueJobDrawer({
                       className={`ig-format-chip${
                         getFormatChipVariant(job.mediaFormat) === 'story'
                           ? ' ig-format-chip--story'
-                          : ''
+                          : getFormatChipVariant(job.mediaFormat) === 'reel'
+                            ? ' ig-format-chip--reel'
+                            : ''
                       }`}
                       data-testid="drawer-format-badge"
                     >
                       {job.mediaFormat || 'CAROUSEL'}
                     </span>
+                    {reelDurationLabel && (
+                      <span className="reel-meta-chip" data-testid="drawer-reel-duration">
+                        {reelDurationLabel}
+                      </span>
+                    )}
+                    {reelSizeLabel && (
+                      <span className="reel-meta-chip" data-testid="drawer-reel-size">
+                        {reelSizeLabel}
+                      </span>
+                    )}
                     {job.sourceJobId && (
                       <button
                         type="button"
@@ -349,6 +370,35 @@ export default function QueueJobDrawer({
             )}
           </div>
 
+          {isReel && (
+            <section className="drawer-section drawer-video-section" aria-label="Reel video preview">
+              <div className="drawer-section-head">
+                <span className="drawer-section-label">Reel Preview (9:16)</span>
+                {job.audioTrackId && (
+                  <span className="reel-meta-chip">Audio: {job.audioTrackId}</span>
+                )}
+              </div>
+              {safeVideoUrl ? (
+                <div className="drawer-video-wrap">
+                  <video
+                    controls
+                    preload="metadata"
+                    src={safeVideoUrl}
+                    poster={safeCoverUrl ?? undefined}
+                    className="drawer-video-player"
+                    data-testid="drawer-reel-video"
+                  />
+                </div>
+              ) : (
+                <p className="drawer-readonly-note" data-testid="drawer-reel-video-unavailable">
+                  {isInFlight
+                    ? 'Rendering 9:16 MP4 via video-renderer…'
+                    : 'No valid public HTTPS video URL available for inline preview.'}
+                </p>
+              )}
+            </section>
+          )}
+
           <div className="drawer-preview-row">
             <div className="drawer-thumb">
               {thumbnailUrl && !brokenThumb ? (
@@ -380,10 +430,27 @@ export default function QueueJobDrawer({
                   <dd>{formatScheduledAt(job.createdAt)}</dd>
                 </div>
               )}
-              <div>
-                <dt>Slides</dt>
-                <dd>{job.imageUrls.length}</dd>
-              </div>
+              {isReel ? (
+                <>
+                  {reelDurationLabel && (
+                    <div>
+                      <dt>Duration</dt>
+                      <dd>{reelDurationLabel}</dd>
+                    </div>
+                  )}
+                  {reelSizeLabel && (
+                    <div>
+                      <dt>File Size</dt>
+                      <dd>{reelSizeLabel}</dd>
+                    </div>
+                  )}
+                </>
+              ) : (
+                <div>
+                  <dt>Slides</dt>
+                  <dd>{job.imageUrls.length}</dd>
+                </div>
+              )}
               {job.instagramMediaId && (
                 <div>
                   <dt>Media ID</dt>
@@ -593,7 +660,7 @@ export default function QueueJobDrawer({
               onClick={() => onOpenRepurpose(job)}
               title={
                 hasCarouselJson
-                  ? 'Repurpose a slide from this deck into a Story (9:16) or Feed Single JPEG'
+                  ? 'Repurpose this deck into a Story (9:16), Feed Single JPEG, or Reel (9:16)'
                   : 'No saved carousel JSON available to repurpose'
               }
             >
