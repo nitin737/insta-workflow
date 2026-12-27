@@ -8,6 +8,7 @@ companions:
   - _bmad-output/initiative-carousel-studio-v2/prd-carousel-studio-v2.md
   - docs/specs/automation_spec.md
   - carousel-maker-ui/DESIGN.md
+status: done
 risk: medium
 ---
 
@@ -86,3 +87,4 @@ Inherited from [initiative-carousel-studio-mvp.md](../initiative-carousel-studio
 - Decision: 2026-12-26 — **OQ-1 resolved:** AES-GCM encrypted DB column with `INSTAGRAM_TOKEN_ENCRYPTION_KEY`; tracked in [epic-multi-account-publishing](tickets/epic-multi-account-publishing/epic-multi-account-publishing.md#notes).
 - Decision: 2026-12-27 — **OQ-3 resolved:** Meta `media_type=STORIES` requires sRGB JPEG `<= 8 MB`, no `caption`/stickers, and `>= 250px` top/bottom safe zones; tracked in [epic-single-image-story-formats](tickets/epic-single-image-story-formats/epic-single-image-story-formats.md#notes).
 - Decision: 2026-12-27 — **OQ-2, OQ-4, OQ-5 resolved:** Decoupled Playwright + FFmpeg `video-renderer` (`:3002`, local Docker `2g`, concurrency `1`), bundled royalty-free tracks + silent stereo AAC fallback (`anullsrc`), Cloudinary Free `100 MB` headroom (`<= 50 MB`, `3–60s` MP4); tracked in [arch-epic-reels-video-pipeline](tickets/epic-reels-video-pipeline/arch-epic-reels-video-pipeline/arch-epic-reels-video-pipeline.md#context-and-inherited-spine) and [prd-epic-reels-video-pipeline](tickets/epic-reels-video-pipeline/prd-epic-reels-video-pipeline/prd-epic-reels-video-pipeline.md).
+- Closure: 2026-12-27 — Closed `done` by user confirmation (`accepted-with-open-items`). All 4 epics (`E01`–`E04`) and all `11/11` stories are `done`, each with a completed retrospective; `CAP-1`–`CAP-4`, `OKR-1`–`OKR-4`, and `INV-1`–`INV-7` have 100% initiative-level mapping (`missing_context: []`, zero dropped scope). Remaining live/OKR checks and `E04-OQ-1` (bundled royalty-free audio tracks; silent AAC fallback works) are recorded on each epic's closure note; `tickets.py trace` also notes minor doc-only omitted summary IDs in `1.1`/`2.2`/`2.3`/`4.2`/`4.3` result files and inherited `MVP INV-*` tags on `4.1`/`4.3`.
