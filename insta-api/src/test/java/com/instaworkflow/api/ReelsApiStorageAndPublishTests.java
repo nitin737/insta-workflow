@@ -579,6 +579,8 @@ class ReelsApiStorageAndPublishTests {
         for (int i = 0; i < 3; i++) {
             ssrServer.expect(requestTo("http://renderer:3001/render"))
                     .andExpect(method(HttpMethod.POST))
+                    .andExpect(org.springframework.test.web.client.match.MockRestRequestMatchers.content()
+                            .string(containsString("\"type\":\"PAIN_CURE\"")))
                     .andRespond(withSuccess(ssrDoc, MediaType.APPLICATION_JSON));
         }
 

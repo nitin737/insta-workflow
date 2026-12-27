@@ -329,7 +329,8 @@ public class GenerationService {
         long effectiveTenantId = tenantId != null ? tenantId : DEFAULT_TENANT_ID;
         Job source = jobRepository.findById(sourceJobId)
                 .orElseThrow(() -> new NoSuchElementException("Job not found: " + sourceJobId));
-        if (!java.util.Objects.equals(source.getTenantId(), effectiveTenantId)) {
+        long sourceTenantId = source.getTenantId() != null ? source.getTenantId() : DEFAULT_TENANT_ID;
+        if (sourceTenantId != effectiveTenantId) {
             throw new NoSuchElementException("Job not found: " + sourceJobId);
         }
         if (MediaFormat.parseOrDefault(source.getMediaFormat()) != MediaFormat.CAROUSEL) {
