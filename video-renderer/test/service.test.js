@@ -283,22 +283,73 @@ test('streams artifact bytes and deletes them idempotently', async () => {
 test('rejects invalid scene inputs and caps caller size limits at 50 MB', () => {
   assert.throws(() => normalizeRequest({
     html: '<main></main>',
-    slideIds: ['one'],
-    sceneDurationsSeconds: [2],
-  }), /between 3\.0 and 60\.0/);
+    slideIds: ['one', 'two'],
+    sceneDurationsSeconds: [2, 2],
+  }), /slideIds must contain 3-8/);
   assert.throws(() => normalizeRequest({
     html: '<main></main>',
     slideIds: ['one', 'two'],
-    sceneDurationsSeconds: [5],
-  }), /one positive duration per slideId/);
+    sceneDurationsSeconds: [5, 5],
+  }), /slideIds must contain 3-8/);
+  assert.throws(() => normalizeRequest({
+    html: '<main></main>',
+    slideIds: Array.from({ length: 60 }, (_value, index) => `scene-${index}`),
+    sceneDurationsSeconds: Array(60).fill(1),
+  }), /slideIds must contain 3-8/);
+  assert.throws(() => normalizeRequest({
+    html: '<main></main>',
+    slideIds: ['one', 'two', 'three'],
+    sceneDurationsSeconds: [1, 2, 2],
+  }), /between 2\.0 and 8\.0 seconds/);
+  assert.throws(() => normalizeRequest({
+    html: '<main></main>',
+    slideIds: Array.from({ length: 8 }, (_value, index) => `scene-${index}`),
+    sceneDurationsSeconds: Array(8).fill(8),
+  }), /Total render duration must be between 3\.0 and 60\.0/);
+  assert.deepEqual(normalizeRequest({
+    html: '<main></main>',
+    slideIds: ['one', 'two', 'three'],
+    sceneDurationsSeconds: [2, 8, 8],
+  }).durations, [2, 8, 8]);
   const normalized = normalizeRequest({
     html: '<main></main>',
-    slideIds: ['one'],
+    slideIds: ['one', 'two', 'three'],
     maxBytes: 100_000_000,
   });
   assert.equal(normalized.fps, 30);
   assert.equal(normalized.maxBytes, 52_428_800);
   assert.equal(normalized.duration, 20);
+});
+
+test('rejects scene counts and durations outside the contract at the HTTP boundary', async () => {
+  const service = await startService();
+  try {
+    const tooManyScenes = await fetch(`${service.url}/render-reel`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        html: '<main></main>',
+        slideIds: Array.from({ length: 60 }, (_value, index) => `scene-${index}`),
+        sceneDurationsSeconds: Array(60).fill(1),
+      }),
+    });
+    assert.equal(tooManyScenes.status, 400);
+    assert.match((await tooManyScenes.json()).error, /slideIds must contain 3-8/);
+
+    const shortScenes = await fetch(`${service.url}/render-reel`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        html: '<main></main>',
+        slideIds: ['one', 'two', 'three'],
+        sceneDurationsSeconds: [1, 2, 2],
+      }),
+    });
+    assert.equal(shortScenes.status, 400);
+    assert.match((await shortScenes.json()).error, /between 2\.0 and 8\.0 seconds/);
+  } finally {
+    await service.close();
+  }
 });
 
 test('encodes once at the lower bitrate when the first output exceeds the size limit', async () => {
@@ -419,4 +470,31 @@ test('accounts for elapsed xfade transitions across unequal scenes', () => {
     argument === '-t' && args[index + 1] !== '6.75' ? [args[index + 1]] : []);
   assert.deepEqual(inputDurations, ['1.5', '2.25', '3.7']);
   assert.equal(args[args.indexOf('-t', args.indexOf('-filter_complex')) + 1], '6.75');
+});
+
+test('keeps xfade offsets nonnegative and rejects scenes shorter than the transition', () => {
+  const args = buildFfmpegArgs({
+    frames: [
+      { path: 'one.png', duration: 0.35, transition: 'fade' },
+      { path: 'two.png', duration: 0.35, transition: 'fade' },
+    ],
+    outputPath: 'out.mp4',
+    fps: 30,
+    duration: 0.7,
+    audioPath: null,
+    retry: false,
+  });
+  const filterComplex = args[args.indexOf('-filter_complex') + 1];
+  assert.match(filterComplex, /xfade=transition=fade:duration=0\.35:offset=0\[vout\]/);
+  assert.throws(() => buildFfmpegArgs({
+    frames: [
+      { path: 'one.png', duration: 0.34, transition: 'fade' },
+      { path: 'two.png', duration: 0.35, transition: 'fade' },
+    ],
+    outputPath: 'out.mp4',
+    fps: 30,
+    duration: 0.69,
+    audioPath: null,
+    retry: false,
+  }), /at least 0\.35 seconds for xfade transitions/);
 });

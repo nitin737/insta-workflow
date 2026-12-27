@@ -152,6 +152,10 @@ export function buildFfmpegArgs({ frames, outputPath, fps, duration, audioPath, 
   const args = ['-hide_banner', '-loglevel', 'error', '-y'];
   const transitionMode = frames[0]?.transition ?? 'fade';
   const transitionDuration = frames.length > 1 && transitionMode !== 'none' ? 0.35 : 0;
+  if (transitionDuration && frames.some((frame) =>
+    !Number.isFinite(frame.duration) || frame.duration < transitionDuration)) {
+    throw new Error(`Every scene must be at least ${transitionDuration} seconds for xfade transitions`);
+  }
   for (let index = 0; index < frames.length; index += 1) {
     const sceneDuration = frames[index].duration;
     const inputDuration = sceneDuration +
@@ -186,6 +190,9 @@ export function buildFfmpegArgs({ frames, outputPath, fps, duration, audioPath, 
       const outputLabel = index === frames.length - 1 ? 'vout' : `x${index}`;
       const transitionName = transitionMode === 'slideleft' ? 'slideleft' : 'fade';
       const offset = accumulatedDuration - transitionDuration * index;
+      if (offset < 0) {
+        throw new Error('xfade offsets must be nonnegative');
+      }
       filters.push(
         `[${previousLabel}][v${index}]xfade=transition=${transitionName}:` +
         `duration=${transitionDuration}:offset=${offset}[${outputLabel}]`,

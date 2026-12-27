@@ -18,9 +18,9 @@ function normalizeRequest(body) {
   if (!body || typeof body.html !== 'string' || Buffer.byteLength(body.html) > HTML_MAX_BYTES) {
     throw makeError(`html is required and must be at most ${HTML_MAX_BYTES} bytes`);
   }
-  if (!Array.isArray(body.slideIds) || body.slideIds.length === 0 || body.slideIds.length > 60 ||
+  if (!Array.isArray(body.slideIds) || body.slideIds.length < 3 || body.slideIds.length > 8 ||
       body.slideIds.some((id) => typeof id !== 'string' || id.length === 0 || id.length > 200)) {
-    throw makeError('slideIds must contain 1-60 non-empty strings');
+    throw makeError('slideIds must contain 3-8 non-empty strings');
   }
   const fps = body.fps === undefined ? 30 : body.fps;
   if (!Number.isInteger(fps) || fps < 23 || fps > 60) {
@@ -47,12 +47,15 @@ function normalizeRequest(body) {
   } else {
     if (!Array.isArray(body.sceneDurationsSeconds) ||
         body.sceneDurationsSeconds.length !== body.slideIds.length ||
-        body.sceneDurationsSeconds.some((value) => !Number.isFinite(value) || value <= 0)) {
-      throw makeError('sceneDurationsSeconds must have one positive duration per slideId');
+        body.sceneDurationsSeconds.some((value) => !Number.isFinite(value) || value < 2 || value > 8)) {
+      throw makeError('sceneDurationsSeconds must have one duration between 2.0 and 8.0 seconds per slideId');
     }
     durations = [...body.sceneDurationsSeconds];
   }
   if (hasOutro) durations.push(OUTRO_DURATION_SECONDS);
+  if (durations.some((value) => value < 2 || value > 8)) {
+    throw makeError('Every scene duration must be between 2.0 and 8.0 seconds');
+  }
 
   const duration = durations.reduce((sum, item) => sum + item, 0);
   if (duration < 3 || duration > 60) {
