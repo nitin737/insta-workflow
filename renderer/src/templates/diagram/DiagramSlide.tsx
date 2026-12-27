@@ -23,6 +23,7 @@ export interface DiagramSlideProps {
   caption?: string;
   backgroundImage?: string;
   handle?: string;
+  footerAction?: string;
 }
 
 export default function DiagramSlide({
@@ -34,6 +35,7 @@ export default function DiagramSlide({
   caption = '',
   backgroundImage = '../assets/other-slide-bg.jpg',
   handle = '@golang_verse',
+  footerAction = 'Swipe →',
 }: DiagramSlideProps) {
   const safeNodes = nodes.length > 0 ? nodes.slice(0, 6) : [
     { id: 'n1', label: 'Input', kind: 'neutral' as const },
@@ -78,7 +80,7 @@ export default function DiagramSlide({
       badgeText="ARCHITECTURE"
       badgeClass="badge-ai"
       handle={handle}
-      footerAction="Swipe →"
+      footerAction={footerAction}
     >
       <div className="diagram-content">
         <div className="diagram-header">

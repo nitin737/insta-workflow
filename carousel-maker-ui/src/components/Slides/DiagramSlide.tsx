@@ -103,6 +103,7 @@ export default function DiagramSlide({
   handle,
   isScalingActive,
   aspectRatio,
+  showSafeZone,
   brandTokens,
   isCustomBrandKit,
   exportSingleSlide,
@@ -142,6 +143,7 @@ export default function DiagramSlide({
       totalSlides={totalSlides}
       isScalingActive={isScalingActive}
       aspectRatio={aspectRatio}
+      showSafeZone={showSafeZone}
       brandTokens={brandTokens}
       isCustomBrandKit={isCustomBrandKit}
       exportSingleSlide={exportSingleSlide}

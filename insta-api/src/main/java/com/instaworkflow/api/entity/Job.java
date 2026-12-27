@@ -12,7 +12,8 @@ import java.util.UUID;
 @Table(name = "jobs", indexes = {
         @Index(name = "idx_jobs_tenant_id", columnList = "tenant_id"),
         @Index(name = "idx_jobs_brand_kit_id", columnList = "brand_kit_id"),
-        @Index(name = "idx_jobs_ig_account_id", columnList = "instagram_account_id")
+        @Index(name = "idx_jobs_ig_account_id", columnList = "instagram_account_id"),
+        @Index(name = "idx_jobs_source_job_id", columnList = "source_job_id")
 })
 public class Job {
 
@@ -31,6 +32,12 @@ public class Job {
 
     @Column(name = "media_format", length = 32, nullable = false)
     private String mediaFormat = "CAROUSEL";
+
+    @Column(name = "source_job_id")
+    private UUID sourceJobId;
+
+    @Column(name = "aspect_ratio", length = 8)
+    private String aspectRatio;
 
     private String topic;
 
@@ -133,6 +140,22 @@ public class Job {
 
     public void setMediaFormat(String mediaFormat) {
         this.mediaFormat = mediaFormat;
+    }
+
+    public UUID getSourceJobId() {
+        return sourceJobId;
+    }
+
+    public void setSourceJobId(UUID sourceJobId) {
+        this.sourceJobId = sourceJobId;
+    }
+
+    public String getAspectRatio() {
+        return aspectRatio;
+    }
+
+    public void setAspectRatio(String aspectRatio) {
+        this.aspectRatio = aspectRatio;
     }
 
     public String getTopic() {

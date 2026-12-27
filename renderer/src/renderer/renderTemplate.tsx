@@ -142,7 +142,8 @@ export interface CarouselRenderRequest {
   pillar?: string;
   tone?: string;
   templateName?: string;
-  format?: 'carousel' | 'pdf' | 'reel';
+  format?: 'carousel' | 'pdf' | 'reel' | 'single' | 'story';
+  aspectRatio?: '1:1' | '4:5' | '9:16' | string;
   handle?: string;
   theme?: Partial<ThemeTokens>;
   slides?: Array<{ type: string; [key: string]: any }>;
@@ -159,11 +160,57 @@ export interface CarouselRenderResult {
   slideIds: string[];
   theme: ThemeTokens;
   format: string;
+  aspectRatio?: string;
+  width?: number;
+  height?: number;
+}
+
+const VALID_FORMATS = new Set(['carousel', 'pdf', 'reel', 'single', 'story']);
+const ASPECT_DIMENSIONS: Record<string, { width: number; height: number }> = {
+  '1:1': { width: 1080, height: 1080 },
+  '4:5': { width: 1080, height: 1350 },
+  '9:16': { width: 1080, height: 1920 },
+};
+const STORY_SAFE_ZONE_PX = 260;
+
+function resolveStaticAspect(
+  format: string,
+  rawAspectRatio?: string
+): { aspectRatio: string; width: number; height: number } | null {
+  if (format !== 'single' && format !== 'story') {
+    if (rawAspectRatio !== undefined && rawAspectRatio !== null && rawAspectRatio.trim() !== '') {
+      const ratio = rawAspectRatio.trim();
+      throw new Error(
+        `Invalid 'aspectRatio' value '${ratio}' for format '${format}'. Aspect ratio presets apply only to 'single' and 'story'.`
+      );
+    }
+    return null;
+  }
+
+  const trimmed = (rawAspectRatio || '').trim();
+  if (format === 'story') {
+    const ratio = trimmed || '9:16';
+    if (ratio !== '9:16') {
+      throw new Error(`Invalid 'aspectRatio' value '${ratio}' for format 'story'. Supported value: 9:16.`);
+    }
+    return { aspectRatio: ratio, ...ASPECT_DIMENSIONS[ratio] };
+  }
+
+  const ratio = trimmed || '4:5';
+  if (ratio !== '1:1' && ratio !== '4:5') {
+    throw new Error(`Invalid 'aspectRatio' value '${ratio}' for format 'single'. Supported values: 1:1, 4:5.`);
+  }
+  return { aspectRatio: ratio, ...ASPECT_DIMENSIONS[ratio] };
 }
 
 export async function renderCarouselHtml(payload: CarouselRenderRequest): Promise<CarouselRenderResult> {
   const theme = resolveTheme(payload.pillar, payload.tone, payload.theme);
   const format = payload.format || 'carousel';
+  if (!VALID_FORMATS.has(format)) {
+    throw new Error(`Invalid 'format' value '${format}'. Supported values: carousel, pdf, reel, single, story.`);
+  }
+  const isSingleFrame = format === 'single' || format === 'story';
+  const staticSpec = resolveStaticAspect(format, payload.aspectRatio);
 
   const normalizedSlides: Array<{ templateKey: string; props: Record<string, any> }> = [];
 
@@ -191,15 +238,17 @@ export async function renderCarouselHtml(payload: CarouselRenderRequest): Promis
     throw new Error('No slides provided in render payload');
   }
 
+  const slidesToRender = isSingleFrame ? normalizedSlides.slice(0, 1) : normalizedSlides;
+
   const qrCodeDataUri = await buildQrDataUri(payload);
-  const totalSlides = normalizedSlides.length;
+  const totalSlides = slidesToRender.length;
   const usedTemplates = new Set<string>(['slide1']);
   const slideFragments: string[] = [];
   const slideIds: string[] = [];
 
   const defaultHandle = payload.handle || (payload.slide1?.owner ? `@${payload.slide1.owner}` : '@golang_verse');
 
-  normalizedSlides.forEach((item, index) => {
+  slidesToRender.forEach((item, index) => {
     const slideNumber = index + 1;
     const Component = templates[item.templateKey];
     if (!Component) {
@@ -210,6 +259,9 @@ export async function renderCarouselHtml(payload: CarouselRenderRequest): Promis
     const isFirst = slideNumber === 1 || item.templateKey === 'slide1';
     const backgroundImage = resolveBackgroundAsset(item.props.backgroundImage, isFirst);
 
+    const defaultFooterAction = format === 'story' ? '' : format === 'single' ? 'Save Post 🔖' : undefined;
+    const footerActionProp = item.props.footerAction ?? defaultFooterAction;
+
     const element = (
       <Component
         {...item.props}
@@ -218,6 +270,7 @@ export async function renderCarouselHtml(payload: CarouselRenderRequest): Promis
         language={item.props.language || theme.language}
         backgroundImage={backgroundImage}
         handle={item.props.handle || defaultHandle}
+        {...(footerActionProp !== undefined ? { footerAction: footerActionProp } : {})}
         qrCodeDataUri={item.props.qrCodeDataUri || (item.templateKey === 'slide5' ? qrCodeDataUri : undefined)}
         isTemplate={false}
       />
@@ -243,13 +296,43 @@ export async function renderCarouselHtml(payload: CarouselRenderRequest): Promis
     cssParts.push(`.reel-stage { width: 1080px; min-height: 1920px; background: ${theme.primary}; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 36px; padding: 60px 0; }
 @keyframes slideInUp { from { opacity: 0; transform: translateY(32px); } to { opacity: 1; transform: translateY(0); } }
 .slide-wrapper { animation: slideInUp 0.65s ease-out both; }`);
+  } else if (isSingleFrame && staticSpec) {
+    const stageClass = format === 'story' ? 'story-stage' : 'single-frame-stage';
+    const extraInnerCss = format === 'story'
+      ? ` padding-top: ${STORY_SAFE_ZONE_PX}px; padding-bottom: ${STORY_SAFE_ZONE_PX}px;`
+      : '';
+    cssParts.push(`.${stageClass} { width: ${staticSpec.width}px; height: ${staticSpec.height}px; overflow: hidden; background: ${theme.primary}; }
+.${stageClass} .slide-wrapper { width: ${staticSpec.width}px; height: ${staticSpec.height}px; min-width: ${staticSpec.width}px; min-height: ${staticSpec.height}px; transform: none !important; margin: 0 !important; border-radius: 0 !important; border: none !important; box-shadow: none !important; }
+.${stageClass} .slide-inner { width: ${staticSpec.width}px; height: ${staticSpec.height}px; min-width: ${staticSpec.width}px; min-height: ${staticSpec.height}px; box-sizing: border-box;${extraInnerCss} }`);
+    if (format === 'story') {
+      cssParts.push(`.story-stage .slide-footer { bottom: ${STORY_SAFE_ZONE_PX}px; }`);
+    }
   }
 
-  const wrapperClass = format === 'reel' ? 'reel-stage' : 'carousel-sheet';
+  const wrapperClass = format === 'reel'
+    ? 'reel-stage'
+    : format === 'story'
+      ? 'story-stage'
+      : format === 'single'
+        ? 'single-frame-stage'
+        : 'carousel-sheet';
   const html = buildHtmlDocument(
     `<div class="${wrapperClass}">\n${slideFragments.join('\n')}\n</div>`,
     cssParts.join('\n')
   );
+
+  if (isSingleFrame && staticSpec) {
+    return {
+      html,
+      slideCount: totalSlides,
+      slideIds,
+      theme,
+      format,
+      aspectRatio: staticSpec.aspectRatio,
+      width: staticSpec.width,
+      height: staticSpec.height,
+    };
+  }
 
   return {
     html,

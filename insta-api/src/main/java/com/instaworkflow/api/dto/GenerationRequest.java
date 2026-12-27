@@ -16,5 +16,6 @@ public record GenerationRequest(
         Integer slideCount,
         String brandKitId,
         UUID instagramAccountId,
-        String mediaFormat) {
+        String mediaFormat,
+        String aspectRatio) {
 }

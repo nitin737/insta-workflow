@@ -13,7 +13,8 @@ public class LocalStorageService implements StorageService {
 
     @Override
     public String saveImage(byte[] imageBytes, String fileName) throws Exception {
-        return writeFile(imageBytes, fileName + ".png");
+        String ext = isJpeg(imageBytes) ? ".jpg" : ".png";
+        return writeFile(imageBytes, fileName + ext);
     }
 
     @Override
@@ -23,8 +24,16 @@ public class LocalStorageService implements StorageService {
 
     @Override
     public void deleteImage(String fileName) throws Exception {
-        Path outputPath = Paths.get("output").resolve(fileName + ".png");
-        Files.deleteIfExists(outputPath);
+        Path outputDir = Paths.get("output");
+        Files.deleteIfExists(outputDir.resolve(fileName + ".png"));
+        Files.deleteIfExists(outputDir.resolve(fileName + ".jpg"));
+    }
+
+    private static boolean isJpeg(byte[] bytes) {
+        return bytes != null && bytes.length >= 3
+                && (bytes[0] & 0xFF) == 0xFF
+                && (bytes[1] & 0xFF) == 0xD8
+                && (bytes[2] & 0xFF) == 0xFF;
     }
 
     private String writeFile(byte[] bytes, String fullName) throws Exception {

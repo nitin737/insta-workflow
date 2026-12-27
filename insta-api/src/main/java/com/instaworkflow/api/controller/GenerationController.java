@@ -5,6 +5,7 @@ import com.instaworkflow.api.dto.CarouselData;
 import com.instaworkflow.api.dto.DeckFormat;
 import com.instaworkflow.api.dto.GenerationRequest;
 import com.instaworkflow.api.dto.MediaFormat;
+import com.instaworkflow.api.dto.RepurposeRequest;
 import com.instaworkflow.api.entity.Job;
 import com.instaworkflow.api.service.GenerationService;
 import com.instaworkflow.api.service.JobEventService;
@@ -24,6 +25,7 @@ import java.time.ZoneId;
 import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Map;
+import java.util.NoSuchElementException;
 import java.util.UUID;
 
 @RestController
@@ -122,7 +124,8 @@ public class GenerationController {
         try {
             DeckFormat format = DeckFormat.parseOrDefault(request.deckFormat());
             DeckFormat.resolveSlideCount(format, request.slideCount());
-            MediaFormat.parseOrDefaultForE02(request.mediaFormat());
+            MediaFormat mediaFormat = MediaFormat.parseOrDefault(request.mediaFormat());
+            MediaFormat.resolveAspectRatio(mediaFormat, request.aspectRatio());
             boolean dryRun = instagramProperties.isDryRun();
             if (sync) {
                 Job job = generationService.processGeneration(request, DEFAULT_TENANT_ID);
@@ -145,7 +148,8 @@ public class GenerationController {
             @RequestParam(value = "approveImmediately", defaultValue = "false") boolean approveImmediately,
             @RequestParam(value = "brandKitId", required = false) String brandKitId,
             @RequestParam(value = "instagramAccountId", required = false) UUID instagramAccountId,
-            @RequestParam(value = "mediaFormat", required = false) String mediaFormat) {
+            @RequestParam(value = "mediaFormat", required = false) String mediaFormat,
+            @RequestParam(value = "aspectRatio", required = false) String aspectRatio) {
         try {
             Job job = generationService.createUploadedJob(
                     files,
@@ -157,7 +161,8 @@ public class GenerationController {
                     DEFAULT_TENANT_ID,
                     brandKitId,
                     instagramAccountId,
-                    mediaFormat);
+                    mediaFormat,
+                    aspectRatio);
             return ResponseEntity.status(HttpStatus.CREATED)
                     .body(CarouselResponse.from(job, instagramProperties.isDryRun()));
         } catch (IllegalArgumentException ex) {
@@ -172,6 +177,26 @@ public class GenerationController {
     public ResponseEntity<CarouselResponse> getJobStatus(@PathVariable UUID jobId) {
         Job job = generationService.getJob(jobId);
         return ResponseEntity.ok(CarouselResponse.from(job, instagramProperties.isDryRun()));
+    }
+
+    @PostMapping("/carousels/{jobId}/repurpose")
+    public ResponseEntity<?> repurposeJob(
+            @PathVariable UUID jobId,
+            @RequestBody(required = false) RepurposeRequest request) {
+        try {
+            Job job = generationService.repurposeJob(jobId, request, DEFAULT_TENANT_ID);
+            return ResponseEntity.status(HttpStatus.CREATED)
+                    .body(CarouselResponse.from(job, instagramProperties.isDryRun()));
+        } catch (NoSuchElementException ex) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(Map.of("error", SecretRedactor.redact(ex.getMessage())));
+        } catch (IllegalArgumentException ex) {
+            return ResponseEntity.badRequest()
+                    .body(Map.of("error", SecretRedactor.redact(ex.getMessage())));
+        } catch (IllegalStateException ex) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(Map.of("error", SecretRedactor.redact(ex.getMessage())));
+        }
     }
 
     @PostMapping("/carousels/{jobId}/approve")
@@ -225,6 +250,8 @@ public class GenerationController {
             String brandKitId,
             UUID instagramAccountId,
             String mediaFormat,
+            UUID sourceJobId,
+            String aspectRatio,
             String topic,
             String caption,
             String hashtags,
@@ -248,6 +275,8 @@ public class GenerationController {
                     job.getBrandKitId(),
                     job.getInstagramAccountId(),
                     MediaFormat.defaultIfNull(job.getMediaFormat()),
+                    job.getSourceJobId(),
+                    job.getAspectRatio(),
                     job.getTopic(),
                     job.getCaption(),
                     job.getHashtags(),

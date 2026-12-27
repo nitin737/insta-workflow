@@ -2,6 +2,10 @@ export const DEFAULT_SLIDE_WIDTH = 1080;
 export const DEFAULT_SLIDE_HEIGHT = 1080;
 export const DEFAULT_SLIDE_BACKGROUND = '#0B0F19';
 export const TOTAL_SLIDES = 5;
+export const DEFAULT_JPEG_QUALITY = 0.9;
+export const MAX_JPEG_EXPORT_BYTES = 8 * 1024 * 1024;
+export const JPEG_OVER_LIMIT_MESSAGE =
+  "JPEG exceeds Instagram's 8 MB limit. Export stopped; your canvas and drafts are intact.";
 
 const HEX_BG_RE = /^#[0-9A-Fa-f]{6}$/;
 const normalizeExportBg = (bg?: string): string =>
@@ -41,6 +45,12 @@ export const buildSlideFileName = (
   slideIndex: number,
   date: Date = new Date(),
 ): string => `${resolveExportBaseName(baseFileName)}_slide_${slideIndex}_${getFormattedDate(date)}.png`;
+
+export const buildSlideJpegFileName = (
+  baseFileName: string,
+  slideIndex: number,
+  date: Date = new Date(),
+): string => `${resolveExportBaseName(baseFileName)}_slide_${slideIndex}_${getFormattedDate(date)}.jpg`;
 
 export const buildBundleFileName = (
   baseFileName: string,
@@ -151,6 +161,24 @@ const canvasToPngBlob = (canvas: HTMLCanvasElement): Promise<Blob> =>
     }, 'image/png');
   });
 
+const canvasToJpegBlob = (
+  canvas: HTMLCanvasElement,
+  quality: number = DEFAULT_JPEG_QUALITY,
+): Promise<Blob> =>
+  new Promise((resolve, reject) => {
+    canvas.toBlob(
+      (blob) => {
+        if (blob) {
+          resolve(blob);
+        } else {
+          reject(new Error('Canvas failed to encode JPEG data.'));
+        }
+      },
+      'image/jpeg',
+      quality,
+    );
+  });
+
 export const captureSlideElementCanvas = async ({
   slideIndex,
   width = DEFAULT_SLIDE_WIDTH,
@@ -177,6 +205,11 @@ export const captureSlideElementCanvas = async ({
       width,
       height,
       onclone: (clonedDoc) => {
+        // Always strip safe-zone guides and editor-only chrome from exports (MVP INV-2)
+        clonedDoc
+          .querySelectorAll('.story-safe-zone-overlay, [data-export-exclude="true"]')
+          .forEach((node) => node.remove());
+
         const clonedEl = clonedDoc.getElementById(id);
         const clonedPreview = clonedEl?.closest('.preview-area') as HTMLElement | null;
         if (clonedPreview) {
@@ -326,6 +359,70 @@ export const exportSlideElementAsPng = async ({
   }
   triggerBlobDownload(blob, buildSlideFileName(baseFileName, slideIndex, date));
   return true;
+};
+
+export interface CaptureSlideJpegOptions extends CaptureSlideOptions {
+  quality?: number;
+  maxBytes?: number;
+  captureSlide?: CaptureSlideFn;
+}
+
+export interface ExportSlideJpegOptions extends CaptureSlideJpegOptions {
+  baseFileName: string;
+  date?: Date;
+  downloadBlob?: DownloadBlobFn;
+}
+
+export const captureSlideJpegBlob = async ({
+  slideIndex,
+  width = DEFAULT_SLIDE_WIDTH,
+  height = DEFAULT_SLIDE_HEIGHT,
+  backgroundColor = DEFAULT_SLIDE_BACKGROUND,
+  quality = DEFAULT_JPEG_QUALITY,
+  maxBytes = MAX_JPEG_EXPORT_BYTES,
+  captureSlide = captureSlideElementCanvas,
+}: CaptureSlideJpegOptions): Promise<Blob> => {
+  const canvas = await captureSlide({
+    slideIndex,
+    width,
+    height,
+    backgroundColor: normalizeExportBg(backgroundColor),
+  });
+  let blob: Blob;
+  try {
+    blob = await canvasToJpegBlob(canvas, quality);
+  } catch (err: unknown) {
+    throw formatSlideExportError(slideIndex, err);
+  }
+  if (blob.size > maxBytes) {
+    throw new Error(JPEG_OVER_LIMIT_MESSAGE);
+  }
+  return blob;
+};
+
+export const exportSlideElementAsJpeg = async ({
+  slideIndex,
+  baseFileName,
+  width = DEFAULT_SLIDE_WIDTH,
+  height = DEFAULT_SLIDE_HEIGHT,
+  backgroundColor = DEFAULT_SLIDE_BACKGROUND,
+  quality = DEFAULT_JPEG_QUALITY,
+  maxBytes = MAX_JPEG_EXPORT_BYTES,
+  date = new Date(),
+  captureSlide = captureSlideElementCanvas,
+  downloadBlob = triggerBlobDownload,
+}: ExportSlideJpegOptions): Promise<Blob> => {
+  const blob = await captureSlideJpegBlob({
+    slideIndex,
+    width,
+    height,
+    backgroundColor,
+    quality,
+    maxBytes,
+    captureSlide,
+  });
+  downloadBlob(blob, buildSlideJpegFileName(baseFileName, slideIndex, date));
+  return blob;
 };
 
 export interface CapturedSlidePng {

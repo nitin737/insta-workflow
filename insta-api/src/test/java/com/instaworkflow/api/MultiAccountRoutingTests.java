@@ -296,7 +296,7 @@ class MultiAccountRoutingTests {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"SINGLE_IMAGE", "STORY", "REEL", "VIDEO", "CAROUSEL_V2"})
+    @ValueSource(strings = {"REEL", "VIDEO", "CAROUSEL_V2"})
     void req07_postRejectsReservedAndUnknownMediaFormatsWithoutCreatingJob(String mediaFormat) throws Exception {
         long before = jobRepository.count();
 
@@ -311,7 +311,7 @@ class MultiAccountRoutingTests {
                                 }
                                 """.formatted(mediaFormat)))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error", containsString("CAROUSEL")));
+                .andExpect(jsonPath("$.error", containsString("CAROUSEL, SINGLE_IMAGE, STORY")));
 
         assertThat(jobRepository.count()).isEqualTo(before);
     }

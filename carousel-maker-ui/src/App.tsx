@@ -12,6 +12,7 @@ import {
   buildCaptionText,
   exportCarouselAsPdf,
   exportCarouselAsZip,
+  exportSlideElementAsJpeg,
   exportSlideElementAsPng,
   formatHashtags,
   parseHashtagsInput,
@@ -150,6 +151,9 @@ export default function App() {
   const [headerTheme, setHeaderTheme] = useState<string>(() => readStorage(STORAGE_KEYS.headerTheme, 'classic'));
   const [aspectRatio, setAspectRatio] = useState<AspectRatio>(() =>
     parseAspectRatio(readStorage(STORAGE_KEYS.aspectRatio, DEFAULT_ASPECT_RATIO)),
+  );
+  const [showSafeZone, setShowSafeZone] = useState<boolean>(() =>
+    parseAspectRatio(readStorage(STORAGE_KEYS.aspectRatio, DEFAULT_ASPECT_RATIO)) === '9:16',
   );
   const [jsonError, setJsonError] = useState<string | null>(() => {
     const saved = readStorage(STORAGE_KEYS.jsonInput, '');
@@ -551,6 +555,34 @@ export default function App() {
       });
   }, [brandKits.activeTokens.bgHex, isExporting, resolveBaseFileName, slideWidth, slideHeight]);
 
+  const handleAspectRatioChange = (nextRatio: AspectRatio) => {
+    setAspectRatio(nextRatio);
+    if (nextRatio === '9:16') {
+      setShowSafeZone(true);
+    }
+  };
+
+  const exportSingleSlideJpeg = useCallback((slideIndex: number) => {
+    if (isExporting) return;
+    setExportError(null);
+    setIsSingleExporting(true);
+    void exportSlideElementAsJpeg({
+      slideIndex,
+      baseFileName: resolveBaseFileName(),
+      width: slideWidth,
+      height: slideHeight,
+      backgroundColor: brandKits.activeTokens.bgHex,
+    })
+      .catch((err: unknown) => {
+        console.error(`Error exporting JPEG slide ${slideIndex}`, err);
+        const message = err instanceof Error ? err.message : `Failed to export slide ${slideIndex} as JPEG.`;
+        setExportError(message);
+      })
+      .finally(() => {
+        setIsSingleExporting(false);
+      });
+  }, [brandKits.activeTokens.bgHex, isExporting, resolveBaseFileName, slideWidth, slideHeight]);
+
   const handleExportBundle = useCallback(async (format: ExportBundleFormat) => {
     if (isExporting) return;
     setExportError(null);
@@ -830,9 +862,33 @@ export default function App() {
 
             <AspectRatioToggle
               value={aspectRatio}
-              onChange={setAspectRatio}
+              onChange={handleAspectRatioChange}
               disabled={isExporting}
             />
+
+            {aspectRatio === '9:16' && (
+              <button
+                type="button"
+                className={`btn btn-sm btn-safe-zone${showSafeZone ? ' is-active' : ''}`}
+                aria-pressed={showSafeZone}
+                data-testid="btn-toggle-safe-zone"
+                title="Toggle 250px Story safe-zone guides (always stripped on export)"
+                onClick={() => setShowSafeZone((prev) => !prev)}
+              >
+                {showSafeZone ? 'Safe Zone: ON' : 'Safe Zone: OFF'}
+              </button>
+            )}
+
+            <button
+              type="button"
+              className="btn btn-sm"
+              data-testid="btn-export-jpeg"
+              disabled={isExporting || isEmptyDeck}
+              onClick={() => exportSingleSlideJpeg(effectiveActiveSlide)}
+              title="Export active slide as sRGB JPEG (<= 8 MB, chrome-free)"
+            >
+              Export JPEG
+            </button>
 
             <div className="view-controls">
               <select
@@ -964,6 +1020,7 @@ export default function App() {
                         handle={handle}
                         isScalingActive={isScalingActive}
                         aspectRatio={aspectRatio}
+                        showSafeZone={showSafeZone}
                         brandTokens={brandKits.activeTokens}
                         isCustomBrandKit={brandKits.activeKit.id !== DEFAULT_BRAND_KIT_ID}
                         exportSingleSlide={exportSingleSlide}
@@ -984,6 +1041,7 @@ export default function App() {
                       handle={handle}
                       isScalingActive={isScalingActive}
                       aspectRatio={aspectRatio}
+                      showSafeZone={showSafeZone}
                       brandTokens={brandKits.activeTokens}
                       isCustomBrandKit={brandKits.activeKit.id !== DEFAULT_BRAND_KIT_ID}
                       exportSingleSlide={exportSingleSlide}
@@ -1000,6 +1058,7 @@ export default function App() {
                       handle={handle}
                       isScalingActive={isScalingActive}
                       aspectRatio={aspectRatio}
+                      showSafeZone={showSafeZone}
                       brandTokens={brandKits.activeTokens}
                       isCustomBrandKit={brandKits.activeKit.id !== DEFAULT_BRAND_KIT_ID}
                       exportSingleSlide={exportSingleSlide}
@@ -1016,6 +1075,7 @@ export default function App() {
                       handle={handle}
                       isScalingActive={isScalingActive}
                       aspectRatio={aspectRatio}
+                      showSafeZone={showSafeZone}
                       brandTokens={brandKits.activeTokens}
                       isCustomBrandKit={brandKits.activeKit.id !== DEFAULT_BRAND_KIT_ID}
                       exportSingleSlide={exportSingleSlide}
@@ -1032,6 +1092,7 @@ export default function App() {
                       handle={handle}
                       isScalingActive={isScalingActive}
                       aspectRatio={aspectRatio}
+                      showSafeZone={showSafeZone}
                       brandTokens={brandKits.activeTokens}
                       isCustomBrandKit={brandKits.activeKit.id !== DEFAULT_BRAND_KIT_ID}
                       exportSingleSlide={exportSingleSlide}
@@ -1048,6 +1109,7 @@ export default function App() {
                       handle={handle}
                       isScalingActive={isScalingActive}
                       aspectRatio={aspectRatio}
+                      showSafeZone={showSafeZone}
                       brandTokens={brandKits.activeTokens}
                       isCustomBrandKit={brandKits.activeKit.id !== DEFAULT_BRAND_KIT_ID}
                       exportSingleSlide={exportSingleSlide}

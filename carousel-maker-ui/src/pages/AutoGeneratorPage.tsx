@@ -82,6 +82,7 @@ import {
   buildCaptionText,
   exportCarouselAsPdf,
   exportCarouselAsZip,
+  exportSlideElementAsJpeg,
   exportSlideElementAsPng,
   formatHashtags,
   type ExportBundleFormat,
@@ -101,10 +102,15 @@ import {
 
 import {
   DEFAULT_ASPECT_RATIO,
+  DEFAULT_MEDIA_FORMAT,
+  MEDIA_FORMAT_OPTIONS,
   formatSlideDimensions,
   getSlideDimensions,
   parseAspectRatio,
+  parseMediaFormat,
+  resolveMediaFormatAspect,
   type AspectRatio,
+  type MediaFormat,
 } from '../utils/slideHelpers';
 
 const AUTO_STORAGE_KEYS = {
@@ -118,6 +124,7 @@ const AUTO_STORAGE_KEYS = {
   slideCount: 'carousel-maker-ui:auto:slideCount',
   jsonInput: 'carousel-maker-ui:auto:jsonInput',
   aspectRatio: 'carousel-maker-ui:auto:aspectRatio',
+  mediaFormat: 'carousel-maker-ui:auto:mediaFormat',
   editorMode: 'carousel-maker-ui:auto:editorMode',
   activeDraftId: 'carousel-maker-ui:auto:activeDraftId',
   activeBrandKitId: 'carousel-maker-ui:auto:activeBrandKitId',
@@ -194,9 +201,19 @@ export default function AutoGeneratorPage() {
   const isNonRepoFormat = isNonRepoDeckFormat(deckFormat);
   const [handle, setHandle] = useState<string>(() => readStorage(AUTO_STORAGE_KEYS.handle, '@golang_verse'));
   const [headerTheme, setHeaderTheme] = useState<string>(() => readStorage(AUTO_STORAGE_KEYS.headerTheme, 'classic'));
-  const [aspectRatio, setAspectRatio] = useState<AspectRatio>(() =>
-    parseAspectRatio(readStorage(AUTO_STORAGE_KEYS.aspectRatio, DEFAULT_ASPECT_RATIO)),
+  const [mediaFormat, setMediaFormat] = useState<MediaFormat>(() =>
+    parseMediaFormat(readStorage(AUTO_STORAGE_KEYS.mediaFormat, DEFAULT_MEDIA_FORMAT)),
   );
+  const [aspectRatio, setAspectRatio] = useState<AspectRatio>(() => {
+    const initialFormat = parseMediaFormat(readStorage(AUTO_STORAGE_KEYS.mediaFormat, DEFAULT_MEDIA_FORMAT));
+    const initialRatio = parseAspectRatio(readStorage(AUTO_STORAGE_KEYS.aspectRatio, DEFAULT_ASPECT_RATIO));
+    return resolveMediaFormatAspect(initialFormat, initialRatio);
+  });
+  const [showSafeZone, setShowSafeZone] = useState<boolean>(() => {
+    const initialFormat = parseMediaFormat(readStorage(AUTO_STORAGE_KEYS.mediaFormat, DEFAULT_MEDIA_FORMAT));
+    const initialRatio = parseAspectRatio(readStorage(AUTO_STORAGE_KEYS.aspectRatio, DEFAULT_ASPECT_RATIO));
+    return resolveMediaFormatAspect(initialFormat, initialRatio) === '9:16';
+  });
   const [customFileName, setCustomFileName] = useState<string>(() => readStorage(AUTO_STORAGE_KEYS.customFileName, ''));
 
   const [jsonInput, setJsonInput] = useState<string>(() => readStorage(AUTO_STORAGE_KEYS.jsonInput, ''));
@@ -402,6 +419,28 @@ export default function AutoGeneratorPage() {
   useEffect(() => writeStorage(AUTO_STORAGE_KEYS.deckFormat, deckFormat), [deckFormat]);
   useEffect(() => writeStorage(AUTO_STORAGE_KEYS.slideCount, String(slideCount)), [slideCount]);
   useEffect(() => writeStorage(AUTO_STORAGE_KEYS.aspectRatio, aspectRatio), [aspectRatio]);
+  useEffect(() => writeStorage(AUTO_STORAGE_KEYS.mediaFormat, mediaFormat), [mediaFormat]);
+
+  const handleMediaFormatChange = (nextFormat: MediaFormat) => {
+    setMediaFormat(nextFormat);
+    const nextAspect = resolveMediaFormatAspect(nextFormat, aspectRatio);
+    setAspectRatio(nextAspect);
+    if (nextAspect === '9:16') {
+      setShowSafeZone(true);
+    }
+  };
+
+  const handleAspectRatioChange = (nextRatio: AspectRatio) => {
+    if (mediaFormat === 'STORY') {
+      setAspectRatio('9:16');
+      setShowSafeZone(true);
+      return;
+    }
+    setAspectRatio(nextRatio);
+    if (nextRatio === '9:16') {
+      setShowSafeZone(true);
+    }
+  };
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -600,7 +639,11 @@ export default function AutoGeneratorPage() {
     writeStorage(AUTO_STORAGE_KEYS.jsonInput, formatted);
     setData(loaded.data as GeneratedCarouselPayload);
     setJsonInput(formatted);
-    setAspectRatio(loaded.aspectRatio);
+    const nextRatio = resolveMediaFormatAspect(mediaFormat, loaded.aspectRatio);
+    setAspectRatio(nextRatio);
+    if (nextRatio === '9:16') {
+      setShowSafeZone(true);
+    }
     setHandle(loaded.handle);
     setHeaderTheme(loaded.headerTheme);
     setCustomFileName(loaded.customFileName ?? '');
@@ -711,6 +754,27 @@ export default function AutoGeneratorPage() {
       });
   }, [brandKits.activeTokens.bgHex, data, isExporting, resolveBaseFileName, slideWidth, slideHeight]);
 
+  const exportSingleSlideJpeg = useCallback((slideIndex: number) => {
+    if (isExporting || !data) return;
+    setExportError(null);
+    setIsSingleExporting(true);
+    void exportSlideElementAsJpeg({
+      slideIndex,
+      baseFileName: resolveBaseFileName(),
+      width: slideWidth,
+      height: slideHeight,
+      backgroundColor: brandKits.activeTokens.bgHex,
+    })
+      .catch((err: unknown) => {
+        console.error(`Error exporting JPEG slide ${slideIndex}`, err);
+        const message = err instanceof Error ? err.message : `Failed to export slide ${slideIndex} as JPEG.`;
+        setExportError(message);
+      })
+      .finally(() => {
+        setIsSingleExporting(false);
+      });
+  }, [brandKits.activeTokens.bgHex, data, isExporting, resolveBaseFileName, slideWidth, slideHeight]);
+
   const handleExportBundle = useCallback(async (format: ExportBundleFormat) => {
     if (isExporting || !data) return;
     setExportError(null);
@@ -799,9 +863,11 @@ export default function AutoGeneratorPage() {
         <div className="header-actions">
           <PublishToInstagramAction
             defaultTopic={defaultPublishTopic}
-            defaultCaption={safeCaption}
-            defaultHashtags={formattedHashtags}
+            defaultCaption={mediaFormat === 'STORY' ? '' : safeCaption}
+            defaultHashtags={mediaFormat === 'STORY' ? '' : formattedHashtags}
             aspectRatio={aspectRatio}
+            mediaFormat={mediaFormat}
+            slideIndex={effectiveActiveSlide}
             totalSlides={effectiveTotalSlides}
             backgroundColor={brandKits.activeTokens.bgHex}
             baseFileName={resolveBaseFileName()}
@@ -919,6 +985,40 @@ export default function AutoGeneratorPage() {
           />
 
           <form className="auto-generator-card" onSubmit={handleGenerate} noValidate>
+            <div className="panel-section">
+              <span className="section-title">Media Format</span>
+              <div className="media-format-pills" role="radiogroup" aria-label="Media format">
+                {MEDIA_FORMAT_OPTIONS.map((opt) => {
+                  const isActive = mediaFormat === opt.value;
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      role="radio"
+                      aria-checked={isActive}
+                      data-testid={`media-format-${opt.value.toLowerCase()}`}
+                      className={`media-format-pill${isActive ? ' is-active' : ''}${
+                        opt.value === 'STORY' ? ' is-story' : ''
+                      }`}
+                      onClick={() => handleMediaFormatChange(opt.value)}
+                    >
+                      <span className="media-format-pill-label">{opt.label}</span>
+                      <span className="media-format-pill-desc">{opt.description}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              {mediaFormat === 'STORY' && (
+                <div className="publish-warning-box" role="status" data-testid="auto-story-oq3-notice">
+                  <span>
+                    Instagram Stories API constraint: Captions and interactive stickers (link,
+                    poll, question, music) are not supported. Put your headline and CTA directly
+                    inside the safe zone.
+                  </span>
+                </div>
+              )}
+            </div>
+
             <div className={isNonRepoFormat ? 'auto-options-grid' : 'panel-section'}>
               <div className="panel-section">
                 <label className="section-title" htmlFor="auto-deck-format-select">Deck Format</label>
@@ -1228,9 +1328,41 @@ export default function AutoGeneratorPage() {
 
             <AspectRatioToggle
               value={aspectRatio}
-              onChange={setAspectRatio}
+              onChange={handleAspectRatioChange}
               disabled={isExporting}
+              allowedRatios={
+                mediaFormat === 'STORY'
+                  ? ['9:16']
+                  : mediaFormat === 'SINGLE_IMAGE'
+                    ? ['1:1', '4:5']
+                    : ['1:1', '4:5', '9:16']
+              }
+              lockedRatio={mediaFormat === 'STORY' ? '9:16' : null}
             />
+
+            {aspectRatio === '9:16' && (
+              <button
+                type="button"
+                className={`btn btn-sm btn-safe-zone${showSafeZone ? ' is-active' : ''}`}
+                aria-pressed={showSafeZone}
+                data-testid="auto-btn-toggle-safe-zone"
+                title="Toggle 250px Story safe-zone guides (always stripped on export)"
+                onClick={() => setShowSafeZone((prev) => !prev)}
+              >
+                {showSafeZone ? 'Safe Zone: ON' : 'Safe Zone: OFF'}
+              </button>
+            )}
+
+            <button
+              type="button"
+              className="btn btn-sm"
+              data-testid="auto-btn-export-jpeg"
+              disabled={isExporting || !data}
+              onClick={() => exportSingleSlideJpeg(effectiveActiveSlide)}
+              title="Export active slide as sRGB JPEG (<= 8 MB, chrome-free)"
+            >
+              Export JPEG
+            </button>
 
             <div className="view-controls">
               <select
@@ -1381,6 +1513,7 @@ export default function AutoGeneratorPage() {
                             handle={handle}
                             isScalingActive={isScalingActive}
                             aspectRatio={aspectRatio}
+                            showSafeZone={showSafeZone}
                             brandTokens={brandKits.activeTokens}
                             isCustomBrandKit={brandKits.activeKit.id !== DEFAULT_BRAND_KIT_ID}
                             exportSingleSlide={exportSingleSlide}
@@ -1401,6 +1534,7 @@ export default function AutoGeneratorPage() {
                           handle={handle}
                           isScalingActive={isScalingActive}
                           aspectRatio={aspectRatio}
+                          showSafeZone={showSafeZone}
                           brandTokens={brandKits.activeTokens}
                           isCustomBrandKit={brandKits.activeKit.id !== DEFAULT_BRAND_KIT_ID}
                           exportSingleSlide={exportSingleSlide}
@@ -1417,6 +1551,7 @@ export default function AutoGeneratorPage() {
                           handle={handle}
                           isScalingActive={isScalingActive}
                           aspectRatio={aspectRatio}
+                          showSafeZone={showSafeZone}
                           brandTokens={brandKits.activeTokens}
                           isCustomBrandKit={brandKits.activeKit.id !== DEFAULT_BRAND_KIT_ID}
                           exportSingleSlide={exportSingleSlide}
@@ -1433,6 +1568,7 @@ export default function AutoGeneratorPage() {
                           handle={handle}
                           isScalingActive={isScalingActive}
                           aspectRatio={aspectRatio}
+                          showSafeZone={showSafeZone}
                           brandTokens={brandKits.activeTokens}
                           isCustomBrandKit={brandKits.activeKit.id !== DEFAULT_BRAND_KIT_ID}
                           exportSingleSlide={exportSingleSlide}
@@ -1449,6 +1585,7 @@ export default function AutoGeneratorPage() {
                           handle={handle}
                           isScalingActive={isScalingActive}
                           aspectRatio={aspectRatio}
+                          showSafeZone={showSafeZone}
                           brandTokens={brandKits.activeTokens}
                           isCustomBrandKit={brandKits.activeKit.id !== DEFAULT_BRAND_KIT_ID}
                           exportSingleSlide={exportSingleSlide}
@@ -1465,6 +1602,7 @@ export default function AutoGeneratorPage() {
                           handle={handle}
                           isScalingActive={isScalingActive}
                           aspectRatio={aspectRatio}
+                          showSafeZone={showSafeZone}
                           brandTokens={brandKits.activeTokens}
                           isCustomBrandKit={brandKits.activeKit.id !== DEFAULT_BRAND_KIT_ID}
                           exportSingleSlide={exportSingleSlide}

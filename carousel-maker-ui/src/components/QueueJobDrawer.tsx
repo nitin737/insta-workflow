@@ -9,6 +9,7 @@ import {
   FolderOpen,
   ImageOff,
   Loader2,
+  Repeat2,
   RotateCcw,
   Save,
   Send,
@@ -16,10 +17,13 @@ import {
 } from 'lucide-react';
 import {
   buildSchedulePresets,
+  canRepurposeJob,
   canRescheduleJob,
   formatScheduledAt,
+  formatShortSourceJobId,
   getDerivedQueueCategory,
   getDerivedQueueCategoryLabel,
+  getFormatChipVariant,
   getHttpsThumbnailUrl,
   getQaScoreLabel,
   getQaScoreTone,
@@ -55,6 +59,9 @@ interface QueueJobDrawerProps {
   onRetry: (job: CarouselJob) => void;
   onPublishNow: (job: CarouselJob) => void;
   onReopenInStudio: (job: CarouselJob) => void;
+  onOpenRepurpose?: (job: CarouselJob) => void;
+  onSelectSourceJob?: (sourceJobId: string) => void;
+  suspendKeyboard?: boolean;
 }
 
 const shortId = (id: string): string => (id.length > 16 ? `${id.slice(0, 12)}…` : id);
@@ -86,6 +93,9 @@ export default function QueueJobDrawer({
   onRetry,
   onPublishNow,
   onReopenInStudio,
+  onOpenRepurpose,
+  onSelectSourceJob,
+  suspendKeyboard = false,
 }: QueueJobDrawerProps) {
   const scheduleInputId = useId();
   const drawerRef = useRef<HTMLElement | null>(null);
@@ -105,7 +115,7 @@ export default function QueueJobDrawer({
   }, [job?.jobId, initialScheduleValue]);
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen || suspendKeyboard) return;
     const previousFocus =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
 
@@ -152,7 +162,7 @@ export default function QueueJobDrawer({
         previousFocus.focus();
       }
     };
-  }, [isOpen, onClose]);
+  }, [isOpen, suspendKeyboard, onClose]);
 
   if (!job) {
     return null;
@@ -288,9 +298,27 @@ export default function QueueJobDrawer({
                       )}
                       {accountBadge.label}
                     </span>
-                    <span className="ig-format-chip" data-testid="drawer-format-badge">
+                    <span
+                      className={`ig-format-chip${
+                        getFormatChipVariant(job.mediaFormat) === 'story'
+                          ? ' ig-format-chip--story'
+                          : ''
+                      }`}
+                      data-testid="drawer-format-badge"
+                    >
                       {job.mediaFormat || 'CAROUSEL'}
                     </span>
+                    {job.sourceJobId && (
+                      <button
+                        type="button"
+                        className="lineage-chip"
+                        data-testid="drawer-source-lineage"
+                        title={`Repurposed from job ${job.sourceJobId}`}
+                        onClick={() => onSelectSourceJob?.(job.sourceJobId!)}
+                      >
+                        Source deck: {formatShortSourceJobId(job.sourceJobId)}
+                      </button>
+                    )}
                   </>
                 );
               })()}
@@ -553,6 +581,24 @@ export default function QueueJobDrawer({
                   Publish Now
                 </>
               )}
+            </button>
+          )}
+
+          {onOpenRepurpose && canRepurposeJob(job) && (
+            <button
+              type="button"
+              className="btn btn-sm"
+              disabled={!hasCarouselJson || isBusy}
+              data-testid="btn-drawer-repurpose"
+              onClick={() => onOpenRepurpose(job)}
+              title={
+                hasCarouselJson
+                  ? 'Repurpose a slide from this deck into a Story (9:16) or Feed Single JPEG'
+                  : 'No saved carousel JSON available to repurpose'
+              }
+            >
+              <Repeat2 size={14} aria-hidden="true" />
+              Repurpose…
             </button>
           )}
 

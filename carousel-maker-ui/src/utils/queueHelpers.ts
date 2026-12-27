@@ -21,6 +21,8 @@ export interface CarouselJob {
   brandKitId?: string | null;
   instagramAccountId?: string | null;
   mediaFormat?: string | null;
+  sourceJobId?: string | null;
+  aspectRatio?: string | null;
   topic: string;
   caption: string | null;
   hashtags: string | null;
@@ -767,4 +769,65 @@ export const executeRescheduleWithRollback = async <T extends Pick<CarouselJob, 
         : `Failed to reschedule job ${jobId}.`;
     return { ok: false, error: message, jobs: currentJobs as T[] };
   }
+};
+
+export const canRepurposeJob = (job: Pick<CarouselJob, 'status' | 'mediaFormat'>): boolean => {
+  const format = (job.mediaFormat || 'CAROUSEL').trim().toUpperCase();
+  if (format !== 'CAROUSEL') return false;
+  return job.status === 'COMPLETED' || job.status === 'APPROVED' || job.status === 'PUBLISHED';
+};
+
+export const getFormatChipVariant = (mediaFormat?: string | null): 'story' | 'default' =>
+  (mediaFormat || '').trim().toUpperCase() === 'STORY' ? 'story' : 'default';
+
+export const formatShortSourceJobId = (sourceJobId: string): string =>
+  sourceJobId.length > 8 ? `#${sourceJobId.slice(0, 8)}` : `#${sourceJobId}`;
+
+export interface RepurposeSlideTile {
+  index: number;
+  label: string;
+  subtitle: string;
+}
+
+export const extractRepurposeSlideTiles = (
+  carouselJson: string | null | undefined,
+): RepurposeSlideTile[] => {
+  if (!carouselJson || !carouselJson.trim()) return [];
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(carouselJson);
+  } catch {
+    return [];
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return [];
+  const obj = parsed as Record<string, unknown>;
+
+  if (Array.isArray(obj.slides) && obj.slides.length > 0) {
+    return obj.slides.map((entry, idx) => {
+      const type =
+        entry && typeof entry === 'object' && typeof (entry as Record<string, unknown>).type === 'string'
+          ? String((entry as Record<string, unknown>).type)
+          : 'SLIDE';
+      return { index: idx + 1, label: `S${idx + 1}`, subtitle: type };
+    });
+  }
+
+  const legacySlots: ReadonlyArray<{ key: string; subtitle: string }> = [
+    { key: 'slide1', subtitle: 'REPO_HERO' },
+    { key: 'slide2', subtitle: 'PAIN_CURE' },
+    { key: 'slide3', subtitle: 'CODE_DIFF' },
+    { key: 'slide4', subtitle: 'DEEP_DIVE' },
+    { key: 'slide5', subtitle: 'CTA' },
+  ];
+  const tiles: RepurposeSlideTile[] = [];
+  for (const slot of legacySlots) {
+    if (obj[slot.key] && typeof obj[slot.key] === 'object') {
+      tiles.push({
+        index: tiles.length + 1,
+        label: `S${tiles.length + 1}`,
+        subtitle: slot.subtitle,
+      });
+    }
+  }
+  return tiles;
 };

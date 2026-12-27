@@ -44,7 +44,7 @@ export default function SlideWrapper({
         
         <div className="slide-footer">
           <div className="footer-handle">{handle}</div>
-          <div className="footer-action">{footerAction}</div>
+          {footerAction && <div className="footer-action">{footerAction}</div>}
         </div>
       </div>
     </div>

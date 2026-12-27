@@ -1,0 +1,38 @@
+---
+title: "Studio 9:16 preview, JPEG export, /queue repurpose batch UI, and spec close"
+ticket: 3
+status: built
+interactive: true
+review: medium
+baseline_revision: "7fd25a492fd1e759f9594156ba0c399b032370f1"
+---
+
+## Summary
+
+Extended `carousel-maker-ui` to support `SINGLE_IMAGE` (`1:1`/`4:5`) and `STORY` (`9:16`, `1080×1920`) formats end-to-end: added `AspectRatio` `'9:16'`, toggleable `250px` Story safe-zone guide overlay (default ON for `9:16`/`STORY`, always stripped on export via `data-export-exclude="true"`), single-frame JPEG export (`quality: 0.9`, `<= 8 MB` guard, `.jpg` filename), `/#/auto` `Media Format` selector with `OQ-3` no-caption/no-sticker notice, format-aware `PublishToInstagramAction`, `/queue` format badges across Month/Week/Timeline/List/Drawer plus `sourceJobId` lineage links, focused `RepurposeModal` (Option B: slide picker, `4:5`/`1:1` toggle, optional account override, offline banner/disable, 1-click Story + Feed Single batch with partial-failure retry without duplicating succeeded jobs), and synced `docs/specs/automation_spec.md` §3A, §3B, and §3C.
+
+Ruling: Do not stage or revert the unrelated modified `E04` planning files (`initiative-carousel-studio-v2.md`, `prd-carousel-studio-v2.md`, `epic-reels-video-pipeline.md`), `prd-epic-reels-video-pipeline/`, or `auth-service/.gitignore` — they are outside Story `3.3` scope - cost if wrong: user commits those separately in their E04 workflow.
+Ruling: When opening a saved draft on `/#/auto`, reconcile `loaded.aspectRatio` through `resolveMediaFormatAspect(mediaFormat, loaded.aspectRatio)` (and force `showSafeZone = true` when `'9:16'`) rather than switching `mediaFormat` — prevents invalid `SINGLE_IMAGE`+`9:16` or locked `STORY`+`1:1` mismatches - cost if wrong: opening a `9:16` draft while on `SINGLE_IMAGE` clamps preview/export to `4:5` until the user selects `STORY`.
+
+## Verification & AC Proof
+
+| ID | Implementation (file:line) | Executed Test / Command | Observed Result |
+| --- | --- | --- | --- |
+| E03-REQ-09 | `carousel-maker-ui/src/utils/slideHelpers.ts:3-58`, `carousel-maker-ui/src/components/Slides/SlideWrapper.tsx:16-188`, `carousel-maker-ui/src/styles/static-formats.css:43-109`, `carousel-maker-ui/src/utils/exportCarousel.ts:5-225,353-420`, `carousel-maker-ui/src/App.tsx`, `carousel-maker-ui/src/pages/AutoGeneratorPage.tsx` | `npm --prefix carousel-maker-ui test` (`staticFormatsRepurpose.test.ts`, `slideHelpers.test.ts`, `exportCarousel.test.ts`), `typecheck`, `lint`, `build` | PASS — `AspectRatio` supports `'1:1' | '4:5' | '9:16'` (`1080×1920`, default `'1:1'`); `STORY_SAFE_ZONE_PX = 250`; overlay sits outside `#slide-N` with `data-export-exclude="true"` and is stripped in `html2canvas` `onclone`; JPEG exports at `image/jpeg`, `quality: 0.9`, `.jpg` filename, blocking `> 8 MB` cleanly without altering PNG/ZIP/PDF naming. Live browser `html2canvas` `9:16` pixel capture: NOT VERIFIED (no browser UI driver run). |
+| E03-REQ-10 | `carousel-maker-ui/src/pages/AutoGeneratorPage.tsx:417-445,642-646,812-826,931-971,1325-1365`, `carousel-maker-ui/src/components/AspectRatioToggle.tsx:1-51`, `carousel-maker-ui/src/components/PublishToInstagramAction.tsx:180-495`, `carousel-maker-ui/src/services/instaApi.ts:690-765,1005-1155` | `npm --prefix carousel-maker-ui test` (`staticFormatsRepurpose.test.ts`, `multiAccount.test.ts`, `uploadCarousel.test.ts`) | PASS — `STORY` locks `9:16`, shows `OQ-3` no-caption/no-sticker notice, hides caption/hashtags in `PublishToInstagramAction`, and omits `caption`/`hashtags` on upload; `SINGLE_IMAGE` allows `1:1`/`4:5` (default `4:5`); legacy `CAROUSEL` omits `mediaFormat` and `aspectRatio` when unset. |
+| E03-REQ-11 | `carousel-maker-ui/src/components/QueueCalendarViews.tsx:220-255,310-355,435-465`, `carousel-maker-ui/src/components/QueueJobDrawer.tsx:120-165,280-315,530-560`, `carousel-maker-ui/src/pages/QueuePage.tsx:280-300,440-460,1360-1405,1650-1690`, `carousel-maker-ui/src/components/RepurposeModal.tsx:1-449`, `carousel-maker-ui/src/utils/queueHelpers.ts:765-835` | `npm --prefix carousel-maker-ui test` (`staticFormatsRepurpose.test.ts`) | PASS — `RepurposeModal` supports slide tile picker (`slides[]` + legacy compacted slots), `4:5`/`1:1` aspect toggle, optional account override, offline banner/disabled buttons, single and 1-click Story + Feed Single batch with partial-failure `Retry` skipping already-succeeded items; `sourceJobId` lineage renders in list cards and drawer. Live `/#/auto` + `/#/queue` smoke check against running `insta-api`: NOT VERIFIED. |
+| E03-REQ-12 | `docs/specs/automation_spec.md` §3A, §3B, §3C; full `carousel-maker-ui` suite | `npm --prefix carousel-maker-ui test`, `typecheck`, `lint`, `build`; `insta-api` (`166/166` in Story `3.2`) & `renderer` (`9/9` in Story `3.1`) | PASS — `carousel-maker-ui`: `58` suites, `197` tests, `0` failures, `typecheck` exit `0`, `oxlint` exit `0` (`0` errors, `1` pre-existing warning in untouched `InstagramAccountsContext.tsx`), `vite build` exit `0` (`1.27s`). Note: `insta-api` and `renderer` were unchanged in Story `3.3`. |
+| INV-4, INV-5, INV-6, MVP INV-1, INV-2, INV-5 | Full `carousel-maker-ui` verification | `npm --prefix carousel-maker-ui test`, `typecheck`, `lint`, `build` | PASS — Zero regressions on existing tests; offline state preserves drafts/Brand Kits and disables repurpose submit; legacy `CAROUSEL` payloads and export filenames unchanged. |
+| OKR-3 | End-to-end static format & batch repurpose UI | Full suite across `E03` Stories `3.1`, `3.2`, `3.3` | PASS for automated verification; live end-to-end UI + Meta dry-run/live checks remain NOT VERIFIED. |
+
+## Review
+
+- **Level:** `medium` (fresh read-only `research` subagent, default session model fallback).
+- **Verdict:** All 5 code/contract findings confirmed and fixed in one pass; re-verified cleanly with `npm --prefix carousel-maker-ui test` (`197/197`), `typecheck`, `lint` (`0` errors), and `vite build`:
+  1. **[HIGH] Fixed:** Stacked `keydown` listeners between `QueueJobDrawer` and `RepurposeModal` broke `Tab` focus trapping and let `Escape` close the underlying drawer (even in-flight). Added `suspendKeyboard={repurposeSourceJob !== null}` to `QueueJobDrawer`.
+  2. **[MEDIUM] Fixed:** `AutoGeneratorPage.handleOpenDraft` loaded `aspectRatio` without reconciling against `mediaFormat` or enabling `showSafeZone` for `9:16`. Now routes through `resolveMediaFormatAspect(mediaFormat, loaded.aspectRatio)` and forces `showSafeZone(true)` for `'9:16'`.
+  3. **[MEDIUM] Fixed:** `RepurposeModal` left `statuses` stale when changing `singleAspect` or `overrideAccountId` and dynamically relabeled `[OK]` rows using the newly selected `singleAspect`. Now resets affected `statuses` on change and renders `st.createdJob?.aspectRatio` in `[OK]` rows.
+  4. **[MEDIUM] Fixed:** `QueuePage.handleSelectSourceJob` navigated to `/queue?jobId=<sourceJobId>` without opening the drawer when the source job was outside the loaded `jobList`. Added `pendingDrawerSourceIdRef` so resolving `deepLinkJob` opens its drawer automatically.
+  5. **[LOW] Fixed:** Added compact visible `.ig-format-chip` badges on `QueueCalendarViews` Month/Week event cards and wired `useInstaApiStatus()` offline banner + disabled submit buttons inside `RepurposeModal`.
+- **Rejected / out-of-scope note:** Finding #6 flagged unrelated modified `E04` planning docs (`initiative-carousel-studio-v2.md`, `prd-carousel-studio-v2.md`, `epic-reels-video-pipeline.md`) in the working tree; left unstaged and untouched.
+- **Unverified external items:** Live browser `html2canvas` `9:16` JPEG pixel export check (no overlay bleed / sRGB / `<= 8 MB`); live `/#/auto` and `/#/queue` smoke check against running `insta-api` + `renderer`.
