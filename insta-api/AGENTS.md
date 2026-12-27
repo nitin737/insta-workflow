@@ -13,7 +13,9 @@ Instagram carousel generation and publishing API. Java 21, Spring Boot 4.1.0, Sp
 
 ## Running and verifying
 
-- Test: `.\gradlew.bat test` (Windows) or `./gradlew test` (Unix).
+- Test (full): `.\gradlew.bat test --offline` (Windows) or `./gradlew test --offline` (Unix); drop `--offline` after changing dependencies.
+- Test (fast inner loop, skips `@Tag("browser")` and `@Tag("e2e")`): `.\gradlew.bat fastTest --offline` (or `./gradlew fastTest --offline`).
+- Test (single class/method): `.\gradlew.bat test --offline --tests "*YourTest"` (from repo root: `.\insta-api\gradlew.bat -p insta-api test --offline --tests "*YourTest"`).
 - Build: `.\gradlew.bat build` or `./gradlew build`.
 - Default port: `8081` (`SPRING_BOOT_PORT`); depends on `renderer` (`RENDERER_URL`, default `http://renderer:3001`) and `auth-service` (`AUTH_JWKS_URI`).
 

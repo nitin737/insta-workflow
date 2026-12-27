@@ -2,7 +2,6 @@ plugins {
     id 'java'
     id 'org.springframework.boot' version '4.1.0'
     id 'io.spring.dependency-management' version '1.1.5'
-    id 'org.graalvm.buildtools.native' version '0.10.2'
 }
 
 group = 'com.instaworkflow'
@@ -56,4 +55,14 @@ dependencyManagement {
 
 tasks.named('test') {
     useJUnitPlatform()
+}
+
+tasks.register('fastTest', Test) {
+    group = 'verification'
+    description = 'Runs tests excluding browser (Playwright) and e2e tags.'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform {
+        excludeTags 'browser', 'e2e'
+    }
 }

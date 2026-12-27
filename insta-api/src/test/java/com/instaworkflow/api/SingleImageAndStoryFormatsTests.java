@@ -23,6 +23,7 @@ import com.instaworkflow.api.service.RenderingService;
 import com.instaworkflow.api.service.storage.LocalStorageService;
 import com.instaworkflow.api.service.storage.StorageService;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -557,6 +558,7 @@ class SingleImageAndStoryFormatsTests {
     }
 
     @Test
+    @Tag("browser")
     void req04_playwrightRendersExactDimensionsJpegForSingleAndStoryAndPngForCarousel() throws Exception {
         AtomicReference<String> lastRequestBody = new AtomicReference<>();
         HttpServer stubRenderer = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
