@@ -1,6 +1,10 @@
 /* Reorderable variable-length slide strip & Add Slide modal (outside #slide-N export frame) */
 
 .slide-strip-bar {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   background: rgba(17, 24, 39, 0.72);
   border: 1px solid var(--color-border-subtle);
   border-radius: var(--rounded-sm);

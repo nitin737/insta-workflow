@@ -500,7 +500,22 @@
   white-space: nowrap;
 }
 
+.ig-accounts-modal .publish-error-box svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.ig-accounts-modal .publish-error-box span,
+.ig-accounts-modal .publish-error-box > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 @media (max-width: 640px) {
+  .ig-accounts-modal .form-row-2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .route-nav-accounts-btn {
     min-height: 44px;
   }
