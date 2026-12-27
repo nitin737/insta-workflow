@@ -1,0 +1,20 @@
+# Review Checklist
+
+Reviewer-facing checks distilled from recurring findings in `initiative-carousel-studio-v2` (E01, E02) and prior polish commits (`1664489`).
+
+## `insta-api` (Java 21 / Spring Boot 4.1.0)
+
+- **Offset ISO-8601 timestamps:** Accept timezone offsets (e.g., `+05:30`, `+00:00`) using `OffsetDateTime.parse(...).toInstant()` (or `.atZoneSameInstant(ZoneId.systemDefault()).toLocalDateTime()` for `LocalDateTime` fields) rather than bare `Instant.parse(...)`.
+- **Jackson 2 vs. Jackson 3:** Controllers/services parsing raw JSON via Jackson 2 `com.fasterxml.jackson.databind.ObjectMapper` should enable `DeserializationFeature.FAIL_ON_TRAILING_TOKENS`. Ensure new endpoints have at least one full-`WebApplicationContext` MockMvc test exercising Spring Boot `4.1.0`'s default Jackson 3 MVC converter pipeline, not only standalone setup.
+- **JPA defaults on `NOT NULL` columns:** Guard entity default initializers with both `@PrePersist` and `@PreUpdate` (not `@PrePersist` alone).
+- **Flyway & H2 parity:** Use standard SQL `TIMESTAMP WITH TIME ZONE` (never `TIMESTAMPTZ`, which H2 `MODE=PostgreSQL` rejects with `HY004`). Confirm additive columns preserve legacy defaults (`CAROUSEL`, `tenant_id`).
+- **Docker env forwarding:** Any new variable added to `.env.example` for a containerized service must also be forwarded under that service's `environment:` block in `docker-compose.yml`.
+- **Secret redaction proofs:** Verify redaction of `access_token=` on actual emitted artifacts — Logback `ListAppender` for logs **and** a capturing `SseEmitter` spy for SSE events — not only on log output.
+- **Idempotency before credential resolution:** On publish retries, check persisted `instagramMediaId` short-circuit before resolving account credentials so already-published jobs do not flip to `PUBLISH_FAILED` when tokens expire.
+
+## `carousel-maker-ui` (React 19 / Vite 8 / TypeScript 6)
+
+- **Stacked modal keyboard handling:** Register `keydown` listeners in the capture phase (`true`) and call `event.stopPropagation()` on `Escape`/`Tab` so closing a child modal does not dismiss a parent modal underneath.
+- **Account filter & optimistic cache hygiene:** Reset active `accountFilter` to `'ALL'` when the selected account disappears after load (e.g., after delete). Guard optimistic `setQueryData` prepends against active account filters (`backendAccountFilter` / `LEGACY`).
+- **Browser credential boundary:** Never persist Instagram access tokens, app secrets, or encryption keys in `localStorage`, `sessionStorage`, `IndexedDB`, or Vite client bundles. Keep token fields ephemeral and clear on submit, cancel, close, and unmount.
+- **Sub-minute timestamp diffing:** On `PATCH` forms, compare formatted inputs against the formatted original value so untouched sub-minute timestamps are omitted rather than rewritten.

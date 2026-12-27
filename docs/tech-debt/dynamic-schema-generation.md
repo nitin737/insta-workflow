@@ -1,3 +1,5 @@
+> **Superseded (2026-12-27):** Outdated proposal. Variable-length multi-format decks are now supported via strongly typed `CarouselData.slides` (`SlideBlock[]`) and `DeckFormat` prompts in `insta-api` while preserving legacy `slide1`–`slide5` compatibility (`INV-6`). See `_bmad-output/initiative-carousel-studio-v2/tickets/epic-dynamic-ai-deck-formats/epic-dynamic-ai-deck-formats.md`.
+
 # Dynamic Schema Generation & Handling
 
 Currently, the `CarouselData` class in the insta-api is a strongly-typed Java Record that perfectly maps to a specific JSON schema prompt (e.g., `gemini-carousel-prompt-1.md`). 

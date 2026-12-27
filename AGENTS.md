@@ -1,4 +1,4 @@
-<!-- Verified 2026-12-25 against c9977aa. -->
+<!-- Verified 2026-12-27 against 335d5be. -->
 
 # insta-workflow
 
@@ -24,7 +24,7 @@ Monorepo for Instagram carousel generation, resume PDF generation, and centraliz
 
 - Root `package.json` only holds the `supabase` devDependency — run builds, linters, and tests inside each service directory.
 - Full local stack: `docker compose up --build` (requires a root `.env` copied from `.env.example`).
-- Host port mapping via `docker-compose.yml`: `carousel-maker-ui` `3000:80`, `renderer` `3001:3001`, `insta-api` `8081:8081`, `resume-api` `8082:8080`, `auth-service` `8083:8083`, `postgres` `5432:5432`.
+- Host port mapping via `docker-compose.yml`: `carousel-maker-ui` `3000:80`, `insta-api` `8081:8081`, `resume-api` `8082:8080`, `auth-service` `8083:8083`, `postgres` `5432:5432` (`renderer` `3001:3001` is currently commented out; run `renderer` separately when testing variable-length `slides[]` decks).
 - All Java services require JDK 21 (`JavaLanguageVersion.of(21)`). On Windows PowerShell use `.\gradlew.bat`; on Unix use `./gradlew`.
 
 ## Conventions that differ from defaults
