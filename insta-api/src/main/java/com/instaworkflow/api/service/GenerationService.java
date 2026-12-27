@@ -6,6 +6,7 @@ import com.instaworkflow.api.dto.DeckFormat;
 import com.instaworkflow.api.dto.DynamicDeckPayload;
 import com.instaworkflow.api.dto.GenerationRequest;
 import com.instaworkflow.api.dto.MediaFormat;
+import com.instaworkflow.api.dto.RepurposeRequest;
 import com.instaworkflow.api.entity.BrandKitEntity;
 import com.instaworkflow.api.entity.Job;
 import com.instaworkflow.api.entity.JobStatus;
@@ -34,6 +35,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -251,6 +253,166 @@ public class GenerationService {
                         ? "Job reset for publish retry (container cleared)"
                         : "Job queued for publish retry");
         return saved;
+    }
+
+    public Job repurposeJob(UUID sourceJobId, RepurposeRequest request, Long tenantId) {
+        long effectiveTenantId = tenantId != null ? tenantId : DEFAULT_TENANT_ID;
+        Job source = jobRepository.findById(sourceJobId)
+                .orElseThrow(() -> new NoSuchElementException("Job not found: " + sourceJobId));
+        if (source.getTenantId() != null && !source.getTenantId().equals(effectiveTenantId)) {
+            throw new NoSuchElementException("Job not found: " + sourceJobId);
+        }
+
+        if (request == null || request.targetFormat() == null || request.targetFormat().isBlank()) {
+            throw new IllegalArgumentException(
+                    "'targetFormat' is required. Supported values: SINGLE_IMAGE, STORY.");
+        }
+        final MediaFormat targetFormat;
+        try {
+            targetFormat = MediaFormat.parseOrDefault(request.targetFormat());
+        } catch (IllegalArgumentException ex) {
+            throw new IllegalArgumentException(
+                    "Invalid 'targetFormat' value '" + request.targetFormat().trim()
+                            + "'. Supported values: SINGLE_IMAGE, STORY.");
+        }
+        if (!targetFormat.isStaticSingleFrame()) {
+            throw new IllegalArgumentException(
+                    "Invalid 'targetFormat' value '" + request.targetFormat().trim()
+                            + "'. Supported values: SINGLE_IMAGE, STORY.");
+        }
+
+        String resolvedAspectRatio = MediaFormat.resolveAspectRatio(targetFormat, request.aspectRatio());
+        LocalDateTime parsedScheduledAt = parseStrictScheduledAt(request.scheduledAt());
+        int slideIndex = request.slideIndex() != null ? request.slideIndex() : 1;
+
+        CarouselData selectedData = extractSingleSlideData(source, slideIndex);
+
+        long targetTenantId = effectiveTenantId;
+        String requestedBrandKitId = (request.brandKitId() != null && !request.brandKitId().isBlank())
+                ? request.brandKitId().trim()
+                : null;
+        UUID requestedAccountId = request.instagramAccountId();
+
+        ResolvedJobRouting routing;
+        if (requestedBrandKitId != null) {
+            routing = resolveRouting(
+                    requestedBrandKitId, requestedAccountId, targetFormat.name(), resolvedAspectRatio, targetTenantId);
+        } else if (requestedAccountId != null) {
+            routing = resolveRouting(
+                    null, requestedAccountId, targetFormat.name(), resolvedAspectRatio, targetTenantId);
+        } else {
+            routing = resolveRouting(
+                    source.getBrandKitId(), source.getInstagramAccountId(),
+                    targetFormat.name(), resolvedAspectRatio, targetTenantId);
+        }
+
+        RenderingService.RenderArtifacts artifacts = renderingService.renderSingleFrameWithArtifacts(
+                selectedData,
+                source.getTemplateName(),
+                source.getPillar(),
+                source.getTone(),
+                targetFormat,
+                resolvedAspectRatio);
+
+        Job derived = new Job(source.getTopic(), JobStatus.COMPLETED);
+        derived.setSourceJobId(source.getId());
+        derived.setTenantId(targetTenantId);
+        derived.setBrandKitId(routing.brandKitId());
+        derived.setInstagramAccountId(routing.instagramAccountId());
+        derived.setMediaFormat(targetFormat.name());
+        derived.setAspectRatio(resolvedAspectRatio);
+        derived.setPillar(source.getPillar());
+        derived.setTone(source.getTone());
+        derived.setTemplateName(source.getTemplateName());
+        derived.setCaption(targetFormat == MediaFormat.STORY ? null : source.getCaption());
+        derived.setHashtags(targetFormat == MediaFormat.STORY ? null : source.getHashtags());
+        derived.setScheduledAt(parsedScheduledAt);
+        derived.setImageUrls(artifacts.imageUrls());
+        derived.setQaScore(artifacts.qaScore());
+        derived.setQaNotes(artifacts.qaNotes());
+        try {
+            derived.setCarouselJson(objectMapper.writeValueAsString(selectedData));
+        } catch (Exception ex) {
+            log.warn("Could not serialize repurposed carouselJson for source job {}: {}", sourceJobId, ex.getMessage());
+        }
+
+        Job saved = jobRepository.save(derived);
+        jobEventService.publish(
+                saved.getId(),
+                JobStatus.COMPLETED,
+                "Repurposed slide " + slideIndex + " from job " + sourceJobId + " as " + targetFormat.name());
+        log.info("Created repurposed job {} (sourceJobId={}, mediaFormat={}, aspectRatio={}, slideIndex={}, tenantId={}, accountId={})",
+                saved.getId(), sourceJobId, targetFormat.name(), resolvedAspectRatio,
+                slideIndex, targetTenantId, routing.instagramAccountId());
+        return saved;
+    }
+
+    private CarouselData extractSingleSlideData(Job source, int slideIndex) {
+        String json = source.getCarouselJson();
+        if (json == null || json.isBlank()) {
+            throw new IllegalArgumentException(
+                    "Source job '" + source.getId() + "' has no renderable carousel JSON.");
+        }
+
+        final CarouselData sourceData;
+        try {
+            sourceData = objectMapper.readValue(json, CarouselData.class);
+        } catch (Exception ex) {
+            throw new IllegalArgumentException(
+                    "Source job '" + source.getId() + "' carousel JSON could not be parsed.", ex);
+        }
+
+        if (sourceData == null) {
+            throw new IllegalArgumentException(
+                    "Source job '" + source.getId() + "' has no renderable slides.");
+        }
+
+        if (sourceData.slides() != null && !sourceData.slides().isEmpty()) {
+            int total = sourceData.slides().size();
+            if (slideIndex < 1 || slideIndex > total) {
+                throw new IllegalArgumentException(
+                        "slideIndex " + slideIndex + " is out of range (1.." + total + ").");
+            }
+            return CarouselData.builder()
+                    .topic(sourceData.topic() != null ? sourceData.topic() : source.getTopic())
+                    .caption(sourceData.caption())
+                    .hashtags(sourceData.hashtags())
+                    .slides(List.of(sourceData.slides().get(slideIndex - 1)))
+                    .build();
+        }
+
+        record LegacySlot(int slot, Object slide) {
+        }
+        List<LegacySlot> present = new ArrayList<>();
+        if (sourceData.slide1() != null) present.add(new LegacySlot(1, sourceData.slide1()));
+        if (sourceData.slide2() != null) present.add(new LegacySlot(2, sourceData.slide2()));
+        if (sourceData.slide3() != null) present.add(new LegacySlot(3, sourceData.slide3()));
+        if (sourceData.slide4() != null) present.add(new LegacySlot(4, sourceData.slide4()));
+        if (sourceData.slide5() != null) present.add(new LegacySlot(5, sourceData.slide5()));
+
+        if (present.isEmpty()) {
+            throw new IllegalArgumentException(
+                    "Source job '" + source.getId() + "' has no renderable slides.");
+        }
+        if (slideIndex < 1 || slideIndex > present.size()) {
+            throw new IllegalArgumentException(
+                    "slideIndex " + slideIndex + " is out of range (1.." + present.size() + ").");
+        }
+
+        LegacySlot chosen = present.get(slideIndex - 1);
+        CarouselData.CarouselDataBuilder builder = CarouselData.builder()
+                .topic(sourceData.topic() != null ? sourceData.topic() : source.getTopic())
+                .caption(sourceData.caption())
+                .hashtags(sourceData.hashtags());
+        switch (chosen.slot()) {
+            case 1 -> builder.slide1((CarouselData.Slide1) chosen.slide());
+            case 2 -> builder.slide2((CarouselData.Slide2) chosen.slide());
+            case 3 -> builder.slide3((CarouselData.Slide3) chosen.slide());
+            case 4 -> builder.slide4((CarouselData.Slide4) chosen.slide());
+            case 5 -> builder.slide5((CarouselData.Slide5) chosen.slide());
+            default -> throw new IllegalStateException("Unexpected slide slot: " + chosen.slot());
+        }
+        return builder.build();
     }
 
     public Job createUploadedJob(

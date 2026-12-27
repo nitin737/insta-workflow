@@ -51,7 +51,7 @@ public class PublisherScheduler {
     public Job publishJob(Job job, boolean throwIfAlreadyClaimed) {
         try {
             if (publisherService.isDryRun()) {
-                publisherService.publishCarousel(job);
+                publisherService.publish(job);
                 jobEventService.publish(
                         job.getId(),
                         JobStatus.APPROVED,
@@ -68,8 +68,12 @@ public class PublisherScheduler {
                 return job;
             }
             job.setStatus(JobStatus.PUBLISHING);
-            jobEventService.publish(job.getId(), JobStatus.PUBLISHING, "Publishing carousel to Instagram");
-            publisherService.publishCarousel(job);
+            String label = (job.getMediaFormat() == null || job.getMediaFormat().isBlank()
+                    || "CAROUSEL".equalsIgnoreCase(job.getMediaFormat().trim()))
+                    ? "carousel"
+                    : job.getMediaFormat().trim();
+            jobEventService.publish(job.getId(), JobStatus.PUBLISHING, "Publishing " + label + " to Instagram");
+            publisherService.publish(job);
             updateJobStatus(job, JobStatus.PUBLISHED, "Published to Instagram");
             return job;
         } catch (AccountCredentialException ex) {

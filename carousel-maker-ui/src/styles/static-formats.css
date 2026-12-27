@@ -1,0 +1,290 @@
+/* E03 — Single-Image, Story 9:16 safe-zone guide, JPEG export, and RepurposeModal styles.
+ * Reuses DESIGN.md Go-AI Tech Neon tokens.
+ */
+
+/* Neural Violet chip variant for STORY format */
+.ig-format-chip--story {
+  color: #c4b5fd;
+  background: rgba(139, 92, 246, 0.14);
+  border-color: rgba(139, 92, 246, 0.42);
+}
+
+.ig-format-chip--compact {
+  padding: 1px 5px;
+  font-size: 0.56rem;
+  letter-spacing: 0.04em;
+  width: fit-content;
+}
+
+/* Lineage chip linking repurposed jobs back to their source carousel */
+.lineage-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  font-weight: 600;
+  color: #c4b5fd;
+  background: rgba(139, 92, 246, 0.08);
+  border: 1px dashed rgba(139, 92, 246, 0.48);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 140ms ease, border-color 140ms ease;
+}
+
+.lineage-chip:hover {
+  background: rgba(139, 92, 246, 0.18);
+  border-color: rgba(139, 92, 246, 0.72);
+}
+
+/* 9:16 Story Safe-Zone Overlay (always outside #slide-N and stripped in exports) */
+.story-safe-zone-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.story-safe-zone-band {
+  height: 13.0208%; /* 250 / 1920 */
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: repeating-linear-gradient(
+    -45deg,
+    rgba(251, 191, 36, 0.14),
+    rgba(251, 191, 36, 0.14) 8px,
+    rgba(251, 191, 36, 0.04) 8px,
+    rgba(251, 191, 36, 0.04) 16px
+  );
+}
+
+.story-safe-zone-band--top {
+  border-bottom: 1.5px dashed rgba(251, 191, 36, 0.78);
+}
+
+.story-safe-zone-band--bottom {
+  border-top: 1.5px dashed rgba(251, 191, 36, 0.78);
+}
+
+.story-safe-zone-label {
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: rgba(11, 15, 25, 0.88);
+  border: 1px solid rgba(251, 191, 36, 0.5);
+  color: #fde68a;
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* Safe-zone toolbar toggle */
+.btn-safe-zone {
+  border-color: rgba(251, 191, 36, 0.45);
+  background: rgba(251, 191, 36, 0.1);
+  color: #fde68a;
+}
+
+.btn-safe-zone.is-active {
+  border-color: #fbbf24;
+  background: rgba(251, 191, 36, 0.22);
+  color: #fef3c7;
+}
+
+.safe-zone-strip-hint {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  color: #94a3b8;
+  white-space: nowrap;
+}
+
+/* /#/auto Media Format segmented selector & OQ-3 notice */
+.media-format-pills {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.media-format-pill {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  background: rgba(7, 10, 18, 0.85);
+  color: #cbd5e1;
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 140ms ease, background 140ms ease, color 140ms ease;
+}
+
+.media-format-pill:hover {
+  border-color: rgba(0, 173, 216, 0.45);
+  color: #f8fafc;
+}
+
+.media-format-pill.is-active {
+  border-color: var(--color-tertiary);
+  background: rgba(0, 173, 216, 0.12);
+  color: #f8fafc;
+}
+
+.media-format-pill.is-active.is-story {
+  border-color: var(--color-neon-ai);
+  background: rgba(139, 92, 246, 0.16);
+  color: #ede9fe;
+}
+
+.media-format-pill-label {
+  font-family: var(--font-headings);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.media-format-pill-desc {
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  color: #94a3b8;
+}
+
+/* RepurposeModal slide tile picker & batch status rows */
+.repurpose-slide-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.repurpose-slide-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 54px;
+  padding: 8px 6px;
+  border-radius: 6px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(17, 24, 39, 0.85);
+  color: #cbd5e1;
+  cursor: pointer;
+  font-family: var(--font-mono);
+  transition: border-color 140ms ease, background 140ms ease;
+}
+
+.repurpose-slide-tile:hover:not(:disabled) {
+  border-color: rgba(0, 173, 216, 0.5);
+  color: #f8fafc;
+}
+
+.repurpose-slide-tile.is-selected {
+  border-color: var(--color-tertiary);
+  background: rgba(0, 173, 216, 0.16);
+  color: #f8fafc;
+  box-shadow: 0 0 0 1px rgba(0, 173, 216, 0.45);
+}
+
+.repurpose-slide-tile-num {
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.repurpose-slide-tile-sub {
+  font-size: 0.56rem;
+  color: #94a3b8;
+  text-transform: uppercase;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
+.repurpose-aspect-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.repurpose-results-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.repurpose-result-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  background: rgba(17, 24, 39, 0.72);
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+}
+
+.repurpose-result-row.is-ok {
+  border-color: rgba(52, 211, 153, 0.45);
+  background: rgba(16, 185, 129, 0.1);
+  color: #a7f3d0;
+}
+
+.repurpose-result-row.is-error {
+  border-color: rgba(248, 113, 113, 0.5);
+  background: rgba(239, 68, 68, 0.12);
+  color: #fecaca;
+}
+
+.repurpose-result-left {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.repurpose-result-detail {
+  font-size: 0.68rem;
+  opacity: 0.9;
+  word-break: break-word;
+}
+
+.repurpose-action-grid {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+@media (max-width: 640px) {
+  .repurpose-slide-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .repurpose-slide-tile,
+  .repurpose-action-grid .btn,
+  .media-format-pill {
+    min-height: 44px;
+  }
+
+  .repurpose-action-grid {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .media-format-pills {
+    grid-template-columns: 1fr;
+  }
+}

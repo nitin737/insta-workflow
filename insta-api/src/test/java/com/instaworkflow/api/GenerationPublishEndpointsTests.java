@@ -96,7 +96,7 @@ class GenerationPublishEndpointsTests {
             target.setInstagramContainerId("carousel-42");
             target.setInstagramMediaId("media-42");
             return null;
-        }).when(publisherService).publishCarousel(any(Job.class));
+        }).when(publisherService).publish(any(Job.class));
 
         mockMvc.perform(post("/api/v1/carousels/{jobId}/publish-now", job.getId()))
                 .andExpect(status().isOk())
@@ -118,7 +118,7 @@ class GenerationPublishEndpointsTests {
     void req07_publishNowRecordsPublishFailedWhenPublisherThrows() throws Exception {
         Job job = saveJob("publish-now-failure", JobStatus.APPROVED);
         doThrow(new IllegalStateException("Container failed with status_code=ERROR"))
-                .when(publisherService).publishCarousel(any(Job.class));
+                .when(publisherService).publish(any(Job.class));
 
         mockMvc.perform(post("/api/v1/carousels/{jobId}/publish-now", job.getId()))
                 .andExpect(status().isOk())
@@ -138,7 +138,7 @@ class GenerationPublishEndpointsTests {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.error").value(org.hamcrest.Matchers.containsString("APPROVED")));
 
-        verify(publisherService, never()).publishCarousel(any());
+        verify(publisherService, never()).publish(any());
     }
 
     @Test
@@ -257,6 +257,6 @@ class GenerationPublishEndpointsTests {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.error").value(org.hamcrest.Matchers.containsString("already publishing")));
 
-        verify(publisherService, never()).publishCarousel(any());
+        verify(publisherService, never()).publish(any());
     }
 }
