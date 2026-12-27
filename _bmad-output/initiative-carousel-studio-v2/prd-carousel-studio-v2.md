@@ -4,7 +4,7 @@ template: prd
 version: 1.5.0
 status: final
 created: "2026-12-26"
-updated: "2026-12-26"
+updated: "2026-12-27"
 sources:
   - _bmad-output/initiative-carousel-studio-mvp/initiative-carousel-studio-mvp.md
   - docs/specs/automation_spec.md
@@ -224,10 +224,10 @@ Build order: `E01` → `E02` → `E03` → `E04` (`E01` and `E02` can paralleliz
 | ID | Decision / open question | Owner | Revisit condition / needed by |
 | --- | --- | --- | --- |
 | **OQ-1** | *(Resolved 2026-12-26 — Option A)* Store per-account IG tokens as **AES-GCM encrypted DB columns** with master key in env var (zero-restart add/rotate from Studio). | Winston (Architect) / User | Settled before slicing `E02` |
-| **OQ-2** | Reels rendering engine: Remotion (React-native motion templates, Node) vs. headless frame capture + FFmpeg (simpler, lower deps)? | Winston (Architect) / User | Before slicing `E04` |
-| **OQ-3** | Meta Graph API support & safe-zone constraints for `9:16` Story publishing (caption/link sticker restrictions, video vs. static image Stories)? | Engineer / User | Epic Inception of `E03` |
-| **OQ-4** | Audio strategy for Reels (silent motion, bundled royalty-free tracks, or TTS voiceover)? | User | Epic Inception of `E04` |
-| **OQ-5** | Hosting resource ceiling (CPU/memory/storage) and video upload size limits on Cloudinary/Render for MP4 Reels? | User / DevOps | Before building `E04` |
+| **OQ-2** | *(Resolved 2026-12-27)* Decoupled **Playwright/Chromium + FFmpeg `video-renderer` (`:3002`)** reusing `renderer` `9:16` HTML frames (`AD-8` in [arch-epic-reels-video-pipeline.md](tickets/epic-reels-video-pipeline/arch-epic-reels-video-pipeline/arch-epic-reels-video-pipeline.md)). | Winston (Architect) / User | Settled in `E04` arch |
+| **OQ-3** | *(Resolved 2026-12-27)* Meta `media_type=STORIES` requires public HTTPS **sRGB JPEG** (`<= 8 MB`), **no `caption`**, **no interactive stickers**, and `>= 250px` top/bottom safe zones ([epic-single-image-story-formats.md](tickets/epic-single-image-story-formats/epic-single-image-story-formats.md#notes)). | Engineer / User | Settled in `E03` |
+| **OQ-4** | *(Resolved 2026-12-27)* **Bundled royalty-free local audio beds** with fade-in/out + silent stereo AAC fallback (`anullsrc`) (`AD-9` in [arch-epic-reels-video-pipeline.md](tickets/epic-reels-video-pipeline/arch-epic-reels-video-pipeline/arch-epic-reels-video-pipeline.md)); track selection tracked as `E04-OQ-1`. | User | Settled in `E04` arch |
+| **OQ-5** | *(Resolved 2026-12-27)* Local Docker Compose (`3002:3002`, `mem_limit: 2g`, concurrency `= 1`) during `E04`; **Cloudinary Free `100 MB` cap** with `<= 50 MB` and `3–60s` MP4 output cap (`AD-10` in [arch-epic-reels-video-pipeline.md](tickets/epic-reels-video-pipeline/arch-epic-reels-video-pipeline/arch-epic-reels-video-pipeline.md)). | User / DevOps | Settled in `E04` arch |
 
 ### Initiative-level risks
 

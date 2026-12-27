@@ -1,0 +1,893 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>E04 — Reels Video Pipeline · Epic PRD</title>
+<style>
+  :root {
+    --void: #05070C;
+    --nav: #070A12;
+    --bg: #0B0F19;
+    --card: #111827;
+    --slate: #1E293B;
+    --border: #263246;
+    --code-bg: #0D1117;
+    --cyan: #00ADD8;
+    --cyan-soft: rgba(0, 173, 216, 0.14);
+    --violet: #8B5CF6;
+    --violet-soft: rgba(139, 92, 246, 0.15);
+    --emerald: #34D399;
+    --emerald-soft: rgba(52, 211, 153, 0.14);
+    --amber: #FBBF24;
+    --amber-soft: rgba(251, 191, 36, 0.14);
+    --danger: #F87171;
+    --danger-soft: rgba(248, 113, 113, 0.14);
+    --text: #F8FAFC;
+    --text-2: #CBD5E1;
+    --muted: #94A3B8;
+    --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --mono: ui-monospace, "Cascadia Code", "JetBrains Mono", SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --radius-sm: 6px;
+    --radius-md: 12px;
+    --radius-lg: 18px;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: radial-gradient(1200px 520px at 82% -10%, rgba(139,92,246,0.16), transparent 60%),
+                radial-gradient(900px 420px at 10% 0%, rgba(0,173,216,0.14), transparent 58%),
+                var(--void);
+    color: var(--text);
+    font-family: var(--sans);
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: var(--cyan); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  code {
+    font-family: var(--mono);
+    font-size: 0.84em;
+    background: var(--code-bg);
+    border: 1px solid #30363D;
+    border-radius: 4px;
+    padding: 0.08rem 0.36rem;
+    color: #E2E8F0;
+  }
+  .topnav {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    background: rgba(7, 10, 18, 0.9);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--border);
+  }
+  .topnav-inner {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 0.65rem 1.25rem;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    flex-wrap: wrap;
+  }
+  .brand {
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: var(--cyan);
+    white-space: nowrap;
+  }
+  .navlinks {
+    display: flex;
+    gap: 0.4rem;
+    flex-wrap: wrap;
+    margin-left: auto;
+  }
+  .navlinks a {
+    font-size: 0.78rem;
+    font-weight: 500;
+    color: var(--muted);
+    padding: 0.3rem 0.6rem;
+    border-radius: var(--radius-sm);
+    transition: all 0.15s ease;
+  }
+  .navlinks a:hover {
+    color: var(--text);
+    background: rgba(255,255,255,0.06);
+    text-decoration: none;
+  }
+  .wrap {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 2rem 1.25rem 4rem;
+  }
+  .hero {
+    background: linear-gradient(135deg, rgba(17,24,39,0.96), rgba(11,15,25,0.96));
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 2rem;
+    margin-bottom: 1.5rem;
+  }
+  .badges {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    margin-bottom: 0.9rem;
+  }
+  .badge {
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    padding: 0.25rem 0.55rem;
+    border-radius: 999px;
+    text-transform: uppercase;
+  }
+  .b-cyan { background: var(--cyan-soft); color: var(--cyan); border: 1px solid rgba(0,173,216,0.3); }
+  .b-violet { background: var(--violet-soft); color: #C4B5FD; border: 1px solid rgba(139,92,246,0.32); }
+  .b-emerald { background: var(--emerald-soft); color: var(--emerald); border: 1px solid rgba(52,211,153,0.32); }
+  .b-amber { background: var(--amber-soft); color: var(--amber); border: 1px solid rgba(251,191,36,0.32); }
+  .b-danger { background: var(--danger-soft); color: var(--danger); border: 1px solid rgba(248,113,113,0.32); }
+  .b-muted { background: rgba(148,163,184,0.12); color: var(--text-2); border: 1px solid rgba(148,163,184,0.22); }
+
+  h1 {
+    margin: 0 0 0.5rem;
+    font-size: clamp(1.7rem, 3.2vw, 2.4rem);
+    letter-spacing: -0.025em;
+    line-height: 1.15;
+  }
+  .hero-sub {
+    margin: 0 0 1.4rem;
+    color: var(--text-2);
+    max-width: 78ch;
+    font-size: 0.98rem;
+  }
+  .stat-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+    gap: 0.85rem;
+  }
+  .stat {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 0.9rem 1rem;
+  }
+  .stat-k {
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    color: var(--muted);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .stat-v {
+    margin-top: 0.25rem;
+    font-size: 1.35rem;
+    font-weight: 700;
+    color: var(--text);
+  }
+  .stat-s { font-size: 0.78rem; color: var(--muted); margin-top: 0.15rem; }
+
+  section {
+    margin-top: 2rem;
+    scroll-margin-top: 64px;
+  }
+  .sec-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+    margin-bottom: 0.85rem;
+  }
+  h2 {
+    margin: 0;
+    font-size: 1.25rem;
+    letter-spacing: -0.01em;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  h2::before {
+    content: "";
+    display: inline-block;
+    width: 4px;
+    height: 1.05em;
+    border-radius: 99px;
+    background: linear-gradient(180deg, var(--cyan), var(--violet));
+  }
+  .sec-note { font-size: 0.82rem; color: var(--muted); }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 1.2rem;
+  }
+  .grid-2 {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 1rem;
+  }
+  .grid-3 {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: 1rem;
+  }
+  .okr-band {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 1rem 1.1rem;
+    position: relative;
+    overflow: hidden;
+  }
+  .okr-band.target {
+    border-color: rgba(139, 92, 246, 0.55);
+    box-shadow: 0 0 0 1px rgba(139, 92, 246, 0.18) inset;
+  }
+  .okr-band .band-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 0.45rem;
+  }
+  .okr-band p { margin: 0.35rem 0 0; color: var(--text-2); font-size: 0.88rem; }
+  .okr-meta { margin-top: 0.65rem; font-family: var(--mono); font-size: 0.72rem; color: var(--muted); }
+
+  .inv-list { display: grid; gap: 0.55rem; margin: 0; padding: 0; list-style: none; }
+  .inv-list li {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 0.55rem 0.75rem;
+    font-size: 0.86rem;
+    color: var(--text-2);
+  }
+  .inv-list strong { color: var(--text); }
+
+  .tabs { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.9rem; }
+  .tab-btn {
+    cursor: pointer;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--text-2);
+    font-family: var(--sans);
+    font-size: 0.84rem;
+    font-weight: 600;
+    padding: 0.5rem 0.9rem;
+    border-radius: var(--radius-sm);
+    transition: all 0.15s ease;
+  }
+  .tab-btn:hover { border-color: var(--cyan); color: var(--text); }
+  .tab-btn.active {
+    background: var(--cyan-soft);
+    border-color: var(--cyan);
+    color: var(--text);
+  }
+  .journey-panel { display: none; }
+  .journey-panel.active { display: block; }
+  .journey-meta {
+    display: flex;
+    gap: 1rem;
+    flex-wrap: wrap;
+    font-size: 0.82rem;
+    color: var(--muted);
+    margin-bottom: 0.9rem;
+  }
+  .steps { display: grid; gap: 0.7rem; }
+  .step {
+    display: grid;
+    grid-template-columns: 34px 1fr;
+    gap: 0.8rem;
+    align-items: start;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 0.8rem 0.95rem;
+  }
+  .step-num {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: var(--violet-soft);
+    color: #C4B5FD;
+    border: 1px solid rgba(139,92,246,0.35);
+    font-family: var(--mono);
+    font-size: 0.76rem;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .step-body { font-size: 0.89rem; color: var(--text-2); }
+  .step-body strong { color: var(--text); }
+  .chip-row { margin-top: 0.45rem; display: flex; flex-wrap: wrap; gap: 0.35rem; }
+  .chip {
+    display: inline-block;
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    padding: 0.14rem 0.45rem;
+    border-radius: 4px;
+    background: var(--slate);
+    color: var(--cyan);
+    border: 1px solid var(--border);
+    cursor: pointer;
+  }
+  .chip:hover { border-color: var(--cyan); text-decoration: none; }
+
+  .svg-box {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 1rem;
+    overflow-x: auto;
+    margin-top: 1rem;
+  }
+  .svg-box svg { display: block; width: 100%; min-width: 720px; height: auto; }
+  .svg-cap { font-size: 0.76rem; color: var(--muted); margin-top: 0.55rem; }
+
+  .filter-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    align-items: center;
+    margin-bottom: 0.85rem;
+  }
+  .pill {
+    cursor: pointer;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--text-2);
+    font-size: 0.76rem;
+    font-weight: 600;
+    padding: 0.34rem 0.7rem;
+    border-radius: 999px;
+  }
+  .pill.active {
+    background: var(--cyan-soft);
+    border-color: var(--cyan);
+    color: var(--cyan);
+  }
+  .search {
+    margin-left: auto;
+    background: var(--nav);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 0.4rem 0.7rem;
+    font-size: 0.82rem;
+    min-width: 220px;
+  }
+  .search:focus { outline: none; border-color: var(--cyan); }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.84rem;
+  }
+  .table-wrap {
+    overflow-x: auto;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+  }
+  th, td {
+    padding: 0.68rem 0.85rem;
+    text-align: left;
+    vertical-align: top;
+    border-bottom: 1px solid rgba(38, 50, 70, 0.75);
+  }
+  th {
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    background: var(--nav);
+  }
+  tr:last-child td { border-bottom: none; }
+  tr.flash td { background: rgba(0, 173, 216, 0.12) !important; transition: background 0.6s ease; }
+  .req-id {
+    font-family: var(--mono);
+    font-weight: 700;
+    font-size: 0.78rem;
+    color: var(--cyan);
+    white-space: nowrap;
+  }
+  .req-title { font-weight: 600; color: var(--text); margin-bottom: 0.18rem; }
+  .req-text { color: var(--text-2); }
+  .slice-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 1.05rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+  }
+  .slice-head { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
+  .slice-num { font-family: var(--mono); font-size: 0.8rem; font-weight: 700; color: var(--cyan); }
+  .slice-card p { margin: 0; font-size: 0.86rem; color: var(--text-2); }
+  .footer {
+    margin-top: 2.5rem;
+    padding-top: 1.1rem;
+    border-top: 1px solid var(--border);
+    font-size: 0.78rem;
+    color: var(--muted);
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+  @media (max-width: 720px) {
+    .hero { padding: 1.25rem; }
+    .search { margin-left: 0; width: 100%; }
+  }
+</style>
+</head>
+<body>
+
+<nav class="topnav">
+  <div class="topnav-inner">
+    <div class="brand">E04 · REELS VIDEO PIPELINE</div>
+    <div class="navlinks">
+      <a href="#context">Context</a>
+      <a href="#journeys">Journeys</a>
+      <a href="#requirements">Requirements</a>
+      <a href="#rules">Rules &amp; States</a>
+      <a href="#seams">Seams</a>
+      <a href="#slices">Story Slices</a>
+      <a href="#open">Open &amp; Sync</a>
+    </div>
+  </div>
+</nav>
+
+<main class="wrap">
+  <header class="hero">
+    <div class="badges">
+      <span class="badge b-emerald">status: final</span>
+      <span class="badge b-cyan">CAP-4</span>
+      <span class="badge b-violet">OKR-4 → Excellent</span>
+      <span class="badge b-muted">initiative-carousel-studio-v2</span>
+      <span class="badge b-amber">2026-12-27</span>
+    </div>
+    <h1>E04 — Reels Video Pipeline: Epic PRD</h1>
+    <p class="hero-sub">
+      Generate, repurpose from approved carousels, upload, preview with native scrubbing, and publish Meta-compliant
+      <code>9:16</code> H.264/AAC MP4 Reels without leaving Carousel Studio or re-encoding video by hand.
+    </p>
+    <div class="stat-row">
+      <div class="stat">
+        <div class="stat-k">Requirements</div>
+        <div class="stat-v">17</div>
+        <div class="stat-s">Atomic EARS · 3 OKR measures</div>
+      </div>
+      <div class="stat">
+        <div class="stat-k">User Journeys</div>
+        <div class="stat-v">3</div>
+        <div class="stat-s">Fresh · Repurpose · Direct MP4</div>
+      </div>
+      <div class="stat">
+        <div class="stat-k">Recommended Slices</div>
+        <div class="stat-v">3</div>
+        <div class="stat-s">4.1 → 4.2 → 4.3 · 100% mapped</div>
+      </div>
+      <div class="stat">
+        <div class="stat-k">Output Ceiling</div>
+        <div class="stat-v">50 MB</div>
+        <div class="stat-s">3–60s · 1080×1920 · H.264/AAC</div>
+      </div>
+      <div class="stat">
+        <div class="stat-k">Open Items</div>
+        <div class="stat-v">1</div>
+        <div class="stat-s">Audio track sourcing (non-blocking)</div>
+      </div>
+    </div>
+  </header>
+
+  <section id="context">
+    <div class="sec-head">
+      <h2>OKR-4 Target Bands &amp; Guardrails</h2>
+      <span class="sec-note">Canonical record: <a href="prd-epic-reels-video-pipeline.md">prd-epic-reels-video-pipeline.md</a></span>
+    </div>
+    <div class="grid-3">
+      <div class="okr-band">
+        <div class="band-top"><strong>Passable</strong><span class="badge b-cyan">Floor</span></div>
+        <p>&gt;= 1 valid H.264/AAC <code>9:16</code> MP4 from both a fresh prompt and an existing deck, passing dry-run container validation.</p>
+        <div class="okr-meta">Read in: jobs.reel_spec_json + dry-run log (E04-REQ-15)</div>
+      </div>
+      <div class="okr-band">
+        <div class="band-top"><strong>Good</strong><span class="badge b-emerald">Reliability</span></div>
+        <p>&gt;= 1 unattended live Reel published via Graph API with audio + Brand Kit outro; &lt;= 10% terminal <code>PUBLISH_FAILED</code> across 10 runs.</p>
+        <div class="okr-meta">Read in: jobs where media_format='REEL' (E04-REQ-17)</div>
+      </div>
+      <div class="okr-band target">
+        <div class="band-top"><strong>Excellent</strong><span class="badge b-violet">Target Band</span></div>
+        <p>Render p95 <strong>&lt; 90s</strong> per 15–30s Reel with native HTML5 preview scrubbing inside Studio <code>/queue</code>.</p>
+        <div class="okr-meta">Read in: renderDurationMs logs + /queue player (E04-REQ-14, 16)</div>
+      </div>
+    </div>
+
+    <div class="grid-2" style="margin-top:1rem;">
+      <div class="card">
+        <h3 style="margin:0 0 0.7rem;font-size:0.95rem;">Inherited Binding Invariants</h3>
+        <ul class="inv-list">
+          <li><strong>INV-2 — Secret redaction:</strong> Omit raw IG access tokens from all responses, errors, and logs.</li>
+          <li><strong>INV-4 — Account-routed publishing:</strong> Use solely the linked BrandKit/InstagramAccount credentials; never fall back to global env.</li>
+          <li><strong>INV-5 — Dry-run safety:</strong> While <code>INSTAGRAM_DRY_RUN=true</code>, validate specs without calling <code>media_publish</code>.</li>
+          <li><strong>INV-6 — Legacy preservation:</strong> Requests omitting <code>mediaFormat</code> default to <code>CAROUSEL</code>.</li>
+          <li><strong>INV-7 — Tenant readiness:</strong> Persist <code>tenant_id</code> on every created or repurposed <code>REEL</code> job row.</li>
+          <li><strong>MVP INV-1 / 2 / 5:</strong> Backwards compatibility, chrome-free exports, and non-destructive draft preservation.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3 style="margin:0 0 0.7rem;font-size:0.95rem;">Out of Scope for E04</h3>
+        <ul class="inv-list">
+          <li><strong>AI voiceover cloning &amp; avatar presenters</strong> (parent non-goal).</li>
+          <li><strong>Cross-platform vertical video</strong> — YouTube Shorts, TikTok (parent non-goal).</li>
+          <li><strong>Cloud worker hosting</strong> — <code>video-renderer</code> runs in local Docker Compose only (<code>mem_limit: 2g</code>, concurrency <code>1</code>).</li>
+          <li><strong>Custom transition pickers / timeline editors</strong> — deterministic transitions + native browser video scrubbing.</li>
+          <li><strong>Standalone UX companion doc</strong> — <code>carousel-maker-ui/DESIGN.md</code> governs minimal Studio controls.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="journeys">
+    <div class="sec-head">
+      <h2>Journeys &amp; End-to-End Flow</h2>
+      <span class="sec-note">Click any requirement chip to highlight it below.</span>
+    </div>
+    <div class="card">
+      <div class="tabs" role="tablist">
+        <button class="tab-btn active" data-tab="uj1">E04-UJ-1 · Fresh Reel from Topic</button>
+        <button class="tab-btn" data-tab="uj2">E04-UJ-2 · Repurpose Carousel → Reel</button>
+        <button class="tab-btn" data-tab="uj3">E04-UJ-3 · Direct MP4 Upload</button>
+      </div>
+
+      <div class="journey-panel active" id="uj1">
+        <div class="journey-meta">
+          <span><strong>Starts:</strong> <code>/#/auto</code> with linked BrandKit → InstagramAccount</span>
+          <span><strong>Protagonist:</strong> Solo multi-account operator</span>
+        </div>
+        <div class="steps">
+          <div class="step"><div class="step-num">1</div><div class="step-body">Selects <code>MediaFormat = REEL</code> (aspect locks to <code>9:16</code>), chooses an optional bundled audio track or silent mode, sets duration <code>3–60s</code> (default <code>20s</code>), and enters a topic brief.<div class="chip-row"><a class="chip" data-req="E04-REQ-01">E04-REQ-01</a><a class="chip" data-req="E04-REQ-02">E04-REQ-02</a><a class="chip" data-req="E04-REQ-03">E04-REQ-03</a></div></div></div>
+          <div class="step"><div class="step-num">2</div><div class="step-body"><code>insta-api</code> persists <code>PENDING</code> with <code>tenant_id</code>, returns <code>202</code>, generates a <code>3–8</code> scene storyboard, renders chrome-free <code>1080×1920</code> safe-zone frames + <code>2.5s</code> outro, encodes H.264/AAC MP4 (retrying once after <code>10s</code> if busy).<div class="chip-row"><a class="chip" data-req="E04-REQ-04">E04-REQ-04</a><a class="chip" data-req="E04-REQ-05">E04-REQ-05</a><a class="chip" data-req="E04-REQ-06">E04-REQ-06</a><a class="chip" data-req="E04-REQ-07">E04-REQ-07</a><a class="chip" data-req="E04-REQ-12">E04-REQ-12</a></div></div></div>
+          <div class="step"><div class="step-num">3</div><div class="step-body"><strong>Value moment:</strong> Opens completed job in <code>/queue</code>, sees <code>REEL</code> badge, duration (<code>20.0s</code>), file size (e.g. <code>11.4 MB</code>), and scrubs preview inside native HTML5 player.<div class="chip-row"><a class="chip" data-req="E04-REQ-14">E04-REQ-14</a><a class="chip" data-req="E04-REQ-15">E04-REQ-15</a><a class="chip" data-req="E04-REQ-16">E04-REQ-16</a></div></div></div>
+          <div class="step"><div class="step-num">4</div><div class="step-body">Approves (optionally schedules); <code>insta-api</code> validates pre-flight against the linked account and either logs dry-run payload (<code>INV-5</code>) or publishes live with <code>share_to_feed=true</code>.<div class="chip-row"><a class="chip" data-req="E04-REQ-10">E04-REQ-10</a><a class="chip" data-req="E04-REQ-11">E04-REQ-11</a><a class="chip" data-req="E04-REQ-15">E04-REQ-15</a></div></div></div>
+        </div>
+      </div>
+
+      <div class="journey-panel" id="uj2">
+        <div class="journey-meta">
+          <span><strong>Starts:</strong> <code>QueueJobDrawer</code> on a <code>COMPLETED</code> / <code>APPROVED</code> / <code>PUBLISHED</code> carousel</span>
+          <span><strong>LLM Calls:</strong> 0 (deterministic)</span>
+        </div>
+        <div class="steps">
+          <div class="step"><div class="step-num">1</div><div class="step-body">Clicks <strong>Repurpose → Reel (9:16)</strong>, optionally adjusts audio track, duration, outro toggle (default <code>ON</code>), target account, or schedule.<div class="chip-row"><a class="chip" data-req="E04-REQ-08">E04-REQ-08</a><a class="chip" data-req="E04-REQ-13">E04-REQ-13</a></div></div></div>
+          <div class="step"><div class="step-num">2</div><div class="step-body"><code>insta-api</code> converts <code>carouselJson</code> deterministically (zero LLM call), saves linked <code>sourceJobId</code> + <code>tenant_id</code>, returns <code>202</code>, and renders the animated MP4.<div class="chip-row"><a class="chip" data-req="E04-REQ-05">E04-REQ-05</a><a class="chip" data-req="E04-REQ-06">E04-REQ-06</a><a class="chip" data-req="E04-REQ-08">E04-REQ-08</a><a class="chip" data-req="E04-REQ-12">E04-REQ-12</a></div></div></div>
+          <div class="step"><div class="step-num">3</div><div class="step-body"><strong>Value moment:</strong> Within <code>&lt; 90s</code>, previews the deck-faithful Reel in <code>/queue</code> with lineage link back to the source carousel and zero re-encoding.<div class="chip-row"><a class="chip" data-req="E04-REQ-14">E04-REQ-14</a><a class="chip" data-req="E04-REQ-16">E04-REQ-16</a></div></div></div>
+          <div class="step"><div class="step-num">4</div><div class="step-body">Approves and publishes (dry-run or live) through the linked <code>InstagramAccount</code>.<div class="chip-row"><a class="chip" data-req="E04-REQ-10">E04-REQ-10</a><a class="chip" data-req="E04-REQ-11">E04-REQ-11</a></div></div></div>
+        </div>
+      </div>
+
+      <div class="journey-panel" id="uj3">
+        <div class="journey-meta">
+          <span><strong>Starts:</strong> Direct multipart upload flow</span>
+          <span><strong>Storage Safety:</strong> Probe before upload</span>
+        </div>
+        <div class="steps">
+          <div class="step"><div class="step-num">1</div><div class="step-body">Selects <code>REEL</code> and supplies exactly <code>1</code> MP4 file (<code>&lt;= 50 MB</code>) plus optional JPEG/PNG cover, caption, and target BrandKit/account.<div class="chip-row"><a class="chip" data-req="E04-REQ-09">E04-REQ-09</a><a class="chip" data-req="E04-REQ-14">E04-REQ-14</a></div></div></div>
+          <div class="step"><div class="step-num">2</div><div class="step-body"><code>insta-api</code> probes the file before uploading: verifies <code>1080×1920</code>, H.264/AAC, <code>yuv420p</code>, <code>23–60 fps</code>, <code>3–60s</code>, <code>&lt;= 50 MB</code>, and <code>faststart</code>.<div class="chip-row"><a class="chip" data-req="E04-REQ-06">E04-REQ-06</a><a class="chip" data-req="E04-REQ-09">E04-REQ-09</a></div></div></div>
+          <div class="step"><div class="step-num">3</div><div class="step-body"><strong>Value moment:</strong> Valid uploads appear in <code>/queue</code> ready for approval; invalid MP4s fail with a field-level reason and leave zero orphaned files in storage.<div class="chip-row"><a class="chip" data-req="E04-REQ-09">E04-REQ-09</a><a class="chip" data-req="E04-REQ-14">E04-REQ-14</a><a class="chip" data-req="E04-REQ-15">E04-REQ-15</a></div></div></div>
+        </div>
+      </div>
+
+      <div class="svg-box">
+        <svg viewBox="0 0 980 220" role="img" aria-label="E04 Reels end-to-end architecture flow">
+          <defs>
+            <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#00ADD8"/>
+            </marker>
+            <marker id="arrV" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#8B5CF6"/>
+            </marker>
+          </defs>
+          <!-- Entry boxes -->
+          <rect x="12" y="16" width="188" height="48" rx="8" fill="#111827" stroke="#00ADD8" stroke-width="1.3"/>
+          <text x="106" y="36" fill="#F8FAFC" font-size="11.5" font-weight="700" text-anchor="middle">Fresh Topic Brief</text>
+          <text x="106" y="52" fill="#94A3B8" font-size="9.5" text-anchor="middle">UJ-1 · LLM 3–8 scenes</text>
+
+          <rect x="12" y="84" width="188" height="48" rx="8" fill="#111827" stroke="#8B5CF6" stroke-width="1.3"/>
+          <text x="106" y="104" fill="#F8FAFC" font-size="11.5" font-weight="700" text-anchor="middle">Existing Carousel Job</text>
+          <text x="106" y="120" fill="#94A3B8" font-size="9.5" text-anchor="middle">UJ-2 · 0 LLM calls · sourceJobId</text>
+
+          <rect x="12" y="152" width="188" height="48" rx="8" fill="#111827" stroke="#34D399" stroke-width="1.3"/>
+          <text x="106" y="172" fill="#F8FAFC" font-size="11.5" font-weight="700" text-anchor="middle">External MP4 Upload</text>
+          <text x="106" y="188" fill="#94A3B8" font-size="9.5" text-anchor="middle">UJ-3 · Probe ≤ 50 MB pre-upload</text>
+
+          <!-- video-renderer -->
+          <rect x="255" y="42" width="190" height="72" rx="10" fill="#111827" stroke="#263246" stroke-width="1.5"/>
+          <text x="350" y="68" fill="#00ADD8" font-size="11" font-weight="700" text-anchor="middle">video-renderer (:3002)</text>
+          <text x="350" y="85" fill="#CBD5E1" font-size="9.5" text-anchor="middle">9:16 SSR frames → FFmpeg</text>
+          <text x="350" y="100" fill="#94A3B8" font-size="9.5" text-anchor="middle">H.264/AAC + cover · 1 worker</text>
+
+          <!-- Probe & Storage -->
+          <rect x="498" y="70" width="155" height="78" rx="10" fill="#111827" stroke="#263246" stroke-width="1.5"/>
+          <text x="575" y="96" fill="#F8FAFC" font-size="11" font-weight="700" text-anchor="middle">Probe + Storage</text>
+          <text x="575" y="113" fill="#CBD5E1" font-size="9.5" text-anchor="middle">1080×1920 · 3–60s</text>
+          <text x="575" y="128" fill="#94A3B8" font-size="9.5" text-anchor="middle">≤ 50 MB · Stream + cleanup</text>
+
+          <!-- Queue -->
+          <rect x="700" y="70" width="115" height="78" rx="10" fill="#111827" stroke="#8B5CF6" stroke-width="1.4"/>
+          <text x="757" y="96" fill="#C4B5FD" font-size="11" font-weight="700" text-anchor="middle">/queue</text>
+          <text x="757" y="113" fill="#CBD5E1" font-size="9.5" text-anchor="middle">&lt;video&gt; scrub</text>
+          <text x="757" y="128" fill="#94A3B8" font-size="9.5" text-anchor="middle">Approve / Schedule</text>
+
+          <!-- Dry run / Live -->
+          <rect x="855" y="34" width="114" height="58" rx="8" fill="rgba(251,191,36,0.1)" stroke="#FBBF24" stroke-width="1.3"/>
+          <text x="912" y="57" fill="#FBBF24" font-size="10.5" font-weight="700" text-anchor="middle">DRY RUN</text>
+          <text x="912" y="73" fill="#CBD5E1" font-size="9" text-anchor="middle">Validate · skip publish</text>
+
+          <rect x="855" y="118" width="114" height="58" rx="8" fill="rgba(52,211,153,0.1)" stroke="#34D399" stroke-width="1.3"/>
+          <text x="912" y="141" fill="#34D399" font-size="10.5" font-weight="700" text-anchor="middle">LIVE REELS</text>
+          <text x="912" y="157" fill="#CBD5E1" font-size="9" text-anchor="middle">Poll ≤150s → publish</text>
+
+          <!-- Arrows -->
+          <path d="M 200 40 L 253 68" stroke="#00ADD8" stroke-width="1.5" fill="none" marker-end="url(#arr)"/>
+          <path d="M 200 108 L 253 88" stroke="#8B5CF6" stroke-width="1.5" fill="none" marker-end="url(#arrV)"/>
+          <path d="M 200 176 L 496 126" stroke="#34D399" stroke-width="1.5" stroke-dasharray="4 3" fill="none" marker-end="url(#arr)"/>
+          <path d="M 445 78 L 496 98" stroke="#00ADD8" stroke-width="1.5" fill="none" marker-end="url(#arr)"/>
+          <path d="M 653 109 L 698 109" stroke="#00ADD8" stroke-width="1.5" fill="none" marker-end="url(#arr)"/>
+          <path d="M 815 95 L 853 66" stroke="#FBBF24" stroke-width="1.4" fill="none" marker-end="url(#arr)"/>
+          <path d="M 815 123 L 853 146" stroke="#34D399" stroke-width="1.4" fill="none" marker-end="url(#arr)"/>
+        </svg>
+        <div class="svg-cap">All three entry paths converge on spec verification (1080×1920, H.264/AAC, ≤ 50 MB) and account-routed publishing (INV-4 / INV-5).</div>
+      </div>
+    </div>
+  </section>
+
+  <section id="requirements">
+    <div class="sec-head">
+      <h2>Atomic EARS Requirements (17)</h2>
+      <span class="sec-note">Filter by domain or search terms/IDs.</span>
+    </div>
+    <div class="filter-bar">
+      <button class="pill active" data-cat="all">All (17)</button>
+      <button class="pill" data-cat="api">API &amp; Format</button>
+      <button class="pill" data-cat="render">Render &amp; Audio</button>
+      <button class="pill" data-cat="repurpose">Repurpose &amp; Upload</button>
+      <button class="pill" data-cat="publish">Publish &amp; Retry</button>
+      <button class="pill" data-cat="ui">Studio UI</button>
+      <button class="pill" data-cat="okr">OKR-4 Measures</button>
+      <input class="search" id="reqSearch" type="search" placeholder="Search REQ ID, keyword, INV...">
+    </div>
+    <div class="table-wrap">
+      <table id="reqTable">
+        <thead>
+          <tr><th>ID</th><th>Requirement (EARS)</th><th>Slice</th><th>Tags</th></tr>
+        </thead>
+        <tbody>
+          <tr id="E04-REQ-01" data-cat="api"><td class="req-id">E04-REQ-01</td><td><div class="req-title">Reel format selection and aspect lock</div><div class="req-text"><code>insta-api</code> shall accept <code>REEL</code> as a <code>mediaFormat</code> value with <code>aspectRatio</code> defaulted and locked to <code>9:16</code> (<code>1080×1920</code>). IF a <code>REEL</code> request specifies any other aspect ratio, THEN <code>insta-api</code> shall return <code>400 Bad Request</code>.</div></td><td>4.2</td><td><span class="badge b-muted">INV-6</span> <span class="badge b-muted">INV-7</span></td></tr>
+          <tr id="E04-REQ-02" data-cat="api"><td class="req-id">E04-REQ-02</td><td><div class="req-title">Audio track catalog discovery</div><div class="req-text"><code>insta-api</code> shall expose the bundled royalty-free audio track catalog to Studio. IF <code>video-renderer</code> is unreachable, THEN <code>insta-api</code> shall return <code>503 Service Unavailable</code> with an explicit error payload while Studio keeps local drafts and non-audio actions usable.</div></td><td>4.2</td><td><span class="badge b-muted">MVP INV-5</span></td></tr>
+          <tr id="E04-REQ-03" data-cat="api"><td class="req-id">E04-REQ-03</td><td><div class="req-title">Duration bounds and async creation</div><div class="req-text">WHEN an operator submits a fresh <code>REEL</code> generation request, <code>insta-api</code> shall accept an optional <code>targetDurationSeconds</code> validated to <code>3–60s</code> (default <code>20s</code>), persist <code>tenant_id</code>, and return <code>202 Accepted</code> for asynchronous rendering.</div></td><td>4.2</td><td><span class="badge b-muted">INV-7</span></td></tr>
+          <tr id="E04-REQ-04" data-cat="api"><td class="req-id">E04-REQ-04</td><td><div class="req-title">Bounded fresh Reel storyboard</div><div class="req-text"><code>insta-api</code> shall generate fresh <code>REEL</code> storyboards with <code>3–8</code> scenes (<code>2.0–8.0s</code> each, total <code>3.0–60.0s</code>), strip markdown code fences, and cap headlines at <code>100</code> characters. IF the model returns malformed output, THEN <code>insta-api</code> shall mark the job <code>FAILED</code> with a redacted error message.</div></td><td>4.2</td><td><span class="badge b-cyan">LLM Guard</span></td></tr>
+          <tr id="E04-REQ-05" data-cat="render"><td class="req-id">E04-REQ-05</td><td><div class="req-title">Decoupled MP4 rendering with Brand Kit outro</div><div class="req-text"><code>insta-api</code> shall delegate Reel encoding to the standalone <code>video-renderer</code> worker reusing <code>9:16</code> chrome-free safe-zone frames (<code>&gt;= 250px</code> top/bottom padding) and an optional <code>2.5s</code> Brand Kit outro card, keeping <code>:3001</code> HTML SSR free of video dependencies.</div></td><td>4.1</td><td><span class="badge b-muted">MVP INV-2</span></td></tr>
+          <tr id="E04-REQ-06" data-cat="render"><td class="req-id">E04-REQ-06</td><td><div class="req-title">Meta and Cloudinary spec compliance</div><div class="req-text"><code>video-renderer</code> and <code>insta-api</code> shall enforce <code>1080×1920</code>, H.264 (<code>yuv420p</code>), AAC (<code>48 kHz</code> stereo), <code>23–60 fps</code>, <code>3.0–60.0s</code>, <code>faststart</code>, and <code>&lt;= 52,428,800</code> bytes (<code>50 MB</code>). IF pass 1 exceeds <code>50 MB</code>, THEN <code>video-renderer</code> shall re-encode once lower and return <code>400</code> without uploading if still over.</div></td><td>4.1</td><td><span class="badge b-amber">50 MB Cap</span></td></tr>
+          <tr id="E04-REQ-07" data-cat="render"><td class="req-id">E04-REQ-07</td><td><div class="req-title">Audio mixing and silent AAC fallback</div><div class="req-text">WHEN a valid bundled <code>audioTrackId</code> is selected, <code>video-renderer</code> shall loop or trim the track with fade-in and fade-out. WHEN absent or <code>"none"</code>, <code>video-renderer</code> shall synthesize a silent <code>48 kHz</code> stereo AAC track.</div></td><td>4.1</td><td><span class="badge b-muted">AD-9</span></td></tr>
+          <tr id="E04-REQ-08" data-cat="repurpose"><td class="req-id">E04-REQ-08</td><td><div class="req-title">Deterministic carousel-to-Reel repurposing</div><div class="req-text">WHEN repurposing a <code>COMPLETED</code>, <code>APPROVED</code>, or <code>PUBLISHED</code> <code>CAROUSEL</code> to <code>REEL</code>, <code>insta-api</code> shall build the storyboard deterministically from <code>carouselJson</code> (0 LLM calls), persist <code>sourceJobId</code> and <code>tenant_id</code>, and return <code>202 Accepted</code>. Missing (<code>404</code>), empty (<code>400</code>), or invalid-routing (<code>400</code>) requests create no job.</div></td><td>4.2</td><td><span class="badge b-muted">INV-7</span></td></tr>
+          <tr id="E04-REQ-09" data-cat="repurpose"><td class="req-id">E04-REQ-09</td><td><div class="req-title">Pre-upload MP4 validation and storage cleanup</div><div class="req-text">WHEN uploading a <code>REEL</code> directly, <code>insta-api</code> shall require exactly <code>1</code> MP4 (<code>&lt;= 50 MB</code>, optional JPEG/PNG cover) and validate its probe before storage upload. IF probing, rendering, or storage fails partway through, THEN <code>insta-api</code> shall delete temporary or orphaned assets.</div></td><td>4.2</td><td><span class="badge b-cyan">No Orphans</span></td></tr>
+          <tr id="E04-REQ-10" data-cat="publish"><td class="req-id">E04-REQ-10</td><td><div class="req-title">Account-routed REELS publishing &amp; dry-run safety</div><div class="req-text"><code>insta-api</code> shall publish solely with the linked account credentials, validate HTTPS URLs and specs pre-flight, and skip <code>media_publish</code> while <code>INSTAGRAM_DRY_RUN=true</code>. IF credentials are missing/expired/disconnected, THEN mark <code>PUBLISH_FAILED</code> (redacted, including in dry-run).</div></td><td>4.2</td><td><span class="badge b-muted">INV-4</span> <span class="badge b-muted">INV-5</span></td></tr>
+          <tr id="E04-REQ-11" data-cat="publish"><td class="req-id">E04-REQ-11</td><td><div class="req-title">Live REELS container polling &amp; failure handling</div><div class="req-text">In live mode, create a <code>REELS</code> container (<code>share_to_feed=true</code>), persist the container ID immediately, and poll up to <code>30 × 5s</code> (<code>150s</code> ceiling). On <code>ERROR</code>, <code>EXPIRED</code>, or timeout, keep the container ID, mark <code>PUBLISH_FAILED</code> (redacted), and allow idempotent retry.</div></td><td>4.2</td><td><span class="badge b-muted">INV-2</span> <span class="badge b-muted">INV-4</span></td></tr>
+          <tr id="E04-REQ-12" data-cat="publish"><td class="req-id">E04-REQ-12</td><td><div class="req-title">Worker busy retry &amp; unavailability error</div><div class="req-text">IF <code>video-renderer</code> responds <code>429</code> (busy), THEN retry once after <code>10s</code>. IF still busy or unreachable, THEN mark the job <code>FAILED</code> with an explicit error message naming <code>video-renderer</code>.</div></td><td>4.2</td><td><span class="badge b-amber">1 Retry</span></td></tr>
+          <tr id="E04-REQ-13" data-cat="ui"><td class="req-id">E04-REQ-13</td><td><div class="req-title">Minimal Studio REEL creation &amp; repurpose controls</div><div class="req-text"><code>carousel-maker-ui</code> shall provide <code>REEL</code> selection (locked <code>9:16</code> notice, duration, audio picker) on <code>/#/auto</code> and <strong>Repurpose → Reel (9:16)</strong> in <code>QueueJobDrawer</code>. IF audio catalog returns <code>503</code>, THEN keep drafts and allow queueing silent Reels.</div></td><td>4.3</td><td><span class="badge b-muted">MVP INV-5</span></td></tr>
+          <tr id="E04-REQ-14" data-cat="ui"><td class="req-id">E04-REQ-14</td><td><div class="req-title">Studio REEL badges, lineage &amp; preview scrubbing</div><div class="req-text"><code>carousel-maker-ui</code> shall show <code>REEL</code> badges, duration, file size, optional <code>sourceJobId</code> lineage link, and native HTML5 <code>&lt;video controls preload="metadata"&gt;</code> scrubbing across <code>/queue</code> cards, calendar views, and <code>QueueJobDrawer</code> with zero editor chrome inside video frames.</div></td><td>4.3</td><td><span class="badge b-violet">OKR-4</span> <span class="badge b-muted">MVP INV-2</span></td></tr>
+          <tr id="E04-REQ-15" data-cat="okr"><td class="req-id">E04-REQ-15</td><td><div class="req-title">Spec compliance &amp; dry-run probe evidence</div><div class="req-text"><code>insta-api</code> shall record the verified <code>VideoProbe</code> snapshot on every completed or uploaded <code>REEL</code> job and log the pre-flight dry-run validation summary without calling <code>media_publish</code> (<code>INV-5</code>).</div></td><td>4.2</td><td><span class="badge b-violet">OKR-4</span></td></tr>
+          <tr id="E04-REQ-16" data-cat="okr"><td class="req-id">E04-REQ-16</td><td><div class="req-title">Render latency measurement</div><div class="req-text"><code>video-renderer</code> and <code>insta-api</code> shall record <code>renderDurationMs</code> on every rendered <code>REEL</code> job so operators verify p95 stays <code>&lt; 90s</code> per <code>15–30s</code> Reel.</div></td><td>4.1</td><td><span class="badge b-violet">OKR-4</span></td></tr>
+          <tr id="E04-REQ-17" data-cat="okr"><td class="req-id">E04-REQ-17</td><td><div class="req-title">Publish reliability measurement &amp; spec close</div><div class="req-text"><code>insta-api</code> shall persist terminal <code>REEL</code> statuses (<code>PUBLISHED</code> vs. <code>PUBLISH_FAILED</code>) queryable by <code>mediaFormat='REEL'</code> to verify <code>&lt;= 10%</code> failure across 10 consecutive runs. Update <code>docs/specs/automation_spec.md</code> §3A–3C &amp; §5 and add <code>docs/reels-video-setup.md</code>.</div></td><td>4.3</td><td><span class="badge b-violet">OKR-4</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="rules">
+    <div class="sec-head">
+      <h2>Job State Lifecycle &amp; Edge Cases</h2>
+      <span class="sec-note">Fail-closed across credentials, media specs, and temp storage.</span>
+    </div>
+    <div class="svg-box" style="margin-top:0;">
+      <svg viewBox="0 0 980 155" role="img" aria-label="E04 REEL job state lifecycle">
+        <defs>
+          <marker id="stA" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+            <path d="M 0 0 L 10 5 L 0 10 z" fill="#94A3B8"/>
+          </marker>
+        </defs>
+        <rect x="12" y="42" width="96" height="38" rx="6" fill="#1E293B" stroke="#00ADD8"/>
+        <text x="60" y="65" fill="#F8FAFC" font-size="10.5" font-weight="700" text-anchor="middle">PENDING</text>
+
+        <rect x="142" y="14" width="114" height="36" rx="6" fill="#1E293B" stroke="#8B5CF6"/>
+        <text x="199" y="36" fill="#C4B5FD" font-size="10" font-weight="700" text-anchor="middle">GENERATING</text>
+
+        <rect x="292" y="42" width="112" height="38" rx="6" fill="#1E293B" stroke="#00ADD8"/>
+        <text x="348" y="65" fill="#F8FAFC" font-size="10.5" font-weight="700" text-anchor="middle">RENDERING</text>
+
+        <rect x="292" y="106" width="112" height="34" rx="6" fill="rgba(248,113,113,0.12)" stroke="#F87171"/>
+        <text x="348" y="127" fill="#F87171" font-size="10" font-weight="700" text-anchor="middle">FAILED</text>
+
+        <rect x="444" y="42" width="116" height="38" rx="6" fill="#1E293B" stroke="#FBBF24"/>
+        <text x="502" y="65" fill="#FBBF24" font-size="10" font-weight="700" text-anchor="middle">COMPLETED</text>
+
+        <rect x="598" y="42" width="108" height="38" rx="6" fill="#1E293B" stroke="#00ADD8"/>
+        <text x="652" y="65" fill="#00ADD8" font-size="10" font-weight="700" text-anchor="middle">APPROVED</text>
+
+        <rect x="742" y="42" width="108" height="38" rx="6" fill="#1E293B" stroke="#8B5CF6"/>
+        <text x="796" y="65" fill="#C4B5FD" font-size="10" font-weight="700" text-anchor="middle">PUBLISHING</text>
+
+        <rect x="880" y="14" width="90" height="36" rx="6" fill="rgba(52,211,153,0.12)" stroke="#34D399"/>
+        <text x="925" y="36" fill="#34D399" font-size="10" font-weight="700" text-anchor="middle">PUBLISHED</text>
+
+        <rect x="742" y="106" width="136" height="34" rx="6" fill="rgba(248,113,113,0.12)" stroke="#F87171"/>
+        <text x="810" y="127" fill="#F87171" font-size="10" font-weight="700" text-anchor="middle">PUBLISH_FAILED</text>
+
+        <path d="M 108 54 L 140 34" stroke="#94A3B8" stroke-width="1.3" fill="none" marker-end="url(#stA)"/>
+        <path d="M 108 66 L 290 66" stroke="#94A3B8" stroke-width="1.3" fill="none" marker-end="url(#stA)"/>
+        <path d="M 256 34 L 290 52" stroke="#94A3B8" stroke-width="1.3" fill="none" marker-end="url(#stA)"/>
+        <path d="M 199 50 L 290 120" stroke="#F87171" stroke-width="1.2" stroke-dasharray="3 3" fill="none" marker-end="url(#stA)"/>
+        <path d="M 348 80 L 348 104" stroke="#F87171" stroke-width="1.2" stroke-dasharray="3 3" fill="none" marker-end="url(#stA)"/>
+        <path d="M 404 61 L 442 61" stroke="#94A3B8" stroke-width="1.3" fill="none" marker-end="url(#stA)"/>
+        <path d="M 560 61 L 596 61" stroke="#94A3B8" stroke-width="1.3" fill="none" marker-end="url(#stA)"/>
+        <path d="M 706 61 L 740 61" stroke="#94A3B8" stroke-width="1.3" fill="none" marker-end="url(#stA)"/>
+        <path d="M 850 54 L 878 34" stroke="#34D399" stroke-width="1.3" fill="none" marker-end="url(#stA)"/>
+        <path d="M 796 80 L 796 104" stroke="#F87171" stroke-width="1.2" stroke-dasharray="3 3" fill="none" marker-end="url(#stA)"/>
+        <path d="M 742 123 L 652 123 L 652 82" stroke="#94A3B8" stroke-width="1.2" stroke-dasharray="4 3" fill="none" marker-end="url(#stA)"/>
+        <text x="692" y="137" fill="#94A3B8" font-size="8.5" text-anchor="middle">retry (optional resetContainer)</text>
+      </svg>
+    </div>
+  </section>
+
+  <section id="seams">
+    <div class="sec-head">
+      <h2>Cross-Epic &amp; External Seams</h2>
+      <span class="sec-note">Technical contracts live in <a href="../arch-epic-reels-video-pipeline/arch-epic-reels-video-pipeline.md">arch-epic-reels-video-pipeline.md</a></span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Boundary</th><th>Needs / Offers</th><th>Status / Owner</th><th>If Unavailable</th></tr></thead>
+        <tbody>
+          <tr><td><strong>E02 · Multi-Account</strong></td><td><code>instagram_accounts</code>, credential resolver, secret redaction, <code>mediaFormat</code></td><td><span class="badge b-emerald">built / review</span></td><td>Fails closed (<code>PUBLISH_FAILED</code>, no global fallback)</td></tr>
+          <tr><td><strong>E03 · Single &amp; Story</strong></td><td>Flyway <code>V3</code> (<code>source_job_id</code>, <code>aspect_ratio</code>), <code>9:16</code> SSR preset, <code>/repurpose</code></td><td><span class="badge b-amber">in-progress (3.1)</span></td><td><code>E04</code> build waits on <code>E03</code> close</td></tr>
+          <tr><td><strong>renderer (:3001)</strong></td><td>Chrome-free <code>9:16</code> HTML/SVG frames (<code>&gt;= 250px</code> safe zone)</td><td><span class="badge b-muted">Internal</span></td><td>Marks job <code>FAILED</code> (no legacy fallback)</td></tr>
+          <tr><td><strong>video-renderer (:3002)</strong></td><td>Frame capture, FFmpeg H.264/AAC encode, <code>ffprobe</code>, audio tracks</td><td><span class="badge b-cyan">New in E04</span></td><td><code>429</code> retries once after <code>10s</code>; else <code>FAILED</code> / <code>503</code></td></tr>
+          <tr><td><strong>Cloudinary Free</strong></td><td>Streaming MP4 upload (<code>100 MB</code> plan cap) + JPEG cover</td><td><span class="badge b-muted">External</span></td><td>Deletes temp files, fails without partial artifacts</td></tr>
+          <tr><td><strong>Gemini / Spring AI</strong></td><td>Fresh-prompt storyboard only (0 calls on repurpose)</td><td><span class="badge b-muted">External</span></td><td>Marks job <code>FAILED</code> (redacted); drafts stay safe</td></tr>
+          <tr><td><strong>Meta Graph API v25.0+</strong></td><td><code>REELS</code> container, <code>150s</code> poll, <code>media_publish</code></td><td><span class="badge b-muted">External</span></td><td>Keeps container ID; marks <code>PUBLISH_FAILED</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="slices">
+    <div class="sec-head">
+      <h2>Recommended Chunky Story Slices (100% Coverage)</h2>
+      <span class="sec-note">Ready for Sofia (<code>bmad-agent-po</code>) to adopt &amp; slice</span>
+    </div>
+    <div class="grid-3">
+      <div class="slice-card">
+        <div class="slice-head"><span class="slice-num">Story 4.1</span><span class="badge b-cyan">Sidecar</span></div>
+        <strong>video-renderer + Audio + Setup Doc</strong>
+        <p>Standalone Playwright + FFmpeg + <code>ffprobe</code> sidecar, bundled audio/silent AAC fallback, Docker Compose entry, and <code>docs/reels-video-setup.md</code>.</p>
+        <div class="chip-row"><a class="chip" data-req="E04-REQ-05">REQ-05</a><a class="chip" data-req="E04-REQ-06">REQ-06</a><a class="chip" data-req="E04-REQ-07">REQ-07</a><a class="chip" data-req="E04-REQ-16">REQ-16</a></div>
+      </div>
+      <div class="slice-card">
+        <div class="slice-head"><span class="slice-num">Story 4.2</span><span class="badge b-violet">Backend</span></div>
+        <strong>V4 + Generation + Repurpose + Publish</strong>
+        <p>Flyway <code>V4</code>, streaming video storage, fresh + deterministic <code>/repurpose</code>, direct MP4 upload probe, and account-routed <code>REELS</code> Meta publishing.</p>
+        <div class="chip-row"><a class="chip" data-req="E04-REQ-01">01</a><a class="chip" data-req="E04-REQ-02">02</a><a class="chip" data-req="E04-REQ-03">03</a><a class="chip" data-req="E04-REQ-04">04</a><a class="chip" data-req="E04-REQ-08">08</a><a class="chip" data-req="E04-REQ-09">09</a><a class="chip" data-req="E04-REQ-10">10</a><a class="chip" data-req="E04-REQ-11">11</a><a class="chip" data-req="E04-REQ-12">12</a><a class="chip" data-req="E04-REQ-15">15</a></div>
+      </div>
+      <div class="slice-card">
+        <div class="slice-head"><span class="slice-num">Story 4.3</span><span class="badge b-emerald">Studio &amp; Close</span></div>
+        <strong>Studio Scrubbing + Spec Close</strong>
+        <p><code>/#/auto</code> <code>REEL</code> selector, <code>/queue</code> badges + lineage + HTML5 <code>&lt;video&gt;</code> scrubbing + Repurpose → Reel action, <code>OKR-4</code> suite, and spec close.</p>
+        <div class="chip-row"><a class="chip" data-req="E04-REQ-13">REQ-13</a><a class="chip" data-req="E04-REQ-14">REQ-14</a><a class="chip" data-req="E04-REQ-17">REQ-17</a></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="open">
+    <div class="sec-head">
+      <h2>Open Question, Parent Sync &amp; Confirmed Assumptions</h2>
+    </div>
+    <div class="grid-2">
+      <div class="card">
+        <h3 style="margin:0 0 0.65rem;font-size:0.95rem;">Open Question (1 · Non-blocking)</h3>
+        <div style="background:var(--bg);border:1px solid rgba(251,191,36,0.35);border-radius:var(--radius-sm);padding:0.8rem;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.35rem;">
+            <strong style="color:var(--amber);font-family:var(--mono);font-size:0.8rem;">E04-OQ-1</strong>
+            <span class="badge b-amber">Before Story 4.1</span>
+          </div>
+          <p style="margin:0;font-size:0.86rem;color:var(--text-2);">
+            Select 3–5 license-clean royalty-free audio tracks (e.g. Pixabay / CC0 loops) with attribution in <code>video-renderer/assets/audio/README.md</code>. Silent stereo AAC fallback keeps rendering runnable until added.
+          </p>
+        </div>
+        <h3 style="margin:1rem 0 0.55rem;font-size:0.95rem;">Parent Doc Sync Applied (2026-12-27)</h3>
+        <ul class="inv-list">
+          <li><code>prd-carousel-studio-v2.md</code> — marked <code>OQ-2..OQ-5</code> resolved, updated date bumped.</li>
+          <li><code>initiative-carousel-studio-v2.md</code> — marked <code>OQ-1..OQ-5</code> resolved.</li>
+          <li><code>epic-reels-video-pipeline.md</code> — cleared stale <code>OQ-2/4/5</code>, linked Epic PRD &amp; arch, kept <code>E04-OQ-1</code>.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3 style="margin:0 0 0.65rem;font-size:0.95rem;">Confirmed Assumptions</h3>
+        <ul class="inv-list">
+          <li><strong>Local Docker only:</strong> <code>video-renderer</code> runs at <code>mem_limit: 2g</code>, concurrency <code>1</code>; no cloud hosting or standalone UX spec.</li>
+          <li><strong>Async status:</strong> Fresh <code>REEL</code> and <code>REEL</code> repurposing return <code>202 Accepted</code>; <code>E03</code> static repurposing stays <code>201</code>.</li>
+          <li><strong>Defaults:</strong> <code>3–8</code> scenes (<code>2–8s</code> each, <code>20s</code> default), <code>&lt;= 100</code> char headlines, <code>2.5s</code> outro, <code>share_to_feed=true</code>, <code>50 MB</code> upload cap.</li>
+          <li><strong>Retries:</strong> One <code>10s</code> retry on <code>429</code> busy; Meta container poll capped at <code>30 × 5s</code> (<code>150s</code>).</li>
+          <li><strong>Slices:</strong> 3 sequential vertical slices (<code>4.1 → 4.2 → 4.3</code>) mirroring <code>E02</code> &amp; <code>E03</code>.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <footer class="footer">
+    <span>E04 — Reels Video Pipeline · Epic PRD (final v1.2.0)</span>
+    <span>Self-contained offline view · Go-AI Tech Neon tokens</span>
+  </footer>
+</main>
+
+<script>
+  // Journey tabs
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.journey-panel').forEach(p => p.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById(btn.dataset.tab).classList.add('active');
+    });
+  });
+
+  // Requirements filter + search
+  const pills = document.querySelectorAll('.pill');
+  const search = document.getElementById('reqSearch');
+  const rows = document.querySelectorAll('#reqTable tbody tr');
+  let activeCat = 'all';
+
+  function applyFilters() {
+    const q = search.value.trim().toLowerCase();
+    rows.forEach(r => {
+      const catOk = activeCat === 'all' || r.dataset.cat === activeCat;
+      const qOk = !q || r.textContent.toLowerCase().includes(q);
+      r.style.display = (catOk && qOk) ? '' : 'none';
+    });
+  }
+  pills.forEach(p => p.addEventListener('click', () => {
+    pills.forEach(x => x.classList.remove('active'));
+    p.classList.add('active');
+    activeCat = p.dataset.cat;
+    applyFilters();
+  }));
+  search.addEventListener('input', applyFilters);
+
+  // Chip jump + flash highlight
+  document.querySelectorAll('.chip[data-req]').forEach(chip => {
+    chip.addEventListener('click', () => {
+      activeCat = 'all';
+      pills.forEach(x => x.classList.toggle('active', x.dataset.cat === 'all'));
+      search.value = '';
+      applyFilters();
+      const target = document.getElementById(chip.dataset.req);
+      if (target) {
+        target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        target.classList.remove('flash');
+        void target.offsetWidth;
+        target.classList.add('flash');
+        setTimeout(() => target.classList.remove('flash'), 1800);
+      }
+    });
+  });
+</script>
+</body>
+</html>

@@ -10,6 +10,8 @@ sources:
   - _bmad-output/initiative-carousel-studio-v2/prd-carousel-studio-v2.md
 companions:
   - _bmad-output/initiative-carousel-studio-v2/prd-carousel-studio-v2.md
+  - _bmad-output/initiative-carousel-studio-v2/tickets/epic-reels-video-pipeline/prd-epic-reels-video-pipeline/prd-epic-reels-video-pipeline.md
+  - _bmad-output/initiative-carousel-studio-v2/tickets/epic-reels-video-pipeline/arch-epic-reels-video-pipeline/arch-epic-reels-video-pipeline.md
   - docs/specs/automation_spec.md
 after: ["epic-multi-account-publishing", "epic-single-image-story-formats"]
 refined: false
@@ -58,6 +60,8 @@ A solo operator generates fresh-prompt and deck-repurposed MP4 Reels inside Stud
 
 ## Notes
 
-- Open question: **OQ-2** — Reels rendering engine: Remotion vs. headless frame capture + FFmpeg? (Owner: Winston / User; settle before slicing `E04`.)
-- Open question: **OQ-4** — Audio strategy for Reels (silent motion, bundled royalty-free tracks, or TTS voiceover)? (Owner: User; settle at `E04` inception.)
-- Open question: **OQ-5** — Hosting resource ceiling (CPU/memory/storage) and video upload size limits on Cloudinary/Render for MP4 Reels? (Owner: User / DevOps; settle before building `E04`.)
+- Decision: 2026-12-27 — **OQ-2 resolved (`AD-8`):** Decoupled Playwright/Chromium + FFmpeg `video-renderer` sidecar (`:3002`, concurrency `= 1`) reusing `renderer` (`:3001`) `9:16` HTML frames; see [arch-epic-reels-video-pipeline.md](arch-epic-reels-video-pipeline/arch-epic-reels-video-pipeline.md#context-and-inherited-spine).
+- Decision: 2026-12-27 — **OQ-4 resolved (`AD-9`):** Bundled royalty-free local audio beds with fade-in/out + silent stereo AAC fallback (`anullsrc`).
+- Decision: 2026-12-27 — **OQ-5 resolved (`AD-10`):** Local Docker Compose (`3002:3002`, `mem_limit: 2g`, concurrency `= 1`) during `E04`; Cloudinary Free `100 MB` cap with `<= 50 MB` and `3–60s` MP4 output cap.
+- Decision: 2026-12-27 — **Epic PRD finalized:** [prd-epic-reels-video-pipeline.md](prd-epic-reels-video-pipeline/prd-epic-reels-video-pipeline.md) (`status: final`, `OKR-4 → Excellent`, `17` EARS requirements, `3` chunky story slices `4.1`–`4.3`). Ready for Sofia (`bmad-agent-po`) to adopt and slice stories (flipping `refined: true`).
+- Open question: **E04-OQ-1** — Select 3–5 license-clean royalty-free audio tracks with attribution in `video-renderer/assets/audio/README.md` (Owner: User / Dev; needed before `4.1` build; non-blocking because silent stereo AAC keeps rendering runnable).
