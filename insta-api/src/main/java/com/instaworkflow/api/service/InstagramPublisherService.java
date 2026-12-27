@@ -1,6 +1,7 @@
 package com.instaworkflow.api.service;
 
 import com.instaworkflow.api.config.InstagramProperties;
+import com.instaworkflow.api.dto.MediaFormat;
 import com.instaworkflow.api.entity.Job;
 import com.instaworkflow.api.repository.JobRepository;
 import io.github.resilience4j.retry.annotation.Retry;
@@ -70,25 +71,40 @@ public class InstagramPublisherService {
     }
 
     /**
-     * Publishes a carousel job to Instagram using strictly resolved per-account credentials
-     * (or global InstagramProperties solely for unlinked legacy jobs).
-     * Validates HTTPS URLs pre-flight, polls child and parent containers strictly,
-     * persists instagramContainerId before polling/publishing for idempotent retries,
-     * and skips media_publish when instagram.dry-run is true.
+     * Dispatches Instagram publishing by {@link Job#getMediaFormat()} using strictly resolved
+     * per-account credentials (or global InstagramProperties solely for unlinked legacy jobs).
+     * {@code CAROUSEL} (and null/blank) runs the legacy item/parent flow unchanged.
+     * {@code SINGLE_IMAGE} posts {@code image_url} + {@code caption}.
+     * {@code STORY} posts {@code media_type=STORIES} + {@code image_url} with no caption or stickers.
+     */
+    @Retry(name = "instagram")
+    public void publish(Job job) {
+        MediaFormat format = MediaFormat.parseOrDefault(job.getMediaFormat());
+        log.info("Starting publish process for job ID: {} (format={}, dryRun={})",
+                job.getId(), format.name(), properties.isDryRun());
+
+        switch (format) {
+            case CAROUSEL -> publishCarouselInternal(job);
+            case SINGLE_IMAGE -> publishSingleFrameInternal(job, MediaFormat.SINGLE_IMAGE);
+            case STORY -> publishSingleFrameInternal(job, MediaFormat.STORY);
+            default -> throw new IllegalArgumentException("Unsupported media format for publishing: " + format.name());
+        }
+    }
+
+    /**
+     * Delegates to {@link #publish(Job)} for backward compatibility with existing callers and tests.
      */
     @Retry(name = "instagram")
     public void publishCarousel(Job job) {
-        log.info("Starting publish process for job ID: {} (dryRun={})", job.getId(), properties.isDryRun());
+        publish(job);
+    }
 
+    private void publishCarouselInternal(Job job) {
         // Pre-flight validation before any Meta call
         List<String> imageUrls = validateHttpsImageUrls(job);
         String caption = buildFullCaption(job);
 
-        if (!properties.isDryRun()
-                && job.getInstagramMediaId() != null
-                && !job.getInstagramMediaId().isBlank()) {
-            log.info("Job ID: {} already has persisted instagramMediaId={}; skipping duplicate media_publish.",
-                    job.getId(), job.getInstagramMediaId());
+        if (shouldShortCircuitAlreadyPublished(job)) {
             return;
         }
 
@@ -97,7 +113,7 @@ public class InstagramPublisherService {
 
         if (properties.isDryRun()) {
             log.info("[DRY RUN] Validated Instagram carousel payload for job ID: {} "
-                            + "(account={}, slides={}, existingContainerId={}, captionLength={}). Skipping Meta media_publish.",
+                            + "(account={}, format=CAROUSEL, slides={}, existingContainerId={}, captionLength={}). Skipping Meta media_publish.",
                     job.getId(),
                     credentials.isGlobalFallback() ? "legacy-global" : credentials.handleOrLabel(),
                     imageUrls.size(),
@@ -106,18 +122,8 @@ public class InstagramPublisherService {
             return;
         }
 
-        String accountId = credentials.igUserId();
+        String accountId = requireAccountId(job, credentials);
         String accessToken = credentials.accessToken();
-
-        if (accountId == null || accountId.isBlank() || accessToken == null || accessToken.isBlank()) {
-            log.warn("Instagram credentials not configured for job ID: {} (account={}).",
-                    job.getId(), credentials.isGlobalFallback() ? "legacy-global" : credentials.handleOrLabel());
-            if (credentials.isGlobalFallback()) {
-                throw new IllegalStateException("Instagram credentials are not configured");
-            }
-            throw new AccountCredentialException(
-                    "Instagram credentials are not configured for account " + credentials.handleOrLabel() + ".");
-        }
 
         try {
             String carouselId = job.getInstagramContainerId();
@@ -159,6 +165,118 @@ public class InstagramPublisherService {
             warnIfTokenError(httpError, credentials);
             throw httpError;
         }
+    }
+
+    private void publishSingleFrameInternal(Job job, MediaFormat format) {
+        String imageUrl = validateSingleFrameJpegUrl(job, format);
+        String caption = format == MediaFormat.SINGLE_IMAGE ? buildFullCaption(job) : null;
+
+        if (shouldShortCircuitAlreadyPublished(job)) {
+            return;
+        }
+
+        InstagramCredentialResolver.ResolvedCredentials credentials =
+                credentialResolver.resolveForJob(job, properties.isDryRun());
+
+        if (properties.isDryRun()) {
+            log.info("[DRY RUN] Validated Instagram {} payload for job ID: {} "
+                            + "(account={}, format={}, aspectRatio={}, url={}, size=1, existingContainerId={}, caption={}). "
+                            + "Skipping Meta media_publish.",
+                    format.name(),
+                    job.getId(),
+                    credentials.isGlobalFallback() ? "legacy-global" : credentials.handleOrLabel(),
+                    format.name(),
+                    job.getAspectRatio(),
+                    imageUrl,
+                    job.getInstagramContainerId(),
+                    caption != null ? "length=" + caption.length() : "omitted (OQ-3)");
+            return;
+        }
+
+        String accountId = requireAccountId(job, credentials);
+        String accessToken = credentials.accessToken();
+
+        try {
+            String containerId = job.getInstagramContainerId();
+            if (containerId == null || containerId.isBlank()) {
+                containerId = format == MediaFormat.STORY
+                        ? createStoryContainer(accountId, accessToken, imageUrl)
+                        : createSingleImageContainer(accountId, accessToken, imageUrl, caption);
+                job.setInstagramContainerId(containerId);
+                if (jobRepository != null) {
+                    jobRepository.save(job);
+                }
+            } else {
+                log.info("Resuming {} publish for job ID: {} from persisted container ID: {}",
+                        format.name(), job.getId(), containerId);
+            }
+
+            waitForContainerReady(format == MediaFormat.STORY ? "story" : "single image", containerId, accessToken);
+
+            String mediaId = publishContainer(accountId, accessToken, containerId);
+            job.setInstagramMediaId(mediaId);
+            if (jobRepository != null) {
+                jobRepository.save(job);
+            }
+
+            log.info("Successfully published {} for job ID: {} (account={}). Container ID: {}, Media ID: {}",
+                    format.name(),
+                    job.getId(),
+                    credentials.isGlobalFallback() ? "legacy-global" : credentials.handleOrLabel(),
+                    containerId,
+                    mediaId);
+        } catch (RestClientResponseException httpError) {
+            warnIfTokenError(httpError, credentials);
+            throw httpError;
+        }
+    }
+
+    private boolean shouldShortCircuitAlreadyPublished(Job job) {
+        if (!properties.isDryRun()
+                && job.getInstagramMediaId() != null
+                && !job.getInstagramMediaId().isBlank()) {
+            log.info("Job ID: {} already has persisted instagramMediaId={}; skipping duplicate media_publish.",
+                    job.getId(), job.getInstagramMediaId());
+            return true;
+        }
+        return false;
+    }
+
+    private String requireAccountId(Job job, InstagramCredentialResolver.ResolvedCredentials credentials) {
+        String accountId = credentials.igUserId();
+        String accessToken = credentials.accessToken();
+        if (accountId == null || accountId.isBlank() || accessToken == null || accessToken.isBlank()) {
+            log.warn("Instagram credentials not configured for job ID: {} (account={}).",
+                    job.getId(), credentials.isGlobalFallback() ? "legacy-global" : credentials.handleOrLabel());
+            if (credentials.isGlobalFallback()) {
+                throw new IllegalStateException("Instagram credentials are not configured");
+            }
+            throw new AccountCredentialException(
+                    "Instagram credentials are not configured for account " + credentials.handleOrLabel() + ".");
+        }
+        return accountId;
+    }
+
+    String validateSingleFrameJpegUrl(Job job, MediaFormat format) {
+        List<String> urls = validateHttpsImageUrls(job);
+        if (urls.size() != 1) {
+            throw new IllegalArgumentException(
+                    format.name() + " requires exactly 1 public HTTPS JPEG image URL (got " + urls.size() + ").");
+        }
+        String url = urls.get(0);
+        String path = URI.create(url).getPath();
+        if (path != null) {
+            int lastSlash = path.lastIndexOf('/');
+            int lastDot = path.lastIndexOf('.');
+            if (lastDot > lastSlash && lastDot < path.length() - 1) {
+                String ext = path.substring(lastDot + 1).toLowerCase(Locale.ROOT);
+                if (!"jpg".equals(ext) && !"jpeg".equals(ext)) {
+                    throw new IllegalArgumentException(
+                            format.name() + " requires a JPEG image URL (.jpg/.jpeg); got non-JPEG URL '" + url + "'.");
+                }
+            }
+        }
+        return url;
     }
 
     List<String> validateHttpsImageUrls(Job job) {
@@ -256,6 +374,51 @@ public class InstagramPublisherService {
         throw new IllegalStateException(
                 "Timed out waiting for Instagram " + kind + " container " + containerId
                         + " after " + maxAttempts + " attempts (last status_code=" + lastStatus + ")");
+    }
+
+    private String createSingleImageContainer(String accountId, String accessToken, String imageUrl, String caption) {
+        log.debug("Creating single-image container for URL: {}", imageUrl);
+        var response = restClient.post()
+                .uri(uriBuilder -> uriBuilder
+                        .path("/{accountId}/media")
+                        .queryParam("image_url", "{imageUrl}")
+                        .queryParam("caption", "{caption}")
+                        .queryParam("access_token", "{accessToken}")
+                        .build(Map.of(
+                                "accountId", accountId,
+                                "imageUrl", imageUrl,
+                                "caption", caption,
+                                "accessToken", accessToken)))
+                .retrieve()
+                .body(Map.class);
+
+        if (response != null && response.containsKey("id")) {
+            return response.get("id").toString();
+        }
+        throw new IllegalStateException(
+                "Failed to create single-image container: " + SecretRedactor.redact(String.valueOf(response)));
+    }
+
+    private String createStoryContainer(String accountId, String accessToken, String imageUrl) {
+        log.debug("Creating story container for URL: {} (caption and stickers omitted per OQ-3)", imageUrl);
+        var response = restClient.post()
+                .uri(uriBuilder -> uriBuilder
+                        .path("/{accountId}/media")
+                        .queryParam("media_type", "STORIES")
+                        .queryParam("image_url", "{imageUrl}")
+                        .queryParam("access_token", "{accessToken}")
+                        .build(Map.of(
+                                "accountId", accountId,
+                                "imageUrl", imageUrl,
+                                "accessToken", accessToken)))
+                .retrieve()
+                .body(Map.class);
+
+        if (response != null && response.containsKey("id")) {
+            return response.get("id").toString();
+        }
+        throw new IllegalStateException(
+                "Failed to create story container: " + SecretRedactor.redact(String.valueOf(response)));
     }
 
     private String createItemContainer(String accountId, String accessToken, String imageUrl) {
