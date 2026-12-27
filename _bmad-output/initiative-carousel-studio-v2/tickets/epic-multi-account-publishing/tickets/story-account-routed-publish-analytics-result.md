@@ -1,7 +1,7 @@
 ---
 title: "Account-routed publishing, Brand Kit binding, and per-account analytics"
 ticket: 2
-status: built
+status: done
 interactive: true
 review: medium
 baseline_revision: "1b62b1de8f21a9babb69bbed14fe4e5f9e861871"

@@ -13,6 +13,7 @@ companions:
   - docs/specs/automation_spec.md
   - carousel-maker-ui/DESIGN.md
 after: []
+status: done
 refined: true
 risk: low
 ---
@@ -138,3 +139,4 @@ Inherited from [initiative-carousel-studio-mvp.md](../../../initiative-carousel-
 - Decision: 2026-12-26 — Include guarding `renderer/src/renderer/renderTemplate.tsx`'s automatic GitHub QR code generation for non-repo `slides[]` topics containing `/` inside Story `1`.
 - Decision: 2026-12-26 — Keep Story `2` `hitl: false` (automated mock/contract suite + `VISION_QA_ENABLED=true` or DOM overflow check at epic close) and reuse `carousel-maker-ui/DESIGN.md` tokens without a separate Sally UX run.
 - Note (code check 2026-12-26): `renderer/src/renderer/renderTemplate.tsx` already maps all 6 `SlideBlock` types, `RenderingService.tryRenderViaSidecar` already forwards `data.slides()`, `instaApi.ts` `validateGeneratedCarouselPayload` already accepts non-empty valid `slides[]`, and `VisionQaService` defaults to `app.qa.vision-enabled:false` returning `(100, "Vision QA skipped")`.
+- Closure: 2026-12-27 — Closed `done` by user confirmation (`accepted-with-open-items` per `epic-dynamic-ai-deck-formats-retrospective.md`); stories `1.1` and `1.2` marked `done`. Remaining live checks noted open: live Gemini schema adherence, live `/#/auto` browser export inspection, and `OKR-1` Good-tier `VISION_QA_ENABLED=true` / DOM overflow batch check.

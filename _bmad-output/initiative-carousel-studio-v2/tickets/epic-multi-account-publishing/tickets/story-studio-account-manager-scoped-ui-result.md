@@ -1,7 +1,7 @@
 ---
 title: "Studio account manager, Brand Kit linking, and scoped Queue/Insights UI"
 ticket: 3
-status: built
+status: done
 interactive: true
 review: medium
 baseline_revision: "299ac87f257fc430dc86cbe8031123f8e8192f0f"

@@ -1,7 +1,7 @@
 ---
 title: "Pick deck format, edit slides with SlideStripBar on /#/auto, and verify OKR-1 suite"
 ticket: 2
-status: built
+status: done
 interactive: true
 review: medium
 baseline_revision: "98c350b41d76ffe5728587b462dd934a56893b70"

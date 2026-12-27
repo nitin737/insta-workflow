@@ -1,7 +1,7 @@
 ---
 title: "Generate and validate variable-length non-repo SlideBlock decks in insta-api"
 ticket: 1
-status: built
+status: done
 interactive: true
 review: medium
 baseline_revision: "8b2ef62b7ac37aa77ba2d48f75385ba305bf99f3"
