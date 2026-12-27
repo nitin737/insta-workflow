@@ -1,7 +1,7 @@
 ---
 title: "Format-aware Meta publishing and carousel repurposing API"
 ticket: 2
-status: built
+status: done
 interactive: true
 review: medium
 baseline_revision: "4e0203545e883ec90c601c2032d432deb360d943"

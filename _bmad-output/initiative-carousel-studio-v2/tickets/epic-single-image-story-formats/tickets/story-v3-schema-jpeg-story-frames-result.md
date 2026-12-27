@@ -1,7 +1,7 @@
 ---
 title: "Add V3 schema, 9:16 SSR safe-zone frames, and Playwright JPEG rendering"
 ticket: 1
-status: built
+status: done
 interactive: true
 review: medium
 baseline_revision: "8df1daf4729e658cdedf064e67e999793dd3288f"
