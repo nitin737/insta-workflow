@@ -35,6 +35,12 @@ export interface CarouselJob {
   instagramMediaId: string | null;
   dryRun: boolean;
   createdAt?: string | null;
+  videoUrl?: string | null;
+  coverUrl?: string | null;
+  durationSeconds?: number | null;
+  videoSizeBytes?: number | null;
+  audioTrackId?: string | null;
+  reelSpecJson?: string | null;
 }
 
 export type QueueFilterKey =
@@ -777,8 +783,58 @@ export const canRepurposeJob = (job: Pick<CarouselJob, 'status' | 'mediaFormat'>
   return job.status === 'COMPLETED' || job.status === 'APPROVED' || job.status === 'PUBLISHED';
 };
 
-export const getFormatChipVariant = (mediaFormat?: string | null): 'story' | 'default' =>
-  (mediaFormat || '').trim().toUpperCase() === 'STORY' ? 'story' : 'default';
+export const getFormatChipVariant = (mediaFormat?: string | null): 'story' | 'reel' | 'default' => {
+  const normalized = (mediaFormat || '').trim().toUpperCase();
+  if (normalized === 'STORY') return 'story';
+  if (normalized === 'REEL') return 'reel';
+  return 'default';
+};
+
+export const isReelJob = (job: Pick<CarouselJob, 'mediaFormat'>): boolean =>
+  (job.mediaFormat || '').trim().toUpperCase() === 'REEL';
+
+/**
+ * Accepts only valid public `https://` video or poster URLs.
+ * Rejects `http://`, `data:`, `javascript:`, relative paths, and malformed URLs.
+ */
+export const getHttpsVideoUrl = (raw: string | null | undefined): string | null => {
+  if (typeof raw !== 'string') {
+    return null;
+  }
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return null;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === 'https:' && parsed.hostname.length > 0) {
+      return trimmed;
+    }
+  } catch {
+    // Reject malformed URLs
+  }
+  return null;
+};
+
+export const formatReelDuration = (seconds: number | null | undefined): string | null => {
+  if (typeof seconds !== 'number' || !Number.isFinite(seconds) || seconds <= 0) {
+    return null;
+  }
+  return `${seconds.toFixed(1)}s`;
+};
+
+export const formatVideoSize = (bytes: number | null | undefined): string | null => {
+  if (typeof bytes !== 'number' || !Number.isFinite(bytes) || bytes <= 0) {
+    return null;
+  }
+  if (bytes >= 1024 * 1024) {
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  }
+  if (bytes >= 1024) {
+    return `${(bytes / 1024).toFixed(0)} KB`;
+  }
+  return `${Math.round(bytes)} B`;
+};
 
 export const formatShortSourceJobId = (sourceJobId: string): string =>
   sourceJobId.length > 8 ? `#${sourceJobId.slice(0, 8)}` : `#${sourceJobId}`;

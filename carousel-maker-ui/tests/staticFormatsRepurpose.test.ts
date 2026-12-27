@@ -92,7 +92,8 @@ describe('E03-REQ-09: 9:16 aspect ratio, safe-zone constants, and JPEG export', 
     assert.equal(DEFAULT_MEDIA_FORMAT, 'CAROUSEL');
     assert.equal(parseMediaFormat('STORY'), 'STORY');
     assert.equal(parseMediaFormat('SINGLE_IMAGE'), 'SINGLE_IMAGE');
-    assert.equal(parseMediaFormat('REEL'), 'CAROUSEL');
+    assert.equal(parseMediaFormat('REEL'), 'REEL');
+    assert.equal(parseMediaFormat('VIDEO'), 'CAROUSEL');
 
     assert.equal(resolveMediaFormatAspect('STORY', '1:1'), '9:16');
     assert.equal(resolveMediaFormatAspect('SINGLE_IMAGE', '9:16'), '4:5');

@@ -1,9 +1,10 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
   CheckCircle2,
+  Film,
   Loader2,
   Repeat2,
   RotateCcw,
@@ -11,7 +12,9 @@ import {
   X,
 } from 'lucide-react';
 import {
+  fetchReelAudioTracks,
   repurposeCarouselJob,
+  type AudioTrack,
   type CarouselJob,
 } from '../services/instaApi';
 import { useInstagramAccounts } from '../context/InstagramAccountsContext';
@@ -21,7 +24,13 @@ import {
   extractRepurposeSlideTiles,
   formatShortSourceJobId,
 } from '../utils/queueHelpers';
-import type { AspectRatio } from '../utils/slideHelpers';
+import {
+  DEFAULT_REEL_DURATION_SECONDS,
+  MAX_REEL_DURATION_SECONDS,
+  MIN_REEL_DURATION_SECONDS,
+  clampReelDurationSeconds,
+  type AspectRatio,
+} from '../utils/slideHelpers';
 
 interface RepurposeModalProps {
   sourceJob: CarouselJob | null;
@@ -30,7 +39,7 @@ interface RepurposeModalProps {
   onRepurposed?: (created: CarouselJob) => void;
 }
 
-type TargetKey = 'STORY' | 'SINGLE_IMAGE';
+type TargetKey = 'STORY' | 'SINGLE_IMAGE' | 'REEL';
 
 interface TargetStatus {
   state: 'idle' | 'running' | 'ok' | 'error';
@@ -41,6 +50,7 @@ interface TargetStatus {
 const INITIAL_STATUS: Record<TargetKey, TargetStatus> = {
   STORY: { state: 'idle' },
   SINGLE_IMAGE: { state: 'idle' },
+  REEL: { state: 'idle' },
 };
 
 const FOCUSABLE_SELECTOR = [
@@ -69,9 +79,27 @@ export default function RepurposeModal({
 
   const [selectedSlideIndex, setSelectedSlideIndex] = useState(1);
   const [singleAspect, setSingleAspect] = useState<'4:5' | '1:1'>('4:5');
+  const [reelDurationSeconds, setReelDurationSeconds] = useState(DEFAULT_REEL_DURATION_SECONDS);
+  const [reelDurationDraft, setReelDurationDraft] = useState(String(DEFAULT_REEL_DURATION_SECONDS));
+  const [reelAudioTrackId, setReelAudioTrackId] = useState('none');
+  const [reelIncludeOutro, setReelIncludeOutro] = useState(true);
   const [overrideAccountId, setOverrideAccountId] = useState('');
   const [statuses, setStatuses] = useState<Record<TargetKey, TargetStatus>>(INITIAL_STATUS);
   const [isRunning, setIsRunning] = useState(false);
+
+  const audioTracksQuery = useQuery<AudioTrack[], Error>({
+    queryKey: ['reel-audio-tracks'],
+    queryFn: ({ signal }) => fetchReelAudioTracks({ signal }),
+    enabled: isOpen,
+    retry: false,
+    staleTime: 60_000,
+  });
+
+  const effectiveReelAudioTrackId =
+    !audioTracksQuery.isError &&
+    audioTracksQuery.data?.some((track) => track.id === reelAudioTrackId)
+      ? reelAudioTrackId
+      : 'none';
 
   const slideTiles = useMemo(
     () => extractRepurposeSlideTiles(sourceJob?.carouselJson),
@@ -82,6 +110,10 @@ export default function RepurposeModal({
     if (!isOpen) return;
     setSelectedSlideIndex(1);
     setSingleAspect('4:5');
+    setReelDurationSeconds(DEFAULT_REEL_DURATION_SECONDS);
+    setReelDurationDraft(String(DEFAULT_REEL_DURATION_SECONDS));
+    setReelAudioTrackId('none');
+    setReelIncludeOutro(true);
     setOverrideAccountId('');
     setStatuses(INITIAL_STATUS);
     setIsRunning(false);
@@ -136,14 +168,28 @@ export default function RepurposeModal({
       ...prev,
       [target]: { state: 'running' },
     }));
-    const aspectRatio: AspectRatio = target === 'STORY' ? '9:16' : singleAspect;
+    const aspectRatio: AspectRatio = target === 'SINGLE_IMAGE' ? singleAspect : '9:16';
     try {
-      const created = await repurposeCarouselJob(sourceJob.jobId, {
-        targetFormat: target,
-        aspectRatio,
-        slideIndex: selectedSlideIndex,
-        instagramAccountId: overrideAccountId || undefined,
-      });
+      const created =
+        target === 'REEL'
+          ? await repurposeCarouselJob(sourceJob.jobId, {
+              targetFormat: 'REEL',
+              aspectRatio: '9:16',
+              targetDurationSeconds: clampReelDurationSeconds(
+                reelDurationDraft.trim() === ''
+                  ? DEFAULT_REEL_DURATION_SECONDS
+                  : reelDurationSeconds,
+              ),
+              audioTrackId: effectiveReelAudioTrackId,
+              includeOutro: reelIncludeOutro,
+              instagramAccountId: overrideAccountId || undefined,
+            })
+          : await repurposeCarouselJob(sourceJob.jobId, {
+              targetFormat: target,
+              aspectRatio,
+              slideIndex: selectedSlideIndex,
+              instagramAccountId: overrideAccountId || undefined,
+            });
       setStatuses((prev) => ({
         ...prev,
         [target]: { state: 'ok', createdJob: created },
@@ -179,7 +225,9 @@ export default function RepurposeModal({
   };
 
   const hasAnyStatus =
-    statuses.STORY.state !== 'idle' || statuses.SINGLE_IMAGE.state !== 'idle';
+    statuses.STORY.state !== 'idle' ||
+    statuses.SINGLE_IMAGE.state !== 'idle' ||
+    statuses.REEL.state !== 'idle';
 
   const sourceShort = formatShortSourceJobId(sourceJob.jobId);
 
@@ -208,7 +256,7 @@ export default function RepurposeModal({
               Repurpose Deck {sourceShort}
             </h2>
             <p className="publish-modal-subtitle">
-              Create linked JPEG Story (<code>9:16</code>) or Feed Single (<code>{singleAspect}</code>) jobs from{' '}
+              Create linked Story (<code>9:16</code>), Feed Single (<code>{singleAspect}</code>), or Reel (<code>9:16</code>) jobs from{' '}
               <strong>{sourceJob.topic || 'Untitled carousel'}</strong>.
             </p>
           </div>
@@ -291,6 +339,79 @@ export default function RepurposeModal({
           </div>
         </div>
 
+        <div className="repurpose-reel-options" data-testid="repurpose-reel-options">
+          <div className="repurpose-reel-options-grid">
+            <label className="publish-label" htmlFor={`${titleId}-reel-dur`}>
+              Reel Duration ({MIN_REEL_DURATION_SECONDS}–{MAX_REEL_DURATION_SECONDS}s)
+              <input
+                id={`${titleId}-reel-dur`}
+                type="number"
+                min={MIN_REEL_DURATION_SECONDS}
+                max={MAX_REEL_DURATION_SECONDS}
+                className="channel-handle-input form-input-compact"
+                value={reelDurationDraft}
+                disabled={isRunning}
+                data-testid="repurpose-reel-duration"
+                onChange={(e) => {
+                  setReelDurationDraft(e.target.value);
+                  const parsed = Number.parseInt(e.target.value, 10);
+                  if (Number.isFinite(parsed)) {
+                    setReelDurationSeconds(parsed);
+                  }
+                  setStatuses((prev) => ({ ...prev, REEL: { state: 'idle' } }));
+                }}
+                onBlur={() => {
+                  const clamped = clampReelDurationSeconds(
+                    reelDurationDraft.trim() === ''
+                      ? DEFAULT_REEL_DURATION_SECONDS
+                      : reelDurationDraft,
+                  );
+                  setReelDurationSeconds(clamped);
+                  setReelDurationDraft(String(clamped));
+                }}
+              />
+            </label>
+            <label className="publish-label" htmlFor={`${titleId}-reel-audio`}>
+              Reel Audio Track
+              <select
+                id={`${titleId}-reel-audio`}
+                className="channel-handle-input channel-handle-input--select form-input-compact"
+                value={effectiveReelAudioTrackId}
+                disabled={isRunning || audioTracksQuery.isLoading}
+                data-testid="repurpose-reel-audio"
+                onChange={(e) => {
+                  setReelAudioTrackId(e.target.value);
+                  setStatuses((prev) => ({ ...prev, REEL: { state: 'idle' } }));
+                }}
+              >
+                <option value="none">Silent (No Audio)</option>
+                {(audioTracksQuery.data ?? []).map((track) => (
+                  <option key={track.id} value={track.id}>
+                    {track.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <label className="queue-reset-toggle">
+            <input
+              type="checkbox"
+              checked={reelIncludeOutro}
+              disabled={isRunning}
+              onChange={(e) => {
+                setReelIncludeOutro(e.target.checked);
+                setStatuses((prev) => ({ ...prev, REEL: { state: 'idle' } }));
+              }}
+            />
+            <span>Include 2.5s Brand Kit outro card</span>
+          </label>
+          {audioTracksQuery.isError && (
+            <p className="drawer-readonly-note" data-testid="repurpose-reel-audio-unavailable">
+              Audio catalog unavailable — Reel repurpose will use silent stereo AAC.
+            </p>
+          )}
+        </div>
+
         <div className="publish-field">
           <label htmlFor={accountSelectId} className="publish-label">
             Target Instagram Account (optional override)
@@ -337,7 +458,7 @@ export default function RepurposeModal({
 
         {hasAnyStatus && (
           <div className="repurpose-results-list" aria-live="polite" data-testid="repurpose-results">
-            {(['STORY', 'SINGLE_IMAGE'] as const).map((target) => {
+            {(['STORY', 'SINGLE_IMAGE', 'REEL'] as const).map((target) => {
               const st = statuses[target];
               if (st.state === 'idle') return null;
               const resolvedLabelAspect =
@@ -345,7 +466,11 @@ export default function RepurposeModal({
                   ? st.createdJob.aspectRatio
                   : singleAspect;
               const label =
-                target === 'STORY' ? 'Story (9:16)' : `Feed Single (${resolvedLabelAspect})`;
+                target === 'STORY'
+                  ? 'Story (9:16)'
+                  : target === 'REEL'
+                    ? 'Reel (9:16)'
+                    : `Feed Single (${resolvedLabelAspect})`;
               return (
                 <div
                   key={target}
@@ -367,11 +492,17 @@ export default function RepurposeModal({
                         <AlertTriangle size={13} style={{ display: 'inline', verticalAlign: '-2px', marginRight: 6 }} aria-hidden="true" />
                       )}
                       <strong>{label}</strong>
-                      {st.state === 'ok' ? ' — [OK]' : st.state === 'running' ? ' — creating…' : ' — Failed'}
+                      {st.state === 'ok'
+                        ? target === 'REEL'
+                          ? ' — [QUEUED 202]'
+                          : ' — [OK]'
+                        : st.state === 'running'
+                          ? ' — creating…'
+                          : ' — Failed'}
                     </span>
                     {st.state === 'ok' && st.createdJob && (
                       <span className="repurpose-result-detail">
-                        Created {formatShortSourceJobId(st.createdJob.jobId)} · sourceJobId: {sourceShort}
+                        {target === 'REEL' ? 'Queued' : 'Created'} {formatShortSourceJobId(st.createdJob.jobId)} · sourceJobId: {sourceShort}
                       </span>
                     )}
                     {st.state === 'error' && st.error && (
@@ -416,6 +547,18 @@ export default function RepurposeModal({
             onClick={() => void handleRunTargets(['SINGLE_IMAGE'])}
           >
             Feed Single ({singleAspect})
+          </button>
+          <button
+            type="button"
+            className="btn btn-sm"
+            disabled={
+              isRunning || isApiOffline || slideTiles.length === 0 || statuses.REEL.state === 'ok'
+            }
+            data-testid="btn-repurpose-reel"
+            onClick={() => void handleRunTargets(['REEL'])}
+          >
+            <Film size={14} aria-hidden="true" />
+            Reel (9:16)
           </button>
           <button
             type="button"

@@ -57,10 +57,13 @@ import {
   classifyPublishOutcome,
   computeQueueFilterCounts,
   executeRescheduleWithRollback,
+  formatReelDuration,
   formatScheduledAt,
   formatShortSourceJobId,
+  formatVideoSize,
   getFormatChipVariant,
   getHttpsThumbnailUrl,
+  getHttpsVideoUrl,
   getMonthGridRange,
   getMonthRange,
   getQaScoreLabel,
@@ -71,6 +74,7 @@ import {
   getWeekRange,
   getWeekStartKey,
   isInFlightJobStatus,
+  isReelJob,
   matchesQueueFilter,
   resolveJobCalendarAnchor,
   shiftDateKey,
@@ -1238,7 +1242,11 @@ export default function QueuePage() {
         ) : filteredJobs.length > 0 ? (
           <div className="queue-job-list" aria-label="Carousel jobs">
             {filteredJobs.map((job) => {
-              const thumbnailUrl = getHttpsThumbnailUrl(job.imageUrls);
+              const isReel = isReelJob(job);
+              const reelDurationLabel = isReel ? formatReelDuration(job.durationSeconds) : null;
+              const reelSizeLabel = isReel ? formatVideoSize(job.videoSizeBytes) : null;
+              const safePosterUrl = isReel ? getHttpsVideoUrl(job.coverUrl) : null;
+              const thumbnailUrl = safePosterUrl ?? getHttpsThumbnailUrl(job.imageUrls);
               const thumbKey = thumbnailUrl ? `${job.jobId}:${thumbnailUrl}` : '';
               const showThumbnail = Boolean(thumbnailUrl && !brokenThumbnails[thumbKey]);
               const tone = getStatusTone(job.status);
@@ -1333,11 +1341,23 @@ export default function QueuePage() {
                                 className={`ig-format-chip${
                                   getFormatChipVariant(job.mediaFormat) === 'story'
                                     ? ' ig-format-chip--story'
-                                    : ''
+                                    : getFormatChipVariant(job.mediaFormat) === 'reel'
+                                      ? ' ig-format-chip--reel'
+                                      : ''
                                 }`}
                               >
                                 {job.mediaFormat || 'CAROUSEL'}
                               </span>
+                              {reelDurationLabel && (
+                                <span className="reel-meta-chip" data-testid="card-reel-duration">
+                                  {reelDurationLabel}
+                                </span>
+                              )}
+                              {reelSizeLabel && (
+                                <span className="reel-meta-chip" data-testid="card-reel-size">
+                                  {reelSizeLabel}
+                                </span>
+                              )}
                               {job.sourceJobId && (
                                 <button
                                   type="button"

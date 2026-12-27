@@ -23,6 +23,8 @@ public interface JobRepository extends JpaRepository<Job, UUID> {
 
     boolean existsByInstagramAccountId(UUID instagramAccountId);
 
+    long countByMediaFormatAndStatus(String mediaFormat, JobStatus status);
+
     List<Job> findTop20ByOrderByCreatedAtDesc();
 
     List<Job> findTop20ByTenantIdOrderByCreatedAtDesc(Long tenantId);

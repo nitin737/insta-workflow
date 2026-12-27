@@ -2,10 +2,13 @@ export type CodeLanguage = 'bash' | 'python' | 'go';
 
 export type AspectRatio = '1:1' | '4:5' | '9:16';
 
-export type MediaFormat = 'CAROUSEL' | 'SINGLE_IMAGE' | 'STORY';
+export type MediaFormat = 'CAROUSEL' | 'SINGLE_IMAGE' | 'STORY' | 'REEL';
 
 export const DEFAULT_MEDIA_FORMAT: MediaFormat = 'CAROUSEL';
 export const STORY_SAFE_ZONE_PX = 250;
+export const MIN_REEL_DURATION_SECONDS = 3;
+export const MAX_REEL_DURATION_SECONDS = 60;
+export const DEFAULT_REEL_DURATION_SECONDS = 20;
 
 export const MEDIA_FORMAT_OPTIONS: ReadonlyArray<{
   value: MediaFormat;
@@ -15,6 +18,7 @@ export const MEDIA_FORMAT_OPTIONS: ReadonlyArray<{
   { value: 'CAROUSEL', label: 'Carousel', description: 'Multi-slide PNG deck' },
   { value: 'SINGLE_IMAGE', label: 'Single Image', description: '1:1 or 4:5 JPEG' },
   { value: 'STORY', label: 'Story (9:16)', description: '1080×1920 JPEG' },
+  { value: 'REEL', label: 'Reel (9:16)', description: '1080×1920 MP4' },
 ];
 
 export interface SlideDimensions {
@@ -44,13 +48,23 @@ export const parseAspectRatio = (value: unknown): AspectRatio =>
   value === '4:5' || value === '9:16' ? value : DEFAULT_ASPECT_RATIO;
 
 export const parseMediaFormat = (value: unknown): MediaFormat =>
-  value === 'SINGLE_IMAGE' || value === 'STORY' ? value : DEFAULT_MEDIA_FORMAT;
+  value === 'SINGLE_IMAGE' || value === 'STORY' || value === 'REEL'
+    ? value
+    : DEFAULT_MEDIA_FORMAT;
+
+export const clampReelDurationSeconds = (value: unknown): number => {
+  const num = typeof value === 'number' ? value : Number(value);
+  if (!Number.isFinite(num)) {
+    return DEFAULT_REEL_DURATION_SECONDS;
+  }
+  return Math.min(MAX_REEL_DURATION_SECONDS, Math.max(MIN_REEL_DURATION_SECONDS, Math.round(num)));
+};
 
 export const resolveMediaFormatAspect = (
   format: MediaFormat,
   currentAspect: AspectRatio,
 ): AspectRatio => {
-  if (format === 'STORY') {
+  if (format === 'STORY' || format === 'REEL') {
     return '9:16';
   }
   if (format === 'SINGLE_IMAGE') {

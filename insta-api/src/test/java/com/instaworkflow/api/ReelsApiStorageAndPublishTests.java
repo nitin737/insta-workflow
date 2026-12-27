@@ -628,6 +628,24 @@ class ReelsApiStorageAndPublishTests {
     }
 
     @Test
+    void req17_reelTerminalStatusesAreQueryableByMediaFormatForOkr4() throws Exception {
+        Job pub1 = saveReelJob(null, "https://res.cloudinary.com/demo/r1.mp4", null);
+        pub1.setStatus(JobStatus.PUBLISHED);
+        Job pub2 = saveReelJob(null, "https://res.cloudinary.com/demo/r2.mp4", null);
+        pub2.setStatus(JobStatus.PUBLISHED);
+        Job fail1 = saveReelJob(null, "https://res.cloudinary.com/demo/r3.mp4", null);
+        fail1.setStatus(JobStatus.PUBLISH_FAILED);
+        Job carousel = new Job("Not a reel", JobStatus.PUBLISHED);
+        carousel.setTenantId(1L);
+        carousel.setMediaFormat(MediaFormat.CAROUSEL.name());
+        jobRepository.saveAllAndFlush(List.of(pub1, pub2, fail1, carousel));
+
+        assertThat(jobRepository.countByMediaFormatAndStatus("REEL", JobStatus.PUBLISHED)).isEqualTo(2L);
+        assertThat(jobRepository.countByMediaFormatAndStatus("REEL", JobStatus.PUBLISH_FAILED)).isEqualTo(1L);
+        assertThat(jobRepository.countByMediaFormatAndStatus("CAROUSEL", JobStatus.PUBLISHED)).isEqualTo(1L);
+    }
+
+    @Test
     void req12_videoRendererClientRetriesOnceOn429After10sAndNamesWorkerOnFailure() throws Exception {
         RestClient.Builder builder = RestClient.builder().baseUrl("http://video-renderer:3002");
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
