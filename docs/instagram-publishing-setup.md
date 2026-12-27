@@ -47,7 +47,7 @@ Configure these variables in your root `.env` (see `.env.example` and `docker-co
   - Persists `instagramContainerId` immediately after carousel container creation via `JobRepository.save` so retries resume from the stored container ID instead of duplicating containers.
   - Added `warnIfTokenError` for OAuth/token-expiry diagnostics while preserving `HttpClientErrorException.TooManyRequests` propagation for Resilience4j `@Retry`.
 - **`PublisherScheduler.java`**: Keeps dry-run jobs in `APPROVED` (never `PUBLISHED`) and emits a dry-run SSE event message.
-- **`application.properties`, `docker-compose.yml`, `.env.example`**: Exposed `SCHEDULING_ENABLED`, `USE_CLOUDINARY`, `INSTAGRAM_API_URL`, `INSTAGRAM_DRY_RUN`, and Cloudinary/Instagram pass-through env vars. (`renderer` remains commented out in Compose; `auth-service` JWT wiring remains a separate epic.)
+- **`application.properties`, `docker-compose.yml`, `.env.example`**: Exposed `SCHEDULING_ENABLED`, `USE_CLOUDINARY`, `INSTAGRAM_API_URL`, `INSTAGRAM_DRY_RUN`, and Cloudinary/Instagram pass-through env vars. (`renderer` is enabled in Compose with a healthcheck; `auth-service` JWT wiring remains deferred.)
 
 ## Dry-Run Validation Workflow (Recommended First Step)
 
