@@ -7,7 +7,7 @@ import { createServer } from 'node:http';
 import { loadAudioCatalog } from '../src/audio.js';
 import { createApp } from '../src/app.js';
 import { buildFfmpegArgs, encodeWithinLimit } from '../src/media.js';
-import { normalizeRequest } from '../src/render.js';
+import { isolateSceneInDocument, normalizeRequest } from '../src/render.js';
 
 const TEST_ROOT = path.join(process.cwd(), '.test-output');
 const PROBE = {
@@ -497,4 +497,48 @@ test('keeps xfade offsets nonnegative and rejects scenes shorter than the transi
     audioPath: null,
     retry: false,
   }), /at least 0\.35 seconds for xfade transitions/);
+});
+
+test('keeps parent .slide-wrapper visible when isolating nested .slide-inner#slide-N', () => {
+  const makeStyle = () => {
+    const map = new Map();
+    return {
+      map,
+      setProperty(prop, value, priority) {
+        map.set(prop, priority ? `${value} !${priority}` : value);
+      },
+    };
+  };
+  const makeScene = (num) => {
+    const wrapper = { id: `slide-${num}-wrap`, style: makeStyle() };
+    const inner = {
+      id: `slide-${num}`,
+      style: makeStyle(),
+      closest: (selector) => (selector === '.slide-wrapper' ? wrapper : null),
+    };
+    return { wrapper, inner };
+  };
+  const scenes = [makeScene(1), makeScene(2), makeScene(3)];
+  const prevDocument = globalThis.document;
+  const prevCss = globalThis.CSS;
+  globalThis.CSS = { escape: (value) => value };
+  globalThis.document = {
+    getElementById: (id) => scenes.find((s) => s.inner.id === id)?.inner ?? null,
+    querySelector: () => null,
+    querySelectorAll: (selector) => (selector === '.slide-wrapper' ? scenes.map((s) => s.wrapper) : []),
+  };
+  try {
+    const found = isolateSceneInDocument({ id: 'slide-2', sceneIndex: 1, totalScenes: 3 });
+    assert.equal(found, true);
+    assert.equal(scenes[0].wrapper.style.map.get('display'), 'none !important');
+    assert.equal(scenes[1].wrapper.style.map.get('display'), 'flex !important');
+    assert.equal(scenes[2].wrapper.style.map.get('display'), 'none !important');
+    assert.equal(scenes[1].wrapper.style.map.get('width'), '1080px !important');
+    assert.equal(scenes[1].wrapper.style.map.get('height'), '1920px !important');
+    assert.equal(scenes[1].inner.style.map.get('width'), '1080px !important');
+    assert.equal(scenes[1].inner.style.map.get('height'), '1920px !important');
+  } finally {
+    globalThis.document = prevDocument;
+    globalThis.CSS = prevCss;
+  }
 });
