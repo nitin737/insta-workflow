@@ -155,6 +155,7 @@ export interface BaseSlideProps<T> {
   handle?: string;
   isScalingActive: boolean;
   aspectRatio?: AspectRatio;
+  showSafeZone?: boolean;
   brandTokens?: BrandKitTokens;
   isCustomBrandKit?: boolean;
   exportSingleSlide: (slideNumber: number) => void;

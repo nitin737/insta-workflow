@@ -16,6 +16,7 @@ export interface SlideBlockRendererProps {
   handle?: string;
   isScalingActive: boolean;
   aspectRatio?: AspectRatio;
+  showSafeZone?: boolean;
   brandTokens?: BrandKitTokens;
   isCustomBrandKit?: boolean;
   exportSingleSlide: (slideNumber: number) => void;
@@ -29,6 +30,7 @@ export default function SlideBlockRenderer({
   handle,
   isScalingActive,
   aspectRatio,
+  showSafeZone,
   brandTokens,
   isCustomBrandKit,
   exportSingleSlide,
@@ -39,6 +41,7 @@ export default function SlideBlockRenderer({
     handle,
     isScalingActive,
     aspectRatio,
+    showSafeZone,
     brandTokens,
     isCustomBrandKit,
     exportSingleSlide,

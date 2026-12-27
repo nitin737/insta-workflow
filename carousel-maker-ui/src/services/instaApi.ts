@@ -1,4 +1,5 @@
 import type { CarouselData, SlideBlock } from '../types/carousel';
+import type { AspectRatio, MediaFormat } from '../utils/slideHelpers.ts';
 import {
   isKnownInstagramAccountStatus,
   type CreateInstagramAccountPayload,
@@ -623,6 +624,12 @@ export const validateCarouselJob = (raw: unknown): CarouselJob => {
   if (raw.mediaFormat !== undefined) {
     job.mediaFormat = asOptionalString(raw.mediaFormat) ?? 'CAROUSEL';
   }
+  if (raw.sourceJobId !== undefined) {
+    job.sourceJobId = asOptionalString(raw.sourceJobId);
+  }
+  if (raw.aspectRatio !== undefined) {
+    job.aspectRatio = asOptionalString(raw.aspectRatio);
+  }
   if (raw.createdAt !== undefined) {
     job.createdAt = asOptionalString(raw.createdAt);
   }
@@ -699,7 +706,8 @@ export interface SubmitCarouselJobParams {
   slideCount?: number;
   brandKitId?: string | null;
   instagramAccountId?: string | null;
-  mediaFormat?: 'CAROUSEL';
+  mediaFormat?: MediaFormat;
+  aspectRatio?: AspectRatio;
 }
 
 export interface JobStatusEvent {
@@ -772,6 +780,9 @@ export const submitCarouselJob = async (
   }
   if (params.mediaFormat) {
     body.mediaFormat = params.mediaFormat;
+  }
+  if (params.aspectRatio && (params.mediaFormat === 'SINGLE_IMAGE' || params.mediaFormat === 'STORY')) {
+    body.aspectRatio = params.aspectRatio;
   }
 
   const baseUrl = getInstaApiBaseUrl(options.baseUrl);
@@ -973,6 +984,7 @@ export const retryCarouselJob = async (
 };
 
 export const MAX_UPLOAD_SLIDES = 10;
+export const MAX_STATIC_JPEG_BYTES = 8 * 1024 * 1024;
 
 export interface UploadCarouselParams {
   files: ReadonlyArray<{ blob: Blob; fileName?: string }>;
@@ -983,7 +995,8 @@ export interface UploadCarouselParams {
   approveImmediately?: boolean;
   brandKitId?: string | null;
   instagramAccountId?: string | null;
-  mediaFormat?: 'CAROUSEL';
+  mediaFormat?: MediaFormat;
+  aspectRatio?: AspectRatio;
 }
 
 export const uploadCarouselSlides = async (
@@ -995,27 +1008,61 @@ export const uploadCarouselSlides = async (
     throw new InstaApiError('Topic is required before uploading to Instagram.', 'VALIDATION');
   }
 
-  if (!Array.isArray(params.files) || params.files.length === 0) {
-    throw new InstaApiError('At least 1 PNG slide is required for upload.', 'VALIDATION');
-  }
+  const isStaticSingleFrame = params.mediaFormat === 'SINGLE_IMAGE' || params.mediaFormat === 'STORY';
+  const isStory = params.mediaFormat === 'STORY';
 
-  if (params.files.length > MAX_UPLOAD_SLIDES) {
+  if (!Array.isArray(params.files) || params.files.length === 0) {
     throw new InstaApiError(
-      `At most ${MAX_UPLOAD_SLIDES} PNG slides can be uploaded at once.`,
+      isStaticSingleFrame
+        ? `Exactly 1 JPEG file is required for ${params.mediaFormat} uploads.`
+        : 'At least 1 PNG slide is required for upload.',
       'VALIDATION',
     );
   }
 
-  for (let i = 0; i < params.files.length; i++) {
-    const file = params.files[i];
-    if (!file || !(file.blob instanceof Blob) || file.blob.size === 0) {
-      throw new InstaApiError(`Slide ${i + 1} PNG data is empty.`, 'VALIDATION');
-    }
-    if (file.blob.type && file.blob.type.toLowerCase() !== 'image/png') {
+  if (isStaticSingleFrame) {
+    if (params.files.length !== 1) {
       throw new InstaApiError(
-        `Slide ${i + 1} must be a PNG image (got ${file.blob.type}).`,
+        `Exactly 1 JPEG file is required for ${params.mediaFormat} uploads.`,
         'VALIDATION',
       );
+    }
+    const file = params.files[0];
+    if (!file || !(file.blob instanceof Blob) || file.blob.size === 0) {
+      throw new InstaApiError('JPEG image data is empty.', 'VALIDATION');
+    }
+    const mime = file.blob.type ? file.blob.type.toLowerCase() : '';
+    if (mime && mime !== 'image/jpeg' && mime !== 'image/jpg') {
+      throw new InstaApiError(
+        `${params.mediaFormat} upload must be a JPEG image (got ${file.blob.type}).`,
+        'VALIDATION',
+      );
+    }
+    if (file.blob.size > MAX_STATIC_JPEG_BYTES) {
+      throw new InstaApiError(
+        "JPEG exceeds Instagram's 8 MB limit. Export stopped; your canvas and drafts are intact.",
+        'VALIDATION',
+      );
+    }
+  } else {
+    if (params.files.length > MAX_UPLOAD_SLIDES) {
+      throw new InstaApiError(
+        `At most ${MAX_UPLOAD_SLIDES} PNG slides can be uploaded at once.`,
+        'VALIDATION',
+      );
+    }
+
+    for (let i = 0; i < params.files.length; i++) {
+      const file = params.files[i];
+      if (!file || !(file.blob instanceof Blob) || file.blob.size === 0) {
+        throw new InstaApiError(`Slide ${i + 1} PNG data is empty.`, 'VALIDATION');
+      }
+      if (file.blob.type && file.blob.type.toLowerCase() !== 'image/png') {
+        throw new InstaApiError(
+          `Slide ${i + 1} must be a PNG image (got ${file.blob.type}).`,
+          'VALIDATION',
+        );
+      }
     }
   }
 
@@ -1033,15 +1080,16 @@ export const uploadCarouselSlides = async (
 
   const formData = new FormData();
   params.files.forEach((file, idx) => {
-    const name = file.fileName?.trim() || `slide_${idx + 1}.png`;
+    const defaultName = isStaticSingleFrame ? `frame_${idx + 1}.jpg` : `slide_${idx + 1}.png`;
+    const name = file.fileName?.trim() || defaultName;
     formData.append('files', file.blob, name);
   });
   formData.append('topic', cleanTopic);
 
-  if (params.caption && params.caption.trim()) {
+  if (!isStory && params.caption && params.caption.trim()) {
     formData.append('caption', params.caption.trim());
   }
-  if (params.hashtags && params.hashtags.trim()) {
+  if (!isStory && params.hashtags && params.hashtags.trim()) {
     formData.append('hashtags', params.hashtags.trim());
   }
   if (normalizedSchedule) {
@@ -1053,7 +1101,12 @@ export const uploadCarouselSlides = async (
   if (typeof params.instagramAccountId === 'string' && params.instagramAccountId.trim()) {
     formData.append('instagramAccountId', params.instagramAccountId.trim());
   }
-  formData.append('mediaFormat', params.mediaFormat ?? 'CAROUSEL');
+  if (params.mediaFormat) {
+    formData.append('mediaFormat', params.mediaFormat);
+  }
+  if (isStaticSingleFrame && params.aspectRatio) {
+    formData.append('aspectRatio', params.aspectRatio);
+  }
   formData.append('approveImmediately', String(Boolean(params.approveImmediately)));
 
   const baseUrl = getInstaApiBaseUrl(options.baseUrl);
@@ -1062,6 +1115,74 @@ export const uploadCarouselSlides = async (
     {
       method: 'POST',
       body: formData,
+    },
+    options,
+    DEFAULT_PUBLISH_TIMEOUT_MS,
+  );
+  return validateCarouselJob(data);
+};
+
+export interface RepurposeCarouselJobParams {
+  targetFormat: 'SINGLE_IMAGE' | 'STORY';
+  aspectRatio?: AspectRatio;
+  slideIndex?: number;
+  instagramAccountId?: string | null;
+  brandKitId?: string | null;
+  scheduledAt?: string | null;
+}
+
+export const repurposeCarouselJob = async (
+  sourceJobId: string,
+  params: RepurposeCarouselJobParams,
+  options: QueueRequestOptions = {},
+): Promise<CarouselJob> => {
+  const encodedId = requireJobId(sourceJobId);
+  if (params.targetFormat !== 'SINGLE_IMAGE' && params.targetFormat !== 'STORY') {
+    throw new InstaApiError(
+      `Invalid targetFormat '${String(params.targetFormat)}'. Supported values: SINGLE_IMAGE, STORY.`,
+      'VALIDATION',
+    );
+  }
+  const slideIndex = params.slideIndex ?? 1;
+  if (!Number.isInteger(slideIndex) || slideIndex < 1) {
+    throw new InstaApiError('slideIndex must be a positive integer (1-based).', 'VALIDATION');
+  }
+  let normalizedSchedule: string | null = null;
+  if (typeof params.scheduledAt === 'string' && params.scheduledAt.trim()) {
+    try {
+      normalizedSchedule = normalizeScheduledAtInput(params.scheduledAt);
+    } catch (err: unknown) {
+      throw new InstaApiError(
+        err instanceof Error ? err.message : 'Invalid schedule timestamp.',
+        'VALIDATION',
+      );
+    }
+  }
+
+  const body: Record<string, string | number> = {
+    targetFormat: params.targetFormat,
+    slideIndex,
+  };
+  if (params.aspectRatio) {
+    body.aspectRatio = params.aspectRatio;
+  }
+  if (typeof params.instagramAccountId === 'string' && params.instagramAccountId.trim()) {
+    body.instagramAccountId = params.instagramAccountId.trim();
+  }
+  if (typeof params.brandKitId === 'string' && params.brandKitId.trim()) {
+    body.brandKitId = params.brandKitId.trim();
+  }
+  if (normalizedSchedule) {
+    body.scheduledAt = normalizedSchedule;
+  }
+
+  const baseUrl = getInstaApiBaseUrl(options.baseUrl);
+  const { data } = await requestInstaApiJson(
+    `${baseUrl}/api/v1/carousels/${encodedId}/repurpose`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
     },
     options,
     DEFAULT_PUBLISH_TIMEOUT_MS,

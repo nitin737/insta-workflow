@@ -51,12 +51,15 @@ import {
 import { useJobEvents } from '../hooks/useJobEvents';
 import QueueCalendarViews, { QueueCalendarSkeleton } from '../components/QueueCalendarViews';
 import QueueJobDrawer from '../components/QueueJobDrawer';
+import RepurposeModal from '../components/RepurposeModal';
 import {
   buildDroppedScheduleValue,
   classifyPublishOutcome,
   computeQueueFilterCounts,
   executeRescheduleWithRollback,
   formatScheduledAt,
+  formatShortSourceJobId,
+  getFormatChipVariant,
   getHttpsThumbnailUrl,
   getMonthGridRange,
   getMonthRange,
@@ -154,6 +157,7 @@ export default function QueuePage() {
   const [drawerJobSnapshot, setDrawerJobSnapshot] = useState<CarouselJob | null>(null);
   const [drawerScheduleOverride, setDrawerScheduleOverride] = useState<string | null>(null);
   const [drawerDropTargetDate, setDrawerDropTargetDate] = useState<string | null>(null);
+  const [repurposeSourceJob, setRepurposeSourceJob] = useState<CarouselJob | null>(null);
 
   const monthRange = useMemo(() => getMonthRange(calYear, calMonth), [calYear, calMonth]);
   const monthGridRange = useMemo(() => getMonthGridRange(calYear, calMonth), [calYear, calMonth]);
@@ -217,6 +221,7 @@ export default function QueuePage() {
   const isSubmittingJobRef = useRef(false);
   const reopeningJobsRef = useRef<Set<string>>(new Set());
   const resolvedDeepLinkRef = useRef<string | null>(null);
+  const pendingDrawerSourceIdRef = useRef<string | null>(null);
 
   const {
     data: jobs,
@@ -281,6 +286,13 @@ export default function QueuePage() {
       setWeekStartKey(anchor.weekStartKey);
     }
     setFocusedJobId(deepLinkJob.jobId);
+    if (pendingDrawerSourceIdRef.current === deepLinkJob.jobId) {
+      pendingDrawerSourceIdRef.current = null;
+      setDrawerJobId(deepLinkJob.jobId);
+      setDrawerJobSnapshot(deepLinkJob);
+      setDrawerDropTargetDate(null);
+      setDrawerScheduleOverride(null);
+    }
   }, [highlightedJobIdFromUrl, isDeepLinkError, jobList, deepLinkJob]);
 
   const handleStatusEvent = useCallback(
@@ -433,6 +445,19 @@ export default function QueuePage() {
 
   const handleSelectCalendarJob = (job: CarouselJob) => {
     openJobDrawer(job);
+  };
+
+  const handleSelectSourceJob = (sourceJobId: string) => {
+    const existing = jobList.find((item) => item.jobId === sourceJobId);
+    if (existing) {
+      pendingDrawerSourceIdRef.current = null;
+      openJobDrawer(existing);
+      return;
+    }
+    pendingDrawerSourceIdRef.current = sourceJobId;
+    resolvedDeepLinkRef.current = null;
+    setFocusedJobId(sourceJobId);
+    navigate(`/queue?jobId=${encodeURIComponent(sourceJobId)}`);
   };
 
   const handleDropJobOnDate = (job: CarouselJob, targetDateKey: string) => {
@@ -1304,9 +1329,26 @@ export default function QueuePage() {
                                 )}
                                 {accountBadge.label}
                               </span>
-                              <span className="ig-format-chip">
+                              <span
+                                className={`ig-format-chip${
+                                  getFormatChipVariant(job.mediaFormat) === 'story'
+                                    ? ' ig-format-chip--story'
+                                    : ''
+                                }`}
+                              >
                                 {job.mediaFormat || 'CAROUSEL'}
                               </span>
+                              {job.sourceJobId && (
+                                <button
+                                  type="button"
+                                  className="lineage-chip"
+                                  data-testid="card-source-lineage"
+                                  title={`Repurposed from job ${job.sourceJobId}`}
+                                  onClick={() => handleSelectSourceJob(job.sourceJobId!)}
+                                >
+                                  Source deck: {formatShortSourceJobId(job.sourceJobId)}
+                                </button>
+                              )}
                             </>
                           );
                         })()}
@@ -1638,6 +1680,22 @@ export default function QueuePage() {
         onRetry={handleRetry}
         onPublishNow={handlePublishNow}
         onReopenInStudio={(targetJob) => void handleReopenInStudio(targetJob)}
+        onOpenRepurpose={(targetJob) => setRepurposeSourceJob(targetJob)}
+        onSelectSourceJob={handleSelectSourceJob}
+        suspendKeyboard={repurposeSourceJob !== null}
+      />
+
+      <RepurposeModal
+        sourceJob={repurposeSourceJob}
+        isOpen={repurposeSourceJob !== null}
+        onClose={() => setRepurposeSourceJob(null)}
+        onRepurposed={(created) => {
+          queryClient.setQueryData<CarouselJob[]>(activeQueryKey, (current) => {
+            if (!current) return [created];
+            return [created, ...current.filter((item) => item.jobId !== created.jobId)];
+          });
+          void queryClient.invalidateQueries({ queryKey: QUEUE_QUERY_KEY_PREFIX });
+        }}
       />
     </div>
   );
