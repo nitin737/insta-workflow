@@ -63,8 +63,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @TestPropertySource(properties = {
         "instagram.encryption.key=MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=",
-        "instagram.encryption.key-version=1",
-        "instagram.dry-run=true"
+        "instagram.encryption.key-version=1"
 })
 class MultiAccountRoutingTests {
 
@@ -296,7 +295,7 @@ class MultiAccountRoutingTests {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"REEL", "VIDEO", "CAROUSEL_V2"})
+    @ValueSource(strings = {"VIDEO", "CAROUSEL_V2"})
     void req07_postRejectsReservedAndUnknownMediaFormatsWithoutCreatingJob(String mediaFormat) throws Exception {
         long before = jobRepository.count();
 
@@ -311,7 +310,7 @@ class MultiAccountRoutingTests {
                                 }
                                 """.formatted(mediaFormat)))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error", containsString("CAROUSEL, SINGLE_IMAGE, STORY")));
+                .andExpect(jsonPath("$.error", containsString("CAROUSEL, SINGLE_IMAGE, STORY, REEL")));
 
         assertThat(jobRepository.count()).isEqualTo(before);
     }
@@ -400,11 +399,11 @@ class MultiAccountRoutingTests {
 
         MockMultipartFile png = new MockMultipartFile("files", "slide.png", MediaType.IMAGE_PNG_VALUE, VALID_PNG_BYTES);
 
-        // Reserved mediaFormat rejected before any upload call
+        // Unknown mediaFormat rejected before any upload call
         uploadMvc.perform(multipart("/api/v1/carousels/upload")
                         .file(png)
-                        .param("topic", "reel-test")
-                        .param("mediaFormat", "REEL"))
+                        .param("topic", "video-test")
+                        .param("mediaFormat", "VIDEO"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error", containsString("CAROUSEL")));
 

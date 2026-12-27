@@ -17,5 +17,7 @@ public record GenerationRequest(
         String brandKitId,
         UUID instagramAccountId,
         String mediaFormat,
-        String aspectRatio) {
+        String aspectRatio,
+        String audioTrackId,
+        Double targetDurationSeconds) {
 }

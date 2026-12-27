@@ -637,20 +637,13 @@ class FormatAwarePublishAndRepurposeTests {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error", containsString("carousel JSON")));
 
-        // REEL & unknown targetFormat -> 400 naming targetFormat & SINGLE_IMAGE, STORY
-        mvc.perform(post("/api/v1/carousels/{jobId}/repurpose", sourceValid.getId())
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"targetFormat\":\"REEL\"}"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error", containsString("targetFormat")))
-                .andExpect(jsonPath("$.error", containsString("SINGLE_IMAGE, STORY")));
-
+        // Unknown targetFormat -> 400 naming targetFormat & SINGLE_IMAGE, STORY, REEL
         mvc.perform(post("/api/v1/carousels/{jobId}/repurpose", sourceValid.getId())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"targetFormat\":\"FOO\"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error", containsString("targetFormat")))
-                .andExpect(jsonPath("$.error", containsString("SINGLE_IMAGE, STORY")));
+                .andExpect(jsonPath("$.error", containsString("SINGLE_IMAGE, STORY, REEL")));
 
         // Cross-tenant source job -> 404 without inserting rows
         Job otherTenantSource = new Job("other-tenant", JobStatus.COMPLETED);

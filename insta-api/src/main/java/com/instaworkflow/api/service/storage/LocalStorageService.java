@@ -6,6 +6,7 @@ import org.springframework.stereotype.Service;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
 
 @Service
 @ConditionalOnProperty(name = "app.render.use-cloudinary", havingValue = "false", matchIfMissing = true)
@@ -23,10 +24,27 @@ public class LocalStorageService implements StorageService {
     }
 
     @Override
+    public String saveVideo(Path localFile, String fileName) throws Exception {
+        Path outputDir = Paths.get("output");
+        if (!Files.exists(outputDir)) {
+            Files.createDirectories(outputDir);
+        }
+        Path outputPath = outputDir.resolve(fileName + ".mp4");
+        Files.copy(localFile, outputPath, StandardCopyOption.REPLACE_EXISTING);
+        return outputPath.toAbsolutePath().toString();
+    }
+
+    @Override
     public void deleteImage(String fileName) throws Exception {
         Path outputDir = Paths.get("output");
         Files.deleteIfExists(outputDir.resolve(fileName + ".png"));
         Files.deleteIfExists(outputDir.resolve(fileName + ".jpg"));
+    }
+
+    @Override
+    public void deleteVideo(String fileName) throws Exception {
+        Path outputDir = Paths.get("output");
+        Files.deleteIfExists(outputDir.resolve(fileName + ".mp4"));
     }
 
     private static boolean isJpeg(byte[] bytes) {

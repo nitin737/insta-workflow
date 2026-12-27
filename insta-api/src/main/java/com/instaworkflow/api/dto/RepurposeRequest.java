@@ -8,5 +8,8 @@ public record RepurposeRequest(
         Integer slideIndex,
         UUID instagramAccountId,
         String brandKitId,
-        String scheduledAt) {
+        String scheduledAt,
+        String audioTrackId,
+        Double targetDurationSeconds,
+        Boolean includeOutro) {
 }

@@ -111,13 +111,13 @@ public class RenderingService {
         }
 
         try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            SidecarRenderResponse sidecarHtml = tryRenderViaSidecar(
+                    data, baseTemplate, pillar, tone, "carousel", hasVariableSlides);
             Browser activeBrowser = getOrLaunchBrowser();
             try (var context = activeBrowser.newContext(new Browser.NewContextOptions()
                     .setViewportSize(VIEWPORT_WIDTH, VIEWPORT_HEIGHT));
                     var page = context.newPage()) {
 
-                SidecarRenderResponse sidecarHtml = tryRenderViaSidecar(
-                        data, baseTemplate, pillar, tone, "carousel", hasVariableSlides);
                 var uploadTasks = new ArrayList<Future<String>>();
                 byte[] firstSlideBytes = null;
 
@@ -234,25 +234,27 @@ public class RenderingService {
                     "SSR renderer is unreachable (app.renderer.url is not configured); cannot render " + failureSubject + ".");
         }
 
-        Browser activeBrowser = getOrLaunchBrowser();
-        try (var context = activeBrowser.newContext(new Browser.NewContextOptions()
-                .setViewportSize(width, height));
-                var page = context.newPage()) {
-
+        try {
             SidecarRenderResponse sidecarHtml = tryRenderViaSidecar(
                     data, baseTemplate, pillar, tone, rendererFormat, resolvedAspectRatio, true, failureSubject);
-            String slideId = sidecarHtml.slideIds().get(0);
-            page.setContent(sidecarHtml.html());
-            page.waitForLoadState();
+            Browser activeBrowser = getOrLaunchBrowser();
+            try (var context = activeBrowser.newContext(new Browser.NewContextOptions()
+                    .setViewportSize(width, height));
+                    var page = context.newPage()) {
 
-            byte[] jpegBytes = captureSingleFrameJpeg(page, "#" + slideId, mediaFormat);
-            String fileName = "%s_%s_%s".formatted(safeTopic, rendererFormat, runId);
-            String imageUrl = storageService.saveImage(jpegBytes, fileName);
-            return new RenderArtifacts(
-                    List.of(imageUrl),
-                    null,
-                    100,
-                    "Vision QA skipped for static single-frame JPEG");
+                String slideId = sidecarHtml.slideIds().get(0);
+                page.setContent(sidecarHtml.html());
+                page.waitForLoadState();
+
+                byte[] jpegBytes = captureSingleFrameJpeg(page, "#" + slideId, mediaFormat);
+                String fileName = "%s_%s_%s".formatted(safeTopic, rendererFormat, runId);
+                String imageUrl = storageService.saveImage(jpegBytes, fileName);
+                return new RenderArtifacts(
+                        List.of(imageUrl),
+                        null,
+                        100,
+                        "Vision QA skipped for static single-frame JPEG");
+            }
         } catch (IllegalStateException e) {
             log.error("{} rendering failed for runId: {}: {}", mediaFormat.name(), runId, e.getMessage(), e);
             throw e;

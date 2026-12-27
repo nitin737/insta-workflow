@@ -6,7 +6,10 @@ import com.instaworkflow.api.dto.DeckFormat;
 import com.instaworkflow.api.dto.DynamicDeckPayload;
 import com.instaworkflow.api.dto.GenerationRequest;
 import com.instaworkflow.api.dto.MediaFormat;
+import com.instaworkflow.api.dto.ReelSpecSnapshot;
+import com.instaworkflow.api.dto.ReelStoryboard;
 import com.instaworkflow.api.dto.RepurposeRequest;
+import com.instaworkflow.api.dto.VideoProbe;
 import com.instaworkflow.api.entity.BrandKitEntity;
 import com.instaworkflow.api.entity.Job;
 import com.instaworkflow.api.entity.JobStatus;
@@ -25,9 +28,12 @@ import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
+import org.springframework.util.unit.DataSize;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
@@ -59,6 +65,12 @@ public class GenerationService {
     @Value("${app.render.export-pdf:false}")
     private boolean exportPdfEnabled;
 
+    @Value("${app.upload.max-image-size:15MB}")
+    private DataSize maxImageUploadSize = DataSize.ofMegabytes(15);
+
+    @Value("${app.upload.max-video-size:50MB}")
+    private DataSize maxVideoUploadSize = DataSize.ofMegabytes(50);
+
     private final ChatModel chatModel;
     private final RenderingService renderingService;
     private final StorageService storageService;
@@ -70,6 +82,9 @@ public class GenerationService {
     private final PublisherScheduler publisherScheduler;
     private final BrandKitRepository brandKitRepository;
     private final InstagramAccountRepository instagramAccountRepository;
+    private final ReelStoryboardService reelStoryboardService;
+    private final ReelRenderingService reelRenderingService;
+    private final VideoRendererClient videoRendererClient;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     @Autowired
@@ -84,7 +99,10 @@ public class GenerationService {
             NotificationService notificationService,
             PublisherScheduler publisherScheduler,
             BrandKitRepository brandKitRepository,
-            InstagramAccountRepository instagramAccountRepository) {
+            InstagramAccountRepository instagramAccountRepository,
+            ReelStoryboardService reelStoryboardService,
+            ReelRenderingService reelRenderingService,
+            VideoRendererClient videoRendererClient) {
         this.chatModel = chatModel;
         this.renderingService = renderingService;
         this.storageService = storageService;
@@ -96,6 +114,38 @@ public class GenerationService {
         this.publisherScheduler = publisherScheduler;
         this.brandKitRepository = brandKitRepository;
         this.instagramAccountRepository = instagramAccountRepository;
+        this.reelStoryboardService = reelStoryboardService;
+        this.reelRenderingService = reelRenderingService;
+        this.videoRendererClient = videoRendererClient;
+    }
+
+    public GenerationService(
+            ChatModel chatModel,
+            RenderingService renderingService,
+            StorageService storageService,
+            JobRepository jobRepository,
+            GitHubMetadataService gitHubMetadataService,
+            JobEventService jobEventService,
+            CodeValidationService codeValidationService,
+            NotificationService notificationService,
+            PublisherScheduler publisherScheduler,
+            BrandKitRepository brandKitRepository,
+            InstagramAccountRepository instagramAccountRepository) {
+        this(
+                chatModel,
+                renderingService,
+                storageService,
+                jobRepository,
+                gitHubMetadataService,
+                jobEventService,
+                codeValidationService,
+                notificationService,
+                publisherScheduler,
+                brandKitRepository,
+                instagramAccountRepository,
+                null,
+                null,
+                null);
     }
 
     public GenerationService(
@@ -135,6 +185,11 @@ public class GenerationService {
                 request != null ? request.mediaFormat() : null,
                 request != null ? request.aspectRatio() : null,
                 effectiveTenantId);
+        MediaFormat mediaFormat = MediaFormat.parseOrDefault(routing.mediaFormat());
+        if (mediaFormat.isReel()) {
+            ReelStoryboardService.resolveTargetDurationSeconds(
+                    request != null ? request.targetDurationSeconds() : null);
+        }
         Job job = createInitialJob(request, effectiveTenantId, routing);
         UUID jobId = job.getId();
         CompletableFuture.runAsync(() -> executeJobPipeline(jobId, request), Executors.newVirtualThreadPerTaskExecutor());
@@ -154,6 +209,11 @@ public class GenerationService {
                 request != null ? request.mediaFormat() : null,
                 request != null ? request.aspectRatio() : null,
                 effectiveTenantId);
+        MediaFormat mediaFormat = MediaFormat.parseOrDefault(routing.mediaFormat());
+        if (mediaFormat.isReel()) {
+            ReelStoryboardService.resolveTargetDurationSeconds(
+                    request != null ? request.targetDurationSeconds() : null);
+        }
         Job job = createInitialJob(request, effectiveTenantId, routing);
         return executeJobPipeline(job.getId(), request);
     }
@@ -278,7 +338,7 @@ public class GenerationService {
 
         if (request == null || request.targetFormat() == null || request.targetFormat().isBlank()) {
             throw new IllegalArgumentException(
-                    "'targetFormat' is required. Supported values: SINGLE_IMAGE, STORY.");
+                    "'targetFormat' is required. Supported values: SINGLE_IMAGE, STORY, REEL.");
         }
         final MediaFormat targetFormat;
         try {
@@ -286,16 +346,21 @@ public class GenerationService {
         } catch (IllegalArgumentException ex) {
             throw new IllegalArgumentException(
                     "Invalid 'targetFormat' value '" + request.targetFormat().trim()
-                            + "'. Supported values: SINGLE_IMAGE, STORY.");
+                            + "'. Supported values: SINGLE_IMAGE, STORY, REEL.");
         }
-        if (!targetFormat.isStaticSingleFrame()) {
+        if (!targetFormat.isStaticSingleFrame() && !targetFormat.isReel()) {
             throw new IllegalArgumentException(
                     "Invalid 'targetFormat' value '" + request.targetFormat().trim()
-                            + "'. Supported values: SINGLE_IMAGE, STORY.");
+                            + "'. Supported values: SINGLE_IMAGE, STORY, REEL.");
         }
 
         String resolvedAspectRatio = MediaFormat.resolveAspectRatio(targetFormat, request.aspectRatio());
         LocalDateTime parsedScheduledAt = parseStrictScheduledAt(request.scheduledAt());
+
+        if (targetFormat.isReel()) {
+            return repurposeToReel(source, request, effectiveTenantId, resolvedAspectRatio, parsedScheduledAt);
+        }
+
         int slideIndex = request.slideIndex() != null ? request.slideIndex() : 1;
 
         CarouselData selectedData = extractSingleSlideData(source, slideIndex);
@@ -358,6 +423,83 @@ public class GenerationService {
         log.info("Created repurposed job {} (sourceJobId={}, mediaFormat={}, aspectRatio={}, slideIndex={}, tenantId={}, accountId={})",
                 saved.getId(), sourceJobId, targetFormat.name(), resolvedAspectRatio,
                 slideIndex, targetTenantId, routing.instagramAccountId());
+        return saved;
+    }
+
+    private Job repurposeToReel(
+            Job source,
+            RepurposeRequest request,
+            long effectiveTenantId,
+            String resolvedAspectRatio,
+            LocalDateTime parsedScheduledAt) {
+        if (source.getStatus() != JobStatus.COMPLETED
+                && source.getStatus() != JobStatus.APPROVED
+                && source.getStatus() != JobStatus.PUBLISHED) {
+            throw new IllegalArgumentException(
+                    "Source CAROUSEL job must be COMPLETED, APPROVED, or PUBLISHED to repurpose to REEL (got "
+                            + source.getStatus() + ").");
+        }
+        if (reelStoryboardService == null) {
+            throw new IllegalStateException("ReelStoryboardService is not configured.");
+        }
+
+        double targetDuration = ReelStoryboardService.resolveTargetDurationSeconds(request.targetDurationSeconds());
+        boolean includeOutro = request.includeOutro() == null || request.includeOutro();
+        String audioTrackId = (request.audioTrackId() != null && !request.audioTrackId().isBlank())
+                ? request.audioTrackId().trim()
+                : "none";
+
+        String requestedBrandKitId = (request.brandKitId() != null && !request.brandKitId().isBlank())
+                ? request.brandKitId().trim()
+                : null;
+        UUID requestedAccountId = request.instagramAccountId();
+        ResolvedJobRouting routing;
+        if (requestedBrandKitId != null) {
+            routing = resolveRouting(
+                    requestedBrandKitId, requestedAccountId, MediaFormat.REEL.name(), resolvedAspectRatio, effectiveTenantId);
+        } else if (requestedAccountId != null) {
+            routing = resolveRouting(
+                    null, requestedAccountId, MediaFormat.REEL.name(), resolvedAspectRatio, effectiveTenantId);
+        } else {
+            routing = resolveRouting(
+                    source.getBrandKitId(), source.getInstagramAccountId(),
+                    MediaFormat.REEL.name(), resolvedAspectRatio, effectiveTenantId);
+        }
+
+        // Deterministic zero-LLM storyboard build BEFORE inserting any row
+        ReelStoryboard storyboard = reelStoryboardService.buildFromCarousel(
+                source, targetDuration, audioTrackId, includeOutro);
+
+        Job derived = new Job(source.getTopic(), JobStatus.PENDING);
+        derived.setSourceJobId(source.getId());
+        derived.setTenantId(effectiveTenantId);
+        derived.setBrandKitId(routing.brandKitId());
+        derived.setInstagramAccountId(routing.instagramAccountId());
+        derived.setMediaFormat(MediaFormat.REEL.name());
+        derived.setAspectRatio(resolvedAspectRatio);
+        derived.setPillar(source.getPillar());
+        derived.setTone(source.getTone());
+        derived.setTemplateName(source.getTemplateName());
+        derived.setCaption(storyboard.caption());
+        if (storyboard.hashtags() != null && !storyboard.hashtags().isEmpty()) {
+            derived.setHashtags(String.join(",", storyboard.hashtags()));
+        }
+        derived.setScheduledAt(parsedScheduledAt);
+        derived.setAudioTrackId(audioTrackId);
+        derived.setDurationSeconds(storyboard.totalDurationSeconds());
+
+        Job saved = jobRepository.save(derived);
+        jobEventService.publish(
+                saved.getId(),
+                JobStatus.PENDING,
+                "Queued REEL repurpose from job " + source.getId());
+        UUID derivedId = saved.getId();
+        CompletableFuture.runAsync(
+                () -> executeReelRenderPipeline(derivedId, storyboard, "REPURPOSED"),
+                Executors.newVirtualThreadPerTaskExecutor());
+        log.info("Queued repurposed REEL job {} (sourceJobId={}, tenantId={}, accountId={}, audioTrackId={}, scenes={})",
+                derivedId, source.getId(), effectiveTenantId, routing.instagramAccountId(),
+                audioTrackId, storyboard.scenes().size());
         return saved;
     }
 
@@ -469,6 +611,25 @@ public class GenerationService {
             UUID instagramAccountId,
             String mediaFormat,
             String aspectRatio) {
+        return createUploadedJob(
+                files, null, topic, caption, hashtags, scheduledAt, approveImmediately,
+                tenantId, brandKitId, instagramAccountId, mediaFormat, aspectRatio, null);
+    }
+
+    public Job createUploadedJob(
+            List<MultipartFile> files,
+            MultipartFile cover,
+            String topic,
+            String caption,
+            String hashtags,
+            String scheduledAt,
+            boolean approveImmediately,
+            Long tenantId,
+            String brandKitId,
+            UUID instagramAccountId,
+            String mediaFormat,
+            String aspectRatio,
+            String audioTrackId) {
         long effectiveTenantId = tenantId != null ? tenantId : DEFAULT_TENANT_ID;
         // Validate format, aspect ratio, and account routing BEFORE reading/uploading files to avoid orphaned uploads on 400.
         ResolvedJobRouting routing = resolveRouting(brandKitId, instagramAccountId, mediaFormat, aspectRatio, effectiveTenantId);
@@ -477,6 +638,11 @@ public class GenerationService {
         String cleanTopic = topic != null ? topic.trim() : "";
         if (cleanTopic.isEmpty()) {
             throw new IllegalArgumentException("Topic is required.");
+        }
+        if (resolvedMediaFormat.isReel()) {
+            return createUploadedReelJob(
+                    files, cover, cleanTopic, caption, hashtags, scheduledAt, approveImmediately,
+                    effectiveTenantId, routing, audioTrackId);
         }
         List<byte[]> validatedImages;
         if (resolvedMediaFormat.isStaticSingleFrame()) {
@@ -604,6 +770,180 @@ public class GenerationService {
         return new ResolvedJobRouting(null, explicitAccountId, mediaFormat.name(), aspectRatio);
     }
 
+    private Job createUploadedReelJob(
+            List<MultipartFile> files,
+            MultipartFile cover,
+            String cleanTopic,
+            String caption,
+            String hashtags,
+            String scheduledAt,
+            boolean approveImmediately,
+            long effectiveTenantId,
+            ResolvedJobRouting routing,
+            String audioTrackId) {
+        if (files == null || files.size() != 1) {
+            throw new IllegalArgumentException("Exactly 1 MP4 file is required for REEL uploads.");
+        }
+        MultipartFile videoFile = files.get(0);
+        if (videoFile == null || videoFile.isEmpty()) {
+            throw new IllegalArgumentException("Uploaded MP4 file for REEL is empty.");
+        }
+        long maxVideoBytes = Math.min(
+                maxVideoUploadSize != null ? maxVideoUploadSize.toBytes() : VideoProbe.MAX_VIDEO_BYTES,
+                VideoProbe.MAX_VIDEO_BYTES);
+        if (videoFile.getSize() > maxVideoBytes) {
+            throw new IllegalArgumentException(
+                    "REEL MP4 exceeds the " + maxVideoBytes + " byte limit (" + videoFile.getSize() + " bytes).");
+        }
+        String contentType = videoFile.getContentType();
+        if (contentType != null && !contentType.isBlank()
+                && !"video/mp4".equalsIgnoreCase(contentType.trim())) {
+            throw new IllegalArgumentException(
+                    "REEL upload must be an MP4 video (got content type '" + contentType + "').");
+        }
+
+        byte[] coverBytes = null;
+        if (cover != null && !cover.isEmpty()) {
+            long maxImgBytes = maxImageUploadSize != null ? maxImageUploadSize.toBytes() : 15L * 1024 * 1024;
+            if (cover.getSize() > maxImgBytes) {
+                throw new IllegalArgumentException(
+                        "REEL cover image exceeds the " + maxImgBytes + " byte limit.");
+            }
+            String coverType = cover.getContentType();
+            if (coverType != null && !coverType.isBlank()) {
+                String normalized = coverType.trim().toLowerCase();
+                if (!MediaType.IMAGE_JPEG_VALUE.equals(normalized)
+                        && !"image/jpg".equals(normalized)
+                        && !MediaType.IMAGE_PNG_VALUE.equals(normalized)) {
+                    throw new IllegalArgumentException(
+                            "REEL cover image must be JPEG or PNG (got content type '" + coverType + "').");
+                }
+            }
+            try {
+                coverBytes = cover.getBytes();
+            } catch (IOException ex) {
+                throw new IllegalArgumentException("Failed to read REEL cover image bytes.", ex);
+            }
+            if (!hasJpegSignature(coverBytes) && !hasPngSignature(coverBytes)) {
+                throw new IllegalArgumentException("REEL cover image is not a valid JPEG or PNG file.");
+            }
+        }
+
+        LocalDateTime parsedScheduledAt = parseStrictScheduledAt(scheduledAt);
+        String normalizedHashtags = normalizeHashtags(hashtags);
+        String cleanCaption = (caption != null && !caption.isBlank()) ? caption.trim() : null;
+        String normalizedAudioTrackId = (audioTrackId != null && !audioTrackId.isBlank()) ? audioTrackId.trim() : "none";
+
+        if (videoRendererClient == null) {
+            throw new IllegalStateException("video-renderer client is not configured; cannot probe uploaded MP4.");
+        }
+
+        Path tempMp4 = null;
+        String uploadedCoverName = null;
+        String uploadedVideoName = null;
+        try {
+            tempMp4 = Files.createTempFile("reel-upload-", ".mp4");
+            videoFile.transferTo(tempMp4);
+            long actualSize = Files.size(tempMp4);
+            if (actualSize > maxVideoBytes) {
+                throw new IllegalArgumentException(
+                        "REEL MP4 exceeds the " + maxVideoBytes + " byte limit (" + actualSize + " bytes).");
+            }
+
+            // Probe and validate BEFORE uploading anything to storage (zero orphaned assets on 400)
+            VideoProbe probe = videoRendererClient.probeFile(tempMp4);
+            probe.validateCompliance(maxVideoBytes);
+
+            String safeTopic = cleanTopic.replaceAll("[^a-zA-Z0-9-_]", "").toLowerCase();
+            if (safeTopic.isBlank()) {
+                safeTopic = "reel";
+            }
+            String prefix = "studio_" + safeTopic + "_" + UUID.randomUUID().toString().substring(0, 8);
+
+            String coverUrl = null;
+            if (coverBytes != null) {
+                String coverName = prefix + "_cover";
+                coverUrl = storageService.saveImage(coverBytes, coverName);
+                uploadedCoverName = coverName;
+                if (coverUrl == null || coverUrl.isBlank()) {
+                    throw new IllegalStateException("Storage returned an empty URL for REEL cover image.");
+                }
+            }
+
+            String videoName = prefix + "_reel";
+            String videoUrl = storageService.saveVideo(tempMp4, videoName);
+            uploadedVideoName = videoName;
+            if (videoUrl == null || videoUrl.isBlank()) {
+                throw new IllegalStateException("Storage returned an empty URL for REEL MP4.");
+            }
+
+            ReelSpecSnapshot snapshot = new ReelSpecSnapshot("UPLOADED", null, probe, null, normalizedAudioTrackId);
+            String reelSpecJson = objectMapper.writeValueAsString(snapshot);
+
+            JobStatus initialStatus = approveImmediately ? JobStatus.APPROVED : JobStatus.COMPLETED;
+            Job job = new Job(cleanTopic, initialStatus);
+            job.setTenantId(effectiveTenantId);
+            job.setBrandKitId(routing.brandKitId());
+            job.setInstagramAccountId(routing.instagramAccountId());
+            job.setMediaFormat(MediaFormat.REEL.name());
+            job.setAspectRatio(routing.aspectRatio());
+            job.setCaption(cleanCaption);
+            job.setHashtags(normalizedHashtags);
+            job.setScheduledAt(parsedScheduledAt);
+            job.setVideoUrl(videoUrl);
+            job.setCoverUrl(coverUrl);
+            job.setDurationSeconds(probe.durationSeconds());
+            job.setVideoSizeBytes(probe.fileSizeBytes());
+            job.setAudioTrackId(normalizedAudioTrackId);
+            job.setReelSpecJson(reelSpecJson);
+
+            Job saved = jobRepository.save(job);
+            jobEventService.publish(
+                    saved.getId(),
+                    initialStatus,
+                    approveImmediately
+                            ? "Uploaded REEL MP4 and approved for publishing"
+                            : "Uploaded REEL MP4 from Studio");
+            return saved;
+        } catch (IllegalArgumentException ex) {
+            throw ex;
+        } catch (VideoRendererUnavailableException ex) {
+            cleanupUploadedReelAssets(uploadedCoverName, uploadedVideoName);
+            throw new IllegalStateException(SecretRedactor.redact(ex.getMessage()), ex);
+        } catch (Exception ex) {
+            cleanupUploadedReelAssets(uploadedCoverName, uploadedVideoName);
+            throw new IllegalStateException(
+                    "Failed to upload REEL: " + SecretRedactor.redact(ex.getMessage()), ex);
+        } finally {
+            if (tempMp4 != null) {
+                try {
+                    Files.deleteIfExists(tempMp4);
+                } catch (Exception ignored) {
+                    // Best-effort cleanup
+                }
+            }
+        }
+    }
+
+    private void cleanupUploadedReelAssets(String coverName, String videoName) {
+        if (coverName != null) {
+            try {
+                storageService.deleteImage(coverName);
+            } catch (Exception ex) {
+                log.warn("Best-effort cleanup failed for uploaded cover '{}': {}",
+                        coverName, SecretRedactor.redact(ex.getMessage()));
+            }
+        }
+        if (videoName != null) {
+            try {
+                storageService.deleteVideo(videoName);
+            } catch (Exception ex) {
+                log.warn("Best-effort cleanup failed for uploaded video '{}': {}",
+                        videoName, SecretRedactor.redact(ex.getMessage()));
+            }
+        }
+    }
+
     private void cleanupUploadedSlides(List<String> uploadedFileNames) {
         for (String fileName : uploadedFileNames) {
             try {
@@ -622,6 +962,11 @@ public class GenerationService {
             MultipartFile file = files.get(i);
             if (file == null || file.isEmpty()) {
                 throw new IllegalArgumentException("Slide " + slideNum + " file is empty.");
+            }
+            long maxImgBytes = maxImageUploadSize != null ? maxImageUploadSize.toBytes() : 15L * 1024 * 1024;
+            if (file.getSize() > maxImgBytes) {
+                throw new IllegalArgumentException(
+                        "Slide " + slideNum + " exceeds the " + maxImgBytes + " byte image upload limit.");
             }
             String contentType = file.getContentType();
             if (contentType != null && !contentType.isBlank()
@@ -729,6 +1074,13 @@ public class GenerationService {
         job.setTone(request.tone());
         job.setTemplateName(request.templateName());
         job.setScheduledAt(parseTargetDate(request.targetDate()));
+        if (MediaFormat.parseOrDefault(routing.mediaFormat()).isReel()) {
+            String audioTrackId = (request.audioTrackId() != null && !request.audioTrackId().isBlank())
+                    ? request.audioTrackId().trim()
+                    : "none";
+            job.setAudioTrackId(audioTrackId);
+            job.setDurationSeconds(ReelStoryboardService.resolveTargetDurationSeconds(request.targetDurationSeconds()));
+        }
         job = jobRepository.save(job);
         log.info("Created new job with ID: {} for topic: {} (tenantId={}, brandKitId={}, accountId={}, mediaFormat={}, aspectRatio={})",
                 job.getId(), job.getTopic(), tenantId, routing.brandKitId(), routing.instagramAccountId(),
@@ -739,6 +1091,10 @@ public class GenerationService {
 
     private Job executeJobPipeline(UUID jobId, GenerationRequest request) {
         Job job = getJob(jobId);
+        MediaFormat requestedMediaFormat = MediaFormat.parseOrDefault(job.getMediaFormat());
+        if (requestedMediaFormat.isReel()) {
+            return executeFreshReelPipeline(job, request);
+        }
         try {
             DeckFormat format = DeckFormat.parseOrDefault(request.deckFormat());
             updateJobStatus(job, JobStatus.GENERATING, format.isLegacy()
@@ -784,6 +1140,80 @@ public class GenerationService {
             updateJobStatus(job, JobStatus.FAILED, safeMessage);
             throw new RuntimeException("Failed to process generation request", e);
         }
+    }
+
+    private Job executeFreshReelPipeline(Job job, GenerationRequest request) {
+        try {
+            if (reelStoryboardService == null) {
+                throw new IllegalStateException("ReelStoryboardService is not configured.");
+            }
+            updateJobStatus(job, JobStatus.GENERATING, "Generating REEL storyboard with AI");
+            double targetDuration = ReelStoryboardService.resolveTargetDurationSeconds(request.targetDurationSeconds());
+            String audioTrackId = (request.audioTrackId() != null && !request.audioTrackId().isBlank())
+                    ? request.audioTrackId().trim()
+                    : "none";
+            ReelStoryboard storyboard = reelStoryboardService.generateFreshStoryboard(
+                    request.topic(),
+                    request.pillar(),
+                    request.tone(),
+                    targetDuration,
+                    audioTrackId,
+                    true);
+
+            job.setCaption(storyboard.caption());
+            if (storyboard.hashtags() != null && !storyboard.hashtags().isEmpty()) {
+                job.setHashtags(String.join(",", storyboard.hashtags()));
+            }
+            job.setAudioTrackId(audioTrackId);
+            job.setDurationSeconds(storyboard.totalDurationSeconds());
+            jobRepository.save(job);
+
+            return renderAndCompleteReel(job, storyboard, "FRESH");
+        } catch (Exception e) {
+            String safeMessage = SecretRedactor.redact(e.getMessage());
+            log.error("Error processing REEL generation request for job ID: {}: {}", job.getId(), safeMessage);
+            job.setErrorMessage(safeMessage);
+            updateJobStatus(job, JobStatus.FAILED, safeMessage);
+            throw new RuntimeException("Failed to process REEL generation request", e);
+        }
+    }
+
+    private Job executeReelRenderPipeline(UUID jobId, ReelStoryboard storyboard, String sourceKind) {
+        Job job = getJob(jobId);
+        try {
+            return renderAndCompleteReel(job, storyboard, sourceKind);
+        } catch (Exception e) {
+            String safeMessage = SecretRedactor.redact(e.getMessage());
+            log.error("Error rendering REEL job ID: {}: {}", job.getId(), safeMessage);
+            job.setErrorMessage(safeMessage);
+            updateJobStatus(job, JobStatus.FAILED, safeMessage);
+            throw new RuntimeException("Failed to render REEL job", e);
+        }
+    }
+
+    private Job renderAndCompleteReel(Job job, ReelStoryboard storyboard, String sourceKind) {
+        if (reelRenderingService == null) {
+            throw new IllegalStateException("ReelRenderingService is not configured.");
+        }
+        updateJobStatus(job, JobStatus.RENDERING, "Rendering 9:16 REEL MP4 via video-renderer");
+        ReelRenderingService.ReelRenderArtifacts artifacts = reelRenderingService.renderReel(
+                storyboard,
+                job.getTemplateName(),
+                job.getPillar(),
+                job.getTone(),
+                job.getBrandKitId(),
+                job.getTenantId(),
+                sourceKind);
+        job.setVideoUrl(artifacts.videoUrl());
+        job.setCoverUrl(artifacts.coverUrl());
+        job.setDurationSeconds(artifacts.durationSeconds());
+        job.setVideoSizeBytes(artifacts.videoSizeBytes());
+        job.setAudioTrackId(artifacts.audioTrackUsed());
+        job.setReelSpecJson(artifacts.reelSpecJson());
+        updateJobStatus(job, JobStatus.COMPLETED, "REEL rendered successfully");
+        Job saved = jobRepository.save(job);
+        notificationService.notifyJobReady(saved);
+        return saved;
     }
 
     private DeckFormat validateFormatAndSlideCount(GenerationRequest request) {

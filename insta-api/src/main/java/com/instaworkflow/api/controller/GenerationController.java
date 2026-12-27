@@ -141,6 +141,7 @@ public class GenerationController {
     @PostMapping(value = "/carousels/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<?> uploadCarousel(
             @RequestParam(value = "files", required = false) List<MultipartFile> files,
+            @RequestParam(value = "cover", required = false) MultipartFile cover,
             @RequestParam(value = "topic", required = false) String topic,
             @RequestParam(value = "caption", required = false) String caption,
             @RequestParam(value = "hashtags", required = false) String hashtags,
@@ -149,10 +150,12 @@ public class GenerationController {
             @RequestParam(value = "brandKitId", required = false) String brandKitId,
             @RequestParam(value = "instagramAccountId", required = false) UUID instagramAccountId,
             @RequestParam(value = "mediaFormat", required = false) String mediaFormat,
-            @RequestParam(value = "aspectRatio", required = false) String aspectRatio) {
+            @RequestParam(value = "aspectRatio", required = false) String aspectRatio,
+            @RequestParam(value = "audioTrackId", required = false) String audioTrackId) {
         try {
             Job job = generationService.createUploadedJob(
                     files,
+                    cover,
                     topic,
                     caption,
                     hashtags,
@@ -162,7 +165,8 @@ public class GenerationController {
                     brandKitId,
                     instagramAccountId,
                     mediaFormat,
-                    aspectRatio);
+                    aspectRatio,
+                    audioTrackId);
             return ResponseEntity.status(HttpStatus.CREATED)
                     .body(CarouselResponse.from(job, instagramProperties.isDryRun()));
         } catch (IllegalArgumentException ex) {
@@ -185,7 +189,10 @@ public class GenerationController {
             @RequestBody(required = false) RepurposeRequest request) {
         try {
             Job job = generationService.repurposeJob(jobId, request, DEFAULT_TENANT_ID);
-            return ResponseEntity.status(HttpStatus.CREATED)
+            HttpStatus status = MediaFormat.parseOrDefault(job.getMediaFormat()).isReel()
+                    ? HttpStatus.ACCEPTED
+                    : HttpStatus.CREATED;
+            return ResponseEntity.status(status)
                     .body(CarouselResponse.from(job, instagramProperties.isDryRun()));
         } catch (NoSuchElementException ex) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND)
@@ -263,7 +270,13 @@ public class GenerationController {
             String instagramContainerId,
             String instagramMediaId,
             boolean dryRun,
-            LocalDateTime createdAt) {
+            LocalDateTime createdAt,
+            String videoUrl,
+            String coverUrl,
+            Double durationSeconds,
+            Long videoSizeBytes,
+            String audioTrackId,
+            String reelSpecJson) {
 
         public static CarouselResponse from(Job job, boolean dryRun) {
             return new CarouselResponse(
@@ -288,7 +301,13 @@ public class GenerationController {
                     job.getInstagramContainerId(),
                     job.getInstagramMediaId(),
                     dryRun,
-                    job.getCreatedAt());
+                    job.getCreatedAt(),
+                    job.getVideoUrl(),
+                    job.getCoverUrl(),
+                    job.getDurationSeconds(),
+                    job.getVideoSizeBytes(),
+                    job.getAudioTrackId(),
+                    job.getReelSpecJson());
         }
     }
 

@@ -3,6 +3,7 @@ package com.instaworkflow.api.service;
 import com.instaworkflow.api.dto.CarouselData;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.http.converter.HttpMessageConversionException;
@@ -27,14 +28,20 @@ public class GitHubMetadataService {
     private final RestClient restClient;
     private final boolean enabled;
 
+    public GitHubMetadataService(String apiUrl, String token, boolean enabled) {
+        this(apiUrl, token, enabled, 5000);
+    }
+
+    @Autowired
     public GitHubMetadataService(
             @Value("${app.github.api-url:https://api.github.com}") String apiUrl,
             @Value("${app.github.token:}") String token,
-            @Value("${app.github.grounding-enabled:true}") boolean enabled) {
+            @Value("${app.github.grounding-enabled:true}") boolean enabled,
+            @Value("${app.github.read-timeout-ms:5000}") int readTimeoutMs) {
         this.enabled = enabled;
         var factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(3000);
-        factory.setReadTimeout(5000);
+        factory.setReadTimeout(readTimeoutMs);
 
         var builder = RestClient.builder()
                 .baseUrl(apiUrl)
