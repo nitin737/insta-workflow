@@ -13,6 +13,8 @@ public class InstagramProperties {
     private boolean dryRun = true;
     private int pollMaxAttempts = 10;
     private long pollIntervalMs = 1500L;
+    private int reelPollMaxAttempts = 30;
+    private long reelPollIntervalMs = 5000L;
     private Account account = new Account();
     private Access access = new Access();
 
@@ -46,6 +48,22 @@ public class InstagramProperties {
 
     public void setPollIntervalMs(long pollIntervalMs) {
         this.pollIntervalMs = pollIntervalMs;
+    }
+
+    public int getReelPollMaxAttempts() {
+        return reelPollMaxAttempts;
+    }
+
+    public void setReelPollMaxAttempts(int reelPollMaxAttempts) {
+        this.reelPollMaxAttempts = reelPollMaxAttempts;
+    }
+
+    public long getReelPollIntervalMs() {
+        return reelPollIntervalMs;
+    }
+
+    public void setReelPollIntervalMs(long reelPollIntervalMs) {
+        this.reelPollIntervalMs = reelPollIntervalMs;
     }
 
     public Account getAccount() {

@@ -244,7 +244,8 @@ class SingleImageAndStoryFormatsTests {
             "SINGLE_IMAGE, 16:9",
             "CAROUSEL, 4:5",
             "CAROUSEL, 9:16",
-            "REEL, 9:16",
+            "REEL, 1:1",
+            "REEL, 4:5",
             "UNKNOWN, 4:5"
     })
     void req02_rejectsInvalidFormatOrAspectRatioCombinationsWithoutCreatingJob(

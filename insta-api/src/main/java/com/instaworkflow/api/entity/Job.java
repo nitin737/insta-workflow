@@ -80,6 +80,24 @@ public class Job {
 
     private String instagramMediaId;
 
+    @Column(name = "video_url", columnDefinition = "TEXT")
+    private String videoUrl;
+
+    @Column(name = "cover_url", columnDefinition = "TEXT")
+    private String coverUrl;
+
+    @Column(name = "duration_seconds")
+    private Double durationSeconds;
+
+    @Column(name = "video_size_bytes")
+    private Long videoSizeBytes;
+
+    @Column(name = "audio_track_id", length = 64)
+    private String audioTrackId;
+
+    @Column(name = "reel_spec_json", columnDefinition = "TEXT")
+    private String reelSpecJson;
+
     @CreationTimestamp
     @Column(updatable = false)
     private LocalDateTime createdAt;
@@ -284,6 +302,54 @@ public class Job {
 
     public void setInstagramMediaId(String instagramMediaId) {
         this.instagramMediaId = instagramMediaId;
+    }
+
+    public String getVideoUrl() {
+        return videoUrl;
+    }
+
+    public void setVideoUrl(String videoUrl) {
+        this.videoUrl = videoUrl;
+    }
+
+    public String getCoverUrl() {
+        return coverUrl;
+    }
+
+    public void setCoverUrl(String coverUrl) {
+        this.coverUrl = coverUrl;
+    }
+
+    public Double getDurationSeconds() {
+        return durationSeconds;
+    }
+
+    public void setDurationSeconds(Double durationSeconds) {
+        this.durationSeconds = durationSeconds;
+    }
+
+    public Long getVideoSizeBytes() {
+        return videoSizeBytes;
+    }
+
+    public void setVideoSizeBytes(Long videoSizeBytes) {
+        this.videoSizeBytes = videoSizeBytes;
+    }
+
+    public String getAudioTrackId() {
+        return audioTrackId;
+    }
+
+    public void setAudioTrackId(String audioTrackId) {
+        this.audioTrackId = audioTrackId;
+    }
+
+    public String getReelSpecJson() {
+        return reelSpecJson;
+    }
+
+    public void setReelSpecJson(String reelSpecJson) {
+        this.reelSpecJson = reelSpecJson;
     }
 
     public LocalDateTime getCreatedAt() {

@@ -5,6 +5,7 @@ import com.cloudinary.utils.ObjectUtils;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 
+import java.nio.file.Path;
 import java.util.Map;
 
 @Service
@@ -32,7 +33,20 @@ public class CloudinaryStorageService implements StorageService {
     }
 
     @Override
+    public String saveVideo(Path localFile, String fileName) throws Exception {
+        Map<?, ?> uploadResult = cloudinary.uploader().upload(
+                localFile.toFile(),
+                ObjectUtils.asMap("public_id", fileName, "resource_type", "video"));
+        return (String) uploadResult.get("secure_url");
+    }
+
+    @Override
     public void deleteImage(String fileName) throws Exception {
         cloudinary.uploader().destroy(fileName, ObjectUtils.emptyMap());
+    }
+
+    @Override
+    public void deleteVideo(String fileName) throws Exception {
+        cloudinary.uploader().destroy(fileName, ObjectUtils.asMap("resource_type", "video"));
     }
 }

@@ -375,7 +375,11 @@ class GenerationUploadEndpointTests {
             mainProps.load(in);
         }
         assertThat(mainProps.getProperty("spring.servlet.multipart.max-file-size"))
+                .isEqualTo("${MAX_VIDEO_UPLOAD_SIZE:50MB}");
+        assertThat(mainProps.getProperty("app.upload.max-image-size"))
                 .isEqualTo("${MAX_UPLOAD_FILE_SIZE:15MB}");
+        assertThat(mainProps.getProperty("app.upload.max-video-size"))
+                .isEqualTo("${MAX_VIDEO_UPLOAD_SIZE:50MB}");
         assertThat(mainProps.getProperty("spring.servlet.multipart.max-request-size"))
                 .isEqualTo("${MAX_UPLOAD_REQUEST_SIZE:60MB}");
     }

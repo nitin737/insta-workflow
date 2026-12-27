@@ -107,8 +107,12 @@ class DiscoveryPreviewTests {
     }
 
     private MockMvc buildStandaloneMockMvc(boolean groundingEnabled) {
+        return buildStandaloneMockMvc(groundingEnabled, 5000);
+    }
+
+    private MockMvc buildStandaloneMockMvc(boolean groundingEnabled, int readTimeoutMs) {
         GitHubMetadataService metadataService = new GitHubMetadataService(
-                mockGitHubBaseUrl, TEST_GITHUB_TOKEN, groundingEnabled);
+                mockGitHubBaseUrl, TEST_GITHUB_TOKEN, groundingEnabled, readTimeoutMs);
         GitHubDiscoveryService discoveryService = new GitHubDiscoveryService(
                 metadataService, jobRepository, mockGenerationService, false);
         InstagramProperties instagramProperties = new InstagramProperties();
@@ -231,9 +235,9 @@ class DiscoveryPreviewTests {
 
     @Test
     void upstreamGitHubTimeoutReturnsBadGateway() throws Exception {
-        nextResponse.set(new MockResponse(200, "{\"items\":[]}", 6000));
+        nextResponse.set(new MockResponse(200, "{\"items\":[]}", 1000));
 
-        MockMvc mockMvc = buildStandaloneMockMvc(true);
+        MockMvc mockMvc = buildStandaloneMockMvc(true, 150);
         MvcResult result = mockMvc.perform(get("/api/v1/discovery/preview"))
                 .andExpect(status().isBadGateway())
                 .andExpect(jsonPath("$.error", containsString("GitHub discovery search failed:")))

@@ -19,15 +19,11 @@ public enum MediaFormat {
         String normalized = raw.trim().toUpperCase(Locale.ROOT);
         for (MediaFormat format : values()) {
             if (format.name().equals(normalized)) {
-                if (format == REEL) {
-                    throw new IllegalArgumentException(
-                            "Media format 'REEL' is not supported yet. Supported values: CAROUSEL, SINGLE_IMAGE, STORY.");
-                }
                 return format;
             }
         }
         throw new IllegalArgumentException(
-                "Invalid 'mediaFormat' value '" + raw.trim() + "'. Supported values: CAROUSEL, SINGLE_IMAGE, STORY.");
+                "Invalid 'mediaFormat' value '" + raw.trim() + "'. Supported values: CAROUSEL, SINGLE_IMAGE, STORY, REEL.");
     }
 
     public static String resolveAspectRatio(MediaFormat format, String rawAspectRatio) {
@@ -63,8 +59,16 @@ public enum MediaFormat {
                 throw new IllegalArgumentException(
                         "Invalid 'aspectRatio' value '" + trimmed + "' for STORY. Supported value: 9:16.");
             }
-            case REEL -> throw new IllegalArgumentException(
-                    "Media format 'REEL' is not supported yet. Supported values: CAROUSEL, SINGLE_IMAGE, STORY.");
+            case REEL -> {
+                if (trimmed.isEmpty()) {
+                    yield ASPECT_9_16;
+                }
+                if (ASPECT_9_16.equals(trimmed)) {
+                    yield ASPECT_9_16;
+                }
+                throw new IllegalArgumentException(
+                        "Invalid 'aspectRatio' value '" + trimmed + "' for REEL. Supported value: 9:16.");
+            }
         };
     }
 
@@ -82,6 +86,10 @@ public enum MediaFormat {
 
     public boolean isStaticSingleFrame() {
         return this == SINGLE_IMAGE || this == STORY;
+    }
+
+    public boolean isReel() {
+        return this == REEL;
     }
 
     public String rendererFormat() {

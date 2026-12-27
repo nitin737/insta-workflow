@@ -1,7 +1,10 @@
 package com.instaworkflow.api.service;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.instaworkflow.api.config.InstagramProperties;
 import com.instaworkflow.api.dto.MediaFormat;
+import com.instaworkflow.api.dto.VideoProbe;
 import com.instaworkflow.api.entity.Job;
 import com.instaworkflow.api.repository.JobRepository;
 import io.github.resilience4j.retry.annotation.Retry;
@@ -29,6 +32,7 @@ public class InstagramPublisherService {
     private final RestClient restClient;
     private final JobRepository jobRepository;
     private final InstagramCredentialResolver credentialResolver;
+    private final ObjectMapper objectMapper = new ObjectMapper();
 
     @Autowired
     public InstagramPublisherService(
@@ -87,7 +91,7 @@ public class InstagramPublisherService {
             case CAROUSEL -> publishCarouselInternal(job);
             case SINGLE_IMAGE -> publishSingleFrameInternal(job, MediaFormat.SINGLE_IMAGE);
             case STORY -> publishSingleFrameInternal(job, MediaFormat.STORY);
-            default -> throw new IllegalArgumentException("Unsupported media format for publishing: " + format.name());
+            case REEL -> publishReelInternal(job);
         }
     }
 
@@ -231,6 +235,159 @@ public class InstagramPublisherService {
         }
     }
 
+    private void publishReelInternal(Job job) {
+        ReelPublishPreflight preflight = validateReelForPublish(job);
+        String caption = buildFullCaption(job);
+
+        if (shouldShortCircuitAlreadyPublished(job)) {
+            return;
+        }
+
+        InstagramCredentialResolver.ResolvedCredentials credentials =
+                credentialResolver.resolveForJob(job, properties.isDryRun());
+
+        if (properties.isDryRun()) {
+            log.info("[DRY RUN] Validated Instagram REEL payload for job ID: {} "
+                            + "(account={}, format=REEL, aspectRatio=9:16, videoUrl={}, coverUrl={}, "
+                            + "durationSeconds={}, sizeBytes={}, codec={}/{}, share_to_feed=true, "
+                            + "existingContainerId={}, captionLength={}). Skipping Meta media_publish.",
+                    job.getId(),
+                    credentials.isGlobalFallback() ? "legacy-global" : credentials.handleOrLabel(),
+                    preflight.videoUrl(),
+                    preflight.coverUrl(),
+                    preflight.probe().durationSeconds(),
+                    preflight.probe().fileSizeBytes(),
+                    preflight.probe().videoCodec(),
+                    preflight.probe().audioCodec(),
+                    job.getInstagramContainerId(),
+                    caption.length());
+            return;
+        }
+
+        String accountId = requireAccountId(job, credentials);
+        String accessToken = credentials.accessToken();
+
+        try {
+            String containerId = job.getInstagramContainerId();
+            if (containerId == null || containerId.isBlank()) {
+                containerId = createReelContainer(
+                        accountId, accessToken, preflight.videoUrl(), preflight.coverUrl(), caption);
+                job.setInstagramContainerId(containerId);
+                if (jobRepository != null) {
+                    jobRepository.save(job);
+                }
+            } else {
+                log.info("Resuming REEL publish for job ID: {} from persisted container ID: {}",
+                        job.getId(), containerId);
+            }
+
+            waitForContainerReady(
+                    "REEL",
+                    containerId,
+                    accessToken,
+                    properties.getReelPollMaxAttempts(),
+                    properties.getReelPollIntervalMs());
+
+            String mediaId = publishContainer(accountId, accessToken, containerId);
+            job.setInstagramMediaId(mediaId);
+            if (jobRepository != null) {
+                jobRepository.save(job);
+            }
+
+            log.info("Successfully published REEL for job ID: {} (account={}). Container ID: {}, Media ID: {}",
+                    job.getId(),
+                    credentials.isGlobalFallback() ? "legacy-global" : credentials.handleOrLabel(),
+                    containerId,
+                    mediaId);
+        } catch (RestClientResponseException httpError) {
+            warnIfTokenError(httpError, credentials);
+            throw httpError;
+        }
+    }
+
+    ReelPublishPreflight validateReelForPublish(Job job) {
+        String videoUrl = requireHttpsUrl(job.getVideoUrl(), "videoUrl", job);
+        String coverUrl = (job.getCoverUrl() != null && !job.getCoverUrl().isBlank())
+                ? requireHttpsUrl(job.getCoverUrl(), "coverUrl", job)
+                : null;
+
+        VideoProbe probe = extractProbeFromJob(job);
+        if (probe == null) {
+            throw new IllegalArgumentException(
+                    "REEL job " + job.getId() + " is missing VideoProbe metadata in reelSpecJson.");
+        }
+        probe.validateCompliance(VideoProbe.MAX_VIDEO_BYTES);
+
+        if (job.getDurationSeconds() != null
+                && (job.getDurationSeconds() < VideoProbe.MIN_DURATION_SECONDS
+                || job.getDurationSeconds() > VideoProbe.MAX_DURATION_SECONDS)) {
+            throw new IllegalArgumentException(
+                    "REEL job " + job.getId() + " duration must be between 3 and 60 seconds (got "
+                            + job.getDurationSeconds() + "s).");
+        }
+        if (job.getVideoSizeBytes() != null
+                && (job.getVideoSizeBytes() <= 0 || job.getVideoSizeBytes() > VideoProbe.MAX_VIDEO_BYTES)) {
+            throw new IllegalArgumentException(
+                    "REEL job " + job.getId() + " videoSizeBytes must be between 1 and "
+                            + VideoProbe.MAX_VIDEO_BYTES + " bytes (got " + job.getVideoSizeBytes() + ").");
+        }
+        return new ReelPublishPreflight(videoUrl, coverUrl, probe);
+    }
+
+    private VideoProbe extractProbeFromJob(Job job) {
+        String specJson = job.getReelSpecJson();
+        if (specJson == null || specJson.isBlank()) {
+            return null;
+        }
+        try {
+            JsonNode root = objectMapper.readTree(specJson);
+            JsonNode probeNode = root.hasNonNull("probe") ? root.path("probe") : root;
+            if (!probeNode.hasNonNull("width") || !probeNode.hasNonNull("height")) {
+                return null;
+            }
+            return new VideoProbe(
+                    probeNode.path("width").asInt(0),
+                    probeNode.path("height").asInt(0),
+                    probeNode.path("durationSeconds").asDouble(
+                            job.getDurationSeconds() != null ? job.getDurationSeconds() : 0.0),
+                    probeNode.path("videoCodec").asText(null),
+                    probeNode.path("audioCodec").asText(null),
+                    probeNode.path("pixFmt").asText(null),
+                    probeNode.path("frameRate").asDouble(0.0),
+                    probeNode.path("fileSizeBytes").asLong(
+                            job.getVideoSizeBytes() != null ? job.getVideoSizeBytes() : 0L),
+                    probeNode.path("hasFastStart").asBoolean(false));
+        } catch (Exception ex) {
+            throw new IllegalArgumentException(
+                    "REEL job " + job.getId() + " has malformed reelSpecJson probe metadata.", ex);
+        }
+    }
+
+    private String requireHttpsUrl(String raw, String fieldName, Job job) {
+        if (raw == null || raw.isBlank()) {
+            throw new IllegalArgumentException(
+                    "REEL job " + job.getId() + " is missing " + fieldName + "; public HTTPS URL is required.");
+        }
+        String trimmed = raw.trim();
+        URI uri;
+        try {
+            uri = URI.create(trimmed);
+        } catch (IllegalArgumentException ex) {
+            throw new IllegalArgumentException(
+                    "Invalid REEL " + fieldName + " '" + trimmed + "' for job " + job.getId()
+                            + "; public HTTPS URL is required.", ex);
+        }
+        if (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null || uri.getHost().isBlank()) {
+            throw new IllegalArgumentException(
+                    "Non-HTTPS REEL " + fieldName + " '" + trimmed + "' for job " + job.getId()
+                            + "; enable USE_CLOUDINARY=true to supply public HTTPS URLs.");
+        }
+        return trimmed;
+    }
+
+    record ReelPublishPreflight(String videoUrl, String coverUrl, VideoProbe probe) {
+    }
+
     private boolean shouldShortCircuitAlreadyPublished(Job job) {
         if (!properties.isDryRun()
                 && job.getInstagramMediaId() != null
@@ -328,8 +485,18 @@ public class InstagramPublisherService {
     }
 
     private void waitForContainerReady(String kind, String containerId, String accessToken) {
-        int maxAttempts = Math.max(1, properties.getPollMaxAttempts());
-        long intervalMs = Math.max(0L, properties.getPollIntervalMs());
+        waitForContainerReady(kind, containerId, accessToken,
+                properties.getPollMaxAttempts(), properties.getPollIntervalMs());
+    }
+
+    private void waitForContainerReady(
+            String kind,
+            String containerId,
+            String accessToken,
+            int configuredMaxAttempts,
+            long configuredIntervalMs) {
+        int maxAttempts = Math.max(1, configuredMaxAttempts);
+        long intervalMs = Math.max(0L, configuredIntervalMs);
         String lastStatus = "UNKNOWN";
 
         for (int attempt = 1; attempt <= maxAttempts; attempt++) {
@@ -419,6 +586,46 @@ public class InstagramPublisherService {
         }
         throw new IllegalStateException(
                 "Failed to create story container: " + SecretRedactor.redact(String.valueOf(response)));
+    }
+
+    private String createReelContainer(
+            String accountId,
+            String accessToken,
+            String videoUrl,
+            String coverUrl,
+            String caption) {
+        log.debug("Creating REELS container for URL: {} (share_to_feed=true)", videoUrl);
+        var response = restClient.post()
+                .uri(uriBuilder -> {
+                    uriBuilder.path("/{accountId}/media")
+                            .queryParam("media_type", "REELS")
+                            .queryParam("video_url", "{videoUrl}")
+                            .queryParam("caption", "{caption}")
+                            .queryParam("share_to_feed", "true")
+                            .queryParam("access_token", "{accessToken}");
+                    if (coverUrl != null && !coverUrl.isBlank()) {
+                        uriBuilder.queryParam("cover_url", "{coverUrl}");
+                        return uriBuilder.build(Map.of(
+                                "accountId", accountId,
+                                "videoUrl", videoUrl,
+                                "coverUrl", coverUrl,
+                                "caption", caption,
+                                "accessToken", accessToken));
+                    }
+                    return uriBuilder.build(Map.of(
+                            "accountId", accountId,
+                            "videoUrl", videoUrl,
+                            "caption", caption,
+                            "accessToken", accessToken));
+                })
+                .retrieve()
+                .body(Map.class);
+
+        if (response != null && response.containsKey("id")) {
+            return response.get("id").toString();
+        }
+        throw new IllegalStateException(
+                "Failed to create REELS container: " + SecretRedactor.redact(String.valueOf(response)));
     }
 
     private String createItemContainer(String accountId, String accessToken, String imageUrl) {
