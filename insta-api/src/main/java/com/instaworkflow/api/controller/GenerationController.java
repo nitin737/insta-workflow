@@ -59,7 +59,7 @@ public class GenerationController {
 
         if (!hasFrom && !hasTo) {
             List<Job> jobs = instagramAccountId != null
-                    ? generationService.listRecentJobs(instagramAccountId)
+                    ? generationService.listRecentJobs(DEFAULT_TENANT_ID, instagramAccountId)
                     : generationService.listRecentJobs();
             return ResponseEntity.ok(jobs.stream()
                     .map(job -> CarouselResponse.from(job, dryRun))
@@ -77,7 +77,7 @@ public class GenerationController {
             fromDt = parseRangeBound(from, "from");
             toDt = parseRangeBound(to, "to");
         } catch (IllegalArgumentException ex) {
-            return ResponseEntity.badRequest().body(Map.of("error", ex.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("error", SecretRedactor.redact(ex.getMessage())));
         }
 
         if (!fromDt.isBefore(toDt)) {
@@ -86,7 +86,7 @@ public class GenerationController {
         }
 
         List<Job> jobs = instagramAccountId != null
-                ? generationService.listJobsInRange(instagramAccountId, fromDt, toDt)
+                ? generationService.listJobsInRange(DEFAULT_TENANT_ID, instagramAccountId, fromDt, toDt)
                 : generationService.listJobsInRange(fromDt, toDt);
         return ResponseEntity.ok(jobs.stream()
                 .map(job -> CarouselResponse.from(job, dryRun))

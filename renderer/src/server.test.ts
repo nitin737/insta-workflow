@@ -316,6 +316,15 @@ test('POST /render returns 400 on invalid format/aspectRatio combos and 200 for 
     assert.equal(carouselWithAspect.status, 400);
     const body5 = await carouselWithAspect.json() as { error: string };
     assert.match(body5.error, /only to 'single' and 'story'/);
+
+    const nonStringAspect = await fetch(`${baseUrl}/render`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ format: 'story', aspectRatio: 916, slide1: { bigTitle: 'Bad' } }),
+    });
+    assert.equal(nonStringAspect.status, 400);
+    const body6 = await nonStringAspect.json() as { error: string };
+    assert.match(body6.error, /expected string/);
   } finally {
     await new Promise<void>((resolve, reject) => server.close((err) => (err ? reject(err) : resolve())));
   }
@@ -350,6 +359,7 @@ test('renders PAIN_CURE and DEEP_DIVE_GRID as single-frame #slide-1 (1 / 1) with
       {
         type: 'DEEP_DIVE_GRID',
         headline: '3 Patterns',
+        footerAction: 'Swipe →',
         points: [{ title: 'Worker Pool', desc: 'Bound concurrency' }],
       },
     ],

@@ -175,8 +175,11 @@ const STORY_SAFE_ZONE_PX = 260;
 
 function resolveStaticAspect(
   format: string,
-  rawAspectRatio?: string
+  rawAspectRatio?: unknown
 ): { aspectRatio: string; width: number; height: number } | null {
+  if (rawAspectRatio !== undefined && rawAspectRatio !== null && typeof rawAspectRatio !== 'string') {
+    throw new Error(`Invalid 'aspectRatio' value: expected string.`);
+  }
   if (format !== 'single' && format !== 'story') {
     if (rawAspectRatio !== undefined && rawAspectRatio !== null && rawAspectRatio.trim() !== '') {
       const ratio = rawAspectRatio.trim();
@@ -260,7 +263,7 @@ export async function renderCarouselHtml(payload: CarouselRenderRequest): Promis
     const backgroundImage = resolveBackgroundAsset(item.props.backgroundImage, isFirst);
 
     const defaultFooterAction = format === 'story' ? '' : format === 'single' ? 'Save Post 🔖' : undefined;
-    const footerActionProp = item.props.footerAction ?? defaultFooterAction;
+    const footerActionProp = format === 'story' ? '' : (item.props.footerAction ?? defaultFooterAction);
 
     const element = (
       <Component

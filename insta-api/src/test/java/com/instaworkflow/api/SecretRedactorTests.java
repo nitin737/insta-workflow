@@ -37,6 +37,29 @@ class SecretRedactorTests {
     }
 
     @Test
+    void redactScrubsEncodedQueryJsonBearerAndMetaTokenPrefixes() {
+        String eaaSecret = "EAAGm0PX4ZCpsBA1234567890abcdef";
+        String igqSecret = "IGQVJabc1234567890xyz987654";
+        String igaaSecret = "IGAAtestPrefixToken123456789";
+
+        assertThat(SecretRedactor.redact("url=https%3A%2F%2Fgraph.facebook.com%2Fme%3Faccess_token%3D" + eaaSecret + "%26fields%3Did"))
+                .contains("access_token%3D[REDACTED]")
+                .doesNotContain(eaaSecret);
+        assertThat(SecretRedactor.redact("{\"access_token\":\"" + eaaSecret + "\",\"accessToken\":\"" + igqSecret + "\"}"))
+                .isEqualTo("{\"access_token\":\"[REDACTED]\",\"accessToken\":\"[REDACTED]\"}")
+                .doesNotContain(eaaSecret)
+                .doesNotContain(igqSecret);
+        assertThat(SecretRedactor.redact("Authorization: Bearer " + igaaSecret + " rejected"))
+                .isEqualTo("Authorization: Bearer [REDACTED] rejected")
+                .doesNotContain(igaaSecret);
+        assertThat(SecretRedactor.redact("Raw leaked " + eaaSecret + " and " + igqSecret + " and " + igaaSecret))
+                .isEqualTo("Raw leaked [REDACTED] and [REDACTED] and [REDACTED]")
+                .doesNotContain(eaaSecret)
+                .doesNotContain(igqSecret)
+                .doesNotContain(igaaSecret);
+    }
+
+    @Test
     void redactedMessageLoggedThroughLogbackDoesNotExposeRawSecret() {
         String secret = "IGQVJ-log-leak-test-99999";
         Logger logger = (Logger) LoggerFactory.getLogger(SecretRedactorTests.class);
