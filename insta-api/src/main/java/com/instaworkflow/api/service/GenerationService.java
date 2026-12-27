@@ -906,10 +906,11 @@ public class GenerationService {
                             : "Uploaded REEL MP4 from Studio");
             return saved;
         } catch (IllegalArgumentException ex) {
+            cleanupUploadedReelAssets(uploadedCoverName, uploadedVideoName);
             throw ex;
         } catch (VideoRendererUnavailableException ex) {
             cleanupUploadedReelAssets(uploadedCoverName, uploadedVideoName);
-            throw new IllegalStateException(SecretRedactor.redact(ex.getMessage()), ex);
+            throw ex;
         } catch (Exception ex) {
             cleanupUploadedReelAssets(uploadedCoverName, uploadedVideoName);
             throw new IllegalStateException(
@@ -991,6 +992,15 @@ public class GenerationService {
     private List<byte[]> validateAndReadSingleJpegFile(MultipartFile file, MediaFormat mediaFormat) {
         if (file == null || file.isEmpty()) {
             throw new IllegalArgumentException("Uploaded file for " + mediaFormat.name() + " is empty.");
+        }
+        long maxImgBytes = maxImageUploadSize != null ? maxImageUploadSize.toBytes() : 15L * 1024 * 1024;
+        if (file.getSize() > maxImgBytes) {
+            throw new IllegalArgumentException(
+                    mediaFormat.name() + " image exceeds the " + maxImgBytes + " byte upload limit.");
+        }
+        if (file.getSize() > MAX_STATIC_JPEG_BYTES) {
+            throw new IllegalArgumentException(
+                    mediaFormat.name() + " JPEG exceeds Instagram's 8 MB limit (" + file.getSize() + " bytes).");
         }
         String contentType = file.getContentType();
         if (contentType != null && !contentType.isBlank()) {

@@ -267,8 +267,11 @@ public class ReelRenderingService {
 
             Matcher stageMatcher = STAGE_PATTERN.matcher(res.html());
             String inner = stageMatcher.find() ? stageMatcher.group(1).trim() : res.html();
-            // Rewrite SSR's single-frame id="slide-1" to a unique id="slide-N" so video-renderer isolates each scene
-            String rewritten = inner.replace("id=\"slide-1\"", "id=\"slide-" + slideNum + "\"");
+            // Rewrite SSR single-frame IDs and page counter so every scene wrapper/inner has unique IDs and shows slideNum / total
+            String rewritten = inner
+                    .replace("id=\"slide-1-wrap\"", "id=\"slide-" + slideNum + "-wrap\"")
+                    .replace("id=\"slide-1\"", "id=\"slide-" + slideNum + "\"")
+                    .replace(">1 / 1<", ">" + slideNum + " / " + storyboard.scenes().size() + "<");
             fragments.add(rewritten);
         }
 

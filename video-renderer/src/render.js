@@ -103,15 +103,23 @@ async function screenshotScenes(browser, request, directory) {
         let target = byId ?? wrappers[sceneIndex] ?? null;
         if (!target && totalScenes === 1) target = document.querySelector('.reel-stage, .story-stage, body');
         if (!target) return false;
-        for (const wrapper of wrappers) wrapper.style.setProperty('display', wrapper === target ? 'flex' : 'none', 'important');
-        target.style.setProperty('width', '1080px', 'important');
-        target.style.setProperty('height', '1920px', 'important');
-        target.style.setProperty('min-width', '1080px', 'important');
-        target.style.setProperty('min-height', '1920px', 'important');
-        target.style.setProperty('max-width', '1080px', 'important');
-        target.style.setProperty('max-height', '1920px', 'important');
-        target.style.setProperty('overflow', 'hidden', 'important');
-        target.style.setProperty('margin', '0', 'important');
+        const targetWrapper = target.closest('.slide-wrapper') ?? target;
+        for (const wrapper of wrappers) wrapper.style.setProperty('display', wrapper === targetWrapper ? 'flex' : 'none', 'important');
+        targetWrapper.style.setProperty('width', '1080px', 'important');
+        targetWrapper.style.setProperty('height', '1920px', 'important');
+        targetWrapper.style.setProperty('min-width', '1080px', 'important');
+        targetWrapper.style.setProperty('min-height', '1920px', 'important');
+        targetWrapper.style.setProperty('max-width', '1080px', 'important');
+        targetWrapper.style.setProperty('max-height', '1920px', 'important');
+        targetWrapper.style.setProperty('overflow', 'hidden', 'important');
+        targetWrapper.style.setProperty('margin', '0', 'important');
+        if (target !== targetWrapper) {
+          target.style.setProperty('width', '1080px', 'important');
+          target.style.setProperty('height', '1920px', 'important');
+          target.style.setProperty('min-width', '1080px', 'important');
+          target.style.setProperty('min-height', '1920px', 'important');
+          target.style.setProperty('overflow', 'hidden', 'important');
+        }
         return true;
       }, { id: request.slideIds[index], sceneIndex: index, totalScenes: request.slideIds.length });
       if (!resolved) throw makeError(`Unable to find HTML frame for slideId "${request.slideIds[index]}"`);
