@@ -1,0 +1,347 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { once } from 'node:events';
+import test from 'node:test';
+import { createServer } from 'node:http';
+import { loadAudioCatalog } from '../src/audio.js';
+import { createApp } from '../src/app.js';
+import { buildFfmpegArgs, encodeWithinLimit } from '../src/media.js';
+import { normalizeRequest } from '../src/render.js';
+
+const TEST_ROOT = path.join(process.cwd(), '.test-output');
+const PROBE = {
+  width: 1080,
+  height: 1920,
+  durationSeconds: 15,
+  videoCodec: 'h264',
+  audioCodec: 'aac',
+  pixFmt: 'yuv420p',
+  frameRate: 30,
+  fileSizeBytes: 1024,
+  hasFastStart: true,
+};
+
+async function startService(options = {}) {
+  const rootDirectory = path.join(TEST_ROOT, `service-${Date.now()}-${Math.random()}`);
+  const app = createApp({
+    rootDirectory,
+    audioDirectory: path.join(TEST_ROOT, 'no-audio'),
+    startSweeper: false,
+    getBinaryVersion: async (name) => `${name} version test`,
+    getAudioCatalog: async () => [],
+    ...options,
+  });
+  const server = createServer(app);
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const address = server.address();
+  return {
+    app,
+    rootDirectory,
+    url: `http://127.0.0.1:${address.port}`,
+    close: async () => {
+      app.locals.close();
+      await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+      await fs.rm(rootDirectory, { recursive: true, force: true });
+    },
+  };
+}
+
+test('requires a matching renderer token when configured, including health checks', async () => {
+  const service = await startService({ token: 'secret-token' });
+  try {
+    assert.equal((await fetch(`${service.url}/health`)).status, 401);
+    const renderResponse = await fetch(`${service.url}/render-reel`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{}',
+    });
+    assert.equal(renderResponse.status, 401);
+    assert.ok((await renderResponse.json()).renderDurationMs > 0);
+    const health = await fetch(`${service.url}/health`, {
+      headers: { 'X-Renderer-Token': 'secret-token' },
+    });
+    assert.equal(health.status, 200);
+    assert.equal((await health.json()).service, 'video-renderer');
+  } finally {
+    await service.close();
+  }
+});
+
+test('serves an empty optional track catalog and rejects non-HTTPS probe URLs', async () => {
+  const service = await startService();
+  try {
+    const tracks = await fetch(`${service.url}/audio-tracks`).then((response) => response.json());
+    assert.deepEqual(tracks, { items: [] });
+    const probe = await fetch(`${service.url}/probe`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url: 'http://example.com/video.mp4' }),
+    });
+    assert.equal(probe.status, 400);
+    assert.match((await probe.json()).error, /HTTPS/);
+  } finally {
+    await service.close();
+  }
+});
+
+test('loads only manifest-listed bundled tracks with explicit license metadata', async () => {
+  const audioDirectory = path.join(TEST_ROOT, `audio-${Date.now()}-${Math.random()}`);
+  await fs.mkdir(audioDirectory, { recursive: true });
+  try {
+    await fs.writeFile(path.join(audioDirectory, 'bed.mp3'), 'audio bytes');
+    await fs.writeFile(path.join(audioDirectory, 'unlisted.mp3'), 'not catalogued');
+    await fs.writeFile(path.join(audioDirectory, 'tracks.json'), JSON.stringify([{
+      id: 'calm-bed',
+      label: 'Calm bed',
+      mood: 'calm',
+      file: 'bed.mp3',
+      license: 'CC0 with required attribution',
+    }]));
+    const catalog = await loadAudioCatalog(audioDirectory, { readDuration: async () => 12.5 });
+    assert.deepEqual(catalog.map(({ filePath: _filePath, ...item }) => item), [{
+      id: 'calm-bed',
+      label: 'Calm bed',
+      mood: 'calm',
+      durationSeconds: 12.5,
+      license: 'CC0 with required attribution',
+    }]);
+  } finally {
+    await fs.rm(audioDirectory, { recursive: true, force: true });
+  }
+});
+
+test('removes artifacts older than thirty minutes during startup sweep', async () => {
+  const rootDirectory = path.join(TEST_ROOT, `sweep-${Date.now()}-${Math.random()}`);
+  const staleDirectory = path.join(rootDirectory, 'old-render');
+  await fs.mkdir(staleDirectory, { recursive: true });
+  await fs.writeFile(path.join(staleDirectory, 'render.mp4'), 'expired');
+  const expiredAt = new Date(Date.now() - 31 * 60 * 1000);
+  await fs.utimes(staleDirectory, expiredAt, expiredAt);
+  const app = createApp({
+    rootDirectory,
+    audioDirectory: path.join(TEST_ROOT, 'no-audio'),
+    startSweeper: true,
+    getBinaryVersion: async (name) => `${name} version test`,
+    getAudioCatalog: async () => [],
+  });
+  try {
+    let remains = true;
+    for (let attempt = 0; attempt < 20 && remains; attempt += 1) {
+      remains = await fs.access(staleDirectory).then(() => true, () => false);
+      if (remains) await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    assert.equal(remains, false);
+  } finally {
+    app.locals.close();
+    await fs.rm(rootDirectory, { recursive: true, force: true });
+  }
+});
+
+test('returns 429 for a second render while the first render is active', async () => {
+  let releaseRender;
+  const renderStarted = new Promise((resolve) => {
+    releaseRender = resolve;
+  });
+  let completeRender;
+  const renderGate = new Promise((resolve) => {
+    completeRender = resolve;
+  });
+  const service = await startService({
+    render: async (_body, { directory }) => {
+      await fs.mkdir(directory, { recursive: true });
+      releaseRender();
+      await renderGate;
+      return { probe: PROBE, audioTrackUsed: 'silent' };
+    },
+  });
+  try {
+    const payload = {
+      html: '<div id="slide-1"></div>',
+      slideIds: ['slide-1'],
+      sceneDurationsSeconds: [3],
+      audioTrackId: 'none',
+    };
+    const firstRender = fetch(`${service.url}/render-reel`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    await renderStarted;
+    const health = await fetch(`${service.url}/health`).then((response) => response.json());
+    assert.equal(health.busy, true);
+    const secondRender = await fetch(`${service.url}/render-reel`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    assert.equal(secondRender.status, 429);
+    assert.ok((await secondRender.json()).renderDurationMs > 0);
+    completeRender();
+    const firstResponse = await firstRender;
+    assert.equal(firstResponse.status, 200);
+    const result = await firstResponse.json();
+    assert.equal(result.audioTrackUsed, 'silent');
+    assert.ok(result.renderDurationMs > 0);
+  } finally {
+    completeRender();
+    await service.close();
+  }
+});
+
+test('streams artifact bytes and deletes them idempotently', async () => {
+  let renderId;
+  const service = await startService({
+    render: async (_body, { directory }) => {
+      await fs.mkdir(directory, { recursive: true });
+      renderId = path.basename(directory);
+      await fs.writeFile(path.join(directory, 'render.mp4'), Buffer.from('mp4-bytes'));
+      await fs.writeFile(path.join(directory, 'cover.jpg'), Buffer.from('jpeg-bytes'));
+      return { probe: PROBE, audioTrackUsed: 'silent' };
+    },
+  });
+  try {
+    const response = await fetch(`${service.url}/render-reel`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        html: '<div id="slide-1"></div>',
+        slideIds: ['slide-1'],
+        sceneDurationsSeconds: [3],
+      }),
+    });
+    const result = await response.json();
+    const artifact = await fetch(`${service.url}${result.artifactUrl}`);
+    assert.equal(artifact.headers.get('content-type'), 'video/mp4');
+    assert.equal(Buffer.from(await artifact.arrayBuffer()).toString(), 'mp4-bytes');
+    const cover = await fetch(`${service.url}${result.coverUrl}`);
+    assert.equal(cover.headers.get('content-type'), 'image/jpeg');
+    assert.equal(Buffer.from(await cover.arrayBuffer()).toString(), 'jpeg-bytes');
+
+    assert.equal((await fetch(`${service.url}/artifacts/${renderId}`, { method: 'DELETE' })).status, 204);
+    assert.equal((await fetch(`${service.url}/artifacts/${renderId}`, { method: 'DELETE' })).status, 204);
+    assert.equal((await fetch(`${service.url}${result.artifactUrl}`)).status, 404);
+  } finally {
+    await service.close();
+  }
+});
+
+test('rejects invalid scene inputs and caps caller size limits at 50 MB', () => {
+  assert.throws(() => normalizeRequest({
+    html: '<main></main>',
+    slideIds: ['one'],
+    sceneDurationsSeconds: [2],
+  }), /between 3\.0 and 60\.0/);
+  assert.throws(() => normalizeRequest({
+    html: '<main></main>',
+    slideIds: ['one', 'two'],
+    sceneDurationsSeconds: [5],
+  }), /one positive duration per slideId/);
+  const normalized = normalizeRequest({
+    html: '<main></main>',
+    slideIds: ['one'],
+    maxBytes: 100_000_000,
+  });
+  assert.equal(normalized.fps, 30);
+  assert.equal(normalized.maxBytes, 52_428_800);
+  assert.equal(normalized.duration, 20);
+});
+
+test('encodes once at the lower bitrate when the first output exceeds the size limit', async () => {
+  const retries = [];
+  const sizes = [52_428_801, 1000];
+  const result = await encodeWithinLimit({
+    outputPath: 'unused.mp4',
+    maxBytes: 52_428_800,
+  }, {
+    encode: async ({ retry }) => retries.push(retry),
+    probe: async () => ({ ...PROBE, fileSizeBytes: sizes.shift() }),
+  });
+  assert.deepEqual(retries, [false, true]);
+  assert.equal(result.fileSizeBytes, 1000);
+});
+
+test('rejects an oversized retry and does not encode a third pass', async () => {
+  const retries = [];
+  await assert.rejects(encodeWithinLimit({
+    outputPath: 'unused.mp4',
+    maxBytes: 52_428_800,
+  }, {
+    encode: async ({ retry }) => retries.push(retry),
+    probe: async () => ({ ...PROBE, fileSizeBytes: 52_428_801 }),
+  }), /after one lower-bitrate retry/);
+  assert.deepEqual(retries, [false, true]);
+});
+
+test('removes partial artifacts after a failed retry', async () => {
+  const service = await startService({
+    render: async (_body, { directory }) => {
+      await fs.mkdir(directory, { recursive: true });
+      await fs.writeFile(path.join(directory, 'render.mp4'), 'partial output');
+      throw Object.assign(new Error('Rendered MP4 exceeds the 50 MB size limit after one lower-bitrate retry'), {
+        status: 400,
+      });
+    },
+  });
+  try {
+    const response = await fetch(`${service.url}/render-reel`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        html: '<div id="slide-1"></div>',
+        slideIds: ['slide-1'],
+        sceneDurationsSeconds: [3],
+      }),
+    });
+    assert.equal(response.status, 400);
+    assert.match((await response.json()).error, /50 MB size limit/);
+    assert.deepEqual(await fs.readdir(service.rootDirectory), []);
+  } finally {
+    await service.close();
+  }
+});
+
+test('supports the silent AAC input and transition-free FFmpeg assembly recipe', () => {
+  const args = buildFfmpegArgs({
+    frames: [
+      { path: 'one.png', duration: 2, transition: 'none' },
+      { path: 'two.png', duration: 2, transition: 'none' },
+    ],
+    outputPath: 'out.mp4',
+    fps: 30,
+    duration: 4,
+    audioPath: null,
+    retry: true,
+  });
+  assert.ok(args.includes('anullsrc=r=48000:cl=stereo'));
+  const filterComplex = args[args.indexOf('-filter_complex') + 1];
+  assert.match(filterComplex, /concat=n=2:v=1:a=0\[vout\]/);
+  assert.ok(args.includes('-crf'));
+  assert.equal(args[args.indexOf('-crf') + 1], '27');
+  assert.equal(args[args.indexOf('-maxrate') + 1], '5M');
+  assert.equal(args[args.indexOf('-bufsize') + 1], '10M');
+  assert.ok(args.includes('+faststart'));
+});
+
+test('preserves cumulative transition offsets across three padded scenes', () => {
+  const args = buildFfmpegArgs({
+    frames: [
+      { path: 'one.png', duration: 1, transition: 'fade' },
+      { path: 'two.png', duration: 1, transition: 'fade' },
+      { path: 'three.png', duration: 1, transition: 'fade' },
+    ],
+    outputPath: 'out.mp4',
+    fps: 30,
+    duration: 3,
+    audioPath: null,
+    retry: false,
+  });
+  const filterComplex = args[args.indexOf('-filter_complex') + 1];
+  assert.match(filterComplex, /xfade=transition=fade:duration=0\.35:offset=1\[x1\]/);
+  assert.match(filterComplex, /xfade=transition=fade:duration=0\.35:offset=2\[vout\]/);
+  const inputDurations = args.flatMap((argument, index) =>
+    argument === '-t' && args[index + 1] !== '3' ? [args[index + 1]] : []);
+  assert.deepEqual(inputDurations, ['1.35', '1.35', '1']);
+  assert.equal(args[args.indexOf('-t', args.indexOf('-filter_complex')) + 1], '3');
+});
