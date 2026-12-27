@@ -1,6 +1,21 @@
 export type CodeLanguage = 'bash' | 'python' | 'go';
 
-export type AspectRatio = '1:1' | '4:5';
+export type AspectRatio = '1:1' | '4:5' | '9:16';
+
+export type MediaFormat = 'CAROUSEL' | 'SINGLE_IMAGE' | 'STORY';
+
+export const DEFAULT_MEDIA_FORMAT: MediaFormat = 'CAROUSEL';
+export const STORY_SAFE_ZONE_PX = 250;
+
+export const MEDIA_FORMAT_OPTIONS: ReadonlyArray<{
+  value: MediaFormat;
+  label: string;
+  description: string;
+}> = [
+  { value: 'CAROUSEL', label: 'Carousel', description: 'Multi-slide PNG deck' },
+  { value: 'SINGLE_IMAGE', label: 'Single Image', description: '1:1 or 4:5 JPEG' },
+  { value: 'STORY', label: 'Story (9:16)', description: '1080×1920 JPEG' },
+];
 
 export interface SlideDimensions {
   width: number;
@@ -12,6 +27,7 @@ export const DEFAULT_ASPECT_RATIO: AspectRatio = '1:1';
 export const SLIDE_DIMENSIONS: Record<AspectRatio, SlideDimensions> = {
   '1:1': { width: 1080, height: 1080 },
   '4:5': { width: 1080, height: 1350 },
+  '9:16': { width: 1080, height: 1920 },
 };
 
 export const ASPECT_RATIO_OPTIONS: ReadonlyArray<{
@@ -21,10 +37,27 @@ export const ASPECT_RATIO_OPTIONS: ReadonlyArray<{
 }> = [
   { value: '1:1', label: '1:1', dimensionsLabel: '1080×1080' },
   { value: '4:5', label: '4:5', dimensionsLabel: '1080×1350' },
+  { value: '9:16', label: '9:16', dimensionsLabel: '1080×1920' },
 ];
 
 export const parseAspectRatio = (value: unknown): AspectRatio =>
-  value === '4:5' ? '4:5' : DEFAULT_ASPECT_RATIO;
+  value === '4:5' || value === '9:16' ? value : DEFAULT_ASPECT_RATIO;
+
+export const parseMediaFormat = (value: unknown): MediaFormat =>
+  value === 'SINGLE_IMAGE' || value === 'STORY' ? value : DEFAULT_MEDIA_FORMAT;
+
+export const resolveMediaFormatAspect = (
+  format: MediaFormat,
+  currentAspect: AspectRatio,
+): AspectRatio => {
+  if (format === 'STORY') {
+    return '9:16';
+  }
+  if (format === 'SINGLE_IMAGE') {
+    return currentAspect === '1:1' || currentAspect === '4:5' ? currentAspect : '4:5';
+  }
+  return currentAspect === '4:5' ? '4:5' : '1:1';
+};
 
 export const getSlideDimensions = (ratio: AspectRatio): SlideDimensions =>
   SLIDE_DIMENSIONS[parseAspectRatio(ratio)];

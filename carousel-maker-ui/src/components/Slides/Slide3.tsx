@@ -11,6 +11,7 @@ export default function Slide3({
   handle,
   isScalingActive,
   aspectRatio,
+  showSafeZone,
   brandTokens,
   isCustomBrandKit,
   exportSingleSlide,
@@ -27,6 +28,7 @@ export default function Slide3({
       totalSlides={totalSlides}
       isScalingActive={isScalingActive}
       aspectRatio={aspectRatio}
+      showSafeZone={showSafeZone}
       brandTokens={brandTokens}
       isCustomBrandKit={isCustomBrandKit}
       exportSingleSlide={exportSingleSlide}

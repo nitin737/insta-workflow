@@ -6,6 +6,7 @@ import {
   formatDayHeading,
   getDerivedQueueCategory,
   getDerivedQueueCategoryLabel,
+  getFormatChipVariant,
   getMonthGridDays,
   getQaScoreTone,
   getStatusLabel,
@@ -248,6 +249,15 @@ export default function QueueCalendarViews({
                         )}
                         {accountBadge.shortLabel}
                       </span>
+                      <span
+                        className={`ig-format-chip ig-format-chip--compact${
+                          getFormatChipVariant(job.mediaFormat) === 'story'
+                            ? ' ig-format-chip--story'
+                            : ''
+                        }`}
+                      >
+                        {job.mediaFormat || 'CAROUSEL'}
+                      </span>
                       <span className="cal-event-title">{job.topic || 'Untitled carousel'}</span>
                     </button>
                   );
@@ -332,6 +342,15 @@ export default function QueueCalendarViews({
                           />
                         )}
                         {accountBadge.shortLabel}
+                      </span>
+                      <span
+                        className={`ig-format-chip ig-format-chip--compact${
+                          getFormatChipVariant(job.mediaFormat) === 'story'
+                            ? ' ig-format-chip--story'
+                            : ''
+                        }`}
+                      >
+                        {job.mediaFormat || 'CAROUSEL'}
                       </span>
                       <span className="cal-event-title cal-event-title--wrap">
                         {job.topic || 'Untitled carousel'}
@@ -420,7 +439,13 @@ export default function QueueCalendarViews({
                               )}
                               {accountBadge.label}
                             </span>
-                            <span className="ig-format-chip">
+                            <span
+                              className={`ig-format-chip${
+                                getFormatChipVariant(job.mediaFormat) === 'story'
+                                  ? ' ig-format-chip--story'
+                                  : ''
+                              }`}
+                            >
                               {job.mediaFormat || 'CAROUSEL'}
                             </span>
                           </>

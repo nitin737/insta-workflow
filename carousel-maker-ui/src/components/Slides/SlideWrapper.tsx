@@ -15,6 +15,7 @@ interface SlideWrapperProps {
   slideNumber: number;
   isScalingActive: boolean;
   aspectRatio?: AspectRatio;
+  showSafeZone?: boolean;
   brandTokens?: BrandKitTokens;
   isCustomBrandKit?: boolean;
   exportSingleSlide: (slideNumber: number) => void;
@@ -32,6 +33,7 @@ export default function SlideWrapper({
   slideNumber,
   isScalingActive,
   aspectRatio = DEFAULT_ASPECT_RATIO,
+  showSafeZone = false,
   brandTokens,
   isCustomBrandKit = false,
   exportSingleSlide,
@@ -174,6 +176,21 @@ export default function SlideWrapper({
             </div>
           </div>
         </div>
+        {aspectRatio === '9:16' && showSafeZone && (
+          <div
+            className="story-safe-zone-overlay"
+            data-export-exclude="true"
+            data-testid={`story-safe-zone-${slideNumber}`}
+            aria-hidden="true"
+          >
+            <div className="story-safe-zone-band story-safe-zone-band--top">
+              <span className="story-safe-zone-label">Top 250px · Profile header</span>
+            </div>
+            <div className="story-safe-zone-band story-safe-zone-band--bottom">
+              <span className="story-safe-zone-label">Bottom 250px · Reply bar</span>
+            </div>
+          </div>
+        )}
       </div>
 
       <div className="slide-toolbar" style={{ width: `${frameWidth}px` }}>
