@@ -278,7 +278,7 @@ public class RenderingService {
         byte[] lastBytes = null;
         for (int quality : JPEG_QUALITY_STEPS) {
             byte[] candidate = screenshotByQuality.apply(quality);
-            if (candidate != null && candidate.length <= MAX_JPEG_BYTES) {
+            if (candidate != null && candidate.length > 0 && candidate.length <= MAX_JPEG_BYTES) {
                 return candidate;
             }
             lastQuality = quality;
@@ -287,6 +287,10 @@ public class RenderingService {
                     mediaFormat.name(), quality, candidate != null ? candidate.length : 0);
         }
         int finalSize = lastBytes != null ? lastBytes.length : 0;
+        if (finalSize == 0) {
+            throw new IllegalStateException(
+                    "Rendered " + mediaFormat.name() + " JPEG capture produced empty bytes.");
+        }
         throw new IllegalStateException(
                 "Rendered " + mediaFormat.name() + " JPEG exceeds Instagram's 8 MB limit even at minimum quality ("
                         + lastQuality + "): " + finalSize + " bytes.");

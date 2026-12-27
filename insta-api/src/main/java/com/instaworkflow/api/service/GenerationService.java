@@ -177,7 +177,12 @@ public class GenerationService {
     }
 
     public List<Job> listRecentJobs(UUID instagramAccountId) {
-        return jobRepository.findTop20ByInstagramAccountIdOrderByCreatedAtDesc(instagramAccountId);
+        return listRecentJobs(DEFAULT_TENANT_ID, instagramAccountId);
+    }
+
+    public List<Job> listRecentJobs(Long tenantId, UUID instagramAccountId) {
+        return jobRepository.findTop20ByTenantIdAndInstagramAccountIdOrderByCreatedAtDesc(
+                tenantId, instagramAccountId);
     }
 
     public List<Job> listJobsInRange(LocalDateTime from, LocalDateTime to) {
@@ -189,7 +194,12 @@ public class GenerationService {
     }
 
     public List<Job> listJobsInRange(UUID instagramAccountId, LocalDateTime from, LocalDateTime to) {
-        return jobRepository.findByInstagramAccountIdInDateRange(instagramAccountId, from, to);
+        return listJobsInRange(DEFAULT_TENANT_ID, instagramAccountId, from, to);
+    }
+
+    public List<Job> listJobsInRange(Long tenantId, UUID instagramAccountId, LocalDateTime from, LocalDateTime to) {
+        return jobRepository.findByTenantIdAndInstagramAccountIdInDateRange(
+                tenantId, instagramAccountId, from, to);
     }
 
     public Job approveJob(UUID jobId, LocalDateTime scheduledAt) {
@@ -259,8 +269,11 @@ public class GenerationService {
         long effectiveTenantId = tenantId != null ? tenantId : DEFAULT_TENANT_ID;
         Job source = jobRepository.findById(sourceJobId)
                 .orElseThrow(() -> new NoSuchElementException("Job not found: " + sourceJobId));
-        if (source.getTenantId() != null && !source.getTenantId().equals(effectiveTenantId)) {
+        if (!java.util.Objects.equals(source.getTenantId(), effectiveTenantId)) {
             throw new NoSuchElementException("Job not found: " + sourceJobId);
+        }
+        if (MediaFormat.parseOrDefault(source.getMediaFormat()) != MediaFormat.CAROUSEL) {
+            throw new IllegalArgumentException("Only CAROUSEL jobs can be repurposed.");
         }
 
         if (request == null || request.targetFormat() == null || request.targetFormat().isBlank()) {
@@ -333,7 +346,8 @@ public class GenerationService {
         try {
             derived.setCarouselJson(objectMapper.writeValueAsString(selectedData));
         } catch (Exception ex) {
-            log.warn("Could not serialize repurposed carouselJson for source job {}: {}", sourceJobId, ex.getMessage());
+            log.warn("Could not serialize repurposed carouselJson for source job {}: {}",
+                    sourceJobId, SecretRedactor.redact(ex.getMessage()));
         }
 
         Job saved = jobRepository.save(derived);

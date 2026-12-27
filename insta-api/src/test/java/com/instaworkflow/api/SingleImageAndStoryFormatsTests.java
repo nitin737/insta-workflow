@@ -519,6 +519,12 @@ class SingleImageAndStoryFormatsTests {
                 .hasMessageContaining("30");
         assertThat(exhaustedQualities).containsExactly(90, 80, 70, 60, 50, 40, 30);
 
+        // Fails explicitly instead of returning an empty 0-byte JPEG buffer
+        assertThatThrownBy(() -> RenderingService.captureJpegWithinLimit(q -> new byte[0], MediaFormat.STORY))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("STORY")
+                .hasMessageContaining("empty");
+
         // RenderingService rejects unconfigured sidecar for single-frame JPEG
         RenderingService unconfigured = new RenderingService(
                 mock(TemplateEngine.class), mock(StorageService.class));

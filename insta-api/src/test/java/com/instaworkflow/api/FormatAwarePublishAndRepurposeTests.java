@@ -70,6 +70,7 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -662,6 +663,58 @@ class FormatAwarePublishAndRepurposeTests {
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.error").isNotEmpty());
         countBefore += 1;
+
+        // NULL-tenant source job -> 404 without inserting rows
+        Job nullTenantSource = new Job("null-tenant", JobStatus.COMPLETED);
+        nullTenantSource.setTenantId(null);
+        nullTenantSource.setCarouselJson(LEGACY_FIVE_SLIDE_JSON);
+        nullTenantSource = jobRepository.saveAndFlush(nullTenantSource);
+        mvc.perform(post("/api/v1/carousels/{jobId}/repurpose", nullTenantSource.getId())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"targetFormat\":\"STORY\"}"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error").isNotEmpty());
+        countBefore += 1;
+
+        // Non-CAROUSEL source jobs (STORY / SINGLE_IMAGE) -> 400 without inserting rows
+        Job storySource = new Job("story-source", JobStatus.COMPLETED);
+        storySource.setTenantId(1L);
+        storySource.setMediaFormat(MediaFormat.STORY.name());
+        storySource.setCarouselJson(LEGACY_FIVE_SLIDE_JSON);
+        storySource = jobRepository.saveAndFlush(storySource);
+        mvc.perform(post("/api/v1/carousels/{jobId}/repurpose", storySource.getId())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"targetFormat\":\"SINGLE_IMAGE\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error", containsString("CAROUSEL")));
+        countBefore += 1;
+
+        // Account-filtered GET /api/v1/carousels enforces tenantId (recent + date range)
+        Job tenant1Job = new Job("tenant1-acct-a", JobStatus.COMPLETED);
+        tenant1Job.setTenantId(1L);
+        tenant1Job.setInstagramAccountId(accA.getId());
+        tenant1Job = jobRepository.saveAndFlush(tenant1Job);
+        Job tenant99Job = new Job("tenant99-acct-a", JobStatus.COMPLETED);
+        tenant99Job.setTenantId(99L);
+        tenant99Job.setInstagramAccountId(accA.getId());
+        tenant99Job = jobRepository.saveAndFlush(tenant99Job);
+        countBefore += 2;
+
+        String recentListJson = mvc.perform(get("/api/v1/carousels")
+                        .param("instagramAccountId", accA.getId().toString()))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(recentListJson).contains(tenant1Job.getId().toString())
+                .doesNotContain(tenant99Job.getId().toString());
+
+        String rangedListJson = mvc.perform(get("/api/v1/carousels")
+                        .param("instagramAccountId", accA.getId().toString())
+                        .param("from", "2020-01-01")
+                        .param("to", "2099-01-01"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(rangedListJson).contains(tenant1Job.getId().toString())
+                .doesNotContain(tenant99Job.getId().toString());
 
         // CAROUSEL target -> 400
         mvc.perform(post("/api/v1/carousels/{jobId}/repurpose", sourceValid.getId())
