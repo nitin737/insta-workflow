@@ -67,6 +67,8 @@ okrs = ["OKR-3"]
 invariants = ["INV-4", "INV-5", "INV-6"]
 context = [
   "carousel-maker-ui/DESIGN.md",
+  "_bmad-output/initiative-carousel-studio-v2/tickets/epic-single-image-story-formats/ux-epic-single-image-story-formats/EXPERIENCE.md",
+  "_bmad-output/initiative-carousel-studio-v2/tickets/epic-single-image-story-formats/ux-epic-single-image-story-formats/mockups/single-image-story-prototype.html",
   "carousel-maker-ui/src/utils/slideHelpers.ts",
   "carousel-maker-ui/src/utils/exportCarousel.ts",
   "carousel-maker-ui/src/services/instaApi.ts",
@@ -80,6 +82,8 @@ context = [
 references = [
   "parent — _bmad-output/initiative-carousel-studio-v2/tickets/epic-single-image-story-formats/epic-single-image-story-formats.md, section Requirements",
   "design — carousel-maker-ui/DESIGN.md",
+  "ux — _bmad-output/initiative-carousel-studio-v2/tickets/epic-single-image-story-formats/ux-epic-single-image-story-formats/EXPERIENCE.md, sections #information-architecture, #key-flows, #state-patterns, #component-patterns, #microcopy-and-accessibility, #mockups",
+  "mockup — _bmad-output/initiative-carousel-studio-v2/tickets/epic-single-image-story-formats/ux-epic-single-image-story-formats/mockups/single-image-story-prototype.html",
   "spec — docs/specs/automation_spec.md, sections 3A, 3B, 3C"
 ]
 after = [1, 2]

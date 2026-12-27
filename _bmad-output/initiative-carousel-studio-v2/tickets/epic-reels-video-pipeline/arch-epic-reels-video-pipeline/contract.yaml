@@ -1,0 +1,165 @@
+# Canonical machine-readable seam contract for E04 (Reels Video Pipeline)
+# Companion to arch-epic-reels-video-pipeline.md
+
+version: "1.0.0"
+status: final
+epic: epic-reels-video-pipeline
+
+limits:
+  aspectRatio: "9:16"
+  width: 1080
+  height: 1920
+  minDurationSeconds: 3.0
+  maxDurationSeconds: 60.0
+  defaultDurationSeconds: 20.0
+  minFps: 23
+  maxFps: 60
+  defaultFps: 30
+  maxOutputBytes: 52428800 # 50 MB (headroom under Cloudinary Free 100 MB & Meta 300 MB)
+  requiredVideoCodec: h264
+  requiredAudioCodec: aac
+  requiredPixFmt: yuv420p
+  requireFastStart: true
+
+services:
+  video-renderer:
+    defaultUrl: http://video-renderer:3002
+    authHeader: X-Renderer-Token # enforced when VIDEO_RENDERER_TOKEN is set
+    endpoints:
+      GET /health:
+        response200:
+          status: ok
+          service: video-renderer
+          ffmpegVersion: string
+          ffprobeVersion: string
+          busy: boolean
+          maxDurationSeconds: number
+          maxOutputBytes: integer
+        response503:
+          error: string
+      GET /audio-tracks:
+        response200:
+          items:
+            - id: string
+              label: string
+              mood: string
+              durationSeconds: number
+              license: string
+      POST /render-reel:
+        request:
+          html: string
+          slideIds: string[]
+          outroHtml: string | null
+          sceneDurationsSeconds: number[]
+          transition: fade | slideleft | none
+          audioTrackId: string | null # "none" for silent stereo AAC
+          fps: integer # default 30
+          maxBytes: integer # default 52428800
+        response200:
+          renderId: string
+          artifactUrl: string # /artifacts/{renderId}
+          coverUrl: string | null # /artifacts/{renderId}/cover
+          probe:
+            width: integer
+            height: integer
+            durationSeconds: number
+            videoCodec: string
+            audioCodec: string
+            pixFmt: string
+            frameRate: number
+            fileSizeBytes: integer
+            hasFastStart: boolean
+          renderDurationMs: integer
+          audioTrackUsed: string # track id or "silent"
+        errors:
+          - 400: invalid scenes, duration, or output exceeds maxBytes
+          - 401: invalid or missing X-Renderer-Token
+          - 429: worker busy (concurrency = 1)
+          - 500: Playwright or FFmpeg failure
+      GET /artifacts/{renderId}:
+        response200:
+          contentType: video/mp4
+        errors:
+          - 404: artifact not found or expired
+      GET /artifacts/{renderId}/cover:
+        response200:
+          contentType: image/jpeg
+        errors:
+          - 404: cover not found or expired
+      DELETE /artifacts/{renderId}:
+        response204: empty
+      POST /probe:
+        request:
+          oneOf:
+            - multipartFile: file (video/mp4)
+            - json: { url: string (https only) }
+        response200:
+          width: integer
+          height: integer
+          durationSeconds: number
+          videoCodec: string
+          audioCodec: string
+          pixFmt: string
+          frameRate: number
+          fileSizeBytes: integer
+          hasFastStart: boolean
+        errors:
+          - 400: non-HTTPS URL, unreadable media, or non-MP4 input
+
+  insta-api-additions:
+    endpoints:
+      GET /api/v1/reels/audio-tracks:
+        response200: AudioTrack[]
+        response503: { error: string }
+      POST /api/v1/carousels:
+        additiveRequestFields:
+          mediaFormat: CAROUSEL | SINGLE_IMAGE | STORY | REEL
+          aspectRatio: "1:1" | "4:5" | "9:16" # REEL requires "9:16" (default)
+          audioTrackId: string | null
+          targetDurationSeconds: number | null # 3..60, default 20
+        response:
+          async: 202 Accepted (CarouselResponse)
+          sync: 200 OK (CarouselResponse)
+      POST /api/v1/carousels/upload:
+        reelRules:
+          files: exactly 1 MP4 file (<= 50 MB via MAX_VIDEO_UPLOAD_SIZE, MAX_UPLOAD_REQUEST_SIZE=60MB, verified via video-renderer POST /probe)
+          optionalCover: 1 JPEG/PNG file
+          aspectRatio: locked to "9:16"
+        response201: CarouselResponse
+        errors:
+          - 400: non-MP4, > 50 MB, wrong dimensions/codecs/duration, or != 1 video file
+      POST /api/v1/carousels/{jobId}/repurpose:
+        additiveTargetFormat: REEL
+        response202: CarouselResponse # async render for REEL (E03 SINGLE_IMAGE/STORY remain 201 Created)
+        additiveRequestFields:
+          audioTrackId: string | null
+          targetDurationSeconds: number | null
+          includeOutro: boolean # default true
+        notes: >
+          Builds ReelStoryboard deterministically from sourceJob.carouselJson (zero LLM calls).
+          Persists sourceJobId = jobId and tenantId = sourceJob.tenantId.
+    additiveCarouselResponseFields:
+      videoUrl: string | null
+      coverUrl: string | null
+      durationSeconds: number | null
+      videoSizeBytes: integer | null
+      audioTrackId: string | null
+      reelSpecJson: string | null
+
+metaPublishing:
+  mediaType: REELS
+  createContainerPath: POST /{ig-user-id}/media
+  params:
+    media_type: REELS
+    video_url: string (public HTTPS MP4)
+    caption: string
+    cover_url: string | null # optional public HTTPS JPEG
+    share_to_feed: true
+  polling:
+    maxAttempts: 30
+    intervalMs: 5000 # 150s ceiling
+  publishPath: POST /{ig-user-id}/media_publish
+  dryRunBehavior: >
+    When INSTAGRAM_DRY_RUN=true, validate HTTPS URLs, size <= 50 MB, 1080x1920, H.264/AAC,
+    duration 3..60s, and resolve per-account credentials (INV-4); log payload summary and
+    never call media_publish (INV-5).

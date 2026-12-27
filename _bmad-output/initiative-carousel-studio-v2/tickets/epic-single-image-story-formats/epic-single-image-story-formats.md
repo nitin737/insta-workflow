@@ -10,6 +10,8 @@ sources:
   - _bmad-output/initiative-carousel-studio-v2/prd-carousel-studio-v2.md
 companions:
   - _bmad-output/initiative-carousel-studio-v2/prd-carousel-studio-v2.md
+  - _bmad-output/initiative-carousel-studio-v2/tickets/epic-single-image-story-formats/ux-epic-single-image-story-formats/ux-epic-single-image-story-formats.md
+  - _bmad-output/initiative-carousel-studio-v2/tickets/epic-single-image-story-formats/ux-epic-single-image-story-formats/EXPERIENCE.md
   - docs/specs/automation_spec.md
 after: ["epic-multi-account-publishing"]
 refined: true
@@ -125,5 +127,5 @@ Inherited from [initiative-carousel-studio-mvp.md](../../../initiative-carousel-
 - Decision: 2026-12-27 — **JPEG capture strategy:** Capture sRGB JPEG directly from Playwright in `RenderingService` for `SINGLE_IMAGE` and `STORY` (stepping quality down from `90` if needed to stay `<= 8 MB`), so both local storage and Cloudinary receive Meta-ready JPEGs. Keep `CAROUSEL` PNG capture unchanged (`INV-6`).
 - Decision: 2026-12-27 — **Scope for `OKR-3` Excellent:** Include the 1-click **"Repurpose deck → Story teaser + Feed single"** batch button in Story `3.3`.
 - Decision: 2026-12-27 — **Slice into 3 sequential stories (`1 → 2 → 3`):** `1` = Flyway `V3` + `MediaFormat` + `9:16` SSR safe zones + Playwright JPEG capture; `2` = format-aware Meta publishing + `/repurpose` API; `3` = Studio `9:16` / safe-zone / JPEG export + `/#/auto` picker + `/queue` badges & batch repurpose + `automation_spec.md` close.
-- Decision: 2026-12-27 — **Specialists skipped:** User explicitly opted to skip fresh chats with Winston (`arch-epic`) and Sally (`ux-epic`) for `E03`; builders follow existing `DESIGN.md`, `E02` UI patterns, and the refined story contracts directly.
+- Decision: 2026-12-27 — **Specialists update:** Winston (`arch-epic`) remains skipped. User subsequently ran Sally (`ux-epic-single-image-story-formats/`, `status: final`) settling Option A (`Safe Zone: ON` default for `9:16`/`STORY`), Option B (`RepurposeModal` mini-modal), and partial-batch inline retry.
 - Parked: Instagram Story `user_tags` (coordinate-based user mentions) — out of scope for `E03` unless requested later.

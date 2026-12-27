@@ -8,6 +8,8 @@ okrs: ["OKR-3"]
 invariants: ["INV-4", "INV-5", "INV-6"]
 context:
   - carousel-maker-ui/DESIGN.md
+  - _bmad-output/initiative-carousel-studio-v2/tickets/epic-single-image-story-formats/ux-epic-single-image-story-formats/EXPERIENCE.md
+  - _bmad-output/initiative-carousel-studio-v2/tickets/epic-single-image-story-formats/ux-epic-single-image-story-formats/mockups/single-image-story-prototype.html
   - carousel-maker-ui/src/utils/slideHelpers.ts
   - carousel-maker-ui/src/utils/exportCarousel.ts
   - carousel-maker-ui/src/services/instaApi.ts
@@ -35,13 +37,13 @@ Connect `carousel-maker-ui` to Stories `1` and `2` for creating, previewing, exp
 ## Requirements
 
 - **E03-REQ-09 — `9:16` aspect ratio preset (`MVP INV-1`):** `carousel-maker-ui` shall extend `AspectRatio` in `slideHelpers.ts` to `'1:1' | '4:5' | '9:16'` (`1080×1920`) while keeping `'1:1'` as default.
-- **E03-REQ-09 — Toggleable safe-zone guide (`MVP INV-2`, `OQ-3`):** Studio and `/#/auto` shall render a toggleable `9:16` Story safe-zone overlay marking the top and bottom `250px` danger zones and exclude that overlay (and all editor chrome) from exported PNG and JPEG blobs.
+- **E03-REQ-09 — Toggleable safe-zone guide (`MVP INV-2`, `OQ-3`):** Studio and `/#/auto` shall render a toggleable `9:16` Story safe-zone overlay (default **ON** when `9:16` / `STORY` opens) marking the top and bottom `250px` danger zones and exclude that overlay (and all editor chrome) from exported PNG and JPEG blobs.
 - **E03-REQ-09 — Single-frame JPEG export (`OQ-3`, `MVP INV-1`):** `exportCarousel.ts` shall export single-frame JPEG blobs (`quality: 0.9`), warning or rejecting when the encoded blob exceeds `8 MB`, while preserving existing PNG, ZIP, and PDF exports.
 - **E03-REQ-10 — `/#/auto` format selector (`OQ-3`, `INV-6`):** `/#/auto` shall provide a `Media Format` selector (`CAROUSEL`, `SINGLE_IMAGE`, `STORY`, defaulting to `CAROUSEL`), allowing `1:1`/`4:5` (default `4:5`) for `SINGLE_IMAGE` and locking `9:16` for `STORY`.
 - **E03-REQ-10 — Story API constraints notice (`OQ-3`):** WHEN `STORY` is selected on `/#/auto` or in `PublishToInstagramAction`, the UI shall display an inline notice that Instagram Stories via API do not support captions or interactive stickers and omit `caption` from Story upload/publish metadata.
 - **E03-REQ-10 — Legacy payload omission (`INV-6`):** WHEN `CAROUSEL` is selected without explicit overrides, `instaApi.ts` shall omit `mediaFormat` and `aspectRatio` for legacy callers.
 - **E03-REQ-11 — `/queue` format badges & lineage:** `QueuePage`, `QueueCalendarViews`, and `QueueJobDrawer` shall display `CAROUSEL`, `SINGLE_IMAGE`, and `STORY` format badges and display `sourceJobId` lineage when present on a job.
-- **E03-REQ-11 — Repurpose & 1-click batch actions (`OKR-3`, `MVP INV-5`):** On `COMPLETED`, `APPROVED`, or `PUBLISHED` `CAROUSEL` jobs, `QueueJobDrawer` shall provide **Repurpose → Single Image**, **Repurpose → Story (9:16)**, and 1-click **Repurpose → Story + Feed Single** calling `POST /api/v1/carousels/{jobId}/repurpose`, displaying inline per-item status and non-destructive error feedback without clearing existing queue state.
+- **E03-REQ-11 — Repurpose & 1-click batch actions (`OKR-3`, `MVP INV-5`):** On `COMPLETED`, `APPROVED`, or `PUBLISHED` `CAROUSEL` jobs, `QueueJobDrawer` shall provide a **`Repurpose…`** button opening a focused **`RepurposeModal`** (Option B: `S1..SN` slide tile picker, `1:1`/`4:5` aspect toggle, optional account override, **Story (9:16)**, **Feed Single**, and 1-click **Story + Feed Single (Batch)**) calling `POST /api/v1/carousels/{jobId}/repurpose`. On partial batch failure, the modal shall stay open showing `[OK]` on the succeeded item and an inline **`Retry`** button on the failed item without duplicating the succeeded job or clearing existing queue state.
 - **E03-REQ-12 (`OKR-3`) — Spec sync & verification:** `docs/specs/automation_spec.md` §3A, §3B, and §3C shall be updated for `SINGLE_IMAGE`, `STORY`, Flyway `V3`, JPEG capture, and `/repurpose`, and automated tests shall confirm fresh + repurposed flows, dry-run validation (`INV-5`), account routing (`INV-4`), and zero `CAROUSEL` regressions (`INV-6`).
 
 ## Invariants & Boundaries
@@ -64,9 +66,11 @@ Verify: Run `node --test tests/*.test.ts`, `npx tsc --noEmit`, `npx oxlint`, and
 
 - parent — `_bmad-output/initiative-carousel-studio-v2/tickets/epic-single-image-story-formats/epic-single-image-story-formats.md`, section Requirements
 - design — `carousel-maker-ui/DESIGN.md`
+- ux — `_bmad-output/initiative-carousel-studio-v2/tickets/epic-single-image-story-formats/ux-epic-single-image-story-formats/EXPERIENCE.md`, sections `#information-architecture`, `#key-flows`, `#state-patterns`, `#component-patterns`, `#microcopy-and-accessibility`, `#mockups`
+- mockup — `_bmad-output/initiative-carousel-studio-v2/tickets/epic-single-image-story-formats/ux-epic-single-image-story-formats/mockups/single-image-story-prototype.html`
 - spec — `docs/specs/automation_spec.md`, sections 3A, 3B, 3C
 
 ## Notes
 
-- Decision: 2026-12-27 — User skipped Sally (`ux-epic`) for `E03`; reuse existing `DESIGN.md` tokens, `E02` chip/modal patterns, and inline amber warning box styling.
-- Decision: 2026-12-27 — Includes `OKR-3` Excellent 1-click **"Repurpose → Story + Feed Single"** batch action in `QueueJobDrawer`.
+- Decision: 2026-12-27 — **UX companion completed & adopted:** Sally (`ux-epic-single-image-story-formats/`) settled Option A (`Safe Zone: ON` default for `9:16`/`STORY`, always stripped on export), Option B (`Repurpose…` button opening focused `RepurposeModal` with slide picker & account override), and partial-failure retry without duplicating the succeeded job.
+- Decision: 2026-12-27 — Includes `OKR-3` Excellent 1-click **"Repurpose → Story + Feed Single"** batch action in `RepurposeModal`.
