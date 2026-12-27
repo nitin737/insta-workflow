@@ -26,6 +26,7 @@ export interface Slide1Props {
   backgroundImage?: string;
   headerTheme?: string;
   handle?: string;
+  footerAction?: string;
   contributorAvatars?: string[];
   isTemplate?: boolean;
 }
@@ -50,6 +51,7 @@ export default function Slide1({
   backgroundImage = "src/assets/slide1-bg.jpg",
   headerTheme,
   handle = "@golang_verse",
+  footerAction = "Swipe →",
   contributorAvatars,
   isTemplate = false,
 }: Slide1Props) {
@@ -64,7 +66,7 @@ export default function Slide1({
       backgroundImage={backgroundImage}
       showHeader={false}
       handle={isTemplate ? "@[[${carousel.slide1.owner}]]" : handle}
-      footerAction="Swipe →"
+      footerAction={footerAction}
     >
       <div className="glow-accent-1"></div>
 

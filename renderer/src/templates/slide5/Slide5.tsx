@@ -16,6 +16,7 @@ export interface Slide5Props {
   qrCodeDataUri?: string;
   backgroundImage?: string;
   handle?: string;
+  footerAction?: string;
   isTemplate?: boolean;
 }
 
@@ -31,6 +32,7 @@ export default function Slide5({
   qrCodeDataUri = "",
   backgroundImage = "../assets/other-slide-bg.jpg",
   handle = "@golang_verse",
+  footerAction = "Save Post 🔖",
   isTemplate = false,
 }: Slide5Props) {
   return (
@@ -41,7 +43,7 @@ export default function Slide5({
       badgeText="GET STARTED"
       badgeClass="badge-ai"
       handle={isTemplate ? "@[[${carousel.slide1.owner}]]" : handle}
-      footerAction="Save Post 🔖"
+      footerAction={footerAction}
     >
       <div className="glow-accent-1"></div>
       <div className="glow-accent-2"></div>

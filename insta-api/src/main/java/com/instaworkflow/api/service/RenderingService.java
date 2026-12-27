@@ -1,11 +1,14 @@
 package com.instaworkflow.api.service;
 
 import com.instaworkflow.api.dto.CarouselData;
+import com.instaworkflow.api.dto.MediaFormat;
 import com.instaworkflow.api.service.storage.StorageService;
 import com.microsoft.playwright.Browser;
 import com.microsoft.playwright.BrowserType;
+import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Playwright;
+import com.microsoft.playwright.options.ScreenshotType;
 import jakarta.annotation.PreDestroy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -28,6 +31,7 @@ import java.util.UUID;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.function.IntFunction;
 import java.util.stream.Collectors;
 
 @Service
@@ -37,6 +41,8 @@ public class RenderingService {
 
     private static final int VIEWPORT_WIDTH = 1080;
     private static final int VIEWPORT_HEIGHT = 1080;
+    public static final int MAX_JPEG_BYTES = 8 * 1024 * 1024;
+    static final int[] JPEG_QUALITY_STEPS = {90, 80, 70, 60, 50, 40, 30};
     private static final String DEFAULT_TEMPLATE = "v1";
 
     private final TemplateEngine templateEngine;
@@ -193,12 +199,119 @@ public class RenderingService {
         }
     }
 
+    public RenderArtifacts renderSingleFrameWithArtifacts(
+            CarouselData data,
+            String templateName,
+            String pillar,
+            String tone,
+            MediaFormat mediaFormat,
+            String aspectRatio) {
+        if (mediaFormat == null || !mediaFormat.isStaticSingleFrame()) {
+            throw new IllegalArgumentException(
+                    "renderSingleFrameWithArtifacts requires SINGLE_IMAGE or STORY mediaFormat.");
+        }
+        String resolvedAspectRatio = MediaFormat.resolveAspectRatio(mediaFormat, aspectRatio);
+        int[] dimensions = MediaFormat.dimensionsForAspectRatio(resolvedAspectRatio);
+        int width = dimensions[0];
+        int height = dimensions[1];
+
+        var runId = UUID.randomUUID().toString().substring(0, 8);
+        var baseTemplate = (templateName != null && !templateName.isBlank()) ? templateName : DEFAULT_TEMPLATE;
+        var safeTopic = data.topic() != null
+                ? data.topic().replaceAll("[^a-zA-Z0-9-_]", "").toLowerCase()
+                : "topic";
+        if (safeTopic.isBlank()) {
+            safeTopic = "topic";
+        }
+        String rendererFormat = mediaFormat.rendererFormat();
+        String failureSubject = mediaFormat.name() + " frame";
+
+        log.info("Starting {} JPEG rendering (aspectRatio={}, viewport={}x{}, runId={})",
+                mediaFormat.name(), resolvedAspectRatio, width, height, runId);
+
+        if (rendererClient == null) {
+            throw new IllegalStateException(
+                    "SSR renderer is unreachable (app.renderer.url is not configured); cannot render " + failureSubject + ".");
+        }
+
+        Browser activeBrowser = getOrLaunchBrowser();
+        try (var context = activeBrowser.newContext(new Browser.NewContextOptions()
+                .setViewportSize(width, height));
+                var page = context.newPage()) {
+
+            SidecarRenderResponse sidecarHtml = tryRenderViaSidecar(
+                    data, baseTemplate, pillar, tone, rendererFormat, resolvedAspectRatio, true, failureSubject);
+            String slideId = sidecarHtml.slideIds().get(0);
+            page.setContent(sidecarHtml.html());
+            page.waitForLoadState();
+
+            byte[] jpegBytes = captureSingleFrameJpeg(page, "#" + slideId, mediaFormat);
+            String fileName = "%s_%s_%s".formatted(safeTopic, rendererFormat, runId);
+            String imageUrl = storageService.saveImage(jpegBytes, fileName);
+            return new RenderArtifacts(
+                    List.of(imageUrl),
+                    null,
+                    100,
+                    "Vision QA skipped for static single-frame JPEG");
+        } catch (IllegalStateException e) {
+            log.error("{} rendering failed for runId: {}: {}", mediaFormat.name(), runId, e.getMessage(), e);
+            throw e;
+        } catch (Exception e) {
+            log.error("{} rendering failed for runId: {}", mediaFormat.name(), runId, e);
+            throw new RuntimeException("Failed to render " + mediaFormat.name() + ": " + runId, e);
+        }
+    }
+
+    private byte[] captureSingleFrameJpeg(Page page, String selector, MediaFormat mediaFormat) {
+        applyOverflowQa(page, selector, 1);
+        Locator slideLocator = page.locator(selector);
+        slideLocator.scrollIntoViewIfNeeded();
+        return captureJpegWithinLimit(
+                quality -> slideLocator.screenshot(new Locator.ScreenshotOptions()
+                        .setType(ScreenshotType.JPEG)
+                        .setQuality(quality)),
+                mediaFormat);
+    }
+
+    public static byte[] captureJpegWithinLimit(IntFunction<byte[]> screenshotByQuality, MediaFormat mediaFormat) {
+        int lastQuality = JPEG_QUALITY_STEPS[JPEG_QUALITY_STEPS.length - 1];
+        byte[] lastBytes = null;
+        for (int quality : JPEG_QUALITY_STEPS) {
+            byte[] candidate = screenshotByQuality.apply(quality);
+            if (candidate != null && candidate.length <= MAX_JPEG_BYTES) {
+                return candidate;
+            }
+            lastQuality = quality;
+            lastBytes = candidate;
+            log.info("Rendered {} JPEG at quality {} exceeds 8 MB ({} bytes); stepping quality down",
+                    mediaFormat.name(), quality, candidate != null ? candidate.length : 0);
+        }
+        int finalSize = lastBytes != null ? lastBytes.length : 0;
+        throw new IllegalStateException(
+                "Rendered " + mediaFormat.name() + " JPEG exceeds Instagram's 8 MB limit even at minimum quality ("
+                        + lastQuality + "): " + finalSize + " bytes.");
+    }
+
     private SidecarRenderResponse tryRenderViaSidecar(
             CarouselData data, String templateName, String pillar, String tone, String format, boolean requireSidecar) {
+        return tryRenderViaSidecar(
+                data, templateName, pillar, tone, format, null, requireSidecar, "variable-length slides[] deck");
+    }
+
+    private SidecarRenderResponse tryRenderViaSidecar(
+            CarouselData data,
+            String templateName,
+            String pillar,
+            String tone,
+            String format,
+            String aspectRatio,
+            boolean requireSidecar,
+            String failureSubject) {
         if (rendererClient == null) {
             if (requireSidecar) {
                 throw new IllegalStateException(
-                        "SSR renderer is unreachable (app.renderer.url is not configured); cannot render variable-length slides[] deck.");
+                        "SSR renderer is unreachable (app.renderer.url is not configured); cannot render "
+                                + failureSubject + ".");
             }
             return null;
         }
@@ -209,6 +322,9 @@ public class RenderingService {
             body.put("tone", tone);
             body.put("templateName", templateName);
             body.put("format", format);
+            if (aspectRatio != null && !aspectRatio.isBlank()) {
+                body.put("aspectRatio", aspectRatio);
+            }
             if (data.slides() != null && !data.slides().isEmpty()) {
                 body.put("slides", data.slides());
             } else {
@@ -229,7 +345,7 @@ public class RenderingService {
             if (requireSidecar && isInvalidSidecarResponse(response, format)) {
                 throw new IllegalStateException(
                         "SSR renderer returned an invalid response at " + rendererUrl
-                                + "; cannot render variable-length slides[] deck.");
+                                + "; cannot render " + failureSubject + ".");
             }
             return response;
         } catch (Exception e) {
@@ -239,7 +355,7 @@ public class RenderingService {
                 }
                 throw new IllegalStateException(
                         "SSR renderer is unreachable at " + rendererUrl
-                                + "; cannot render variable-length slides[] deck (" + e.getMessage() + ").",
+                                + "; cannot render " + failureSubject + " (" + e.getMessage() + ").",
                         e);
             }
             log.warn("Renderer SSR sidecar unavailable at {} ({}); falling back to Thymeleaf", rendererUrl, e.getMessage());
@@ -272,6 +388,13 @@ public class RenderingService {
     }
 
     private byte[] captureSlideWithOverflowQa(Page page, String selector, int slideNumber) {
+        applyOverflowQa(page, selector, slideNumber);
+        var slideLocator = page.locator(selector);
+        slideLocator.scrollIntoViewIfNeeded();
+        return slideLocator.screenshot();
+    }
+
+    private void applyOverflowQa(Page page, String selector, int slideNumber) {
         String[][] scaleSteps = {
                 {"0.82rem", "0.94"},
                 {"0.72rem", "0.86"}
@@ -307,10 +430,6 @@ public class RenderingService {
                     }
                     """, List.of(selector, step[0], step[1]));
         }
-
-        var slideLocator = page.locator(selector);
-        slideLocator.scrollIntoViewIfNeeded();
-        return slideLocator.screenshot();
     }
 
     private synchronized Browser getOrLaunchBrowser() {

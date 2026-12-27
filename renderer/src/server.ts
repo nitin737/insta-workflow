@@ -52,7 +52,10 @@ export function createRendererServer() {
         return sendJson(res, 200, result);
       } catch (err: any) {
         const message = err?.message || 'Failed to render carousel';
-        const status = message.includes('No slides') || err instanceof SyntaxError ? 400 : 500;
+        const status = message.includes('No slides')
+          || message.includes("Invalid 'format'")
+          || message.includes("Invalid 'aspectRatio'")
+          || err instanceof SyntaxError ? 400 : 500;
         return sendJson(res, status, { error: message });
       }
     }

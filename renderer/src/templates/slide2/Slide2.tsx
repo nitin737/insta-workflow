@@ -4,32 +4,39 @@ import Slide2PainCard from './components/Slide2PainCard';
 import Slide2CureCard from './components/Slide2CureCard';
 
 export interface Slide2Props {
+  slideNumber?: number;
+  totalSlides?: number;
   headline?: string;
   pain?: string;
   cure?: string;
   features?: string[];
   backgroundImage?: string;
   handle?: string;
+  footerAction?: string;
   isTemplate?: boolean;
 }
 
 export default function Slide2({
+  slideNumber = 2,
+  totalSlides = 5,
   headline = "",
   pain = "",
   cure = "",
   features = [],
   backgroundImage = "../assets/other-slide-bg.jpg",
   handle = "@golang_verse",
+  footerAction = "Swipe →",
   isTemplate = false,
 }: Slide2Props) {
   return (
     <SlideWrapper
-      slideNumber={2}
+      slideNumber={slideNumber}
+      totalSlides={totalSlides}
       backgroundImage={backgroundImage}
       badgeText="THE PROBLEM & THE SOLUTION"
       badgeClass="badge-go"
       handle={isTemplate ? "@[[${carousel.slide1.owner}]]" : handle}
-      footerAction="Swipe →"
+      footerAction={footerAction}
     >
       <div className="s2-glow-red" />
       <div className="s2-glow-cyan" />

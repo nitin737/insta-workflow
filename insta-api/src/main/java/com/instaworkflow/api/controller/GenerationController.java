@@ -122,7 +122,8 @@ public class GenerationController {
         try {
             DeckFormat format = DeckFormat.parseOrDefault(request.deckFormat());
             DeckFormat.resolveSlideCount(format, request.slideCount());
-            MediaFormat.parseOrDefaultForE02(request.mediaFormat());
+            MediaFormat mediaFormat = MediaFormat.parseOrDefault(request.mediaFormat());
+            MediaFormat.resolveAspectRatio(mediaFormat, request.aspectRatio());
             boolean dryRun = instagramProperties.isDryRun();
             if (sync) {
                 Job job = generationService.processGeneration(request, DEFAULT_TENANT_ID);
@@ -145,7 +146,8 @@ public class GenerationController {
             @RequestParam(value = "approveImmediately", defaultValue = "false") boolean approveImmediately,
             @RequestParam(value = "brandKitId", required = false) String brandKitId,
             @RequestParam(value = "instagramAccountId", required = false) UUID instagramAccountId,
-            @RequestParam(value = "mediaFormat", required = false) String mediaFormat) {
+            @RequestParam(value = "mediaFormat", required = false) String mediaFormat,
+            @RequestParam(value = "aspectRatio", required = false) String aspectRatio) {
         try {
             Job job = generationService.createUploadedJob(
                     files,
@@ -157,7 +159,8 @@ public class GenerationController {
                     DEFAULT_TENANT_ID,
                     brandKitId,
                     instagramAccountId,
-                    mediaFormat);
+                    mediaFormat,
+                    aspectRatio);
             return ResponseEntity.status(HttpStatus.CREATED)
                     .body(CarouselResponse.from(job, instagramProperties.isDryRun()));
         } catch (IllegalArgumentException ex) {
@@ -225,6 +228,8 @@ public class GenerationController {
             String brandKitId,
             UUID instagramAccountId,
             String mediaFormat,
+            UUID sourceJobId,
+            String aspectRatio,
             String topic,
             String caption,
             String hashtags,
@@ -248,6 +253,8 @@ public class GenerationController {
                     job.getBrandKitId(),
                     job.getInstagramAccountId(),
                     MediaFormat.defaultIfNull(job.getMediaFormat()),
+                    job.getSourceJobId(),
+                    job.getAspectRatio(),
                     job.getTopic(),
                     job.getCaption(),
                     job.getHashtags(),

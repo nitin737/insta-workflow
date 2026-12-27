@@ -13,6 +13,7 @@ export interface Slide3Props {
   language?: string;
   backgroundImage?: string;
   handle?: string;
+  footerAction?: string;
   isTemplate?: boolean;
 }
 
@@ -26,6 +27,7 @@ export default function Slide3({
   language = "go",
   backgroundImage = "../assets/other-slide-bg.jpg",
   handle = "@golang_verse",
+  footerAction = "Swipe →",
   isTemplate = false,
 }: Slide3Props) {
   return (
@@ -36,7 +38,7 @@ export default function Slide3({
       badgeText="BEFORE & AFTER"
       badgeClass="badge-go"
       handle={isTemplate ? "@[[${carousel.slide1.owner}]]" : handle}
-      footerAction="Swipe →"
+      footerAction={footerAction}
     >
       <div className="s3-content" style={{ display: 'flex', flexDirection: 'column', gap: '24px', flex: 1, justifyContent: 'center' }}>
         <div className="s3-header">

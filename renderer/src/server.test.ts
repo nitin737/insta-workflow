@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { AddressInfo } from 'node:net';
 import { renderCarouselHtml } from './renderer/renderTemplate';
+import { createRendererServer } from './server';
 
 test('renders legacy 5-slide payload with syntax highlighting, QR code, and contributor avatars', async () => {
   const result = await renderCarouselHtml({
@@ -144,4 +146,218 @@ test('keeps automatic GitHub QR code for slides[] decks that include a REPO_HERO
   assert.equal(result.slideCount, 2);
   assert.ok(result.html.includes('data:image/png;base64,'));
   assert.ok(result.html.includes('SCAN REPO'));
+});
+
+test('renders single format frames for 1:1 and 4:5 (default) using a single frame', async () => {
+  const payload = {
+    topic: 'spf13/cobra',
+    pillar: 'Go Bites',
+    tone: 'educational',
+    slides: [
+      {
+        type: 'REPO_HERO',
+        owner: 'spf13',
+        repo: 'cobra',
+        stars: '39k',
+        bigTitle: 'Cobra',
+        highlightedText: 'Go',
+        description: 'CLI library',
+      },
+      {
+        type: 'QUICKSTART_CTA',
+        headline: 'Second slide should be omitted for single',
+        quickstart: 'go get github.com/spf13/cobra',
+        minimalSetup: 'package main',
+      },
+    ],
+  };
+
+  const defaultSingle = await renderCarouselHtml({ ...payload, format: 'single' });
+  assert.equal(defaultSingle.format, 'single');
+  assert.equal(defaultSingle.aspectRatio, '4:5');
+  assert.equal(defaultSingle.width, 1080);
+  assert.equal(defaultSingle.height, 1350);
+  assert.equal(defaultSingle.slideCount, 1);
+  assert.deepEqual(defaultSingle.slideIds, ['slide-1']);
+  assert.ok(defaultSingle.html.includes('class="single-frame-stage"'));
+  assert.ok(defaultSingle.html.includes('width: 1080px; height: 1350px;'));
+  assert.ok(defaultSingle.html.includes('transform: none !important;'));
+  assert.ok(!defaultSingle.html.includes('Second slide should be omitted'));
+
+  const squareSingle = await renderCarouselHtml({ ...payload, format: 'single', aspectRatio: '1:1' });
+  assert.equal(squareSingle.aspectRatio, '1:1');
+  assert.equal(squareSingle.width, 1080);
+  assert.equal(squareSingle.height, 1080);
+  assert.equal(squareSingle.slideCount, 1);
+  assert.ok(squareSingle.html.includes('width: 1080px; height: 1080px;'));
+});
+
+test('renders story 9:16 format with >= 250px top and bottom safe zones and no visible guide chrome', async () => {
+  const result = await renderCarouselHtml({
+    topic: 'Go Channels',
+    pillar: 'Go Bites',
+    tone: 'educational',
+    format: 'story',
+    slide1: {
+      owner: 'golang',
+      repo: 'go',
+      stars: '125k',
+      bigTitle: 'Channels',
+      highlightedText: 'Go',
+      description: 'Typed conduits for goroutines',
+    },
+    slide2: {
+      headline: 'Omitted second slide',
+    },
+  });
+
+  assert.equal(result.format, 'story');
+  assert.equal(result.aspectRatio, '9:16');
+  assert.equal(result.width, 1080);
+  assert.equal(result.height, 1920);
+  assert.equal(result.slideCount, 1);
+  assert.deepEqual(result.slideIds, ['slide-1']);
+  assert.ok(result.html.includes('class="story-stage"'));
+  assert.ok(result.html.includes('width: 1080px; height: 1920px;'));
+  const storyInnerRule = result.html.match(/\.story-stage \.slide-inner\s*\{([^}]+)\}/);
+  assert.ok(storyInnerRule, 'Expected .story-stage .slide-inner CSS rule');
+  const topMatch = storyInnerRule[1].match(/padding-top:\s*(\d+)px/);
+  const bottomMatch = storyInnerRule[1].match(/padding-bottom:\s*(\d+)px/);
+  assert.ok(topMatch && Number(topMatch[1]) >= 250, 'Story padding-top must be >= 250px');
+  assert.ok(bottomMatch && Number(bottomMatch[1]) >= 250, 'Story padding-bottom must be >= 250px');
+  assert.ok(result.html.includes('.story-stage .slide-footer { bottom: 260px; }'));
+  assert.ok(!result.html.includes('Omitted second slide'));
+  assert.ok(!result.html.includes('Profile header'));
+  assert.ok(!result.html.includes('Reply bar'));
+});
+
+test('preserves legacy carousel output shape without new single/story fields or CSS', async () => {
+  const result = await renderCarouselHtml({
+    topic: 'spf13/cobra',
+    slide1: {
+      owner: 'spf13',
+      repo: 'cobra',
+      stars: '39k',
+      bigTitle: 'Cobra',
+      highlightedText: 'Go',
+      description: 'CLI lib',
+    },
+  });
+
+  assert.equal(result.format, 'carousel');
+  assert.equal('aspectRatio' in result, false);
+  assert.equal('width' in result, false);
+  assert.equal('height' in result, false);
+  assert.ok(result.html.includes('class="carousel-sheet"'));
+  assert.ok(!result.html.includes('single-frame-stage'));
+  assert.ok(!result.html.includes('story-stage'));
+  assert.ok(!result.html.includes('padding-top: 260px'));
+});
+
+test('POST /render returns 400 on invalid format/aspectRatio combos and 200 for valid story', async () => {
+  const server = createRendererServer();
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address() as AddressInfo;
+  const baseUrl = `http://127.0.0.1:${port}`;
+
+  try {
+    const storyWrongAspect = await fetch(`${baseUrl}/render`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ format: 'story', aspectRatio: '1:1', slide1: { bigTitle: 'Bad' } }),
+    });
+    assert.equal(storyWrongAspect.status, 400);
+    const body1 = await storyWrongAspect.json() as { error: string };
+    assert.match(body1.error, /9:16/);
+
+    const singleWrongAspect = await fetch(`${baseUrl}/render`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ format: 'single', aspectRatio: '9:16', slide1: { bigTitle: 'Bad' } }),
+    });
+    assert.equal(singleWrongAspect.status, 400);
+    const body2 = await singleWrongAspect.json() as { error: string };
+    assert.match(body2.error, /1:1, 4:5/);
+
+    const unknownFormat = await fetch(`${baseUrl}/render`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ format: 'banner', slide1: { bigTitle: 'Bad' } }),
+    });
+    assert.equal(unknownFormat.status, 400);
+    const body3 = await unknownFormat.json() as { error: string };
+    assert.match(body3.error, /Invalid 'format'/);
+
+    const validStory = await fetch(`${baseUrl}/render`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        format: 'story',
+        topic: 'Go Contexts',
+        slide1: { owner: 'golang', repo: 'go', bigTitle: 'Context', highlightedText: 'Go', description: 'Cancel safely' },
+      }),
+    });
+    assert.equal(validStory.status, 200);
+    const body4 = await validStory.json() as {
+      format: string; aspectRatio: string; width: number; height: number; slideCount: number; slideIds: string[];
+    };
+    assert.equal(body4.format, 'story');
+    assert.equal(body4.aspectRatio, '9:16');
+    assert.equal(body4.width, 1080);
+    assert.equal(body4.height, 1920);
+    assert.equal(body4.slideCount, 1);
+    assert.deepEqual(body4.slideIds, ['slide-1']);
+
+    const carouselWithAspect = await fetch(`${baseUrl}/render`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ format: 'carousel', aspectRatio: '4:5', slide1: { bigTitle: 'Bad' } }),
+    });
+    assert.equal(carouselWithAspect.status, 400);
+    const body5 = await carouselWithAspect.json() as { error: string };
+    assert.match(body5.error, /only to 'single' and 'story'/);
+  } finally {
+    await new Promise<void>((resolve, reject) => server.close((err) => (err ? reject(err) : resolve())));
+  }
+});
+
+test('renders PAIN_CURE and DEEP_DIVE_GRID as single-frame #slide-1 (1 / 1) without Swipe CTA', async () => {
+  const singlePainCure = await renderCarouselHtml({
+    topic: 'Go Error Handling',
+    format: 'single',
+    aspectRatio: '4:5',
+    slides: [
+      {
+        type: 'PAIN_CURE',
+        headline: 'Stop Ignoring Errors',
+        pain: 'Silent failures',
+        cure: 'Explicit error wrapping',
+        features: ['errors.Is', 'errors.As', 'fmt.Errorf(%w)'],
+      },
+    ],
+  });
+  assert.deepEqual(singlePainCure.slideIds, ['slide-1']);
+  assert.ok(singlePainCure.html.includes('id="slide-1"'));
+  assert.ok(singlePainCure.html.includes('1 / 1'));
+  assert.ok(!singlePainCure.html.includes('id="slide-2"'));
+  assert.ok(!singlePainCure.html.includes('Swipe →'));
+  assert.ok(singlePainCure.html.includes('Save Post 🔖'));
+
+  const storyGrid = await renderCarouselHtml({
+    topic: 'Go Concurrency',
+    format: 'story',
+    slides: [
+      {
+        type: 'DEEP_DIVE_GRID',
+        headline: '3 Patterns',
+        points: [{ title: 'Worker Pool', desc: 'Bound concurrency' }],
+      },
+    ],
+  });
+  assert.deepEqual(storyGrid.slideIds, ['slide-1']);
+  assert.ok(storyGrid.html.includes('id="slide-1"'));
+  assert.ok(storyGrid.html.includes('1 / 1'));
+  assert.ok(!storyGrid.html.includes('id="slide-4"'));
+  assert.ok(!storyGrid.html.includes('Swipe →'));
+  assert.ok(!storyGrid.html.includes('class="footer-action"'));
 });

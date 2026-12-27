@@ -3,28 +3,35 @@ import SlideWrapper from '../slide1/components/SlideWrapper';
 import { TemplateArray } from '../../components/TemplateArray';
 
 export interface Slide4Props {
+  slideNumber?: number;
+  totalSlides?: number;
   headline?: string;
   points?: any[];
   backgroundImage?: string;
   handle?: string;
+  footerAction?: string;
   isTemplate?: boolean;
 }
 
 export default function Slide4({
+  slideNumber = 4,
+  totalSlides = 5,
   headline = "",
   points = [],
   backgroundImage = "../assets/other-slide-bg.jpg",
   handle = "@golang_verse",
+  footerAction = "Swipe →",
   isTemplate = false,
 }: Slide4Props) {
   return (
     <SlideWrapper
-      slideNumber={4} 
+      slideNumber={slideNumber}
+      totalSlides={totalSlides}
       backgroundImage={backgroundImage}
       badgeText="INTEGRATION"
       badgeClass="badge-go"
       handle={isTemplate ? "@[[${carousel.slide1.owner}]]" : handle}
-      footerAction="Swipe →"
+      footerAction={footerAction}
     >
       <div className="slide-content" style={{ display: 'flex', flexDirection: 'column', gap: '32px', justifyContent: 'center', flex: 1 }}>
         <h2 className="slide-subtitle" style={{ fontSize: '2.8rem', color: '#f8fafc', marginBottom: '10px' }}>

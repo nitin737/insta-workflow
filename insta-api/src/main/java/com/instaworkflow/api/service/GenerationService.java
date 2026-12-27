@@ -46,6 +46,7 @@ public class GenerationService {
     private static final Logger log = LoggerFactory.getLogger(GenerationService.class);
     public static final long DEFAULT_TENANT_ID = 1L;
     public static final int MAX_UPLOAD_SLIDES = 10;
+    public static final int MAX_STATIC_JPEG_BYTES = 8 * 1024 * 1024;
     private static final byte[] PNG_SIGNATURE = new byte[]{
             (byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A
     };
@@ -130,6 +131,7 @@ public class GenerationService {
                 request != null ? request.brandKitId() : null,
                 request != null ? request.instagramAccountId() : null,
                 request != null ? request.mediaFormat() : null,
+                request != null ? request.aspectRatio() : null,
                 effectiveTenantId);
         Job job = createInitialJob(request, effectiveTenantId, routing);
         UUID jobId = job.getId();
@@ -148,6 +150,7 @@ public class GenerationService {
                 request != null ? request.brandKitId() : null,
                 request != null ? request.instagramAccountId() : null,
                 request != null ? request.mediaFormat() : null,
+                request != null ? request.aspectRatio() : null,
                 effectiveTenantId);
         Job job = createInitialJob(request, effectiveTenantId, routing);
         return executeJobPipeline(job.getId(), request);
@@ -273,23 +276,50 @@ public class GenerationService {
             String brandKitId,
             UUID instagramAccountId,
             String mediaFormat) {
+        return createUploadedJob(
+                files, topic, caption, hashtags, scheduledAt, approveImmediately,
+                tenantId, brandKitId, instagramAccountId, mediaFormat, null);
+    }
+
+    public Job createUploadedJob(
+            List<MultipartFile> files,
+            String topic,
+            String caption,
+            String hashtags,
+            String scheduledAt,
+            boolean approveImmediately,
+            Long tenantId,
+            String brandKitId,
+            UUID instagramAccountId,
+            String mediaFormat,
+            String aspectRatio) {
         long effectiveTenantId = tenantId != null ? tenantId : DEFAULT_TENANT_ID;
-        // Validate format and account routing BEFORE reading/uploading files to avoid orphaned uploads on 400.
-        ResolvedJobRouting routing = resolveRouting(brandKitId, instagramAccountId, mediaFormat, effectiveTenantId);
+        // Validate format, aspect ratio, and account routing BEFORE reading/uploading files to avoid orphaned uploads on 400.
+        ResolvedJobRouting routing = resolveRouting(brandKitId, instagramAccountId, mediaFormat, aspectRatio, effectiveTenantId);
+        MediaFormat resolvedMediaFormat = MediaFormat.parseOrDefault(routing.mediaFormat());
 
         String cleanTopic = topic != null ? topic.trim() : "";
         if (cleanTopic.isEmpty()) {
             throw new IllegalArgumentException("Topic is required.");
         }
-        if (files == null || files.isEmpty()) {
-            throw new IllegalArgumentException("At least 1 PNG file is required.");
-        }
-        if (files.size() > MAX_UPLOAD_SLIDES) {
-            throw new IllegalArgumentException("At most " + MAX_UPLOAD_SLIDES + " PNG files are allowed.");
+        List<byte[]> validatedImages;
+        if (resolvedMediaFormat.isStaticSingleFrame()) {
+            if (files == null || files.size() != 1) {
+                throw new IllegalArgumentException(
+                        "Exactly 1 JPEG file is required for " + resolvedMediaFormat.name() + " uploads.");
+            }
+            validatedImages = validateAndReadSingleJpegFile(files.get(0), resolvedMediaFormat);
+        } else {
+            if (files == null || files.isEmpty()) {
+                throw new IllegalArgumentException("At least 1 PNG file is required.");
+            }
+            if (files.size() > MAX_UPLOAD_SLIDES) {
+                throw new IllegalArgumentException("At most " + MAX_UPLOAD_SLIDES + " PNG files are allowed.");
+            }
+            validatedImages = validateAndReadPngFiles(files);
         }
 
         LocalDateTime parsedScheduledAt = parseStrictScheduledAt(scheduledAt);
-        List<byte[]> validatedPngs = validateAndReadPngFiles(files);
         String normalizedHashtags = normalizeHashtags(hashtags);
         String cleanCaption = (caption != null && !caption.isBlank()) ? caption.trim() : null;
 
@@ -299,13 +329,13 @@ public class GenerationService {
         }
         String prefix = "studio_" + safeTopic + "_" + UUID.randomUUID().toString().substring(0, 8);
 
-        List<String> imageUrls = new ArrayList<>(validatedPngs.size());
-        List<String> uploadedFileNames = new ArrayList<>(validatedPngs.size());
-        for (int i = 0; i < validatedPngs.size(); i++) {
+        List<String> imageUrls = new ArrayList<>(validatedImages.size());
+        List<String> uploadedFileNames = new ArrayList<>(validatedImages.size());
+        for (int i = 0; i < validatedImages.size(); i++) {
             int slideNum = i + 1;
             String fileName = prefix + "_slide_" + slideNum;
             try {
-                String url = storageService.saveImage(validatedPngs.get(i), fileName);
+                String url = storageService.saveImage(validatedImages.get(i), fileName);
                 uploadedFileNames.add(fileName);
                 if (url == null || url.isBlank()) {
                     throw new IllegalStateException("Storage returned an empty URL for slide " + slideNum + ".");
@@ -326,6 +356,7 @@ public class GenerationService {
         job.setBrandKitId(routing.brandKitId());
         job.setInstagramAccountId(routing.instagramAccountId());
         job.setMediaFormat(routing.mediaFormat());
+        job.setAspectRatio(routing.aspectRatio());
         job.setCaption(cleanCaption);
         job.setHashtags(normalizedHashtags);
         job.setScheduledAt(parsedScheduledAt);
@@ -344,9 +375,9 @@ public class GenerationService {
                 approveImmediately
                         ? "Uploaded " + imageUrls.size() + " slides and approved for publishing"
                         : "Uploaded " + imageUrls.size() + " slides from Studio");
-        log.info("Created uploaded job {} (status={}, slides={}, tenantId={}, brandKitId={}, accountId={}, mediaFormat={})",
+        log.info("Created uploaded job {} (status={}, slides={}, tenantId={}, brandKitId={}, accountId={}, mediaFormat={}, aspectRatio={})",
                 saved.getId(), initialStatus, imageUrls.size(), effectiveTenantId,
-                routing.brandKitId(), routing.instagramAccountId(), routing.mediaFormat());
+                routing.brandKitId(), routing.instagramAccountId(), routing.mediaFormat(), routing.aspectRatio());
         return saved;
     }
 
@@ -355,7 +386,17 @@ public class GenerationService {
             UUID explicitAccountId,
             String rawMediaFormat,
             long tenantId) {
-        MediaFormat mediaFormat = MediaFormat.parseOrDefaultForE02(rawMediaFormat);
+        return resolveRouting(rawBrandKitId, explicitAccountId, rawMediaFormat, null, tenantId);
+    }
+
+    ResolvedJobRouting resolveRouting(
+            String rawBrandKitId,
+            UUID explicitAccountId,
+            String rawMediaFormat,
+            String rawAspectRatio,
+            long tenantId) {
+        MediaFormat mediaFormat = MediaFormat.parseOrDefault(rawMediaFormat);
+        String aspectRatio = MediaFormat.resolveAspectRatio(mediaFormat, rawAspectRatio);
         String cleanBrandKitId = (rawBrandKitId == null || rawBrandKitId.isBlank()) ? null : rawBrandKitId.trim();
 
         if (explicitAccountId != null) {
@@ -381,10 +422,10 @@ public class GenerationService {
                                 + "', which does not match requested instagramAccountId '" + explicitAccountId + "'.");
             }
             UUID snapshotAccountId = kitAccountId != null ? kitAccountId : explicitAccountId;
-            return new ResolvedJobRouting(cleanBrandKitId, snapshotAccountId, mediaFormat.name());
+            return new ResolvedJobRouting(cleanBrandKitId, snapshotAccountId, mediaFormat.name(), aspectRatio);
         }
 
-        return new ResolvedJobRouting(null, explicitAccountId, mediaFormat.name());
+        return new ResolvedJobRouting(null, explicitAccountId, mediaFormat.name(), aspectRatio);
     }
 
     private void cleanupUploadedSlides(List<String> uploadedFileNames) {
@@ -424,6 +465,42 @@ public class GenerationService {
             result.add(bytes);
         }
         return result;
+    }
+
+    private List<byte[]> validateAndReadSingleJpegFile(MultipartFile file, MediaFormat mediaFormat) {
+        if (file == null || file.isEmpty()) {
+            throw new IllegalArgumentException("Uploaded file for " + mediaFormat.name() + " is empty.");
+        }
+        String contentType = file.getContentType();
+        if (contentType != null && !contentType.isBlank()) {
+            String normalizedType = contentType.trim().toLowerCase();
+            if (!MediaType.IMAGE_JPEG_VALUE.equals(normalizedType) && !"image/jpg".equals(normalizedType)) {
+                throw new IllegalArgumentException(
+                        mediaFormat.name() + " upload must be a JPEG image (got content type '" + contentType + "').");
+            }
+        }
+        byte[] bytes;
+        try {
+            bytes = file.getBytes();
+        } catch (IOException ex) {
+            throw new IllegalArgumentException("Failed to read uploaded JPEG bytes.", ex);
+        }
+        if (!hasJpegSignature(bytes)) {
+            throw new IllegalArgumentException(
+                    mediaFormat.name() + " upload is not a valid JPEG file.");
+        }
+        if (bytes.length > MAX_STATIC_JPEG_BYTES) {
+            throw new IllegalArgumentException(
+                    mediaFormat.name() + " JPEG exceeds Instagram's 8 MB limit (" + bytes.length + " bytes).");
+        }
+        return List.of(bytes);
+    }
+
+    private static boolean hasJpegSignature(byte[] bytes) {
+        return bytes != null && bytes.length >= 3
+                && (bytes[0] & 0xFF) == 0xFF
+                && (bytes[1] & 0xFF) == 0xD8
+                && (bytes[2] & 0xFF) == 0xFF;
     }
 
     private static boolean hasPngSignature(byte[] bytes) {
@@ -471,13 +548,15 @@ public class GenerationService {
         job.setBrandKitId(routing.brandKitId());
         job.setInstagramAccountId(routing.instagramAccountId());
         job.setMediaFormat(routing.mediaFormat());
+        job.setAspectRatio(routing.aspectRatio());
         job.setPillar(request.pillar());
         job.setTone(request.tone());
         job.setTemplateName(request.templateName());
         job.setScheduledAt(parseTargetDate(request.targetDate()));
         job = jobRepository.save(job);
-        log.info("Created new job with ID: {} for topic: {} (tenantId={}, brandKitId={}, accountId={}, mediaFormat={})",
-                job.getId(), job.getTopic(), tenantId, routing.brandKitId(), routing.instagramAccountId(), routing.mediaFormat());
+        log.info("Created new job with ID: {} for topic: {} (tenantId={}, brandKitId={}, accountId={}, mediaFormat={}, aspectRatio={})",
+                job.getId(), job.getTopic(), tenantId, routing.brandKitId(), routing.instagramAccountId(),
+                routing.mediaFormat(), routing.aspectRatio());
         jobEventService.publish(job.getId(), JobStatus.PENDING, "Job queued");
         return job;
     }
@@ -505,8 +584,13 @@ public class GenerationService {
             }
 
             updateJobStatus(job, JobStatus.RENDERING, "Rendering slides and running visual QA");
-            var artifacts = renderingService.renderCarouselWithArtifacts(
-                    data, request.templateName(), request.pillar(), request.tone(), exportPdfEnabled);
+            MediaFormat mediaFormat = MediaFormat.parseOrDefault(job.getMediaFormat());
+            var artifacts = mediaFormat.isStaticSingleFrame()
+                    ? renderingService.renderSingleFrameWithArtifacts(
+                            data, request.templateName(), request.pillar(), request.tone(),
+                            mediaFormat, job.getAspectRatio())
+                    : renderingService.renderCarouselWithArtifacts(
+                            data, request.templateName(), request.pillar(), request.tone(), exportPdfEnabled);
 
             job.setImageUrls(artifacts.imageUrls());
             job.setPdfUrl(artifacts.pdfUrl());
@@ -631,6 +715,6 @@ public class GenerationService {
         }
     }
 
-    record ResolvedJobRouting(String brandKitId, UUID instagramAccountId, String mediaFormat) {
+    record ResolvedJobRouting(String brandKitId, UUID instagramAccountId, String mediaFormat, String aspectRatio) {
     }
 }
