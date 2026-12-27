@@ -1,7 +1,7 @@
 ---
 title: "Studio 9:16 preview, JPEG export, /queue repurpose batch UI, and spec close"
 ticket: 3
-status: built
+status: done
 interactive: true
 review: medium
 baseline_revision: "7fd25a492fd1e759f9594156ba0c399b032370f1"

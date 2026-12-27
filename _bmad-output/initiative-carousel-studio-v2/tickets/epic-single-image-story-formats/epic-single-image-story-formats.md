@@ -14,6 +14,7 @@ companions:
   - _bmad-output/initiative-carousel-studio-v2/tickets/epic-single-image-story-formats/ux-epic-single-image-story-formats/EXPERIENCE.md
   - docs/specs/automation_spec.md
 after: ["epic-multi-account-publishing"]
+status: done
 refined: true
 risk: medium
 ---
@@ -129,3 +130,4 @@ Inherited from [initiative-carousel-studio-mvp.md](../../../initiative-carousel-
 - Decision: 2026-12-27 — **Slice into 3 sequential stories (`1 → 2 → 3`):** `1` = Flyway `V3` + `MediaFormat` + `9:16` SSR safe zones + Playwright JPEG capture; `2` = format-aware Meta publishing + `/repurpose` API; `3` = Studio `9:16` / safe-zone / JPEG export + `/#/auto` picker + `/queue` badges & batch repurpose + `automation_spec.md` close.
 - Decision: 2026-12-27 — **Specialists update:** Winston (`arch-epic`) remains skipped. User subsequently ran Sally (`ux-epic-single-image-story-formats/`, `status: final`) settling Option A (`Safe Zone: ON` default for `9:16`/`STORY`), Option B (`RepurposeModal` mini-modal), and partial-batch inline retry.
 - Parked: Instagram Story `user_tags` (coordinate-based user mentions) — out of scope for `E03` unless requested later.
+- Closure: 2026-12-27 — Closed `done` by user confirmation (`accepted-with-open-items` per `epic-single-image-story-formats-retrospective.md`); stories `3.1`, `3.2`, and `3.3` marked `done`. Flyway `V1`–`V3` validated cleanly on local Docker PostgreSQL `16.16`. Remaining live checks noted open: live non-dry-run Meta `SINGLE_IMAGE`/`STORY` publish (`OKR-3` Good), live browser `html2canvas` `9:16` JPEG pixel export check, and live `/#/auto` + `/#/queue` static-format smoke check.
