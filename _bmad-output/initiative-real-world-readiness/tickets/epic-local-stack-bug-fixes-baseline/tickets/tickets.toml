@@ -1,0 +1,53 @@
+# Story breakdown for E01: Local Stack, Bug Fixes & Quality Baseline
+# Table order is build order. `id` is permanent, never reused.
+
+[[entry]]
+id = 1
+type = "story"
+title = "Enable renderer and service healthchecks in local Docker Compose"
+description = "Uncomment renderer (:3001) in docker-compose.yml, wire insta-api depends_on on healthy renderer/postgres, add working healthchecks for renderer, insta-api, and carousel-maker-ui, and update AGENTS.md so one docker compose up starts the whole Studio stack cleanly."
+verify = "Run docker compose config --quiet and docker compose up -d, then confirm postgres, renderer, video-renderer, insta-api, and carousel-maker-ui all reach healthy status with zero manual container commands."
+covers = ["E01-REQ-01", "E01-REQ-02", "E01-REQ-03"]
+okrs = ["OKR-1"]
+invariants = ["INV-3", "INV-4"]
+context = [
+  "docker-compose.yml",
+  "renderer/Dockerfile",
+  "renderer/src/server.ts",
+  "insta-api/Dockerfile",
+  "carousel-maker-ui/Dockerfile",
+  "AGENTS.md",
+  "insta-api/AGENTS.md"
+]
+references = [
+  "parent — _bmad-output/initiative-real-world-readiness/tickets/epic-local-stack-bug-fixes-baseline/epic-local-stack-bug-fixes-baseline.md, section Requirements"
+]
+after = []
+hitl = false
+risk = "low"
+refine = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "Fix offset timestamps, enforce strict UI lint, and add browser smoke check"
+description = "Fix bare Instant.parse calls in BrandKitController and DraftController to accept timezone-offset ISO-8601 strings, clear the last oxlint warning in InstagramAccountsContext and enable --deny-warnings, and run a repeatable browser smoke check across core Studio daily flows."
+verify = "Run insta-api tests covering +05:30/-04:00/Z/malformed timestamps, carousel-maker-ui test/typecheck/lint/build (with oxlint --deny-warnings), and the browser smoke script against the live Compose stack."
+covers = ["E01-REQ-04", "E01-REQ-05", "E01-REQ-06"]
+okrs = ["OKR-1"]
+invariants = ["INV-2", "INV-3", "INV-4"]
+context = [
+  "insta-api/src/main/java/com/instaworkflow/api/controller/BrandKitController.java",
+  "insta-api/src/main/java/com/instaworkflow/api/controller/DraftController.java",
+  "carousel-maker-ui/src/context/InstagramAccountsContext.tsx",
+  "carousel-maker-ui/package.json",
+  "carousel-maker-ui/DESIGN.md"
+]
+references = [
+  "parent — _bmad-output/initiative-real-world-readiness/tickets/epic-local-stack-bug-fixes-baseline/epic-local-stack-bug-fixes-baseline.md, section Requirements",
+  "design — carousel-maker-ui/DESIGN.md"
+]
+after = [1]
+hitl = false
+risk = "low"
+refine = true
