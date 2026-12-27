@@ -154,7 +154,8 @@ export function buildFfmpegArgs({ frames, outputPath, fps, duration, audioPath, 
   const transitionDuration = frames.length > 1 && transitionMode !== 'none' ? 0.35 : 0;
   for (let index = 0; index < frames.length; index += 1) {
     const sceneDuration = frames[index].duration;
-    const inputDuration = sceneDuration + (index < frames.length - 1 ? transitionDuration : 0);
+    const inputDuration = sceneDuration +
+      (index === frames.length - 1 ? transitionDuration * (frames.length - 1) : 0);
     args.push('-loop', '1', '-framerate', String(fps), '-t', String(inputDuration), '-i', frames[index].path);
   }
 
@@ -184,7 +185,7 @@ export function buildFfmpegArgs({ frames, outputPath, fps, duration, audioPath, 
     for (let index = 1; index < frames.length; index += 1) {
       const outputLabel = index === frames.length - 1 ? 'vout' : `x${index}`;
       const transitionName = transitionMode === 'slideleft' ? 'slideleft' : 'fade';
-      const offset = accumulatedDuration;
+      const offset = accumulatedDuration - transitionDuration * index;
       filters.push(
         `[${previousLabel}][v${index}]xfade=transition=${transitionName}:` +
         `duration=${transitionDuration}:offset=${offset}[${outputLabel}]`,

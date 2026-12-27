@@ -11,7 +11,7 @@ must be started separately when testing the full HTML-to-video flow.
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `VIDEO_RENDERER_URL` | `http://video-renderer:3002` | Internal URL for future `insta-api` delegation (Story 4.2). |
-| `VIDEO_RENDERER_PORT` | `3002` | Host port mapped to the worker's port 3002. |
+| `VIDEO_RENDERER_PORT` | `3002` | Loopback-only host port mapped to the worker's port 3002. |
 | `VIDEO_RENDERER_TOKEN` | empty | Optional shared secret. When non-empty, every endpoint requires a matching `X-Renderer-Token` header. |
 
 Copy `.env.example` to `.env` for Compose. Keep the token private; do not commit a
@@ -31,6 +31,8 @@ Check `GET http://localhost:3002/health`. If `VIDEO_RENDERER_TOKEN` is configure
 send `X-Renderer-Token` for health checks and all other routes. Use `GET /audio-tracks`
 to inspect available tracks. A silent 48 kHz stereo AAC stream is generated when
 `audioTrackId` is absent or `"none"`.
+Compose binds the host port to `127.0.0.1`; other Compose services continue to reach
+the worker at `http://video-renderer:3002`.
 
 To exercise real HTML input, run the lightweight renderer separately using its
 instructions in `docs/renderer-ssr-and-pipeline-setup.md`, request a `9:16` Reel

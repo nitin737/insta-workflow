@@ -39,7 +39,7 @@ services:
       dockerfile: Dockerfile
     pull_policy: build
     ports:
-      - "${VIDEO_RENDERER_PORT:-3002}:3002"
+      - "127.0.0.1:${VIDEO_RENDERER_PORT:-3002}:3002"
     environment:
       - VIDEO_RENDERER_PORT=3002
       - VIDEO_RENDERER_TOKEN=${VIDEO_RENDERER_TOKEN:-}

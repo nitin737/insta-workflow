@@ -116,6 +116,7 @@ export function createApp({
   getBinaryVersion = binaryVersion,
   probe = probeMp4,
   startSweeper = true,
+  sweepIntervalMs = 5 * 60 * 1000,
 } = {}) {
   const app = express();
   const root = path.resolve(rootDirectory);
@@ -308,7 +309,7 @@ export function createApp({
   };
   if (startSweeper) {
     sweepOldArtifacts().catch(() => {});
-    sweepTimer = setInterval(() => sweepOldArtifacts().catch(() => {}), 5 * 60 * 1000);
+    sweepTimer = setInterval(() => sweepOldArtifacts().catch(() => {}), sweepIntervalMs);
     sweepTimer.unref();
   }
   app.locals.close = () => clearInterval(sweepTimer);

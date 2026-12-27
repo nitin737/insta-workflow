@@ -86,6 +86,30 @@ test('serves an empty optional track catalog and rejects non-HTTPS probe URLs', 
   }
 });
 
+test('passes multipart MP4 uploads to the probe and returns metadata', async () => {
+  const service = await startService({
+    probe: async (filePath) => {
+      assert.equal((await fs.readFile(filePath)).toString(), 'fixture-mp4-bytes');
+      return PROBE;
+    },
+  });
+  try {
+    const form = new FormData();
+    form.append('file', new Blob(['fixture-mp4-bytes'], { type: 'video/mp4' }), 'fixture.mp4');
+    const response = await fetch(`${service.url}/probe`, { method: 'POST', body: form });
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), PROBE);
+    let remainingFiles = ['upload'];
+    for (let attempt = 0; attempt < 20 && remainingFiles.length; attempt += 1) {
+      remainingFiles = await fs.readdir(service.rootDirectory);
+      if (remainingFiles.length) await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+    assert.deepEqual(remainingFiles, []);
+  } finally {
+    await service.close();
+  }
+});
+
 test('loads only manifest-listed bundled tracks with explicit license metadata', async () => {
   const audioDirectory = path.join(TEST_ROOT, `audio-${Date.now()}-${Math.random()}`);
   await fs.mkdir(audioDirectory, { recursive: true });
@@ -129,6 +153,35 @@ test('removes artifacts older than thirty minutes during startup sweep', async (
   try {
     let remains = true;
     for (let attempt = 0; attempt < 20 && remains; attempt += 1) {
+      remains = await fs.access(staleDirectory).then(() => true, () => false);
+      if (remains) await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    assert.equal(remains, false);
+  } finally {
+    app.locals.close();
+    await fs.rm(rootDirectory, { recursive: true, force: true });
+  }
+});
+
+test('periodically removes artifacts older than thirty minutes', async () => {
+  const rootDirectory = path.join(TEST_ROOT, `periodic-sweep-${Date.now()}-${Math.random()}`);
+  const app = createApp({
+    rootDirectory,
+    audioDirectory: path.join(TEST_ROOT, 'no-audio'),
+    startSweeper: true,
+    sweepIntervalMs: 20,
+    getBinaryVersion: async (name) => `${name} version test`,
+    getAudioCatalog: async () => [],
+  });
+  const staleDirectory = path.join(rootDirectory, 'old-render');
+  try {
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    await fs.mkdir(staleDirectory, { recursive: true });
+    await fs.writeFile(path.join(staleDirectory, 'render.mp4'), 'expired');
+    const expiredAt = new Date(Date.now() - 31 * 60 * 1000);
+    await fs.utimes(staleDirectory, expiredAt, expiredAt);
+    let remains = true;
+    for (let attempt = 0; attempt < 50 && remains; attempt += 1) {
       remains = await fs.access(staleDirectory).then(() => true, () => false);
       if (remains) await new Promise((resolve) => setTimeout(resolve, 10));
     }
@@ -324,24 +377,46 @@ test('supports the silent AAC input and transition-free FFmpeg assembly recipe',
   assert.ok(args.includes('+faststart'));
 });
 
-test('preserves cumulative transition offsets across three padded scenes', () => {
+test('builds slideleft transitions and bundled AAC track assembly', () => {
   const args = buildFfmpegArgs({
     frames: [
-      { path: 'one.png', duration: 1, transition: 'fade' },
-      { path: 'two.png', duration: 1, transition: 'fade' },
-      { path: 'three.png', duration: 1, transition: 'fade' },
+      { path: 'one.png', duration: 1.5, transition: 'slideleft' },
+      { path: 'two.png', duration: 2, transition: 'slideleft' },
     ],
     outputPath: 'out.mp4',
     fps: 30,
-    duration: 3,
+    duration: 3.5,
+    audioPath: 'licensed-track.mp3',
+    retry: false,
+  });
+  const filterComplex = args[args.indexOf('-filter_complex') + 1];
+  assert.match(filterComplex, /xfade=transition=slideleft:duration=0\.35:offset=1\.15\[vout\]/);
+  assert.ok(args.includes('-stream_loop'));
+  assert.equal(args[args.indexOf('-stream_loop') + 1], '-1');
+  assert.ok(args.includes('licensed-track.mp3'));
+  assert.equal(args[args.indexOf('-c:a') + 1], 'aac');
+  assert.equal(args[args.indexOf('-ar') + 1], '48000');
+  assert.equal(args[args.indexOf('-ac') + 1], '2');
+});
+
+test('accounts for elapsed xfade transitions across unequal scenes', () => {
+  const args = buildFfmpegArgs({
+    frames: [
+      { path: 'one.png', duration: 1.5, transition: 'fade' },
+      { path: 'two.png', duration: 2.25, transition: 'fade' },
+      { path: 'three.png', duration: 3, transition: 'fade' },
+    ],
+    outputPath: 'out.mp4',
+    fps: 30,
+    duration: 6.75,
     audioPath: null,
     retry: false,
   });
   const filterComplex = args[args.indexOf('-filter_complex') + 1];
-  assert.match(filterComplex, /xfade=transition=fade:duration=0\.35:offset=1\[x1\]/);
-  assert.match(filterComplex, /xfade=transition=fade:duration=0\.35:offset=2\[vout\]/);
+  assert.match(filterComplex, /xfade=transition=fade:duration=0\.35:offset=1\.15\[x1\]/);
+  assert.match(filterComplex, /xfade=transition=fade:duration=0\.35:offset=3\.05\[vout\]/);
   const inputDurations = args.flatMap((argument, index) =>
-    argument === '-t' && args[index + 1] !== '3' ? [args[index + 1]] : []);
-  assert.deepEqual(inputDurations, ['1.35', '1.35', '1']);
-  assert.equal(args[args.indexOf('-t', args.indexOf('-filter_complex')) + 1], '3');
+    argument === '-t' && args[index + 1] !== '6.75' ? [args[index + 1]] : []);
+  assert.deepEqual(inputDurations, ['1.5', '2.25', '3.7']);
+  assert.equal(args[args.indexOf('-t', args.indexOf('-filter_complex')) + 1], '6.75');
 });
