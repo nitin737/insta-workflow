@@ -1,7 +1,7 @@
 ---
 title: "Add Studio REEL controls, HTML5 video scrubbing, Repurpose to Reel UI, and close E04 spec"
 ticket: "3"
-status: built
+status: done
 interactive: true
 review: "medium"
 baseline_revision: "d43a9a241190fa9bfec28cfb654a01e68d3f16c7"

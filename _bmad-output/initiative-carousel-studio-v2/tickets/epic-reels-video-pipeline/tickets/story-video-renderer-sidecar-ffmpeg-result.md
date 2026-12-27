@@ -1,7 +1,7 @@
 ---
 title: "Build decoupled video-renderer sidecar with FFmpeg, ffprobe, audio fallback, and setup doc"
 ticket: "1"
-status: built
+status: done
 baseline_revision: "80785a564bf520233fadee875f363fdb9c91f8f7"
 ---
 

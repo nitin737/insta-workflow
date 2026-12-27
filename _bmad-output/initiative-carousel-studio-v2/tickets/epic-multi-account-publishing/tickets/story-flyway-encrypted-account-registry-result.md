@@ -3,7 +3,7 @@ title: 'Flyway schema baseline, encrypted account registry, and secret redaction
 type: feature
 ticket: 1
 created: '2026-12-27'
-status: built
+status: done
 baseline_revision: '923f76e3674947da93d09bd383ff4d262c4b83c3'
 route: full
 route_source: pinned

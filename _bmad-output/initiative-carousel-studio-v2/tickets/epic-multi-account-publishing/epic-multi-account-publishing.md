@@ -16,6 +16,7 @@ companions:
   - _bmad-output/initiative-carousel-studio-v2/tickets/epic-multi-account-publishing/ux-epic-multi-account-publishing/EXPERIENCE.md
   - docs/specs/automation_spec.md
 after: []
+status: done
 refined: true
 risk: medium
 ---
@@ -108,3 +109,4 @@ Inherited from [initiative-carousel-studio-mvp.md](../../initiative-carousel-stu
 - Decision: 2026-12-27 — **Story `1` risk & HITL:** Keep `risk: high` and `hitl: false`, carrying the pre-deploy live Postgres/Supabase schema inspection in Story `1` Notes.
 - Decision: 2026-12-27 — **UX companion finalized & adopted:** `ux-epic-multi-account-publishing/` (`status: final`) settled all three UX decisions (persistent `route-nav` `Accounts` button opening a shared modal, client-side `Legacy global*` chip on `/queue`, and `503` ephemeral token input retention until success/cancel/close/unmount). Linked into Story `3`; Story `3` and Epic `E02` flipped to `refined: true`.
 - Parked: Keep `useInstaApiStatus` health probe clean if backend CORS/actuator health is revisited (carried from MVP `E02`).
+- Closure: 2026-12-27 — Closed `done` by user confirmation (`accepted-with-open-items` per `epic-multi-account-publishing-retrospective.md`); stories `2.1`, `2.2`, and `2.3` marked `done`. Flyway `V1`–`V4` validated cleanly on local Docker Postgres 16. Remaining live checks noted open: production/Supabase schema parity inspection (`pg_dump --schema-only`), live Meta Graph API v25.0 2-account check, and live browser DevTools storage + mobile (`<= 640px`) check.

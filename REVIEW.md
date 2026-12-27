@@ -1,6 +1,6 @@
 # Review Checklist
 
-Reviewer-facing checks distilled from recurring findings in `initiative-carousel-studio-v2` (E01, E02) and prior polish commits (`1664489`).
+Reviewer-facing checks distilled from recurring findings in `initiative-carousel-studio-v2` (E01–E04) and prior polish commits (`1664489`).
 
 ## `insta-api` (Java 21 / Spring Boot 4.1.0)
 
@@ -13,6 +13,8 @@ Reviewer-facing checks distilled from recurring findings in `initiative-carousel
 - **Idempotency before credential resolution:** On publish retries, check persisted `instagramMediaId` short-circuit before resolving account credentials so already-published jobs do not flip to `PUBLISH_FAILED` when tokens expire.
 - **Streaming uploads & pre-read size checks:** Outbound multipart video uploads must use `JdkClientHttpRequestFactory` (never `SimpleClientHttpRequestFactory` buffering 50 MB in heap); inbound upload handlers must check `file.getSize()` before calling `file.getBytes()`.
 - **Partial-upload cleanup on all exceptions:** Best-effort storage cleanup (`deleteImage`/`deleteVideo`) must run in `IllegalArgumentException` catch blocks as well as `Exception`/5xx paths.
+- **Tenant isolation & field-specific errors on derived jobs:** Endpoints loading a source `Job` (e.g., `/repurpose`) must check `Objects.equals(source.getTenantId(), effectiveTenantId)` and return `404` on mismatch (including `null` source tenant). Map shared-parser errors (e.g., `MediaFormat.parseOrDefault`) to the caller's field name (`targetFormat`, not `mediaFormat`).
+- **Format/aspect rejection consistency:** Reject unsupported `aspectRatio` values on `CAROUSEL`/non-static formats instead of silently ignoring them.
 
 ## `carousel-maker-ui` (React 19 / Vite 8 / TypeScript 6)
 
@@ -21,3 +23,8 @@ Reviewer-facing checks distilled from recurring findings in `initiative-carousel
 - **Browser credential boundary:** Never persist Instagram access tokens, app secrets, or encryption keys in `localStorage`, `sessionStorage`, `IndexedDB`, or Vite client bundles. Keep token fields ephemeral and clear on submit, cancel, close, and unmount.
 - **Sub-minute timestamp diffing:** On `PATCH` forms, compare formatted inputs against the formatted original value so untouched sub-minute timestamps are omitted rather than rewritten.
 - **Mode-switched `<form>` & persisted `<select>` values:** Bind `<form onSubmit>` to the active mode so pressing Enter triggers the right handler; guard `localStorage`-persisted `<select>` values against the fetched options list (`effectiveValue`); keep numeric inputs as clearable string drafts clamped on blur/submit.
+- **Batch modal state & deep-link drawers:** Reset per-item `statuses` when request options change, render `[OK]` rows from persisted response fields (`createdJob.aspectRatio`) rather than live mutable controls, and ensure `?jobId=...` deep links open drawers even when the target falls outside the loaded list.
+
+## `renderer` (React 18 / Tailwind 3 / `tsx`)
+
+- **Single-frame template props:** Slide templates rendered in `'single'`/`'story'` mode must forward `slideNumber`, `totalSlides`, and `footerAction` instead of hardcoding carousel positions or `"Swipe →"`.

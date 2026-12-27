@@ -1,4 +1,4 @@
-<!-- Verified 2026-12-25 against c9977aa. -->
+<!-- Verified 2026-12-27 against 1882a14. -->
 
 # renderer
 
@@ -18,3 +18,5 @@ React-to-HTML carousel slide renderer service. React 18, Tailwind CSS 3, TypeScr
 ## Conventions that differ from defaults
 
 - Uses React `18.2.0`, unlike `carousel-maker-ui` (React `19.2.7`).
+- Single-frame `'single'` (`1:1`, `4:5`) and `'story'` (`9:16`, `260px` safe zone) renders require slide templates to forward `slideNumber`, `totalSlides`, and `footerAction` (`server.test.ts` covers `PAIN_CURE`/`DEEP_DIVE_GRID`).
+- `src/templates/slide1/styles.css` sets `background-size: 40px 40px`; override it (`cover` / `no-repeat`) when embedding slides in custom `9:16` stages (see `ReelRenderingService`).

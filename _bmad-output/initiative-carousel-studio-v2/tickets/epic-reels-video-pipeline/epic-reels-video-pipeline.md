@@ -15,6 +15,7 @@ companions:
   - _bmad-output/initiative-carousel-studio-v2/tickets/epic-reels-video-pipeline/arch-epic-reels-video-pipeline/contract.yaml
   - docs/specs/automation_spec.md
 after: ["epic-multi-account-publishing", "epic-single-image-story-formats"]
+status: done
 refined: true
 risk: high
 ---
@@ -112,3 +113,4 @@ Adopted verbatim from [prd-epic-reels-video-pipeline.md](prd-epic-reels-video-pi
 - Decision: 2026-12-27 — **Story `4.1` and `4.2` `risk: high`:** FFmpeg/Playwright resource/codec compliance (`4.1`) and Flyway `V4` + streaming 50 MB upload + live Meta `REELS` publishing (`4.2`); `4.3` is `risk: low`.
 - Decision: 2026-12-27 — **Dependency pin:** `E02` and `E03` stories (`2.1`–`2.3`, `3.1`–`3.3`) are built (state: `review`); `4.2` and `4.3` rely on `E03` V3/repurpose/UI contracts already on `feat/story-3-3-studio-static-formats-ui`.
 - Open question: **E04-OQ-1** — Select 3–5 license-clean royalty-free audio tracks with attribution in `video-renderer/assets/audio/README.md` (Owner: User / Dev; needed before `4.1` build; non-blocking because silent stereo AAC fallback keeps rendering runnable).
+- Closure: 2026-12-27 — Closed `done` by user confirmation (`accepted-with-open-items` per `epic-reels-video-pipeline-retrospective.md`); stories `4.1`, `4.2`, and `4.3` marked `done`. Note: upstream `E03` remains open pending `bmad-retrospective`, while its code/contracts (`V3`, `9:16` frames, `/repurpose`) are built and verified in live Docker Compose E2E (`114a21ae-9395-460f-b913-350078be069e`). Remaining open items: fresh-prompt live Reel E2E, live non-dry-run Meta `REELS` publish (`OKR-4` Good), interactive browser `<video>` scrubbing / `503` banner click-through, and `E04-OQ-1` bundled royalty-free audio tracks.
