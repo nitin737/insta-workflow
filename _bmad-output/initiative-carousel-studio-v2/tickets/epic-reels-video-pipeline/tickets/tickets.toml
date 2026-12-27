@@ -1,0 +1,98 @@
+# Story breakdown for epic-reels-video-pipeline (adopted verbatim from prd-epic-reels-video-pipeline.md Chunky story slice map)
+# Table order is build order. `id` is permanent, never reused.
+
+[[entry]]
+id = 1
+type = "story"
+title = "Build decoupled video-renderer sidecar with FFmpeg, ffprobe, audio fallback, and setup doc"
+description = "Stand up the standalone Playwright + FFmpeg + ffprobe video-renderer sidecar (:3002, concurrency = 1) that renders chrome-free 9:16 H.264/AAC MP4s with bundled audio or silent AAC fallback, optional Brand Kit outro, bitrate retry under 50 MB, and renderDurationMs reporting. Adds Docker Compose wiring, .env.example vars, and docs/reels-video-setup.md while keeping :3001 renderer untouched."
+verify = "Start video-renderer locally, hit GET /health (200) and POST /render-reel with a 9:16 HTML frame, and confirm the streamed MP4 passes ffprobe (1080x1920, h264, aac, yuv420p, 3-60s, <=50 MB, faststart), DELETE cleans /tmp/video-renderer/{renderId}, and renderDurationMs is returned."
+covers = ["E04-REQ-05", "E04-REQ-06", "E04-REQ-07", "E04-REQ-16"]
+okrs = ["OKR-4"]
+invariants = ["MVP INV-2"]
+context = [
+  "_bmad-output/initiative-carousel-studio-v2/tickets/epic-reels-video-pipeline/arch-epic-reels-video-pipeline/arch-epic-reels-video-pipeline.md",
+  "_bmad-output/initiative-carousel-studio-v2/tickets/epic-reels-video-pipeline/arch-epic-reels-video-pipeline/contract.yaml",
+  "docker-compose.yml",
+  "renderer/Dockerfile",
+  "renderer/src/renderer/renderTemplate.tsx",
+  ".env.example"
+]
+references = [
+  "architecture — _bmad-output/initiative-carousel-studio-v2/tickets/epic-reels-video-pipeline/arch-epic-reels-video-pipeline/arch-epic-reels-video-pipeline.md (AD-8, AD-9, AD-10, AD-14, AD-15)",
+  "contract — _bmad-output/initiative-carousel-studio-v2/tickets/epic-reels-video-pipeline/arch-epic-reels-video-pipeline/contract.yaml",
+  "prd-epic — _bmad-output/initiative-carousel-studio-v2/tickets/epic-reels-video-pipeline/prd-epic-reels-video-pipeline/prd-epic-reels-video-pipeline.md, section Requirements"
+]
+after = []
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "Add Flyway V4, streaming video storage, Reel generation/repurpose/upload APIs, and REELS Meta publishing"
+description = "Wire insta-api end-to-end for REEL jobs: Flyway V4 nullable video columns, streaming SaveVideo/DeleteVideo storage, audio-tracks proxy, LLM fresh storyboard and deterministic carousel-to-Reel repurposing (202 Accepted), pre-upload MP4 probing (<=50 MB), busy 429 retry, and account-routed dry-run/live Meta REELS publishing with 150s container polling."
+verify = "Run insta-api tests verifying V1-V4 Flyway migration, REEL 9:16 lock, fresh + deterministic repurpose (0 LLM calls, sourceJobId, tenant_id), MP4 upload probe rejection before storage, 429 retry-once behavior, dry-run validation without media_publish, linked-account fail-closed redaction, and live REELS MockRestServiceServer container polling."
+covers = ["E04-REQ-01", "E04-REQ-02", "E04-REQ-03", "E04-REQ-04", "E04-REQ-08", "E04-REQ-09", "E04-REQ-10", "E04-REQ-11", "E04-REQ-12", "E04-REQ-15"]
+okrs = ["OKR-4"]
+invariants = ["INV-2", "INV-4", "INV-5", "INV-6", "INV-7"]
+context = [
+  "_bmad-output/initiative-carousel-studio-v2/tickets/epic-reels-video-pipeline/arch-epic-reels-video-pipeline/arch-epic-reels-video-pipeline.md",
+  "_bmad-output/initiative-carousel-studio-v2/tickets/epic-reels-video-pipeline/arch-epic-reels-video-pipeline/contract.yaml",
+  "insta-api/src/main/resources/db/migration/V3__single_image_and_story_formats.sql",
+  "insta-api/src/main/java/com/instaworkflow/api/entity/Job.java",
+  "insta-api/src/main/java/com/instaworkflow/api/dto/MediaFormat.java",
+  "insta-api/src/main/java/com/instaworkflow/api/dto/GenerationRequest.java",
+  "insta-api/src/main/java/com/instaworkflow/api/dto/RepurposeRequest.java",
+  "insta-api/src/main/java/com/instaworkflow/api/controller/GenerationController.java",
+  "insta-api/src/main/java/com/instaworkflow/api/service/GenerationService.java",
+  "insta-api/src/main/java/com/instaworkflow/api/service/RenderingService.java",
+  "insta-api/src/main/java/com/instaworkflow/api/service/CodeValidationService.java",
+  "insta-api/src/main/java/com/instaworkflow/api/service/InstagramPublisherService.java",
+  "insta-api/src/main/java/com/instaworkflow/api/service/PublisherScheduler.java",
+  "insta-api/src/main/java/com/instaworkflow/api/service/storage/StorageService.java",
+  "insta-api/src/main/java/com/instaworkflow/api/service/storage/CloudinaryStorageService.java",
+  "insta-api/src/main/java/com/instaworkflow/api/service/storage/LocalStorageService.java"
+]
+references = [
+  "architecture — _bmad-output/initiative-carousel-studio-v2/tickets/epic-reels-video-pipeline/arch-epic-reels-video-pipeline/arch-epic-reels-video-pipeline.md (AD-10, AD-11, AD-12, AD-13, AD-14, AD-15)",
+  "contract — _bmad-output/initiative-carousel-studio-v2/tickets/epic-reels-video-pipeline/arch-epic-reels-video-pipeline/contract.yaml",
+  "prd-epic — _bmad-output/initiative-carousel-studio-v2/tickets/epic-reels-video-pipeline/prd-epic-reels-video-pipeline/prd-epic-reels-video-pipeline.md, section Requirements"
+]
+after = [1, "epic-multi-account-publishing", "epic-single-image-story-formats"]
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+id = 3
+type = "story"
+title = "Add Studio REEL controls, HTML5 video scrubbing, Repurpose to Reel UI, and close E04 spec"
+description = "Connect carousel-maker-ui to REEL APIs: /#/auto format selector (locked 9:16, duration, audio track picker with 503 silent fallback), /queue REEL badges/duration/size/lineage and HTML5 <video> preview scrubbing, and Repurpose -> Reel (9:16) inside RepurposeModal. Close E04 by updating automation_spec.md §3A-3C and §5 and finalizing docs/reels-video-setup.md."
+verify = "Run carousel-maker-ui test, typecheck, lint, and build plus insta-api and renderer tests; verify /#/auto handles 503 audio catalog while keeping drafts and silent REEL queueing, /queue shows REEL badges/video player/lineage and Repurpose -> Reel (202), and docs/specs/automation_spec.md matches live code."
+covers = ["E04-REQ-13", "E04-REQ-14", "E04-REQ-17"]
+okrs = ["OKR-4"]
+invariants = ["MVP INV-1", "MVP INV-2", "MVP INV-5"]
+context = [
+  "carousel-maker-ui/DESIGN.md",
+  "_bmad-output/initiative-carousel-studio-v2/tickets/epic-reels-video-pipeline/arch-epic-reels-video-pipeline/contract.yaml",
+  "carousel-maker-ui/src/services/instaApi.ts",
+  "carousel-maker-ui/src/utils/slideHelpers.ts",
+  "carousel-maker-ui/src/utils/queueHelpers.ts",
+  "carousel-maker-ui/src/pages/AutoGeneratorPage.tsx",
+  "carousel-maker-ui/src/pages/QueuePage.tsx",
+  "carousel-maker-ui/src/components/QueueCalendarViews.tsx",
+  "carousel-maker-ui/src/components/QueueJobDrawer.tsx",
+  "carousel-maker-ui/src/components/RepurposeModal.tsx",
+  "docs/specs/automation_spec.md"
+]
+references = [
+  "design — carousel-maker-ui/DESIGN.md",
+  "contract — _bmad-output/initiative-carousel-studio-v2/tickets/epic-reels-video-pipeline/arch-epic-reels-video-pipeline/contract.yaml",
+  "prd-epic — _bmad-output/initiative-carousel-studio-v2/tickets/epic-reels-video-pipeline/prd-epic-reels-video-pipeline/prd-epic-reels-video-pipeline.md, section Requirements"
+]
+after = [2, "epic-single-image-story-formats"]
+hitl = false
+risk = "low"
+refine = true

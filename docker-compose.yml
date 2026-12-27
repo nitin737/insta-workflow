@@ -33,6 +33,30 @@ services:
   #   ports:
   #     - "${RENDERER_PORT:-3001}:3001"
 
+  video-renderer:
+    build:
+      context: ./video-renderer
+      dockerfile: Dockerfile
+    pull_policy: build
+    ports:
+      - "127.0.0.1:${VIDEO_RENDERER_PORT:-3002}:3002"
+    environment:
+      - VIDEO_RENDERER_PORT=3002
+      - VIDEO_RENDERER_TOKEN=${VIDEO_RENDERER_TOKEN:-}
+      - VIDEO_RENDERER_ARTIFACTS_DIR=/tmp/video-renderer
+      - VIDEO_RENDERER_AUDIO_DIR=/app/assets/audio
+    mem_limit: 2g
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3002/health',{headers:{'X-Renderer-Token':process.env.VIDEO_RENDERER_TOKEN||''}}).then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
   carousel-maker-ui:
     build:
       context: ./carousel-maker-ui
