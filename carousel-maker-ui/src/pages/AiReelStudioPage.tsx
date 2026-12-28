@@ -2,11 +2,17 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { ArrowDown, ArrowUp, CheckCircle2, Plus, Trash2 } from 'lucide-react';
 import {
   approveAiReelStoryboard,
+  composeAiReelJob,
+  createAiReelJob,
   createAiReelProject,
   fetchAiReelCatalog,
+  queueAiReelJob,
   resolveAiReelStoryboard,
+  updateAiReelProject,
   type AiReelCatalog,
+  type AiReelExport,
 } from '../services/aiReelApi';
+import { useInstagramAccounts } from '../context/InstagramAccountsContext';
 import {
   approvalMatchesProject,
   normalizeStoryboard,
@@ -29,6 +35,7 @@ const baseConfiguration = {
 };
 
 export default function AiReelStudioPage() {
+  const { accounts } = useInstagramAccounts();
   const [mode, setMode] = useState<'TOPIC_TO_REEL' | 'SCRIPT_TO_REEL'>('TOPIC_TO_REEL');
   const [source, setSource] = useState('');
   const [catalog, setCatalog] = useState<AiReelCatalog | null>(null);
@@ -37,6 +44,11 @@ export default function AiReelStudioPage() {
   const [approvedFingerprint, setApprovedFingerprint] = useState<string | null>(null);
   const [approvedProjectId, setApprovedProjectId] = useState<string | null>(null);
   const [projectId, setProjectId] = useState<string | null>(null);
+  const [projectVersion, setProjectVersion] = useState<number | null>(null);
+  const [accountId, setAccountId] = useState('');
+  const [aiReelJobId, setAiReelJobId] = useState<string | null>(null);
+  const [exportedReel, setExportedReel] = useState<AiReelExport | null>(null);
+  const [queued, setQueued] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const storyboardFingerprintRef = useRef<string | null>(null);
@@ -50,8 +62,12 @@ export default function AiReelStudioPage() {
 
   const resetProjectApproval = () => {
     setProjectId(null);
+    setProjectVersion(null);
     setApprovedFingerprint(null);
     setApprovedProjectId(null);
+    setAiReelJobId(null);
+    setExportedReel(null);
+    setQueued(false);
   };
 
   const revokeIfChanged = (next: AiReelStoryboard) => {
@@ -143,6 +159,7 @@ export default function AiReelStudioPage() {
         }
         id = project.id;
         setProjectId(id);
+        setProjectVersion(project.version);
       }
       if (storyboardFingerprint(storyboardAtApproval) !== fingerprintAtApproval
         || storyboardFingerprintRef.current !== fingerprintAtApproval) {
@@ -158,6 +175,71 @@ export default function AiReelStudioPage() {
       setApprovedProjectId(id);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Could not approve storyboard.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const saveProject = async () => {
+    if (!projectId || !storyboard || projectVersion === null) return;
+    setLoading(true);
+    setError('');
+    try {
+      const saved = await updateAiReelProject(projectId, projectVersion, {
+        creationMode: mode,
+        source,
+        storyboard,
+        configuration,
+      });
+      setProjectVersion(saved.version);
+      setApprovedFingerprint(null);
+      setApprovedProjectId(null);
+      setAiReelJobId(null);
+      setExportedReel(null);
+      setQueued(false);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Could not save project.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const compose = async () => {
+    if (!projectId || !approved) {
+      setError('Approve the storyboard before composition.');
+      return;
+    }
+    setLoading(true);
+    setError('');
+    try {
+      let jobId = aiReelJobId;
+      if (!jobId) {
+        const job = await createAiReelJob(projectId);
+        jobId = job.id;
+        setAiReelJobId(jobId);
+      }
+      setExportedReel(await composeAiReelJob(jobId));
+      setQueued(false);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Could not compose Reel.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const queue = async () => {
+    if (!aiReelJobId) return;
+    if (!accountId) {
+      setError('Select an Instagram account before queue handoff.');
+      return;
+    }
+    setLoading(true);
+    setError('');
+    try {
+      await queueAiReelJob(aiReelJobId, accountId);
+      setQueued(true);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Could not queue Reel.');
     } finally {
       setLoading(false);
     }
@@ -238,6 +320,32 @@ export default function AiReelStudioPage() {
                   <CheckCircle2 size={18} /> {approved ? 'Approved' : 'Approve storyboard'}
                 </button>
               </div>
+              {approved && (
+                <section className="ai-reel-studio__export" aria-labelledby="export-heading">
+                  <h3 id="export-heading">Preview and export</h3>
+                  <label>Instagram account
+                    <select value={accountId} onChange={(event) => setAccountId(event.target.value)}>
+                      <option value="">Select account</option>
+                      {accounts.map((account) => <option key={account.id} value={account.id}>{account.handle}</option>)}
+                    </select>
+                  </label>
+                  <button type="button" onClick={compose} disabled={loading}>
+                    Compose and validate Reel
+                  </button>
+                  <button type="button" onClick={saveProject} disabled={loading || !projectId}>
+                    Save project
+                  </button>
+                  {exportedReel && (
+                    <div className="ai-reel-studio__export-actions">
+                      <video controls preload="metadata" src={exportedReel.previewUrl} />
+                      <a href={exportedReel.downloadUrl} download>Download MP4</a>
+                      <button type="button" onClick={queue} disabled={loading || queued || !accountId}>
+                        {queued ? 'Queued' : 'Send to queue'}
+                      </button>
+                    </div>
+                  )}
+                </section>
+              )}
             </>
           )}
         </section>
