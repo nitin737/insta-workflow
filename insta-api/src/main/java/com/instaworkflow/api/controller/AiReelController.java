@@ -7,12 +7,14 @@ import com.instaworkflow.api.entity.AiReelJobEntity;
 import com.instaworkflow.api.entity.AiReelProjectEntity;
 import com.instaworkflow.api.entity.AiReelSnapshotEntity;
 import com.instaworkflow.api.entity.AiReelStageEntity;
+import com.instaworkflow.api.entity.AiReelProgressEventEntity;
 import com.instaworkflow.api.entity.BrandKitEntity;
 import com.instaworkflow.api.entity.InstagramAccount;
 import com.instaworkflow.api.repository.AiReelJobRepository;
 import com.instaworkflow.api.repository.AiReelProjectRepository;
 import com.instaworkflow.api.repository.AiReelSnapshotRepository;
 import com.instaworkflow.api.repository.AiReelStageRepository;
+import com.instaworkflow.api.repository.AiReelProgressEventRepository;
 import com.instaworkflow.api.repository.BrandKitRepository;
 import com.instaworkflow.api.repository.InstagramAccountRepository;
 import jakarta.persistence.OptimisticLockException;
@@ -46,6 +48,7 @@ public class AiReelController {
     private final AiReelSnapshotRepository snapshotRepository;
     private final AiReelJobRepository jobRepository;
     private final AiReelStageRepository stageRepository;
+    private final AiReelProgressEventRepository progressEventRepository;
     private final InstagramAccountRepository instagramAccountRepository;
     private final BrandKitRepository brandKitRepository;
     private final ObjectMapper objectMapper = new ObjectMapper();
@@ -54,12 +57,14 @@ public class AiReelController {
                              AiReelSnapshotRepository snapshotRepository,
                              AiReelJobRepository jobRepository,
                              AiReelStageRepository stageRepository,
+                             AiReelProgressEventRepository progressEventRepository,
                              InstagramAccountRepository instagramAccountRepository,
                              BrandKitRepository brandKitRepository) {
         this.projectRepository = projectRepository;
         this.snapshotRepository = snapshotRepository;
         this.jobRepository = jobRepository;
         this.stageRepository = stageRepository;
+        this.progressEventRepository = progressEventRepository;
         this.instagramAccountRepository = instagramAccountRepository;
         this.brandKitRepository = brandKitRepository;
     }
@@ -146,6 +151,9 @@ public class AiReelController {
         if (containsCredentialKey(requestNode.get("approval"))) {
             return badRequest("Credentials and provider secrets must not be persisted.");
         }
+        if (!requestNode.path("approval").path("approved").asBoolean(false)) {
+            return badRequest("approval.approved must be true.");
+        }
         AiReelProjectEntity project = projectResult.get();
         AiReelSnapshotEntity snapshot = new AiReelSnapshotEntity();
         snapshot.setId(UUID.randomUUID());
@@ -173,6 +181,15 @@ public class AiReelController {
         if (projectResult.isEmpty()) {
             return ResponseEntity.status(404).body(Map.of("error", "AI Reel project was not found."));
         }
+        boolean approved = snapshotRepository.findByProjectIdAndTenantIdOrderByCreatedAtDesc(id, DEFAULT_TENANT_ID)
+                .stream()
+                .anyMatch(snapshot -> {
+                    JsonNode approval = readJson(snapshot.getApprovalJson());
+                    return approval.path("approved").isBoolean() && approval.path("approved").booleanValue();
+                });
+        if (!approved) {
+            return badRequest("An approved storyboard snapshot is required before job creation.");
+        }
         if (request == null || request.get("instagramAccountId") == null) {
             return badRequest("A valid instagramAccountId is required for queue/export handoff.");
         }
@@ -191,11 +208,139 @@ public class AiReelController {
         job.setProjectId(id);
         job.setTenantId(DEFAULT_TENANT_ID);
         job.setStatus(request.get("status") == null ? "QUEUED" : String.valueOf(request.get("status")));
+        job.setResumable(!"CANCELLED".equals(job.getStatus()));
         job.setInstagramAccountId(accountId);
         job.setBrandKitId(brandKitId);
         job.setCreatedAt(now);
         job.setUpdatedAt(now);
         jobRepository.save(job);
+        initializeStages(job);
+        emitEvent(job, null, job.getStatus(), 0, null);
+        return ResponseEntity.ok(jobResponse(job));
+    }
+
+    private static final List<String> ORCHESTRATION_STAGES = List.of(
+            "finalization", "assets", "narration", "subtitles", "composition", "export-validation");
+
+    @GetMapping("/jobs/{jobId}")
+    public ResponseEntity<?> getJob(@PathVariable UUID jobId) {
+        var jobResult = jobRepository.findByIdAndTenantId(jobId, DEFAULT_TENANT_ID);
+        if (jobResult.isEmpty()) {
+            return ResponseEntity.status(404).body(Map.of("error", "AI Reel job was not found."));
+        }
+        AiReelJobEntity job = jobResult.get();
+        Map<String, Object> response = new LinkedHashMap<>(jobResponse(job));
+        response.put("stages", stageRepository.findByJobIdAndTenantIdOrderByCreatedAtAsc(jobId, DEFAULT_TENANT_ID)
+                .stream().map(this::stageResponse).toList());
+        response.put("resumable", Boolean.TRUE.equals(job.getResumable()));
+        response.put("freshRunRequired", "CANCELLED".equals(job.getStatus()) || "FAILED".equals(job.getStatus()));
+        return ResponseEntity.ok(response);
+    }
+
+    @GetMapping("/jobs/{jobId}/events")
+    public ResponseEntity<?> getEvents(@PathVariable UUID jobId) {
+        if (jobRepository.findByIdAndTenantId(jobId, DEFAULT_TENANT_ID).isEmpty()) {
+            return ResponseEntity.status(404).body(Map.of("error", "AI Reel job was not found."));
+        }
+        return ResponseEntity.ok(progressEventRepository
+                .findByJobIdAndTenantIdOrderBySequenceAsc(jobId, DEFAULT_TENANT_ID)
+                .stream().map(this::eventResponse).toList());
+    }
+
+    @PostMapping({"/jobs/{jobId}/start", "/jobs/{jobId}/run"})
+    public ResponseEntity<?> startJob(@PathVariable UUID jobId,
+                                      @RequestBody(required = false) Map<String, Object> request) {
+        var jobResult = jobRepository.findByIdAndTenantId(jobId, DEFAULT_TENANT_ID);
+        if (jobResult.isEmpty()) {
+            return ResponseEntity.status(404).body(Map.of("error", "AI Reel job was not found."));
+        }
+        AiReelJobEntity job = jobResult.get();
+        if (!"QUEUED".equals(job.getStatus())) {
+            return ResponseEntity.status(409).body(Map.of(
+                    "error", "This job cannot be resumed. Start a fresh approved run."));
+        }
+        String failStage = request == null ? null : normalizeStageName(String.valueOf(request.getOrDefault("failStage", "")));
+        job.setStatus("RUNNING");
+        job.setUpdatedAt(Instant.now());
+        jobRepository.save(job);
+        emitEvent(job, null, "RUNNING", 0, null);
+        runStages(job, failStage);
+        return ResponseEntity.ok(jobResponse(job));
+    }
+
+    @PostMapping("/jobs/{jobId}/cancel")
+    public ResponseEntity<?> cancelJob(@PathVariable UUID jobId) {
+        var jobResult = jobRepository.findByIdAndTenantId(jobId, DEFAULT_TENANT_ID);
+        if (jobResult.isEmpty()) {
+            return ResponseEntity.status(404).body(Map.of("error", "AI Reel job was not found."));
+        }
+        AiReelJobEntity job = jobResult.get();
+        if ("COMPLETED".equals(job.getStatus()) || "CANCELLED".equals(job.getStatus())) {
+            return ResponseEntity.status(409).body(Map.of("error", "Only running or queued jobs can be cancelled."));
+        }
+        for (AiReelStageEntity stage : stageRepository.findByJobIdAndTenantIdOrderByCreatedAtAsc(jobId, DEFAULT_TENANT_ID)) {
+            if (!"COMPLETED".equals(stage.getStatus())) {
+                stage.setStatus("CANCELLED");
+                stage.setProgress(0);
+                stage.setUpdatedAt(Instant.now());
+                stageRepository.save(stage);
+                emitEvent(job, stage.getName(), "CANCELLED", 0, null);
+            }
+        }
+        job.setStatus("CANCELLED");
+        job.setResumable(false);
+        job.setUpdatedAt(Instant.now());
+        jobRepository.save(job);
+        emitEvent(job, null, "CANCELLED", 0, null);
+        return ResponseEntity.ok(jobResponse(job));
+    }
+
+    @PostMapping({"/jobs/{jobId}/stages/{stageName}/retry", "/jobs/{jobId}/retry/{stageName}"})
+    public ResponseEntity<?> retryStage(@PathVariable UUID jobId, @PathVariable String stageName) {
+        var jobResult = jobRepository.findByIdAndTenantId(jobId, DEFAULT_TENANT_ID);
+        if (jobResult.isEmpty()) {
+            return ResponseEntity.status(404).body(Map.of("error", "AI Reel job was not found."));
+        }
+        String canonicalName = normalizeStageName(stageName);
+        if (!ORCHESTRATION_STAGES.contains(canonicalName)) {
+            return badRequest("Unknown Reel stage.");
+        }
+        AiReelJobEntity job = jobResult.get();
+        if ("CANCELLED".equals(job.getStatus())) {
+            return ResponseEntity.status(409).body(Map.of("error", "Cancelled jobs are non-resumable."));
+        }
+        var stageResult = stageRepository.findByJobIdAndTenantIdAndName(jobId, DEFAULT_TENANT_ID, canonicalName);
+        if (stageResult.isEmpty()) {
+            return badRequest("Stage was not found.");
+        }
+        AiReelStageEntity stage = stageResult.get();
+        if (!"FAILED".equals(stage.getStatus()) || !Boolean.TRUE.equals(stage.getRetryable())) {
+            return ResponseEntity.status(409).body(Map.of("error", "Only failed retryable stages can be retried."));
+        }
+        job.setStatus("RUNNING");
+        job.setUpdatedAt(Instant.now());
+        jobRepository.save(job);
+        stage.setAttempt(stage.getAttempt() + 1);
+        stage.setStatus("QUEUED");
+        stage.setProgress(0);
+        stage.setRedactedError(null);
+        stage.setUpdatedAt(Instant.now());
+        stageRepository.save(stage);
+        emitEvent(job, stage.getName(), "QUEUED", 0, null);
+
+        int stageIndex = ORCHESTRATION_STAGES.indexOf(canonicalName);
+        for (int i = stageIndex + 1; i < ORCHESTRATION_STAGES.size(); i++) {
+            stageRepository.findByJobIdAndTenantIdAndName(jobId, DEFAULT_TENANT_ID, ORCHESTRATION_STAGES.get(i))
+                    .ifPresent(downstream -> {
+                        downstream.setStatus("QUEUED");
+                        downstream.setProgress(0);
+                        downstream.setRedactedError(null);
+                        downstream.setUpdatedAt(Instant.now());
+                        stageRepository.save(downstream);
+                        emitEvent(job, downstream.getName(), "QUEUED", 0, Map.of("reason", "downstream-invalidated"));
+                    });
+        }
+        runStagesFrom(job, stageIndex);
         return ResponseEntity.ok(jobResponse(job));
     }
 
@@ -221,6 +366,9 @@ public class AiReelController {
         stage.setName(String.valueOf(request.get("name")));
         stage.setStatus(String.valueOf(request.get("status")));
         stage.setOutputJson(output == null ? null : jsonText(output));
+        stage.setAttempt(1);
+        stage.setProgress("COMPLETED".equalsIgnoreCase(String.valueOf(request.get("status"))) ? 100 : 0);
+        stage.setRetryable(true);
         stage.setCreatedAt(now);
         stage.setUpdatedAt(now);
         stageRepository.save(stage);
@@ -279,6 +427,7 @@ public class AiReelController {
         response.put("id", job.getId());
         response.put("projectId", job.getProjectId());
         response.put("status", job.getStatus());
+        response.put("resumable", Boolean.TRUE.equals(job.getResumable()));
         response.put("instagramAccountId", job.getInstagramAccountId());
         response.put("brandKitId", job.getBrandKitId());
         response.put("createdAt", job.getCreatedAt());
@@ -293,9 +442,118 @@ public class AiReelController {
         response.put("name", stage.getName());
         response.put("status", stage.getStatus());
         response.put("output", stage.getOutputJson() == null ? null : readJsonObject(stage.getOutputJson()));
+        response.put("attempt", stage.getAttempt());
+        response.put("progress", stage.getProgress());
+        response.put("redactedError", stage.getRedactedError());
+        response.put("retryable", stage.getRetryable());
         response.put("createdAt", stage.getCreatedAt());
         response.put("updatedAt", stage.getUpdatedAt());
         return response;
+    }
+
+    private void initializeStages(AiReelJobEntity job) {
+        Instant now = Instant.now();
+        for (String name : ORCHESTRATION_STAGES) {
+            AiReelStageEntity stage = new AiReelStageEntity();
+            stage.setId(UUID.randomUUID());
+            stage.setJobId(job.getId());
+            stage.setTenantId(DEFAULT_TENANT_ID);
+            stage.setName(name);
+            stage.setStatus("QUEUED");
+            stage.setAttempt(1);
+            stage.setProgress(0);
+            stage.setRetryable(true);
+            stage.setCreatedAt(now);
+            stage.setUpdatedAt(now);
+            stageRepository.save(stage);
+        }
+    }
+
+    private void runStages(AiReelJobEntity job, String failStage) {
+        runStagesFrom(job, 0, failStage);
+    }
+
+    private void runStagesFrom(AiReelJobEntity job, int startIndex) {
+        runStagesFrom(job, startIndex, null);
+    }
+
+    private void runStagesFrom(AiReelJobEntity job, int startIndex, String failStage) {
+        for (int i = startIndex; i < ORCHESTRATION_STAGES.size(); i++) {
+            String name = ORCHESTRATION_STAGES.get(i);
+            AiReelStageEntity stage = stageRepository
+                    .findByJobIdAndTenantIdAndName(job.getId(), DEFAULT_TENANT_ID, name).orElseThrow();
+            if ("COMPLETED".equals(stage.getStatus()) && i < startIndex) {
+                continue;
+            }
+            stage.setStatus("RUNNING");
+            stage.setProgress(50);
+            stage.setUpdatedAt(Instant.now());
+            stageRepository.save(stage);
+            emitEvent(job, name, "RUNNING", 50, null);
+
+            if (name.equals(failStage)) {
+                stage.setStatus("FAILED");
+                stage.setProgress(0);
+                stage.setRedactedError("Stage execution failed and is available for manual retry.");
+                stage.setRetryable(true);
+                stage.setUpdatedAt(Instant.now());
+                stageRepository.save(stage);
+                emitEvent(job, name, "FAILED", 0, Map.of("retryable", true));
+                job.setStatus("PARTIAL_FAILED");
+                job.setUpdatedAt(Instant.now());
+                jobRepository.save(job);
+                emitEvent(job, null, "PARTIAL_FAILED", 0, null);
+                return;
+            }
+            stage.setStatus("COMPLETED");
+            stage.setProgress(100);
+            stage.setRedactedError(null);
+            stage.setUpdatedAt(Instant.now());
+            stageRepository.save(stage);
+            emitEvent(job, name, "COMPLETED", 100, null);
+        }
+        job.setStatus("COMPLETED");
+        job.setUpdatedAt(Instant.now());
+        jobRepository.save(job);
+        emitEvent(job, null, "COMPLETED", 100, null);
+    }
+
+    private void emitEvent(AiReelJobEntity job, String stage, String state, int progress, Map<String, Object> payload) {
+        AiReelProgressEventEntity event = new AiReelProgressEventEntity();
+        event.setId(UUID.randomUUID());
+        event.setJobId(job.getId());
+        event.setTenantId(DEFAULT_TENANT_ID);
+        event.setSequence(progressEventRepository
+                .findByJobIdAndTenantIdOrderBySequenceAsc(job.getId(), DEFAULT_TENANT_ID).size() + 1);
+        event.setStageName(stage);
+        event.setState(state);
+        event.setProgress(progress);
+        event.setPayloadJson(payload == null ? null : jsonText(objectMapper.valueToTree(payload)));
+        event.setCreatedAt(Instant.now());
+        progressEventRepository.save(event);
+    }
+
+    private Map<String, Object> eventResponse(AiReelProgressEventEntity event) {
+        Map<String, Object> response = new LinkedHashMap<>();
+        response.put("sequence", event.getSequence());
+        response.put("stage", event.getStageName());
+        response.put("state", event.getState());
+        response.put("progress", event.getProgress());
+        response.put("payload", event.getPayloadJson() == null ? null : readJsonObject(event.getPayloadJson()));
+        response.put("createdAt", event.getCreatedAt());
+        return response;
+    }
+
+    private String normalizeStageName(String stageName) {
+        if (stageName == null) return "";
+        String normalized = stageName.trim().toLowerCase(Locale.ROOT).replace('_', '-').replace(' ', '-');
+        if ("storyboard-finalization".equals(normalized) || "storyboardfinalization".equals(normalized)) {
+            return "finalization";
+        }
+        if ("export-validation".equals(normalized) || "exportvalidation".equals(normalized)) {
+            return "export-validation";
+        }
+        return normalized;
     }
 
     private boolean containsCredentialKey(JsonNode node) {

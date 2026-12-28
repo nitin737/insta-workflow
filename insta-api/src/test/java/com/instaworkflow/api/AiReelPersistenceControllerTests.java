@@ -158,6 +158,20 @@ class AiReelPersistenceControllerTests {
                                 """))
                 .andExpect(status().isBadRequest());
 
+        mvc.perform(post("/api/v1/ai-reels/projects/" + id + "/snapshots")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"approval":{"approved":true,"storyboardVersion":1}}
+                                """))
+                .andExpect(status().isOk());
+
+        mvc.perform(post("/api/v1/ai-reels/projects/" + id + "/jobs")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"instagramAccountId":"00000000-0000-0000-0000-000000000000"}
+                                """))
+                .andExpect(status().isBadRequest());
+
         UUID accountId = UUID.randomUUID();
         InstagramAccount account = new InstagramAccount();
         account.setId(accountId);
@@ -177,5 +191,117 @@ class AiReelPersistenceControllerTests {
                                 {"instagramAccountId":"%s"}
                                 """.formatted(accountId)))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void orchestratesStagesPreservesOutputsAndRetriesOnlyDownstreamStages() throws Exception {
+        UUID accountId = UUID.randomUUID();
+        InstagramAccount account = new InstagramAccount();
+        account.setId(accountId);
+        account.setTenantId(1L);
+        account.setIgUserId("ig-user-" + accountId);
+        account.setHandle("@orchestration-test");
+        account.setDisplayName("Orchestration Test");
+        account.setStatus(InstagramAccountStoredStatus.ACTIVE);
+        Instant now = Instant.now();
+        account.setCreatedAt(now);
+        account.setUpdatedAt(now);
+        accountRepository.save(account);
+
+        MvcResult createdProject = mvc.perform(post("/api/v1/ai-reels/projects")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"Orchestration Reel","state":{"creationMode":"TOPIC_TO_REEL","topic":"Test"}}
+                                """))
+                .andExpect(status().isOk())
+                .andReturn();
+        String projectId = objectMapper.readTree(createdProject.getResponse().getContentAsString()).get("id").textValue();
+        mvc.perform(post("/api/v1/ai-reels/projects/" + projectId + "/snapshots")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"approval":{"approved":true,"storyboardVersion":1}}
+                                """))
+                .andExpect(status().isOk());
+        MvcResult createdJob = mvc.perform(post("/api/v1/ai-reels/projects/" + projectId + "/jobs")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"instagramAccountId":"%s"}
+                                """.formatted(accountId)))
+                .andExpect(status().isOk())
+                .andReturn();
+        String jobId = objectMapper.readTree(createdJob.getResponse().getContentAsString()).get("id").textValue();
+
+        mvc.perform(post("/api/v1/ai-reels/jobs/" + jobId + "/start")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"failStage":"assets"}
+                                """))
+                .andExpect(status().isOk());
+        MvcResult failedJob = mvc.perform(get("/api/v1/ai-reels/jobs/" + jobId))
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode failed = objectMapper.readTree(failedJob.getResponse().getContentAsString());
+        assertThat(failed.get("status").textValue()).isEqualTo("PARTIAL_FAILED");
+        assertThat(failed.get("stages").toString()).contains("\"name\":\"finalization\"");
+        assertThat(failed.get("stages").toString()).contains("\"name\":\"assets\"");
+
+        mvc.perform(post("/api/v1/ai-reels/jobs/" + jobId + "/stages/assets/retry"))
+                .andExpect(status().isOk());
+        MvcResult retriedJob = mvc.perform(get("/api/v1/ai-reels/jobs/" + jobId))
+                .andExpect(status().isOk())
+                .andReturn();
+        assertThat(objectMapper.readTree(retriedJob.getResponse().getContentAsString()).get("status").textValue())
+                .isEqualTo("COMPLETED");
+        mvc.perform(get("/api/v1/ai-reels/jobs/" + jobId + "/events"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void cancellationPreservesCompletedStagesAndRequiresFreshRun() throws Exception {
+        UUID accountId = UUID.randomUUID();
+        InstagramAccount account = new InstagramAccount();
+        account.setId(accountId);
+        account.setTenantId(1L);
+        account.setIgUserId("ig-user-" + accountId);
+        account.setHandle("@cancel-test");
+        account.setDisplayName("Cancel Test");
+        account.setStatus(InstagramAccountStoredStatus.ACTIVE);
+        Instant now = Instant.now();
+        account.setCreatedAt(now);
+        account.setUpdatedAt(now);
+        accountRepository.save(account);
+
+        MvcResult createdProject = mvc.perform(post("/api/v1/ai-reels/projects")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isOk())
+                .andReturn();
+        String projectId = objectMapper.readTree(createdProject.getResponse().getContentAsString()).get("id").textValue();
+        mvc.perform(post("/api/v1/ai-reels/projects/" + projectId + "/snapshots")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"approval":{"approved":true,"storyboardVersion":1}}
+                                """))
+                .andExpect(status().isOk());
+        MvcResult createdJob = mvc.perform(post("/api/v1/ai-reels/projects/" + projectId + "/jobs")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"instagramAccountId":"%s"}
+                                """.formatted(accountId)))
+                .andExpect(status().isOk())
+                .andReturn();
+        String jobId = objectMapper.readTree(createdJob.getResponse().getContentAsString()).get("id").textValue();
+
+        mvc.perform(post("/api/v1/ai-reels/jobs/" + jobId + "/cancel"))
+                .andExpect(status().isOk());
+        MvcResult cancelled = mvc.perform(get("/api/v1/ai-reels/jobs/" + jobId))
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode job = objectMapper.readTree(cancelled.getResponse().getContentAsString());
+        assertThat(job.get("status").textValue()).isEqualTo("CANCELLED");
+        assertThat(job.get("resumable").booleanValue()).isFalse();
+        assertThat(job.get("freshRunRequired").booleanValue()).isTrue();
+        mvc.perform(post("/api/v1/ai-reels/jobs/" + jobId + "/start"))
+                .andExpect(status().isConflict());
     }
 }

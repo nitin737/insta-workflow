@@ -35,6 +35,9 @@ public class AiReelJobEntity {
     @Column(name = "brand_kit_id", length = 128)
     private String brandKitId;
 
+    @Column(nullable = false)
+    private Boolean resumable = true;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
