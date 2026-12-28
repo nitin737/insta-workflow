@@ -1,0 +1,114 @@
+# Story breakdown for epic-ai-reel-studio
+# Table order is build order.
+
+[[entry]]
+id = 1
+type = "story"
+title = "Persist AI Reel projects, snapshots, jobs, stages, and authorization"
+description = "Add tenant/user-owned AI Reel project, snapshot, job, stage, and progress persistence plus account/Brand Kit authorization and concurrent-write conflict handling."
+verify = "Run focused migrations and API tests proving tenant/account/Brand Kit isolation, approved snapshots, saves/restores, conflicts, and redacted job/stage records."
+covers = ["AR-REQ-13", "AR-REQ-18", "AR-REQ-19", "AR-REQ-24"]
+okrs = []
+invariants = ["INV-4", "INV-5"]
+context = ["insta-api/src/main/java/com/instaworkflow/api/entity/Job.java", "insta-api/src/main/resources/db/migration/V1__baseline_existing_schema.sql", "insta-api/src/main/resources/db/migration/V4__reels_video_pipeline.sql", "auth-service/AGENTS.md", "insta-api/AGENTS.md"]
+references = ["parent — _bmad-output/initiative-carousel-studio-v2/tickets/epic-ai-reel-studio/epic-ai-reel-studio.md, section Requirements"]
+after = []
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "Add versioned provider capability catalog and deterministic fixtures"
+description = "Implement the local MVP capability catalog, deterministic Topic/Script storyboard fixtures, stable fixture IDs, capability validation, and structured unsupported/missing fixture errors."
+verify = "Run catalog contract tests for valid/invalid combinations, repeatable fixtures, missing fixture failures, and asset fallback precedence."
+covers = ["AR-REQ-07", "AR-REQ-08", "AR-REQ-09", "AR-REQ-10"]
+okrs = []
+invariants = ["INV-2"]
+context = ["insta-api/AGENTS.md", "docs/reels-video-setup.md"]
+references = ["parent — _bmad-output/initiative-carousel-studio-v2/tickets/epic-ai-reel-studio/epic-ai-reel-studio.md, section Requirements"]
+after = []
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+id = 3
+type = "story"
+title = "Build AI Reel Studio route and storyboard approval flow"
+description = "Add the distinct Reel Studio route, Topic/Script briefs, capability-aware configuration, deterministic storyboard editing, approval snapshots, and approval invalidation."
+verify = "Run UI and API tests for both modes, supported/unsupported options, storyboard edits, approval/reapproval, save/reopen, and route isolation."
+covers = ["AR-REQ-01", "AR-REQ-02", "AR-REQ-03", "AR-REQ-04", "AR-REQ-05", "AR-REQ-06"]
+okrs = []
+invariants = ["INV-1", "INV-2", "INV-3"]
+context = ["carousel-maker-ui/AGENTS.md", "carousel-maker-ui/DESIGN.md", "carousel-maker-ui/src/AppRouter.tsx", "_bmad-output/epic-ai-reel-studio/ux-ai-reel-studio.md", "_bmad-output/epic-ai-reel-studio/arch-ai-reel-studio.md"]
+references = ["parent — _bmad-output/initiative-carousel-studio-v2/tickets/epic-ai-reel-studio/epic-ai-reel-studio.md, section Requirements", "ux — _bmad-output/epic-ai-reel-studio/ux-ai-reel-studio.md", "architecture — _bmad-output/epic-ai-reel-studio/arch-ai-reel-studio.md"]
+after = [1, 2]
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+id = 4
+type = "story"
+title = "Implement local media adapters for assets, narration, subtitles, and music"
+description = "Implement cataloged bundled 9:16 assets, deterministic backgrounds, HTML scene fixtures, silent/bundled narration, local subtitle presets, and licensed bundled/local music metadata."
+verify = "Run adapter tests for fallback precedence, missing/all-fallback-exhausted states, silent/bundled narration, subtitle presets, and music/license metadata."
+covers = ["AR-REQ-10", "AR-REQ-11", "AR-REQ-12"]
+okrs = []
+invariants = ["INV-2", "INV-5"]
+context = ["docs/reels-video-setup.md", "video-renderer/AGENTS.md"]
+references = ["parent — _bmad-output/initiative-carousel-studio-v2/tickets/epic-ai-reel-studio/epic-ai-reel-studio.md, section Requirements"]
+after = [2]
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+id = 5
+type = "story"
+title = "Orchestrate Reel stages, progress, manual retry, and cancellation"
+description = "Implement independent stage states, progress snapshots/events, manual retry with downstream invalidation, and cancellation with completed-output preservation and fresh-run-only behavior."
+verify = "Run orchestration tests for stage transitions, manual retry, downstream invalidation, cancellation, interrupted reopened jobs, redacted failures, and fresh-run enforcement."
+covers = ["AR-REQ-14", "AR-REQ-15", "AR-REQ-16", "AR-REQ-17"]
+okrs = []
+invariants = ["INV-1", "INV-5"]
+context = ["insta-api/AGENTS.md", "docs/reels-video-setup.md"]
+references = ["parent — _bmad-output/initiative-carousel-studio-v2/tickets/epic-ai-reel-studio/epic-ai-reel-studio.md, section Requirements"]
+after = [3, 4]
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+id = 6
+type = "story"
+title = "Compose, validate, preview, download, save, and queue an AI Reel"
+description = "Integrate approved local media stages with existing Reel composition/probe/storage/queue contracts and provide preview, MP4 download, project save, and account-bound queue handoff."
+verify = "Run Topic/Script local composition flows and confirm normalized 9:16 MP4 preview/download and account-bound queue handoff; run existing Reel regression tests."
+covers = ["AR-REQ-22", "AR-REQ-23"]
+okrs = []
+invariants = ["INV-3", "INV-6"]
+context = ["docs/reels-video-setup.md", "video-renderer/AGENTS.md", "carousel-maker-ui/AGENTS.md", "_bmad-output/epic-ai-reel-studio/ux-ai-reel-studio.md", "_bmad-output/epic-ai-reel-studio/arch-ai-reel-studio.md"]
+references = ["parent — _bmad-output/initiative-carousel-studio-v2/tickets/epic-ai-reel-studio/epic-ai-reel-studio.md, section Requirements", "ux — _bmad-output/epic-ai-reel-studio/ux-ai-reel-studio.md", "architecture — _bmad-output/epic-ai-reel-studio/arch-ai-reel-studio.md"]
+after = [5]
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+id = 7
+type = "story"
+title = "Apply MVP policy blocks and release verification"
+description = "Add pre-asset and pre-export policy checks for supported moderation, music licensing, consent/rights, account, and Brand Kit cases; block inconclusive required checks and add release verification."
+verify = "Run policy matrix and end-to-end/regression suites for blocked and remediated checks, licensed tracks, redacted failures, and existing Reel/carousel flows."
+covers = ["AR-REQ-20", "AR-REQ-21"]
+okrs = []
+invariants = ["INV-1", "INV-4"]
+context = ["docs/reels-video-setup.md", "insta-api/AGENTS.md", "carousel-maker-ui/AGENTS.md", "docs/specs/automation_spec.md"]
+references = ["parent — _bmad-output/initiative-carousel-studio-v2/tickets/epic-ai-reel-studio/epic-ai-reel-studio.md, section Requirements"]
+after = [6]
+hitl = false
+risk = "high"
+refine = true

@@ -3,8 +3,8 @@
 The `video-renderer` service is a separate Node.js 22 worker with Playwright/Chromium,
 FFmpeg, and ffprobe. It listens on port `3002`, runs one render at a time, and turns
 `renderer`'s chrome-free `9:16` HTML frames into Meta-compliant H.264/AAC MP4 files.
-The existing `renderer` on port `3001` stays lightweight; it remains commented out in
-Compose and must be started separately when testing the full HTML-to-video flow.
+The existing `renderer` on port `3001` stays lightweight and runs alongside `video-renderer`
+in `docker-compose.yml` (healthchecked via `GET /health`).
 
 ## Configuration
 
