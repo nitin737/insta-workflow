@@ -21,6 +21,8 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
 import java.time.Instant;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -120,7 +122,24 @@ class AiReelPersistenceControllerTests {
         MvcResult created = mvc.perform(post("/api/v1/ai-reels/projects")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"name":"Approved Reel","state":{"creationMode":"SCRIPT_TO_REEL"}}
+                                {"name":"Approved Reel","state":{"creationMode":"SCRIPT_TO_REEL","storyboard":{"hook":"Approval Hook","estimatedDurationSeconds":15,"scenes":[{"id":"scene-1","narration":"Narration","visualPrompt":"Visual","durationSeconds":15}]}}}
+                                """))
+                .andExpect(status().isOk())
+                .andReturn();
+        String id = objectMapper.readTree(created.getResponse().getContentAsString()).get("id").textValue();
+
+        approveProject(id);
+
+        mvc.perform(get("/api/v1/ai-reels/projects/" + id + "/snapshots"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void rejectsApprovalSnapshotWhenFingerprintDoesNotMatchProjectStoryboard() throws Exception {
+        MvcResult created = mvc.perform(post("/api/v1/ai-reels/projects")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"Mismatched Reel","state":{"storyboard":{"hook":"Hook","estimatedDurationSeconds":15,"scenes":[{"id":"scene-1","narration":"Narration","visualPrompt":"Visual","durationSeconds":15}]}}}
                                 """))
                 .andExpect(status().isOk())
                 .andReturn();
@@ -129,12 +148,9 @@ class AiReelPersistenceControllerTests {
         mvc.perform(post("/api/v1/ai-reels/projects/" + id + "/snapshots")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"approval":{"approved":true,"storyboardVersion":1}}
+                                {"approval":{"approved":true,"storyboardVersion":1,"storyboard":{"hook":"Other","estimatedDurationSeconds":15,"scenes":[{"id":"scene-1","narration":"Other","visualPrompt":"Visual","durationSeconds":15}]},"storyboardFingerprint":"arbitrary"}
                                 """))
-                .andExpect(status().isOk());
-
-        mvc.perform(get("/api/v1/ai-reels/projects/" + id + "/snapshots"))
-                .andExpect(status().isOk());
+                .andExpect(status().isBadRequest());
     }
 
     @Test
@@ -142,7 +158,7 @@ class AiReelPersistenceControllerTests {
         MvcResult created = mvc.perform(post("/api/v1/ai-reels/projects")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"name":"Queue Reel","state":{"creationMode":"TOPIC_TO_REEL"}}
+                                {"name":"Queue Reel","state":{"creationMode":"TOPIC_TO_REEL","storyboard":{"hook":"Approval Hook","estimatedDurationSeconds":15,"scenes":[{"id":"scene-1","narration":"Narration","visualPrompt":"Visual","durationSeconds":15}]}}}
                                 """))
                 .andExpect(status().isOk())
                 .andReturn();
@@ -158,12 +174,7 @@ class AiReelPersistenceControllerTests {
                                 """))
                 .andExpect(status().isBadRequest());
 
-        mvc.perform(post("/api/v1/ai-reels/projects/" + id + "/snapshots")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"approval":{"approved":true,"storyboardVersion":1}}
-                                """))
-                .andExpect(status().isOk());
+        approveProject(id);
 
         mvc.perform(post("/api/v1/ai-reels/projects/" + id + "/jobs")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -211,17 +222,12 @@ class AiReelPersistenceControllerTests {
         MvcResult createdProject = mvc.perform(post("/api/v1/ai-reels/projects")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"name":"Orchestration Reel","state":{"creationMode":"TOPIC_TO_REEL","topic":"Test"}}
+                                {"name":"Orchestration Reel","state":{"creationMode":"TOPIC_TO_REEL","topic":"Test","storyboard":{"hook":"Approval Hook","estimatedDurationSeconds":15,"scenes":[{"id":"scene-1","narration":"Narration","visualPrompt":"Visual","durationSeconds":15}]}}}
                                 """))
                 .andExpect(status().isOk())
                 .andReturn();
         String projectId = objectMapper.readTree(createdProject.getResponse().getContentAsString()).get("id").textValue();
-        mvc.perform(post("/api/v1/ai-reels/projects/" + projectId + "/snapshots")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"approval":{"approved":true,"storyboardVersion":1}}
-                                """))
-                .andExpect(status().isOk());
+        approveProject(projectId);
         MvcResult createdJob = mvc.perform(post("/api/v1/ai-reels/projects/" + projectId + "/jobs")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -273,16 +279,13 @@ class AiReelPersistenceControllerTests {
 
         MvcResult createdProject = mvc.perform(post("/api/v1/ai-reels/projects")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{}"))
+                        .content("""
+                                {"name":"Cancellation Reel","state":{"storyboard":{"hook":"Approval Hook","estimatedDurationSeconds":15,"scenes":[{"id":"scene-1","narration":"Narration","visualPrompt":"Visual","durationSeconds":15}]}}}
+                                """))
                 .andExpect(status().isOk())
                 .andReturn();
         String projectId = objectMapper.readTree(createdProject.getResponse().getContentAsString()).get("id").textValue();
-        mvc.perform(post("/api/v1/ai-reels/projects/" + projectId + "/snapshots")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"approval":{"approved":true,"storyboardVersion":1}}
-                                """))
-                .andExpect(status().isOk());
+        approveProject(projectId);
         MvcResult createdJob = mvc.perform(post("/api/v1/ai-reels/projects/" + projectId + "/jobs")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -303,5 +306,20 @@ class AiReelPersistenceControllerTests {
         assertThat(job.get("freshRunRequired").booleanValue()).isTrue();
         mvc.perform(post("/api/v1/ai-reels/jobs/" + jobId + "/start"))
                 .andExpect(status().isConflict());
+    }
+
+    private void approveProject(String projectId) throws Exception {
+        JsonNode storyboard = objectMapper.readTree("""
+                {"hook":"Approval Hook","estimatedDurationSeconds":15,"scenes":[{"id":"scene-1","narration":"Narration","visualPrompt":"Visual","durationSeconds":15}]}
+                """);
+        Map<String, Object> approval = new LinkedHashMap<>();
+        approval.put("approved", true);
+        approval.put("storyboardVersion", 1);
+        approval.put("storyboard", objectMapper.convertValue(storyboard, Map.class));
+        approval.put("storyboardFingerprint", "{\"hook\":\"Approval Hook\",\"estimatedDurationSeconds\":15,\"scenes\":[{\"narration\":\"Narration\",\"visualPrompt\":\"Visual\",\"durationSeconds\":15}]}");
+        mvc.perform(post("/api/v1/ai-reels/projects/" + projectId + "/snapshots")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("approval", approval))))
+                .andExpect(status().isOk());
     }
 }

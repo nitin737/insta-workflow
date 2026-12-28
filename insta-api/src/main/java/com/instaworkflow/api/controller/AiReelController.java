@@ -155,6 +155,10 @@ public class AiReelController {
             return badRequest("approval.approved must be true.");
         }
         AiReelProjectEntity project = projectResult.get();
+        ResponseEntity<?> approvalCheck = validateApproval(project, requestNode.get("approval"));
+        if (approvalCheck != null) {
+            return approvalCheck;
+        }
         AiReelSnapshotEntity snapshot = new AiReelSnapshotEntity();
         snapshot.setId(UUID.randomUUID());
         snapshot.setProjectId(project.getId());
@@ -181,13 +185,20 @@ public class AiReelController {
         if (projectResult.isEmpty()) {
             return ResponseEntity.status(404).body(Map.of("error", "AI Reel project was not found."));
         }
-        boolean approved = snapshotRepository.findByProjectIdAndTenantIdOrderByCreatedAtDesc(id, DEFAULT_TENANT_ID)
-                .stream()
-                .anyMatch(snapshot -> {
-                    JsonNode approval = readJson(snapshot.getApprovalJson());
-                    return approval.path("approved").isBoolean() && approval.path("approved").booleanValue();
-                });
-        if (!approved) {
+        AiReelProjectEntity project = projectResult.get();
+        var snapshots = snapshotRepository.findByProjectIdAndTenantIdOrderByCreatedAtDesc(id, DEFAULT_TENANT_ID);
+        AiReelSnapshotEntity approvedSnapshot = null;
+        if (request != null && request.get("snapshotId") != null) {
+            UUID snapshotId = parseUuid(String.valueOf(request.get("snapshotId")));
+            if (snapshotId != null) {
+                approvedSnapshot = snapshots.stream().filter(s -> s.getId().equals(snapshotId)).findFirst().orElse(null);
+            }
+        } else if (!snapshots.isEmpty()) {
+            approvedSnapshot = snapshots.get(0);
+        }
+        if (approvedSnapshot == null
+                || !project.getVersion().equals(approvedSnapshot.getProjectVersion())
+                || validateApproval(project, readJson(approvedSnapshot.getApprovalJson())) != null) {
             return badRequest("An approved storyboard snapshot is required before job creation.");
         }
         if (request == null || request.get("instagramAccountId") == null) {
@@ -248,7 +259,7 @@ public class AiReelController {
     }
 
     @PostMapping({"/jobs/{jobId}/start", "/jobs/{jobId}/run"})
-    public ResponseEntity<?> startJob(@PathVariable UUID jobId,
+    public synchronized ResponseEntity<?> startJob(@PathVariable UUID jobId,
                                       @RequestBody(required = false) Map<String, Object> request) {
         var jobResult = jobRepository.findByIdAndTenantId(jobId, DEFAULT_TENANT_ID);
         if (jobResult.isEmpty()) {
@@ -269,7 +280,7 @@ public class AiReelController {
     }
 
     @PostMapping("/jobs/{jobId}/cancel")
-    public ResponseEntity<?> cancelJob(@PathVariable UUID jobId) {
+    public synchronized ResponseEntity<?> cancelJob(@PathVariable UUID jobId) {
         var jobResult = jobRepository.findByIdAndTenantId(jobId, DEFAULT_TENANT_ID);
         if (jobResult.isEmpty()) {
             return ResponseEntity.status(404).body(Map.of("error", "AI Reel job was not found."));
@@ -296,7 +307,7 @@ public class AiReelController {
     }
 
     @PostMapping({"/jobs/{jobId}/stages/{stageName}/retry", "/jobs/{jobId}/retry/{stageName}"})
-    public ResponseEntity<?> retryStage(@PathVariable UUID jobId, @PathVariable String stageName) {
+    public synchronized ResponseEntity<?> retryStage(@PathVariable UUID jobId, @PathVariable String stageName) {
         var jobResult = jobRepository.findByIdAndTenantId(jobId, DEFAULT_TENANT_ID);
         if (jobResult.isEmpty()) {
             return ResponseEntity.status(404).body(Map.of("error", "AI Reel job was not found."));
@@ -479,6 +490,10 @@ public class AiReelController {
 
     private void runStagesFrom(AiReelJobEntity job, int startIndex, String failStage) {
         for (int i = startIndex; i < ORCHESTRATION_STAGES.size(); i++) {
+            var persistedJob = jobRepository.findByIdAndTenantId(job.getId(), DEFAULT_TENANT_ID);
+            if (persistedJob.isEmpty() || "CANCELLED".equals(persistedJob.get().getStatus())) {
+                return;
+            }
             String name = ORCHESTRATION_STAGES.get(i);
             AiReelStageEntity stage = stageRepository
                     .findByJobIdAndTenantIdAndName(job.getId(), DEFAULT_TENANT_ID, name).orElseThrow();
@@ -490,6 +505,11 @@ public class AiReelController {
             stage.setUpdatedAt(Instant.now());
             stageRepository.save(stage);
             emitEvent(job, name, "RUNNING", 50, null);
+
+            persistedJob = jobRepository.findByIdAndTenantId(job.getId(), DEFAULT_TENANT_ID);
+            if (persistedJob.isEmpty() || "CANCELLED".equals(persistedJob.get().getStatus())) {
+                return;
+            }
 
             if (name.equals(failStage)) {
                 stage.setStatus("FAILED");
@@ -512,10 +532,75 @@ public class AiReelController {
             stageRepository.save(stage);
             emitEvent(job, name, "COMPLETED", 100, null);
         }
+        var persistedJob = jobRepository.findByIdAndTenantId(job.getId(), DEFAULT_TENANT_ID);
+        if (persistedJob.isEmpty() || "CANCELLED".equals(persistedJob.get().getStatus())) {
+            return;
+        }
         job.setStatus("COMPLETED");
         job.setUpdatedAt(Instant.now());
         jobRepository.save(job);
         emitEvent(job, null, "COMPLETED", 100, null);
+    }
+
+    private ResponseEntity<?> validateApproval(AiReelProjectEntity project, JsonNode approval) {
+        if (approval == null || !approval.isObject()
+                || !approval.path("approved").isBoolean() || !approval.path("approved").booleanValue()
+                || !approval.path("storyboardVersion").isIntegralNumber()
+                || approval.path("storyboardVersion").intValue() != 1
+                || !approval.path("storyboard").isObject()
+                || !approval.path("storyboardFingerprint").isTextual()) {
+            return badRequest("A valid approved storyboard snapshot is required.");
+        }
+        JsonNode projectState = readJson(project.getStateJson());
+        JsonNode projectStoryboard = projectState.path("storyboard");
+        if (!projectStoryboard.isObject()) {
+            return badRequest("The project state does not contain a valid storyboard.");
+        }
+        String projectFingerprint = storyboardFingerprint(projectStoryboard);
+        String approvalFingerprint = storyboardFingerprint(approval.path("storyboard"));
+        if (projectFingerprint == null || approvalFingerprint == null
+                || !approval.path("storyboardFingerprint").textValue().equals(projectFingerprint)
+                || !approval.path("storyboardFingerprint").textValue().equals(approvalFingerprint)) {
+            return badRequest("The approval storyboard or fingerprint does not match the project.");
+        }
+        return null;
+    }
+
+    private String storyboardFingerprint(JsonNode storyboard) {
+        if (storyboard == null || !storyboard.isObject()
+                || !storyboard.path("hook").isTextual()
+                || !storyboard.path("estimatedDurationSeconds").isNumber()
+                || !storyboard.path("scenes").isArray()
+                || storyboard.path("scenes").isEmpty()) {
+            return null;
+        }
+        Map<String, Object> canonical = new LinkedHashMap<>();
+        canonical.put("hook", storyboard.path("hook").textValue());
+        canonical.put("estimatedDurationSeconds", numberValue(storyboard.path("estimatedDurationSeconds")));
+        List<Map<String, Object>> scenes = new java.util.ArrayList<>();
+        for (JsonNode scene : storyboard.path("scenes")) {
+            if (!scene.isObject() || !scene.path("narration").isTextual()
+                    || !scene.path("visualPrompt").isTextual()) {
+                return null;
+            }
+            Map<String, Object> canonicalScene = new LinkedHashMap<>();
+            canonicalScene.put("narration", scene.path("narration").textValue());
+            canonicalScene.put("visualPrompt", scene.path("visualPrompt").textValue());
+            JsonNode duration = scene.path("durationSeconds");
+            canonicalScene.put("durationSeconds", duration.isNumber() ? numberValue(duration) : null);
+            scenes.add(canonicalScene);
+        }
+        canonical.put("scenes", scenes);
+        try {
+            return objectMapper.writeValueAsString(canonical);
+        } catch (JsonProcessingException ex) {
+            return null;
+        }
+    }
+
+    private Object numberValue(JsonNode node) {
+        if (node.isIntegralNumber()) return node.longValue();
+        return node.doubleValue();
     }
 
     private void emitEvent(AiReelJobEntity job, String stage, String state, int progress, Map<String, Object> payload) {
