@@ -1,0 +1,40 @@
+.ai-reel-studio { min-height: calc(100vh - 44px); padding: 32px; background: #05070c; color: #f8fafc; }
+.ai-reel-studio__header { display:flex; justify-content:space-between; align-items:center; gap:16px; margin-bottom:24px; }
+.ai-reel-studio__header h1 { font-family: var(--font-headings); margin:4px 0 0; }
+.ai-reel-studio__eyebrow { color:#00add8; font:600 .68rem var(--font-mono); letter-spacing:.08em; text-transform:uppercase; margin:0; }
+.ai-reel-studio__approval { border:1px solid #fbbf24; color:#fbbf24; border-radius:999px; padding:8px 12px; font:.68rem var(--font-mono); }
+.ai-reel-studio__approval.approved { border-color:#34d399; color:#34d399; }
+.ai-reel-studio__error { margin-bottom:16px; border:1px solid #f87171; background:rgba(248,113,113,.12); padding:12px; border-radius:6px; }
+.ai-reel-studio__layout { display:grid; grid-template-columns:minmax(260px,340px) 1fr; gap:24px; }
+.ai-reel-studio__panel { background:#111827; border:1px solid #30363d; border-radius:16px; padding:24px; }
+.ai-reel-studio__panel h2 { margin-top:0; font-family:var(--font-headings); }
+.ai-reel-studio__modes { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:16px; }
+.ai-reel-studio__modes button { min-height:44px; border:1px solid #30363d; background:#070a12; color:#cbd5e1; border-radius:6px; }
+.ai-reel-studio__modes button.active { border-color:#00add8; color:#00add8; background:rgba(0,173,216,.12); }
+.ai-reel-studio label { display:grid; gap:6px; color:#94a3b8; font:.68rem var(--font-mono); margin-bottom:16px; }
+.ai-reel-studio textarea,.ai-reel-studio input,.ai-reel-studio select { width:100%; box-sizing:border-box; border:1px solid #30363d; border-radius:6px; background:#070a12; color:#f8fafc; padding:10px; font:400 .82rem var(--font-headings); }
+.ai-reel-studio textarea { resize:vertical; }
+.ai-reel-studio__brief-fields { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+.ai-reel-studio__primary,.ai-reel-studio__approve,.ai-reel-studio__add { min-height:44px; border-radius:6px; border:1px solid #00add8; background:#00add8; color:#05070c; font:600 .82rem var(--font-headings); cursor:pointer; }
+.ai-reel-studio__primary { width:100%; }
+.ai-reel-studio__primary:disabled,.ai-reel-studio__approve:disabled { opacity:.55; cursor:not-allowed; }
+.ai-reel-studio__empty { min-height:220px; display:grid; place-items:center; text-align:center; color:#94a3b8; border:1px dashed #30363d; border-radius:6px; }
+.ai-reel-studio__summary { display:flex; gap:16px; align-items:center; padding:12px; background:#0d1117; border-radius:6px; margin-bottom:16px; color:#cbd5e1; }
+.ai-reel-studio__summary strong { color:#00add8; }
+.ai-reel-studio__scenes { display:grid; gap:12px; }
+.ai-reel-studio__scene { border:1px solid #30363d; border-radius:6px; padding:16px; }
+.ai-reel-studio__scene-heading { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; }
+.ai-reel-studio__scene-heading div { display:flex; gap:6px; }
+.ai-reel-studio__scene-heading button { min-width:44px; min-height:44px; display:grid; place-items:center; background:#070a12; border:1px solid #30363d; color:#cbd5e1; border-radius:6px; }
+.ai-reel-studio__scene-heading button:disabled { opacity:.35; }
+.ai-reel-studio__add { display:inline-flex; align-items:center; gap:6px; background:transparent; color:#00add8; margin-top:12px; padding:0 12px; }
+.ai-reel-studio__approval-row { border-top:1px solid #30363d; margin-top:20px; padding-top:16px; display:flex; justify-content:space-between; gap:16px; align-items:center; }
+.ai-reel-studio__approval-row p { color:#94a3b8; font:.82rem var(--font-headings); }
+.ai-reel-studio__approve { display:inline-flex; align-items:center; gap:8px; padding:0 16px; white-space:nowrap; }
+@media (max-width:1060px) { .ai-reel-studio__layout { grid-template-columns:1fr; } }
+@media (max-width:600px) {
+  .ai-reel-studio { padding:16px; }
+  .ai-reel-studio__header,.ai-reel-studio__approval-row { align-items:flex-start; flex-direction:column; }
+  .ai-reel-studio__brief-fields { grid-template-columns:1fr; }
+  .ai-reel-studio__approve { width:100%; justify-content:center; }
+}

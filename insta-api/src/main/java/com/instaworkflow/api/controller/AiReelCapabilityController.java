@@ -2,6 +2,7 @@ package com.instaworkflow.api.controller;
 
 import com.instaworkflow.api.service.AiReelCapabilityCatalog;
 import com.instaworkflow.api.service.AiReelFixtureService;
+import com.instaworkflow.api.service.AiReelMediaAdapterService;
 import com.instaworkflow.api.service.UnsupportedAiReelCapabilityException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -22,10 +23,13 @@ import java.util.Map;
 public class AiReelCapabilityController {
     private final AiReelCapabilityCatalog catalog;
     private final AiReelFixtureService fixtures;
+    private final AiReelMediaAdapterService mediaAdapters;
 
-    public AiReelCapabilityController(AiReelCapabilityCatalog catalog, AiReelFixtureService fixtures) {
+    public AiReelCapabilityController(AiReelCapabilityCatalog catalog, AiReelFixtureService fixtures,
+                                       AiReelMediaAdapterService mediaAdapters) {
         this.catalog = catalog;
         this.fixtures = fixtures;
+        this.mediaAdapters = mediaAdapters;
     }
 
     @GetMapping("/capabilities")
@@ -69,11 +73,51 @@ public class AiReelCapabilityController {
     }
 
     @GetMapping("/assets/resolve")
-    public Map<String, Object> resolveAsset(@RequestParam(defaultValue = "missing") String assetId) {
+    public ResponseEntity<?> resolveAsset(@RequestParam(defaultValue = "missing") String assetId) {
+        try {
+            Map<String, Object> response = new LinkedHashMap<>();
+            response.put("catalogVersion", AiReelCapabilityCatalog.CATALOG_VERSION);
+            response.put("asset", fixtures.resolveAsset(assetId));
+            return ResponseEntity.ok(response);
+        } catch (UnsupportedAiReelCapabilityException ex) {
+            return error(ex.getCode(), ex.getMessage());
+        }
+    }
+
+    @GetMapping("/media/narration")
+    public ResponseEntity<?> resolveNarration(
+            @RequestParam(defaultValue = "silent") String mode,
+            @RequestParam(required = false) String trackId) {
+        try {
+            return mediaResponse(Map.of("narration", mediaAdapters.narration(mode, trackId)));
+        } catch (UnsupportedAiReelCapabilityException ex) {
+            return error(ex.getCode(), ex.getMessage());
+        }
+    }
+
+    @GetMapping("/media/subtitles")
+    public ResponseEntity<?> resolveSubtitle(@RequestParam(required = false) String presetId) {
+        try {
+            return mediaResponse(Map.of("subtitle", mediaAdapters.subtitle(presetId)));
+        } catch (UnsupportedAiReelCapabilityException ex) {
+            return error(ex.getCode(), ex.getMessage());
+        }
+    }
+
+    @GetMapping("/media/music")
+    public ResponseEntity<?> resolveMusic(@RequestParam(defaultValue = "none") String trackId) {
+        try {
+            return mediaResponse(Map.of("music", mediaAdapters.music(trackId)));
+        } catch (UnsupportedAiReelCapabilityException ex) {
+            return error(ex.getCode(), ex.getMessage());
+        }
+    }
+
+    private ResponseEntity<?> mediaResponse(Map<String, Object> media) {
         Map<String, Object> response = new LinkedHashMap<>();
         response.put("catalogVersion", AiReelCapabilityCatalog.CATALOG_VERSION);
-        response.put("asset", fixtures.resolveAsset(assetId));
-        return response;
+        response.putAll(media);
+        return ResponseEntity.ok(response);
     }
 
     private ResponseEntity<?> error(String code, String message) {

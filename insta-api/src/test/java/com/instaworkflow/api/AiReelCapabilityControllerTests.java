@@ -17,6 +17,7 @@ import java.util.Locale;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest
@@ -101,6 +102,31 @@ class AiReelCapabilityControllerTests {
                 .andExpect(status().isOk()).andReturn();
         assertThat(objectMapper.readTree(html.getResponse().getContentAsString()).get("asset").get("source").textValue())
                 .isEqualTo("html_scene");
+    }
+
+    @Test
+    void localMediaAdaptersResolveSupportedNarrationSubtitlesAndLicensedMusic() throws Exception {
+        mvc.perform(get("/api/v1/ai-reels/media/narration").param("mode", "silent"))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/v1/ai-reels/media/narration")
+                        .param("mode", "bundled").param("trackId", "local-narration-1"))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/v1/ai-reels/media/subtitles").param("presetId", "clean-default"))
+                .andExpect(status().isOk());
+        MvcResult music = mvc.perform(get("/api/v1/ai-reels/media/music").param("trackId", "local-licensed-1"))
+                .andExpect(status().isOk()).andReturn();
+        assertThat(objectMapper.readTree(music.getResponse().getContentAsString()).get("music").get("license").textValue())
+                .isEqualTo("CC0-1.0");
+    }
+
+    @Test
+    void unsupportedTtsAndExhaustedAssetFallbackReturnStructuredFailures() throws Exception {
+        mvc.perform(get("/api/v1/ai-reels/media/narration").param("mode", "tts"))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("MEDIA_UNAVAILABLE"));
+        mvc.perform(get("/api/v1/ai-reels/assets/resolve").param("assetId", "exhausted"))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("ASSET_STAGE_FAILED"));
     }
 
     @Test

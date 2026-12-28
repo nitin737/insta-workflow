@@ -148,7 +148,7 @@ function audioFilter(duration) {
   ].join(',');
 }
 
-export function buildFfmpegArgs({ frames, outputPath, fps, duration, audioPath, retry }) {
+export function buildFfmpegArgs({ frames, outputPath, fps, duration, audioPath, narrationPath, retry }) {
   const args = ['-hide_banner', '-loglevel', 'error', '-y'];
   const transitionMode = frames[0]?.transition ?? 'fade';
   const transitionDuration = frames.length > 1 && transitionMode !== 'none' ? 0.35 : 0;
@@ -163,10 +163,16 @@ export function buildFfmpegArgs({ frames, outputPath, fps, duration, audioPath, 
     args.push('-loop', '1', '-framerate', String(fps), '-t', String(inputDuration), '-i', frames[index].path);
   }
 
-  const audioInputIndex = frames.length;
+  const audioInputs = [];
+  if (narrationPath) {
+    args.push('-stream_loop', '-1', '-i', narrationPath);
+    audioInputs.push({ index: frames.length + audioInputs.length, label: 'narration' });
+  }
   if (audioPath) {
     args.push('-stream_loop', '-1', '-i', audioPath);
-  } else {
+    audioInputs.push({ index: frames.length + audioInputs.length, label: 'music' });
+  }
+  if (audioInputs.length === 0) {
     args.push('-f', 'lavfi', '-t', String(duration), '-i', 'anullsrc=r=48000:cl=stereo');
   }
 
@@ -201,7 +207,16 @@ export function buildFfmpegArgs({ frames, outputPath, fps, duration, audioPath, 
       accumulatedDuration += frames[index].duration;
     }
   }
-  filters.push(`[${audioInputIndex}:a]${audioFilter(duration)}[aout]`);
+  if (audioInputs.length === 0) {
+    filters.push(`[${frames.length}:a]${audioFilter(duration)}[aout]`);
+  } else if (audioInputs.length === 1) {
+    filters.push(`[${audioInputs[0].index}:a]${audioFilter(duration)}[aout]`);
+  } else {
+    for (const input of audioInputs) {
+      filters.push(`[${input.index}:a]${audioFilter(duration)}[a${input.label}]`);
+    }
+    filters.push('[anarration][amusic]amix=inputs=2:duration=first:dropout_transition=2,volume=2[aout]');
+  }
 
   args.push(
     '-filter_complex', filters.join(';'),
