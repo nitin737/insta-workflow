@@ -1,0 +1,139 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="900" viewBox="0 0 1440 900">
+  <rect width="1440" height="900" fill="#05070C"/>
+  <rect x="0" y="0" width="1440" height="58" fill="#070A12" stroke="#30363D"/>
+  <text x="32" y="36" fill="#F8FAFC" font-family="Space Grotesk,Segoe UI,sans-serif" font-size="18" font-weight="700">WORKSPACE</text>
+  <g font-family="JetBrains Mono,monospace" font-size="12">
+    <text x="220" y="36" fill="#94A3B8">Classic Studio</text>
+    <text x="350" y="36" fill="#94A3B8">Auto-Generate (API)</text>
+    <text x="535" y="36" fill="#94A3B8">Publish Queue</text>
+    <text x="680" y="36" fill="#94A3B8">Insights</text>
+    <rect x="805" y="12" width="145" height="34" rx="6" fill="#111827" stroke="#00ADD8"/>
+    <text x="826" y="34" fill="#00ADD8">AI Reel Studio</text>
+    <rect x="970" y="12" width="78" height="34" rx="6" fill="#111827" stroke="#30363D"/>
+    <text x="988" y="34" fill="#94A3B8">Accounts</text>
+  </g>
+  <text x="32" y="94" fill="#94A3B8" font-family="JetBrains Mono,monospace" font-size="11">A1 DISTINCT ROUTE /#/ai-reel-studio</text>
+
+  <rect x="32" y="112" width="1376" height="70" rx="6" fill="#111827" stroke="#30363D"/>
+  <text x="52" y="143" fill="#F8FAFC" font-family="Space Grotesk,Segoe UI,sans-serif" font-size="22" font-weight="700">AI Reel Studio</text>
+  <text x="52" y="166" fill="#94A3B8" font-family="JetBrains Mono,monospace" font-size="11">PROJECT: Untitled Reel  •  Saved locally</text>
+  <g font-family="JetBrains Mono,monospace" font-size="11">
+    <rect x="1130" y="130" width="120" height="34" rx="6" fill="#0D1117" stroke="#30363D"/>
+    <text x="1157" y="152" fill="#CBD5E1">OPEN PROJECT</text>
+    <rect x="1262" y="130" width="126" height="34" rx="6" fill="#00ADD8"/>
+    <text x="1298" y="152" fill="#05070C">SAVE PROJECT</text>
+  </g>
+
+  <rect x="32" y="198" width="1376" height="52" rx="6" fill="#070A12" stroke="#30363D"/>
+  <g font-family="JetBrains Mono,monospace" font-size="11">
+    <text x="58" y="229" fill="#34D399">✓ CREATE</text>
+    <text x="190" y="229" fill="#34D399">✓ BRIEF</text>
+    <text x="310" y="229" fill="#00ADD8">STYLE (CURRENT)</text>
+    <text x="470" y="229" fill="#94A3B8">○ STORYBOARD</text>
+    <text x="650" y="229" fill="#94A3B8">○ GENERATE</text>
+    <text x="790" y="229" fill="#94A3B8">○ REVIEW &amp; EXPORT</text>
+  </g>
+  <text x="32" y="276" fill="#94A3B8" font-family="JetBrains Mono,monospace" font-size="11">A2 FLOW STEPPER + PROJECT CONTROLS</text>
+
+  <!-- left rail -->
+  <rect x="32" y="290" width="320" height="520" rx="6" fill="#111827" stroke="#30363D"/>
+  <text x="52" y="322" fill="#F8FAFC" font-family="Space Grotesk,Segoe UI,sans-serif" font-size="16" font-weight="700">Style configuration</text>
+  <text x="52" y="352" fill="#94A3B8" font-family="JetBrains Mono,monospace" font-size="10">A3 PROVIDER-AWARE CONTROLS</text>
+
+  <text x="52" y="382" fill="#CBD5E1" font-family="JetBrains Mono,monospace" font-size="10">GENERATION ROUTE</text>
+  <rect x="52" y="394" width="280" height="38" rx="6" fill="#0D1117" stroke="#00ADD8"/>
+  <text x="68" y="418" fill="#F8FAFC" font-family="Segoe UI,sans-serif" font-size="13">● Image motion MVP</text>
+
+  <rect x="52" y="440" width="280" height="38" rx="6" fill="#0D1117" stroke="#30363D"/>
+  <text x="68" y="464" fill="#94A3B8" font-family="Segoe UI,sans-serif" font-size="13">○ Text-to-video — unavailable</text>
+  <rect x="52" y="486" width="280" height="38" rx="6" fill="#0D1117" stroke="#30363D"/>
+  <text x="68" y="510" fill="#94A3B8" font-family="Segoe UI,sans-serif" font-size="13">○ Image-to-video — unavailable</text>
+
+  <text x="52" y="550" fill="#CBD5E1" font-family="JetBrains Mono,monospace" font-size="10">PROVIDER CAPABILITIES</text>
+  <rect x="52" y="562" width="280" height="76" rx="6" fill="#0D1117" stroke="#30363D"/>
+  <text x="68" y="586" fill="#94A3B8" font-family="JetBrains Mono,monospace" font-size="10">Provider: Capability catalog</text>
+  <text x="68" y="608" fill="#94A3B8" font-family="JetBrains Mono,monospace" font-size="10">Unsupported values: disabled</text>
+  <text x="68" y="628" fill="#94A3B8" font-family="JetBrains Mono,monospace" font-size="10">Unknown: never inferred</text>
+
+  <text x="52" y="662" fill="#CBD5E1" font-family="JetBrains Mono,monospace" font-size="10">9:16  •  NORMALIZATION: existing Reel constraints</text>
+  <rect x="52" y="678" width="280" height="40" rx="6" fill="#111827" stroke="#30363D"/>
+  <text x="68" y="703" fill="#94A3B8" font-family="Segoe UI,sans-serif" font-size="12">Narration / music / subtitles</text>
+  <rect x="52" y="730" width="280" height="58" rx="6" fill="rgba(251,191,36,0.08)" stroke="#FBBF24"/>
+  <text x="68" y="753" fill="#FBBF24" font-family="JetBrains Mono,monospace" font-size="10">A8 PROVIDER/POLICY BLOCK</text>
+  <text x="68" y="774" fill="#CBD5E1" font-family="Segoe UI,sans-serif" font-size="11">Unavailable reason shown here</text>
+
+  <!-- storyboard canvas -->
+  <rect x="368" y="290" width="1040" height="520" rx="6" fill="#0B0F19" stroke="#30363D"/>
+  <text x="392" y="322" fill="#F8FAFC" font-family="Space Grotesk,Segoe UI,sans-serif" font-size="16" font-weight="700">Storyboard: compare variants</text>
+  <text x="392" y="346" fill="#94A3B8" font-family="JetBrains Mono,monospace" font-size="10">A4 VARIANTS + APPROVAL GATE</text>
+
+  <!-- variants -->
+  <g>
+    <rect x="392" y="366" width="306" height="186" rx="6" fill="#111827" stroke="#30363D"/>
+    <text x="408" y="394" fill="#00ADD8" font-family="JetBrains Mono,monospace" font-size="11">EDUCATIONAL</text>
+    <text x="408" y="420" fill="#F8FAFC" font-family="Segoe UI,sans-serif" font-size="12">Hook: …</text>
+    <text x="408" y="446" fill="#94A3B8" font-family="Segoe UI,sans-serif" font-size="12">Scenes 1–5  •  ~30s</text>
+    <rect x="408" y="472" width="274" height="54" rx="6" fill="#0D1117"/>
+    <text x="420" y="493" fill="#94A3B8" font-family="Segoe UI,sans-serif" font-size="11">Script summary</text>
+  </g>
+  <g>
+    <rect x="710" y="366" width="306" height="186" rx="6" fill="#111827" stroke="#00ADD8"/>
+    <text x="726" y="394" fill="#00ADD8" font-family="JetBrains Mono,monospace" font-size="11">VIRAL-STYLE • SELECTED</text>
+    <text x="726" y="420" fill="#F8FAFC" font-family="Segoe UI,sans-serif" font-size="12">Hook: …</text>
+    <text x="726" y="446" fill="#94A3B8" font-family="Segoe UI,sans-serif" font-size="12">Scenes 1–5  •  ~30s</text>
+    <rect x="726" y="472" width="274" height="54" rx="6" fill="#0D1117"/>
+    <text x="738" y="493" fill="#94A3B8" font-family="Segoe UI,sans-serif" font-size="11">Script summary</text>
+  </g>
+  <g>
+    <rect x="1028" y="366" width="356" height="186" rx="6" fill="#111827" stroke="#30363D"/>
+    <text x="1044" y="394" fill="#8B5CF6" font-family="JetBrains Mono,monospace" font-size="11">STORYTELLING</text>
+    <text x="1044" y="420" fill="#F8FAFC" font-family="Segoe UI,sans-serif" font-size="12">Hook: …</text>
+    <text x="1044" y="446" fill="#94A3B8" font-family="Segoe UI,sans-serif" font-size="12">Scenes 1–5  •  ~30s</text>
+    <rect x="1044" y="472" width="324" height="54" rx="6" fill="#0D1117"/>
+    <text x="1056" y="493" fill="#94A3B8" font-family="Segoe UI,sans-serif" font-size="11">Script summary</text>
+  </g>
+
+  <!-- scene editor -->
+  <rect x="392" y="570" width="992" height="142" rx="6" fill="#111827" stroke="#30363D"/>
+  <text x="408" y="598" fill="#CBD5E1" font-family="JetBrains Mono,monospace" font-size="10">A5 SELECTED STORYBOARD / SCENES</text>
+  <g fill="#0D1117" stroke="#30363D">
+    <rect x="408" y="610" width="166" height="82" rx="6"/>
+    <rect x="586" y="610" width="166" height="82" rx="6"/>
+    <rect x="764" y="610" width="166" height="82" rx="6"/>
+    <rect x="942" y="610" width="166" height="82" rx="6"/>
+  </g>
+  <g fill="#94A3B8" font-family="Segoe UI,sans-serif" font-size="11">
+    <text x="420" y="634">Scene 1  ↑ ↓</text>
+    <text x="598" y="634">Scene 2  ↑ ↓</text>
+    <text x="776" y="634">Scene 3  ↑ ↓</text>
+    <text x="954" y="634">Scene 4  ↑ ↓</text>
+  </g>
+  <g fill="#94A3B8" font-family="JetBrains Mono,monospace" font-size="9">
+    <text x="420" y="658">duration • narration</text>
+    <text x="598" y="658">duration • narration</text>
+    <text x="776" y="658">duration • narration</text>
+    <text x="954" y="658">duration • narration</text>
+  </g>
+  <rect x="1120" y="610" width="248" height="82" rx="6" fill="#05070C" stroke="#FBBF24"/>
+  <text x="1136" y="635" fill="#FBBF24" font-family="JetBrains Mono,monospace" font-size="10">APPROVAL GATE</text>
+  <text x="1136" y="656" fill="#CBD5E1" font-family="Segoe UI,sans-serif" font-size="11">Expensive work blocked</text>
+  <rect x="1136" y="666" width="216" height="18" rx="3" fill="#00ADD8"/>
+  <text x="1160" y="680" fill="#05070C" font-family="JetBrains Mono,monospace" font-size="9">APPROVE &amp; GENERATE</text>
+
+  <rect x="392" y="724" width="992" height="68" rx="6" fill="#111827" stroke="#30363D"/>
+  <text x="408" y="750" fill="#FBBF24" font-family="JetBrains Mono,monospace" font-size="10">A6 GENERATE STAGES (not started / failed retry preserved)</text>
+  <g font-family="JetBrains Mono,monospace" font-size="9" fill="#94A3B8">
+    <text x="408" y="774">Storyboard finalization</text>
+    <text x="590" y="774">Assets</text>
+    <text x="690" y="774">Voiceover</text>
+    <text x="800" y="774">Subtitles</text>
+    <text x="900" y="774">Composition</text>
+  </g>
+  <rect x="1120" y="736" width="248" height="48" rx="6" fill="#0D1117" stroke="#30363D"/>
+  <rect x="1132" y="746" width="26" height="30" rx="3" fill="#05070C" stroke="#94A3B8"/>
+  <text x="1170" y="755" fill="#CBD5E1" font-family="JetBrains Mono,monospace" font-size="9">A7 REVIEW / EXPORT</text>
+  <text x="1170" y="769" fill="#94A3B8" font-family="JetBrains Mono,monospace" font-size="8">MP4 download • Send to queue</text>
+  <text x="408" y="806" fill="#94A3B8" font-family="JetBrains Mono,monospace" font-size="9">Each failed stage: [Retry stage] • completed stages retained • A7 follows after normalized MP4 export</text>
+
+  <text x="32" y="866" fill="#94A3B8" font-family="JetBrains Mono,monospace" font-size="10">A9 MOBILE: ≤1060px rail collapses • stepper scrolls • bottom sticky action • 44px touch targets</text>
+</svg>

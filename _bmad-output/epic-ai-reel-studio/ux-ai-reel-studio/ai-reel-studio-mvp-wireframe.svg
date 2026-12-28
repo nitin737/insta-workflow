@@ -1,0 +1,142 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="1200" viewBox="0 0 1800 1200">
+  <rect width="1800" height="1200" fill="#05070C"/>
+  <rect x="0" y="0" width="1800" height="58" fill="#070A12" stroke="#30363D"/>
+  <text x="32" y="36" fill="#F8FAFC" font-family="Space Grotesk,Segoe UI,sans-serif" font-size="18" font-weight="700">WORKSPACE</text>
+  <g font-family="JetBrains Mono,monospace" font-size="11">
+    <text x="220" y="36" fill="#94A3B8">Classic Studio</text>
+    <text x="350" y="36" fill="#94A3B8">Auto-Generate</text>
+    <text x="490" y="36" fill="#94A3B8">Publish Queue</text>
+    <text x="620" y="36" fill="#94A3B8">Insights</text>
+    <rect x="730" y="12" width="150" height="34" rx="6" fill="#111827" stroke="#00ADD8"/>
+    <text x="754" y="34" fill="#00ADD8">AI Reel Studio</text>
+  </g>
+
+  <text x="32" y="86" fill="#94A3B8" font-family="JetBrains Mono,monospace" font-size="11">AI REEL STUDIO MVP • TOPIC/SCRIPT → EDUCATIONAL STORYBOARD → APPROVED LOCAL STAGES → NORMALIZED MP4</text>
+  <rect x="32" y="104" width="1736" height="64" rx="6" fill="#111827" stroke="#30363D"/>
+  <g font-family="JetBrains Mono,monospace" font-size="11">
+    <text x="52" y="141" fill="#34D399">1 CREATE ✓</text>
+    <text x="180" y="141" fill="#34D399">2 BRIEF ✓</text>
+    <text x="300" y="141" fill="#00ADD8">3 STYLE • CURRENT</text>
+    <text x="475" y="141" fill="#94A3B8">4 STORYBOARD</text>
+    <text x="655" y="141" fill="#94A3B8">5 APPROVAL</text>
+    <text x="815" y="141" fill="#94A3B8">6 GENERATE</text>
+    <text x="960" y="141" fill="#94A3B8">7 REVIEW &amp; EXPORT</text>
+    <rect x="1460" y="119" width="122" height="34" rx="6" fill="#0D1117" stroke="#30363D"/>
+    <text x="1478" y="141" fill="#CBD5E1">OPEN PROJECT</text>
+    <rect x="1594" y="119" width="154" height="34" rx="6" fill="#00ADD8"/>
+    <text x="1632" y="141" fill="#05070C">SAVE PROJECT</text>
+  </g>
+
+  <!-- Screen 1: Create + Brief -->
+  <rect x="32" y="188" width="520" height="390" rx="8" fill="#0B0F19" stroke="#30363D"/>
+  <text x="52" y="220" fill="#F8FAFC" font-family="Space Grotesk,Segoe UI,sans-serif" font-size="17" font-weight="700">1–2 • Create &amp; brief</text>
+  <text x="52" y="248" fill="#94A3B8" font-family="JetBrains Mono,monospace" font-size="10">MVP CREATION MODES ONLY</text>
+  <rect x="52" y="268" width="230" height="74" rx="6" fill="#111827" stroke="#00ADD8"/>
+  <circle cx="76" cy="292" r="7" fill="#00ADD8"/>
+  <text x="94" y="297" fill="#F8FAFC" font-family="Segoe UI,sans-serif" font-size="13">Topic to Reel</text>
+  <text x="94" y="320" fill="#94A3B8" font-family="Segoe UI,sans-serif" font-size="11">Topic + required content brief</text>
+  <rect x="302" y="268" width="230" height="74" rx="6" fill="#111827" stroke="#30363D"/>
+  <circle cx="326" cy="292" r="7" fill="#0D1117" stroke="#94A3B8"/>
+  <text x="344" y="297" fill="#F8FAFC" font-family="Segoe UI,sans-serif" font-size="13">Script to Reel</text>
+  <text x="344" y="320" fill="#94A3B8" font-family="Segoe UI,sans-serif" font-size="11">Source script + scene derivation</text>
+  <text x="52" y="372" fill="#CBD5E1" font-family="JetBrains Mono,monospace" font-size="10">TOPIC / SCRIPT</text>
+  <rect x="52" y="384" width="480" height="54" rx="6" fill="#0D1117" stroke="#30363D"/>
+  <text x="68" y="414" fill="#94A3B8" font-family="Segoe UI,sans-serif" font-size="12">Enter source topic or paste script…</text>
+  <text x="52" y="465" fill="#CBD5E1" font-family="JetBrains Mono,monospace" font-size="10">TYPE • AUDIENCE • TONE • LANGUAGE • CTA • SCRIPT STYLE</text>
+  <rect x="52" y="478" width="480" height="48" rx="6" fill="#0D1117" stroke="#30363D"/>
+  <text x="68" y="508" fill="#94A3B8" font-family="Segoe UI,sans-serif" font-size="12">Educational • catalog-supported values only</text>
+  <rect x="52" y="538" width="480" height="30" rx="6" fill="#111827"/>
+  <text x="68" y="558" fill="#94A3B8" font-family="JetBrains Mono,monospace" font-size="9">Draft autosaved • save snapshot before approval</text>
+
+  <!-- Screen 2: Style -->
+  <rect x="572" y="188" width="520" height="390" rx="8" fill="#0B0F19" stroke="#30363D"/>
+  <text x="592" y="220" fill="#F8FAFC" font-family="Space Grotesk,Segoe UI,sans-serif" font-size="17" font-weight="700">3 • Capability-aware style</text>
+  <text x="592" y="248" fill="#94A3B8" font-family="JetBrains Mono,monospace" font-size="10">VALUES FROM VERSIONED LOCAL CATALOG</text>
+  <rect x="592" y="268" width="480" height="44" rx="6" fill="#111827" stroke="#00ADD8"/>
+  <circle cx="616" cy="290" r="7" fill="#00ADD8"/>
+  <text x="634" y="295" fill="#F8FAFC" font-family="Segoe UI,sans-serif" font-size="13">Image motion MVP</text>
+  <text x="592" y="340" fill="#CBD5E1" font-family="JetBrains Mono,monospace" font-size="10">ASPECT / NORMALIZATION</text>
+  <rect x="592" y="352" width="480" height="38" rx="6" fill="#0D1117" stroke="#30363D"/>
+  <text x="608" y="377" fill="#F8FAFC" font-family="JetBrains Mono,monospace" font-size="11">9:16 • 1080×1920 • 23–60 FPS • existing Reel limits</text>
+  <text x="592" y="420" fill="#CBD5E1" font-family="JetBrains Mono,monospace" font-size="10">CATALOG-SUPPORTED OPTIONS</text>
+  <g font-family="Segoe UI,sans-serif" font-size="11" fill="#F8FAFC">
+    <rect x="592" y="432" width="152" height="54" rx="6" fill="#111827" stroke="#30363D"/><text x="608" y="463">Assets</text>
+    <rect x="756" y="432" width="152" height="54" rx="6" fill="#111827" stroke="#30363D"/><text x="772" y="463">Narration</text>
+    <rect x="920" y="432" width="152" height="54" rx="6" fill="#111827" stroke="#30363D"/><text x="936" y="463">Subtitles / Music</text>
+  </g>
+  <rect x="592" y="500" width="480" height="48" rx="6" fill="#0D1117" stroke="#30363D"/>
+  <text x="608" y="520" fill="#94A3B8" font-family="JetBrains Mono,monospace" font-size="9">TTS shown only for an authoritative deterministic local adapter</text>
+  <text x="608" y="539" fill="#94A3B8" font-family="JetBrains Mono,monospace" font-size="9">Unsupported/unavailable values are hidden or disabled</text>
+  <rect x="592" y="558" width="480" height="10" rx="5" fill="#30363D"/>
+  <rect x="592" y="558" width="320" height="10" rx="5" fill="#00ADD8"/>
+
+  <!-- Screen 3: Storyboard -->
+  <rect x="1112" y="188" width="656" height="390" rx="8" fill="#0B0F19" stroke="#30363D"/>
+  <text x="1132" y="220" fill="#F8FAFC" font-family="Space Grotesk,Segoe UI,sans-serif" font-size="17" font-weight="700">4 • Educational storyboard</text>
+  <text x="1132" y="248" fill="#94A3B8" font-family="JetBrains Mono,monospace" font-size="10">ONE MVP VARIANT • EDIT BEFORE APPROVAL</text>
+  <rect x="1132" y="268" width="616" height="70" rx="6" fill="#111827" stroke="#30363D"/>
+  <text x="1148" y="294" fill="#00ADD8" font-family="JetBrains Mono,monospace" font-size="10">HOOK</text>
+  <text x="1148" y="318" fill="#F8FAFC" font-family="Segoe UI,sans-serif" font-size="12">Hook, estimated duration, and script summary</text>
+  <g fill="#111827" stroke="#30363D" font-family="Segoe UI,sans-serif" font-size="11">
+    <rect x="1132" y="352" width="142" height="92" rx="6"/><text x="1148" y="378" fill="#F8FAFC">Scene 1</text><text x="1148" y="402" fill="#94A3B8">duration • 4s</text><text x="1148" y="426" fill="#94A3B8">↑ ↓ • edit • regen</text>
+    <rect x="1286" y="352" width="142" height="92" rx="6"/><text x="1302" y="378" fill="#F8FAFC">Scene 2</text><text x="1302" y="402" fill="#94A3B8">duration • 5s</text><text x="1302" y="426" fill="#94A3B8">↑ ↓ • edit • regen</text>
+    <rect x="1440" y="352" width="142" height="92" rx="6"/><text x="1456" y="378" fill="#F8FAFC">Scene 3</text><text x="1456" y="402" fill="#94A3B8">duration • 5s</text><text x="1456" y="426" fill="#94A3B8">↑ ↓ • edit • regen</text>
+    <rect x="1594" y="352" width="154" height="92" rx="6"/><text x="1610" y="378" fill="#F8FAFC">Scene 4</text><text x="1610" y="402" fill="#94A3B8">duration • 6s</text><text x="1610" y="426" fill="#94A3B8">↑ ↓ • edit • regen</text>
+  </g>
+  <rect x="1132" y="458" width="616" height="104" rx="6" fill="#05070C" stroke="#FBBF24"/>
+  <text x="1148" y="486" fill="#FBBF24" font-family="JetBrains Mono,monospace" font-size="10">5 • APPROVAL GATE</text>
+  <text x="1148" y="508" fill="#CBD5E1" font-family="Segoe UI,sans-serif" font-size="12">Editing storyboard content/duration/scene count revokes approval.</text>
+  <text x="1148" y="530" fill="#94A3B8" font-family="Segoe UI,sans-serif" font-size="11">No assets, voice, or composition work starts before explicit approval.</text>
+  <rect x="1488" y="518" width="244" height="34" rx="6" fill="#00ADD8"/>
+  <text x="1532" y="540" fill="#05070C" font-family="JetBrains Mono,monospace" font-size="10">APPROVE STORYBOARD</text>
+
+  <!-- Flow arrows -->
+  <path d="M552 383 H572" stroke="#00ADD8" stroke-width="3" fill="none"/>
+  <path d="M1092 383 H1112" stroke="#00ADD8" stroke-width="3" fill="none"/>
+
+  <!-- Generation and export -->
+  <rect x="32" y="598" width="1040" height="300" rx="8" fill="#0B0F19" stroke="#30363D"/>
+  <text x="52" y="630" fill="#F8FAFC" font-family="Space Grotesk,Segoe UI,sans-serif" font-size="17" font-weight="700">6 • Approved independent stages</text>
+  <text x="52" y="658" fill="#94A3B8" font-family="JetBrains Mono,monospace" font-size="10">COMPLETED STAGES REMAIN INTACT • RETRY ONLY FAILED RETRYABLE STAGE</text>
+  <g font-family="JetBrains Mono,monospace" font-size="10">
+    <rect x="52" y="680" width="148" height="74" rx="6" fill="#111827" stroke="#34D399"/><text x="68" y="706" fill="#34D399">FINALIZATION</text><text x="68" y="730" fill="#CBD5E1">✓ COMPLETED</text>
+    <rect x="212" y="680" width="148" height="74" rx="6" fill="#111827" stroke="#34D399"/><text x="228" y="706" fill="#34D399">ASSETS</text><text x="228" y="730" fill="#CBD5E1">✓ COMPLETED</text>
+    <rect x="372" y="680" width="148" height="74" rx="6" fill="#111827" stroke="#00ADD8"/><text x="388" y="706" fill="#00ADD8">NARRATION</text><text x="388" y="730" fill="#CBD5E1">● RUNNING</text>
+    <rect x="532" y="680" width="148" height="74" rx="6" fill="#111827" stroke="#30363D"/><text x="548" y="706" fill="#94A3B8">SUBTITLES</text><text x="548" y="730" fill="#94A3B8">PENDING</text>
+    <rect x="692" y="680" width="148" height="74" rx="6" fill="#111827" stroke="#30363D"/><text x="708" y="706" fill="#94A3B8">COMPOSITION</text><text x="708" y="730" fill="#94A3B8">PENDING</text>
+    <rect x="852" y="680" width="200" height="74" rx="6" fill="#111827" stroke="#30363D"/><text x="868" y="706" fill="#94A3B8">EXPORT VALIDATION</text><text x="868" y="730" fill="#94A3B8">PENDING</text>
+  </g>
+  <rect x="52" y="778" width="1000" height="92" rx="6" fill="rgba(248,113,113,0.08)" stroke="#F87171"/>
+  <text x="68" y="806" fill="#F87171" font-family="JetBrains Mono,monospace" font-size="10">FAILED STAGE EXAMPLE</text>
+  <text x="68" y="830" fill="#CBD5E1" font-family="Segoe UI,sans-serif" font-size="12">Asset adapter unavailable • ASSET_FIXTURE_NOT_FOUND</text>
+  <text x="68" y="852" fill="#94A3B8" font-family="Segoe UI,sans-serif" font-size="11">Redacted actionable error; retryable stage action only.</text>
+  <rect x="872" y="814" width="160" height="34" rx="6" fill="#111827" stroke="#F87171"/>
+  <text x="914" y="836" fill="#F87171" font-family="JetBrains Mono,monospace" font-size="10">RETRY STAGE</text>
+
+  <rect x="1092" y="598" width="676" height="300" rx="8" fill="#0B0F19" stroke="#30363D"/>
+  <text x="1112" y="630" fill="#F8FAFC" font-family="Space Grotesk,Segoe UI,sans-serif" font-size="17" font-weight="700">7 • Review &amp; export</text>
+  <rect x="1112" y="650" width="214" height="210" rx="6" fill="#05070C" stroke="#30363D"/>
+  <text x="1150" y="756" fill="#94A3B8" font-family="JetBrains Mono,monospace" font-size="10">9:16 MP4 PREVIEW</text>
+  <rect x="1346" y="650" width="402" height="210" rx="6" fill="#111827" stroke="#30363D"/>
+  <text x="1362" y="682" fill="#34D399" font-family="JetBrains Mono,monospace" font-size="10">✓ NORMALIZED &amp; PROBED</text>
+  <text x="1362" y="710" fill="#CBD5E1" font-family="Segoe UI,sans-serif" font-size="12">Preview / download require no active account.</text>
+  <rect x="1362" y="730" width="178" height="38" rx="6" fill="#00ADD8"/><text x="1404" y="754" fill="#05070C" font-family="JetBrains Mono,monospace" font-size="10">DOWNLOAD MP4</text>
+  <rect x="1552" y="730" width="178" height="38" rx="6" fill="#111827" stroke="#30363D"/><text x="1594" y="754" fill="#CBD5E1" font-family="JetBrains Mono,monospace" font-size="10">SAVE PROJECT</text>
+  <rect x="1362" y="782" width="368" height="58" rx="6" fill="rgba(251,191,36,0.08)" stroke="#FBBF24"/>
+  <text x="1378" y="806" fill="#FBBF24" font-family="JetBrains Mono,monospace" font-size="10">QUEUE HANDOFF</text>
+  <text x="1378" y="828" fill="#CBD5E1" font-family="Segoe UI,sans-serif" font-size="11">Re-bind valid account + compatible Brand Kit</text>
+
+  <!-- States and responsive annotations -->
+  <rect x="32" y="918" width="1736" height="250" rx="8" fill="#0B0F19" stroke="#30363D"/>
+  <text x="52" y="950" fill="#F8FAFC" font-family="Space Grotesk,Segoe UI,sans-serif" font-size="17" font-weight="700">Required edge states</text>
+  <g font-family="JetBrains Mono,monospace" font-size="10">
+    <rect x="52" y="972" width="250" height="76" rx="6" fill="#111827" stroke="#30363D"/><text x="68" y="998" fill="#CBD5E1">POLICY BLOCK</text><text x="68" y="1022" fill="#94A3B8">Code • remediation • retry/reopen</text>
+    <rect x="314" y="972" width="250" height="76" rx="6" fill="#111827" stroke="#30363D"/><text x="330" y="998" fill="#CBD5E1">POLICY_REVIEW_REQUIRED</text><text x="330" y="1022" fill="#94A3B8">Inconclusive checks block export</text>
+    <rect x="576" y="972" width="250" height="76" rx="6" fill="#111827" stroke="#30363D"/><text x="592" y="998" fill="#CBD5E1">SAVE CONFLICT</text><text x="592" y="1022" fill="#94A3B8">Reload required • never merge</text>
+    <rect x="838" y="972" width="250" height="76" rx="6" fill="#111827" stroke="#30363D"/><text x="854" y="998" fill="#CBD5E1">REOPEN / INTERRUPTED</text><text x="854" y="1022" fill="#94A3B8">Restore state • fresh approved run</text>
+    <rect x="1100" y="972" width="250" height="76" rx="6" fill="#111827" stroke="#30363D"/><text x="1116" y="998" fill="#CBD5E1">PROVIDER UNAVAILABLE</text><text x="1116" y="1022" fill="#94A3B8">Structured error • no silent fallback</text>
+    <rect x="1362" y="972" width="386" height="76" rx="6" fill="#111827" stroke="#30363D"/><text x="1378" y="998" fill="#CBD5E1">MOBILE / A11Y</text><text x="1378" y="1022" fill="#94A3B8">Stacked • scrollable stepper • sticky action</text><text x="1378" y="1042" fill="#94A3B8">44px targets • keyboard/reduced motion</text>
+  </g>
+  <text x="52" y="1084" fill="#94A3B8" font-family="JetBrains Mono,monospace" font-size="10">OUT OF MVP: external providers • Prompt/Images • Viral/Storytelling • text/image-to-video • voice cloning/dubbing • analytics/calendar</text>
+  <text x="52" y="1112" fill="#94A3B8" font-family="JetBrains Mono,monospace" font-size="10">Navigation and account controls remain present; existing /auto, /queue, and repurpose flows remain isolated.</text>
+</svg>
