@@ -1,5 +1,6 @@
 package com.instaworkflow.api.service;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.util.LinkedHashMap;
@@ -12,7 +13,8 @@ public class AiReelCapabilityCatalog {
 
     private final Map<String, Object> catalog = new LinkedHashMap<>();
 
-    public AiReelCapabilityCatalog() {
+    public AiReelCapabilityCatalog(
+            @Value("${ai-reel.local-tts.authoritative-implementation:}") String configuredLocalTts) {
         catalog.put("version", CATALOG_VERSION);
         catalog.put("providerId", "local");
         catalog.put("creationModes", List.of("TOPIC_TO_REEL", "SCRIPT_TO_REEL"));
@@ -25,7 +27,14 @@ public class AiReelCapabilityCatalog {
         catalog.put("sceneCounts", List.of(3, 4, 5));
         catalog.put("transitions", List.of("cut", "fade"));
         catalog.put("cameraMotion", List.of("none", "subtle"));
-        catalog.put("narration", List.of("disabled", "bundled"));
+        List<Object> narration = new java.util.ArrayList<>();
+        narration.add("disabled");
+        narration.add("bundled");
+        if (AiReelMediaAdapterService.LOCAL_DETERMINISTIC_TTS.equals(
+                configuredLocalTts == null ? "" : configuredLocalTts.trim())) {
+            narration.add("tts");
+        }
+        catalog.put("narration", narration);
         catalog.put("subtitles", List.of("disabled", "preset"));
         catalog.put("assetFallbackPrecedence",
                 List.of("bundled_image", "deterministic_background", "html_scene"));

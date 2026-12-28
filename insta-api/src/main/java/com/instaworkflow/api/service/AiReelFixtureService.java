@@ -32,14 +32,20 @@ public class AiReelFixtureService {
         storyboard.put("variant", "EDUCATIONAL");
         storyboard.put("hook", "Learn this in three clear steps");
         storyboard.put("estimatedDurationSeconds", 15);
+        storyboard.put("scriptSummary", "Introduce the idea, explain the key detail, and close with a concise takeaway.");
         storyboard.put("scenes", List.of(
-                Map.of("id", "scene-1", "narration", "Introduce the idea.", "visualPrompt", "A clean educational title card"),
-                Map.of("id", "scene-2", "narration", "Show the key detail.", "visualPrompt", "A deterministic local diagram"),
-                Map.of("id", "scene-3", "narration", "Close with the takeaway.", "visualPrompt", "A concise summary card")));
+                Map.of("id", "scene-1", "narration", "Introduce the idea.", "visualPrompt", "A clean educational title card", "durationSeconds", 5),
+                Map.of("id", "scene-2", "narration", "Show the key detail.", "visualPrompt", "A deterministic local diagram", "durationSeconds", 5),
+                Map.of("id", "scene-3", "narration", "Close with the takeaway.", "visualPrompt", "A concise summary card", "durationSeconds", 5)));
         return storyboard;
     }
 
     public Map<String, Object> resolveAsset(String requestedAssetId) {
+        if ("exhausted".equalsIgnoreCase(requestedAssetId) || "no-valid-source".equalsIgnoreCase(requestedAssetId)) {
+            throw new UnsupportedAiReelCapabilityException(
+                    "ASSET_STAGE_FAILED",
+                    "No supported asset source is available after bundled image, deterministic background, and HTML scene fallbacks.");
+        }
         if (requestedAssetId == null || "missing-bundled-image".equals(requestedAssetId)
                 || "missing".equalsIgnoreCase(requestedAssetId)) {
             return Map.of("source", "deterministic_background", "assetId", "local-background-1",

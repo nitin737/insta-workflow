@@ -35,6 +35,18 @@ public class AiReelStageEntity {
     @Column(name = "output_json", columnDefinition = "TEXT")
     private String outputJson;
 
+    @Column(nullable = false)
+    private Integer attempt = 1;
+
+    @Column(nullable = false)
+    private Integer progress = 0;
+
+    @Column(name = "redacted_error", columnDefinition = "TEXT")
+    private String redactedError;
+
+    @Column(nullable = false)
+    private Boolean retryable = true;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
