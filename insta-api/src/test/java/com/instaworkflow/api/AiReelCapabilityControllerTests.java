@@ -12,6 +12,8 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
+import java.util.Locale;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -109,5 +111,29 @@ class AiReelCapabilityControllerTests {
                                 {"configuration":null}
                                 """))
                 .andExpect(status().isUnprocessableEntity());
+    }
+
+    @Test
+    void resolvesLowercaseFixtureUnderTurkishDefaultLocale() throws Exception {
+        Locale originalLocale = Locale.getDefault();
+        try {
+            Locale.setDefault(Locale.forLanguageTag("tr-TR"));
+            String request = """
+                    {"configuration":{
+                      "creationMode":"script_to_reel","fixtureId":"script.educational.v1",
+                      "generationMode":"image_motion_mvp","durationSeconds":15,"aspectRatio":"9:16",
+                      "resolution":"1080x1920","fps":30,"visualStyle":"educational","sceneCount":3,
+                      "transition":"cut","cameraMotion":"none","narration":"disabled","subtitles":"disabled"
+                    }}
+                    """;
+            MvcResult result = mvc.perform(post("/api/v1/ai-reels/fixtures/resolve")
+                            .contentType(MediaType.APPLICATION_JSON).content(request))
+                    .andExpect(status().isOk()).andReturn();
+            assertThat(objectMapper.readTree(result.getResponse().getContentAsString())
+                    .get("storyboard").get("fixtureId").textValue())
+                    .isEqualTo("script.educational.v1");
+        } finally {
+            Locale.setDefault(originalLocale);
+        }
     }
 }
