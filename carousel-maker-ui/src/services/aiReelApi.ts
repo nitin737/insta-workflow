@@ -1,4 +1,5 @@
 import { getInstaApiBaseUrl } from './instaApi';
+import type { AiReelPolicyCheck, AiReelPolicyResult, AiReelPolicyStatus } from '../utils/aiReelPolicy';
 
 export type AiReelCatalog = {
   version: string;
@@ -15,6 +16,36 @@ export type AiReelCatalog = {
   subtitles: string[];
 };
 
+export class AiReelApiError extends Error {
+  readonly status: number;
+  readonly code?: string;
+  readonly policyResult?: AiReelPolicyResult;
+
+  constructor(message: string, status: number, code?: string, policyResult?: AiReelPolicyResult) {
+    super(message);
+    this.name = 'AiReelApiError';
+    this.status = status;
+    this.code = code;
+    this.policyResult = policyResult;
+  }
+}
+
+const parsePolicyResult = (data: unknown): AiReelPolicyResult | undefined => {
+  if (!data || typeof data !== 'object' || !('checks' in data) || !Array.isArray(data.checks)) {
+    return undefined;
+  }
+  const record = data as Record<string, unknown>;
+  return {
+    phase: typeof record.phase === 'string' ? record.phase : null,
+    policyVersion: typeof record.policyVersion === 'string' ? record.policyVersion : 'local-ai-reel-policy-1',
+    status: (typeof record.status === 'string' ? record.status : 'FAIL') as AiReelPolicyStatus,
+    code: typeof record.code === 'string' ? record.code : 'POLICY_BLOCKED',
+    blocked: Boolean(record.blocked),
+    error: typeof record.error === 'string' ? record.error : null,
+    checks: record.checks as AiReelPolicyCheck[],
+  };
+};
+
 const json = async (url: string, init?: RequestInit) => {
   const response = await fetch(url, {
     ...init,
@@ -23,9 +54,17 @@ const json = async (url: string, init?: RequestInit) => {
   const data = await response.json().catch(() => null);
   if (!response.ok) {
     const message = data && typeof data === 'object'
-      ? ('error' in data ? String(data.error) : 'message' in data ? String(data.message) : null)
+      ? ('error' in data && data.error ? String(data.error) : 'message' in data && data.message ? String(data.message) : null)
       : null;
-    throw new Error(message ?? `AI Reel request failed (${response.status}).`);
+    const code = data && typeof data === 'object' && 'code' in data && typeof data.code === 'string'
+      ? data.code
+      : undefined;
+    throw new AiReelApiError(
+      message ?? `AI Reel request failed (${response.status}).`,
+      response.status,
+      code,
+      parsePolicyResult(data),
+    );
   }
   return data;
 };
@@ -111,3 +150,23 @@ export const queueAiReelJob = async (
     method: 'POST',
     body: JSON.stringify({ instagramAccountId, ...(brandKitId ? { brandKitId } : {}) }),
   }) as Promise<{ reelJobId: string; instagramAccountId: string; queued: boolean }>;
+
+export const fetchAiReelJobPolicy = async (
+  jobId: string,
+  baseUrl?: string,
+) =>
+  json(`${getInstaApiBaseUrl(baseUrl)}/api/v1/ai-reels/jobs/${encodeURIComponent(jobId)}/policy`) as Promise<AiReelPolicyResult>;
+
+export const runAiReelPolicyCheck = async (
+  jobId: string,
+  phase: 'PRE_ASSET' | 'PRE_EXPORT' | 'QUEUE_HANDOFF' = 'PRE_EXPORT',
+  options?: { instagramAccountId?: string; brandKitId?: string; baseUrl?: string },
+) =>
+  json(`${getInstaApiBaseUrl(options?.baseUrl)}/api/v1/ai-reels/jobs/${encodeURIComponent(jobId)}/policy/check`, {
+    method: 'POST',
+    body: JSON.stringify({
+      phase,
+      ...(options?.instagramAccountId ? { instagramAccountId: options.instagramAccountId } : {}),
+      ...(options?.brandKitId ? { brandKitId: options.brandKitId } : {}),
+    }),
+  }) as Promise<AiReelPolicyResult>;

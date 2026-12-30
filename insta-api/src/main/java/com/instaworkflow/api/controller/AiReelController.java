@@ -22,9 +22,12 @@ import com.instaworkflow.api.repository.AiReelProgressEventRepository;
 import com.instaworkflow.api.repository.BrandKitRepository;
 import com.instaworkflow.api.repository.InstagramAccountRepository;
 import com.instaworkflow.api.repository.JobRepository;
+import com.instaworkflow.api.service.AiReelPolicyService;
 import com.instaworkflow.api.service.ReelRenderingService;
+import com.instaworkflow.api.service.SecretRedactor;
 import jakarta.persistence.OptimisticLockException;
 import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.web.bind.annotation.CrossOrigin;
@@ -59,6 +62,7 @@ public class AiReelController {
     private final BrandKitRepository brandKitRepository;
     private final JobRepository reelJobRepository;
     private final ReelRenderingService reelRenderingService;
+    private final AiReelPolicyService policyService;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     public AiReelController(AiReelProjectRepository projectRepository,
@@ -69,7 +73,8 @@ public class AiReelController {
                              InstagramAccountRepository instagramAccountRepository,
                              BrandKitRepository brandKitRepository,
                              JobRepository reelJobRepository,
-                             ReelRenderingService reelRenderingService) {
+                             ReelRenderingService reelRenderingService,
+                             AiReelPolicyService policyService) {
         this.projectRepository = projectRepository;
         this.snapshotRepository = snapshotRepository;
         this.jobRepository = jobRepository;
@@ -79,6 +84,7 @@ public class AiReelController {
         this.brandKitRepository = brandKitRepository;
         this.reelJobRepository = reelJobRepository;
         this.reelRenderingService = reelRenderingService;
+        this.policyService = policyService;
     }
 
     @GetMapping("/projects")
@@ -260,9 +266,54 @@ public class AiReelController {
         Map<String, Object> response = new LinkedHashMap<>(jobResponse(job));
         response.put("stages", stageRepository.findByJobIdAndTenantIdOrderByCreatedAtAsc(jobId, DEFAULT_TENANT_ID)
                 .stream().map(this::stageResponse).toList());
+        response.put("policy", policyService.latestPolicyResponse(jobId, DEFAULT_TENANT_ID));
         response.put("resumable", Boolean.TRUE.equals(job.getResumable()));
         response.put("freshRunRequired", "CANCELLED".equals(job.getStatus()) || "FAILED".equals(job.getStatus()));
         return ResponseEntity.ok(response);
+    }
+
+    @GetMapping("/jobs/{jobId}/policy")
+    public ResponseEntity<?> getJobPolicy(@PathVariable UUID jobId) {
+        if (jobRepository.findByIdAndTenantId(jobId, DEFAULT_TENANT_ID).isEmpty()) {
+            return ResponseEntity.status(404).body(Map.of("error", "AI Reel job was not found."));
+        }
+        return ResponseEntity.ok(policyService.latestPolicyResponse(jobId, DEFAULT_TENANT_ID));
+    }
+
+    @PostMapping("/jobs/{jobId}/policy/check")
+    public ResponseEntity<?> checkJobPolicy(@PathVariable UUID jobId,
+                                            @RequestBody(required = false) Map<String, Object> request) {
+        var aiJobResult = jobRepository.findByIdAndTenantId(jobId, DEFAULT_TENANT_ID);
+        if (aiJobResult.isEmpty()) {
+            return ResponseEntity.status(404).body(Map.of("error", "AI Reel job was not found."));
+        }
+        AiReelJobEntity aiJob = aiJobResult.get();
+        var projectResult = projectRepository.findByIdAndTenantId(aiJob.getProjectId(), DEFAULT_TENANT_ID);
+        if (projectResult.isEmpty()) {
+            return ResponseEntity.status(404).body(Map.of("error", "AI Reel project was not found."));
+        }
+        String rawPhase = request == null || request.get("phase") == null ? null : String.valueOf(request.get("phase"));
+        String phase = policyService.normalizePhase(rawPhase);
+        if (phase == null) {
+            return badRequest("Unsupported policy check phase.");
+        }
+        UUID accountIdOverride = null;
+        if (request != null && request.get("instagramAccountId") != null) {
+            accountIdOverride = parseUuid(String.valueOf(request.get("instagramAccountId")));
+            if (accountIdOverride == null) {
+                return badRequest("instagramAccountId must be a valid UUID.");
+            }
+        }
+        String brandKitIdOverride = request == null || request.get("brandKitId") == null
+                ? null
+                : String.valueOf(request.get("brandKitId"));
+        AiReelPolicyService.PolicyEvaluation evaluation = policyService.evaluateAndPersist(
+                aiJob, projectState(projectResult.get()), phase,
+                accountIdOverride, brandKitIdOverride, DEFAULT_TENANT_ID);
+        if (evaluation.blocked()) {
+            return policyBlockedResponse(evaluation);
+        }
+        return ResponseEntity.ok(evaluation.toResponseMap());
     }
 
     @PostMapping("/jobs/{jobId}/compose")
@@ -282,6 +333,13 @@ public class AiReelController {
         if (snapshots.isEmpty() || !project.getVersion().equals(snapshots.get(0).getProjectVersion())
                 || validateApproval(project, readJson(snapshots.get(0).getApprovalJson())) != null) {
             return badRequest("An approved storyboard snapshot is required before composition.");
+        }
+        AiReelPolicyService.PolicyEvaluation policy = policyService.evaluateAndPersist(
+                aiJob, projectState(project), AiReelPolicyService.PHASE_PRE_EXPORT,
+                null, null, DEFAULT_TENANT_ID);
+        if (policy.blocked()) {
+            blockStageAndJob(aiJob, "export-validation", policy);
+            return policyBlockedResponse(policy);
         }
         try {
             ReelStoryboard storyboard = buildReelStoryboard(project, snapshots.get(0));
@@ -332,6 +390,7 @@ public class AiReelController {
                     .ifPresent(stage -> {
                         stage.setStatus("COMPLETED");
                         stage.setProgress(100);
+                        stage.setRedactedError(null);
                         stage.setOutputJson(jsonText(objectMapper.valueToTree(export)));
                         stage.setUpdatedAt(Instant.now());
                         stageRepository.save(stage);
@@ -342,7 +401,7 @@ public class AiReelController {
             emitEvent(aiJob, "export-validation", "COMPLETED", 100, export);
             return ResponseEntity.ok(export);
         } catch (IllegalArgumentException | IllegalStateException ex) {
-            return badRequest(ex.getMessage());
+            return badRequest(SecretRedactor.redact(ex.getMessage()));
         }
     }
 
@@ -354,17 +413,24 @@ public class AiReelController {
             return ResponseEntity.status(404).body(Map.of("error", "AI Reel job was not found."));
         }
         AiReelJobEntity aiJob = aiJobResult.get();
+        var projectResult = projectRepository.findByIdAndTenantId(aiJob.getProjectId(), DEFAULT_TENANT_ID);
+        if (projectResult.isEmpty()) {
+            return ResponseEntity.status(404).body(Map.of("error", "AI Reel project was not found."));
+        }
         if (request == null || request.get("instagramAccountId") == null) {
             return badRequest("A valid Instagram account is required for queue handoff.");
         }
         UUID accountId = parseUuid(String.valueOf(request.get("instagramAccountId")));
-        if (accountId == null || instagramAccountRepository.findByIdAndTenantId(accountId, DEFAULT_TENANT_ID).isEmpty()) {
+        if (accountId == null) {
             return badRequest("The Instagram account is not valid for tenant 1.");
         }
         String brandKitId = request.get("brandKitId") == null ? aiJob.getBrandKitId() : String.valueOf(request.get("brandKitId"));
-        ResponseEntity<?> brandCheck = validateBrandKit(accountId, brandKitId);
-        if (brandCheck != null) {
-            return brandCheck;
+        AiReelPolicyService.PolicyEvaluation policy = policyService.evaluateAndPersist(
+                aiJob, projectState(projectResult.get()), AiReelPolicyService.PHASE_QUEUE_HANDOFF,
+                accountId, brandKitId, DEFAULT_TENANT_ID);
+        if (policy.blocked()) {
+            emitEvent(aiJob, "export-validation", "POLICY_BLOCKED", 0, Map.of("code", policy.code()));
+            return policyBlockedResponse(policy);
         }
         var exportStage = stageRepository.findByJobIdAndTenantIdAndName(
                 jobId, DEFAULT_TENANT_ID, "export-validation");
@@ -414,9 +480,20 @@ public class AiReelController {
             return ResponseEntity.status(404).body(Map.of("error", "AI Reel job was not found."));
         }
         AiReelJobEntity job = jobResult.get();
-        if (!"QUEUED".equals(job.getStatus())) {
+        if (!"QUEUED".equals(job.getStatus()) && !"POLICY_BLOCKED".equals(job.getStatus())) {
             return ResponseEntity.status(409).body(Map.of(
                     "error", "This job cannot be resumed. Start a fresh approved run."));
+        }
+        var projectResult = projectRepository.findByIdAndTenantId(job.getProjectId(), DEFAULT_TENANT_ID);
+        if (projectResult.isEmpty()) {
+            return ResponseEntity.status(404).body(Map.of("error", "AI Reel project was not found."));
+        }
+        AiReelPolicyService.PolicyEvaluation policy = policyService.evaluateAndPersist(
+                job, projectState(projectResult.get()), AiReelPolicyService.PHASE_PRE_ASSET,
+                null, null, DEFAULT_TENANT_ID);
+        if (policy.blocked()) {
+            blockStageAndJob(job, "assets", policy);
+            return policyBlockedResponse(policy);
         }
         String failStage = request == null ? null : normalizeStageName(String.valueOf(request.getOrDefault("failStage", "")));
         job.setStatus("RUNNING");
@@ -473,8 +550,23 @@ public class AiReelController {
             return badRequest("Stage was not found.");
         }
         AiReelStageEntity stage = stageResult.get();
-        if (!"FAILED".equals(stage.getStatus()) || !Boolean.TRUE.equals(stage.getRetryable())) {
+        boolean retryableStatus = "FAILED".equals(stage.getStatus()) || "BLOCKED".equals(stage.getStatus());
+        if (!retryableStatus || !Boolean.TRUE.equals(stage.getRetryable())) {
             return ResponseEntity.status(409).body(Map.of("error", "Only failed retryable stages can be retried."));
+        }
+        var projectResult = projectRepository.findByIdAndTenantId(job.getProjectId(), DEFAULT_TENANT_ID);
+        if (projectResult.isEmpty()) {
+            return ResponseEntity.status(404).body(Map.of("error", "AI Reel project was not found."));
+        }
+        String phase = "export-validation".equals(canonicalName) || "composition".equals(canonicalName)
+                ? AiReelPolicyService.PHASE_PRE_EXPORT
+                : AiReelPolicyService.PHASE_PRE_ASSET;
+        AiReelPolicyService.PolicyEvaluation policy = policyService.evaluateAndPersist(
+                job, projectState(projectResult.get()), phase,
+                null, null, DEFAULT_TENANT_ID);
+        if (policy.blocked()) {
+            blockStageAndJob(job, canonicalName, policy);
+            return policyBlockedResponse(policy);
         }
         job.setStatus("RUNNING");
         job.setUpdatedAt(Instant.now());
@@ -917,6 +1009,34 @@ public class AiReelController {
         } catch (IllegalArgumentException ex) {
             return null;
         }
+    }
+
+    private void blockStageAndJob(AiReelJobEntity job,
+                                  String stageName,
+                                  AiReelPolicyService.PolicyEvaluation policy) {
+        String remediation = SecretRedactor.redact(policy.summary());
+        stageRepository.findByJobIdAndTenantIdAndName(job.getId(), DEFAULT_TENANT_ID, stageName)
+                .ifPresent(stage -> {
+                    stage.setStatus("BLOCKED");
+                    stage.setProgress(0);
+                    stage.setRedactedError(remediation);
+                    stage.setRetryable(true);
+                    stage.setUpdatedAt(Instant.now());
+                    stageRepository.save(stage);
+                    emitEvent(job, stage.getName(), "BLOCKED", 0, Map.of("code", policy.code()));
+                });
+        job.setStatus("POLICY_BLOCKED");
+        job.setUpdatedAt(Instant.now());
+        jobRepository.save(job);
+        List<String> blockedAreas = policy.checks().stream()
+                .filter(check -> !AiReelPolicyService.STATUS_PASS.equals(check.status()))
+                .map(AiReelPolicyService.PolicyCheckResult::area)
+                .toList();
+        emitEvent(job, null, "POLICY_BLOCKED", 0, Map.of("code", policy.code(), "blockedAreas", blockedAreas));
+    }
+
+    private ResponseEntity<?> policyBlockedResponse(AiReelPolicyService.PolicyEvaluation policy) {
+        return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY).body(policy.toResponseMap());
     }
 
     private ResponseEntity<?> badRequest(String message) {
