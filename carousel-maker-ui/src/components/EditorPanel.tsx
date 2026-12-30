@@ -1,6 +1,7 @@
 import type { ChangeEvent, ReactNode } from 'react';
 import { Check, Copy } from 'lucide-react';
 import type { CarouselData } from '../types/carousel';
+import type { LintWarning } from '../utils/publishLinter';
 import type { EditorMode } from '../utils/slideFormHelpers';
 import TabbedSlideEditor from './TabbedSlideEditor';
 
@@ -43,6 +44,7 @@ interface EditorPanelProps {
   isCaptionCopied: boolean;
   captionCopyError: string | null;
   hasCaptionContent: boolean;
+  lintWarnings?: readonly LintWarning[];
   draftLibrarySlot?: ReactNode;
   brandKitSlot?: ReactNode;
 }
@@ -81,6 +83,7 @@ export default function EditorPanel({
   isCaptionCopied,
   captionCopyError,
   hasCaptionContent,
+  lintWarnings,
   draftLibrarySlot,
   brandKitSlot,
 }: EditorPanelProps) {
@@ -189,6 +192,7 @@ export default function EditorPanel({
         onJsonInputChange={handleJsonInputChange}
         onRepairJson={onRepairJson}
         jsonError={jsonError}
+        lintWarnings={lintWarnings}
       />
 
       <div className="caption-editor-card">

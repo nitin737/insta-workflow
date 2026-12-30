@@ -1,5 +1,5 @@
 import { useState, type ChangeEvent, type KeyboardEvent, type ReactNode } from 'react';
-import { Code2, Plus, SlidersHorizontal, Trash2, Wrench } from 'lucide-react';
+import { AlertTriangle, Code2, Plus, SlidersHorizontal, Trash2, Wrench } from 'lucide-react';
 import type {
   CarouselData,
   DiagramSlideBlock,
@@ -15,6 +15,11 @@ import {
   resolveDeckSlides,
   updateSlideBlockAt,
 } from '../utils/slideBlockAdapter';
+import {
+  formatLintSummaryLabel,
+  getWarningsForSlide,
+  type LintWarning,
+} from '../utils/publishLinter';
 import DiagramSlideForm from './DiagramSlideForm';
 import {
   SLIDE_TABS,
@@ -51,6 +56,7 @@ interface TabbedSlideEditorProps {
   jsonPlaceholder?: string;
   headerActions?: ReactNode;
   copyError?: string | null;
+  lintWarnings?: readonly LintWarning[];
 }
 
 interface StringListEditorProps {
@@ -137,6 +143,7 @@ export default function TabbedSlideEditor({
   jsonPlaceholder,
   headerActions,
   copyError,
+  lintWarnings = [],
 }: TabbedSlideEditorProps) {
   const [blockedSnapshot, setBlockedSnapshot] = useState<{
     input: string;
@@ -185,6 +192,8 @@ export default function TabbedSlideEditor({
   };
   const tabCount = isVariableDeck ? deckSlides.length : SLIDE_TABS.length;
   const safeLegacyTab = Math.min(Math.max(1, activeSlideTab), SLIDE_TABS.length) as SlideNumber;
+  const activeDisplaySlideNumber = isVariableDeck ? safeVariableIndex + 1 : safeLegacyTab;
+  const activeSlideWarnings = getWarningsForSlide(lintWarnings, activeDisplaySlideNumber);
   const currentTab = SLIDE_TABS[safeLegacyTab - 1] ?? SLIDE_TABS[0];
   const fieldId = (name: string) => `${idPrefix}-${name}`;
 
@@ -1009,6 +1018,17 @@ export default function TabbedSlideEditor({
         <span className="section-title">Slide Content</span>
         <div className="auto-inline-actions">
           {effectiveError && <span className="json-warning-text">Invalid JSON</span>}
+          {!effectiveError && lintWarnings.length > 0 && (
+            <span
+              className="slide-strip-lint-badge"
+              role="status"
+              data-testid="editor-lint-summary"
+              title={lintWarnings.map((w) => w.message).join('\n')}
+            >
+              <AlertTriangle size={11} aria-hidden="true" />
+              <span>{formatLintSummaryLabel(lintWarnings)}</span>
+            </span>
+          )}
           {headerActions}
         </div>
       </div>
@@ -1046,6 +1066,7 @@ export default function TabbedSlideEditor({
                   const num = idx + 1;
                   const meta = SLIDE_BLOCK_META[block.type];
                   const isActive = safeVariableIndex === idx;
+                  const tabWarnings = getWarningsForSlide(lintWarnings, num);
                   return (
                     <button
                       key={block.id ?? `${block.type}-${idx}`}
@@ -1055,32 +1076,51 @@ export default function TabbedSlideEditor({
                       aria-selected={isActive}
                       aria-controls={fieldId(`slide-tabpanel-${num}`)}
                       tabIndex={isActive ? 0 : -1}
-                      className={`slide-form-tab ${isActive ? 'active' : ''}`}
-                      title={`Slide ${num}: ${meta.label} (${block.type})`}
+                      className={`slide-form-tab ${isActive ? 'active' : ''} ${tabWarnings.length > 0 ? 'has-warning' : ''}`}
+                      title={`Slide ${num}: ${meta.label} (${block.type})${tabWarnings.length > 0 ? ` — ${tabWarnings.map((w) => w.message).join('; ')}` : ''}`}
                       onClick={() => onActiveSlideTabChange(num)}
                       onKeyDown={(e) => handleTabKeyDown(e, idx)}
                     >
-                      S{num} · {meta.shortLabel}
+                      <span>S{num} · {meta.shortLabel}</span>
+                      {tabWarnings.length > 0 && (
+                        <>
+                          <span className="slide-form-tab-warn-dot" aria-hidden="true" />
+                          <span className="sr-only">
+                            {' '}({formatLintSummaryLabel(tabWarnings)})
+                          </span>
+                        </>
+                      )}
                     </button>
                   );
                 })
-              : SLIDE_TABS.map((tab, idx) => (
-                  <button
-                    key={tab.num}
-                    id={fieldId(`slide-tab-${tab.num}`)}
-                    type="button"
-                    role="tab"
-                    aria-selected={safeLegacyTab === tab.num}
-                    aria-controls={fieldId(`slide-tabpanel-${tab.num}`)}
-                    tabIndex={safeLegacyTab === tab.num ? 0 : -1}
-                    className={`slide-form-tab ${safeLegacyTab === tab.num ? 'active' : ''}`}
-                    title={`Slide ${tab.num}: ${tab.label}`}
-                    onClick={() => onActiveSlideTabChange(tab.num)}
-                    onKeyDown={(e) => handleTabKeyDown(e, idx)}
-                  >
-                    {tab.shortLabel}
-                  </button>
-                ))}
+              : SLIDE_TABS.map((tab, idx) => {
+                  const tabWarnings = getWarningsForSlide(lintWarnings, tab.num);
+                  return (
+                    <button
+                      key={tab.num}
+                      id={fieldId(`slide-tab-${tab.num}`)}
+                      type="button"
+                      role="tab"
+                      aria-selected={safeLegacyTab === tab.num}
+                      aria-controls={fieldId(`slide-tabpanel-${tab.num}`)}
+                      tabIndex={safeLegacyTab === tab.num ? 0 : -1}
+                      className={`slide-form-tab ${safeLegacyTab === tab.num ? 'active' : ''} ${tabWarnings.length > 0 ? 'has-warning' : ''}`}
+                      title={`Slide ${tab.num}: ${tab.label}${tabWarnings.length > 0 ? ` — ${tabWarnings.map((w) => w.message).join('; ')}` : ''}`}
+                      onClick={() => onActiveSlideTabChange(tab.num)}
+                      onKeyDown={(e) => handleTabKeyDown(e, idx)}
+                    >
+                      <span>{tab.shortLabel}</span>
+                      {tabWarnings.length > 0 && (
+                        <>
+                          <span className="slide-form-tab-warn-dot" aria-hidden="true" />
+                          <span className="sr-only">
+                            {' '}({formatLintSummaryLabel(tabWarnings)})
+                          </span>
+                        </>
+                      )}
+                    </button>
+                  );
+                })}
           </div>
 
           <div
@@ -1101,6 +1141,22 @@ export default function TabbedSlideEditor({
                 </>
               )}
             </div>
+            {activeSlideWarnings.length > 0 && (
+              <div
+                className="editor-lint-warning-box"
+                role="status"
+                data-testid="editor-slide-lint-warnings"
+              >
+                <AlertTriangle size={13} aria-hidden="true" />
+                <ul className="editor-lint-warning-list">
+                  {activeSlideWarnings.map((warning, idx) => (
+                    <li key={`${warning.ruleId}-${warning.slideNumber ?? 'deck'}-${idx}`}>
+                      {warning.message}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
             {rawData === null && (
               <p className="caption-field-hint">
                 Generate JSON above or edit any field below to start building slides.
