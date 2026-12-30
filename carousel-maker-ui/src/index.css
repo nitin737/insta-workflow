@@ -13,6 +13,14 @@
   --color-neutral-muted: #94A3B8;
   /* Steel Gray */
   --color-text-secondary: #CBD5E1;
+  --color-shell-void: #05070C;
+  --color-shell-nav: #070A12;
+  --color-shell-card-solid: #111827;
+  --color-status-warning: #FBBF24;
+  --color-status-info: #38BDF8;
+  --color-status-scheduled: #A78BFA;
+  --color-status-success: #34D399;
+  --color-status-danger: #F87171;
   --color-surface-card: rgba(30, 41, 59, 0.55);
   --color-surface-glass: rgba(255, 255, 255, 0.04);
   --color-border-subtle: rgba(255, 255, 255, 0.1);
@@ -21,9 +29,9 @@
   --color-code-border: #30363D;
   --color-code-accent: #58A6FF;
 
-  --font-headings: 'Space Grotesk', sans-serif;
-  --font-mono: 'JetBrains Mono', monospace;
-  --font-body: 'Space Grotesk', sans-serif;
+  --font-headings: 'Space Grotesk', 'Segoe UI', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'Cascadia Code', Menlo, monospace;
+  --font-body: 'Space Grotesk', 'Segoe UI', system-ui, sans-serif;
 
   --rounded-sm: 6px;
   --rounded-md: 16px;
@@ -1025,9 +1033,9 @@ h1.app-title {
 }
 
 .badge-ai {
-  background-color: rgba(139, 92, 246, 0.1);
-  color: var(--color-neon-ai);
-  border: 1px solid rgba(139, 92, 246, 0.3);
+  background-color: rgba(139, 92, 246, 0.12);
+  color: var(--color-status-scheduled);
+  border: 1px solid rgba(167, 139, 250, 0.35);
 }
 
 .footer-page {
@@ -1203,7 +1211,7 @@ h1.app-title {
 }
 
 .code-tab--danger {
-  color: var(--color-danger);
+  color: var(--color-status-danger);
 }
 
 .code-tab--cyan {
@@ -1251,7 +1259,7 @@ h1.app-title {
 }
 
 .github-pill-slash {
-  color: rgba(255, 255, 255, 0.4);
+  color: rgba(255, 255, 255, 0.58);
 }
 
 .github-pill-public-badge {
@@ -1829,7 +1837,7 @@ h1.app-title {
 .s2-card-icon--before {
   background: rgba(239, 68, 68, 0.15);
   border: 1.5px solid rgba(239, 68, 68, 0.35);
-  color: var(--color-danger);
+  color: var(--color-status-danger);
 }
 
 .s2-card-icon--after {
@@ -2188,5 +2196,148 @@ h1.app-title {
 
   .view-mode-selector button {
     flex: 1;
+    min-height: 40px;
+  }
+
+  .header-actions .btn,
+  .view-controls select,
+  .view-controls button,
+  .mobile-tab-btn {
+    min-height: 40px;
+  }
+}
+
+/* Shared Workspace Navigation Shell (consolidated from auto-generator.css & instagram-accounts.css) */
+.route-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 24px;
+  background-color: var(--color-shell-nav);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  flex-shrink: 0;
+  z-index: 20;
+}
+
+.route-nav-brand {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--color-neutral-muted);
+  flex-shrink: 0;
+}
+
+.route-nav-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.route-nav-link {
+  font-family: var(--font-headings);
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--color-neutral-muted);
+  text-decoration: none;
+  white-space: nowrap;
+  padding: 4px 12px;
+  border-radius: var(--rounded-sm);
+  border: 1px solid transparent;
+  transition: color 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.route-nav-link:hover {
+  color: var(--color-neutral-bright);
+  background-color: rgba(255, 255, 255, 0.06);
+}
+
+.route-nav-link.active {
+  color: var(--color-tertiary);
+  background-color: rgba(0, 173, 216, 0.12);
+  border-color: rgba(0, 173, 216, 0.35);
+}
+
+.route-nav-accounts-btn {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: var(--rounded-sm);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(17, 24, 39, 0.9);
+  color: var(--color-neutral-bright);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.route-nav-accounts-btn:hover {
+  border-color: var(--color-tertiary);
+  background: rgba(0, 173, 216, 0.12);
+}
+
+@media (max-width: 768px) {
+  .route-nav {
+    padding: 6px 12px;
+    gap: 8px;
+    flex-wrap: nowrap;
+  }
+
+  .route-nav-brand {
+    display: none;
+  }
+
+  .route-nav-links {
+    flex: 1;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    gap: 6px;
+    padding-right: 18px;
+    -webkit-mask-image: linear-gradient(to right, #000 84%, transparent 100%);
+    mask-image: linear-gradient(to right, #000 84%, transparent 100%);
+  }
+
+  .route-nav-links::-webkit-scrollbar {
+    display: none;
+  }
+
+  .route-nav-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
+    padding: 0 11px;
+    font-size: 0.76rem;
+    flex-shrink: 0;
+  }
+
+  .route-nav-accounts-btn {
+    margin-left: 0;
+    min-height: 40px;
+    padding: 0 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

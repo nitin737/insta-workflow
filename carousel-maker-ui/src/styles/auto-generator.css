@@ -1,56 +1,4 @@
-/* Dedicated styles for AppRouter navigation & AutoGeneratorPage (isolated from index.css) */
-
-.route-nav {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 6px 24px;
-  background-color: #070a12;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  flex-shrink: 0;
-  z-index: 20;
-}
-
-.route-nav-brand {
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-  color: var(--color-neutral-muted);
-}
-
-.route-nav-links {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-.route-nav-link {
-  font-family: var(--font-headings);
-  font-size: 0.8rem;
-  font-weight: 600;
-  color: var(--color-neutral-muted);
-  text-decoration: none;
-  white-space: nowrap;
-  padding: 4px 12px;
-  border-radius: var(--rounded-sm);
-  border: 1px solid transparent;
-  transition: color 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
-}
-
-.route-nav-link:hover {
-  color: var(--color-neutral-bright);
-  background-color: rgba(255, 255, 255, 0.06);
-}
-
-.route-nav-link.active {
-  color: var(--color-tertiary);
-  background-color: rgba(0, 173, 216, 0.12);
-  border-color: rgba(0, 173, 216, 0.35);
-}
+/* Dedicated styles for AutoGeneratorPage (shared .route-nav* moved to index.css) */
 
 /* Auto-Generator Page Layout */
 .auto-page-shell {
@@ -227,25 +175,6 @@
 }
 
 @media (max-width: 768px) {
-  .route-nav {
-    padding: 8px 16px;
-    justify-content: center;
-  }
-
-  .route-nav-brand {
-    display: none;
-  }
-
-  .route-nav-links {
-    justify-content: center;
-  }
-
-  .route-nav-link {
-    display: inline-flex;
-    align-items: center;
-    min-height: 36px;
-  }
-
   .auto-options-grid {
     grid-template-columns: 1fr;
   }

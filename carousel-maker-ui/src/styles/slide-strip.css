@@ -133,6 +133,21 @@
   cursor: not-allowed;
 }
 
+@media (max-width: 768px) {
+  .slide-strip-icon-btn {
+    width: 34px;
+    height: 34px;
+  }
+
+  .slide-strip-select-btn {
+    min-height: 32px;
+  }
+
+  .slide-strip-header .btn {
+    min-height: 38px;
+  }
+}
+
 .slide-strip-icon-btn--danger:hover:not(:disabled) {
   border-color: #f87171;
   color: #fecaca;

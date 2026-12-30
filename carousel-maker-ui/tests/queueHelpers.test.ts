@@ -135,8 +135,12 @@ describe('formatting and status helpers', () => {
     assert.equal(formatScheduledAt('2026-12-25T09:15:00'), '2026-12-25 09:15');
     assert.equal(formatScheduledAt('2026-12-25T09:15:30.123'), '2026-12-25 09:15');
     assert.equal(formatScheduledAt('2026-12-25T09:15:30.123456789'), '2026-12-25 09:15');
+    assert.equal(formatScheduledAt('2026-12-31T17:18:18.709Z'), '2026-12-31 17:18');
+    assert.equal(formatScheduledAt('2026-12-31T17:18:00+05:30'), '2026-12-31 17:18');
     assert.equal(toDatetimeLocalValue('2026-12-25T09:15:30'), '2026-12-25T09:15');
     assert.equal(toDatetimeLocalValue('2026-12-25T09:15:30.500'), '2026-12-25T09:15');
+    assert.equal(toDatetimeLocalValue('2026-12-31T17:18:18.709Z'), '');
+    assert.equal(toDatetimeLocalValue('2026-12-31T17:18:00+05:30'), '');
     assert.equal(toDatetimeLocalValue(null), '');
     assert.equal(toDatetimeLocalValue('not-a-date'), '');
   });

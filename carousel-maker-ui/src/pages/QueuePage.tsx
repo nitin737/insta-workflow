@@ -792,7 +792,7 @@ export default function QueuePage() {
                 New Generation Job
               </h2>
               <p className="queue-new-job-sub">
-                Submits an async <code>POST /api/v1/carousels</code> job and streams live SSE updates.
+                Queue a new deck and track live generation progress below.
               </p>
             </div>
           </div>
@@ -957,7 +957,7 @@ export default function QueuePage() {
               </div>
 
               <div className="queue-form-submit-wrap" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <span className="ig-format-chip" title="Only CAROUSEL format is supported in E02">
+                <span className="ig-format-chip" title="New queued jobs are generated as multi-slide carousels.">
                   Format: CAROUSEL
                 </span>
                 <button
@@ -1145,8 +1145,7 @@ export default function QueuePage() {
 
           <p className="queue-derived-note">
             <span>
-              <strong>*Scheduled</strong> is derived client-side as <code>APPROVED</code> with{' '}
-              <code>scheduledAt != null</code> (no separate backend enum).
+              <strong>*Scheduled</strong> shows approved posts that have a publish time set.
             </span>
             <span className="queue-range-bounds">
               Range: <code>{activeRange.from}</code> → <code>{activeRange.to}</code>

@@ -590,7 +590,7 @@ export default function InsightsPage() {
       return { dotClass: 'warn', label: '0 samples' };
     }
     if (summary) {
-      return { dotClass: 'ok', label: 'insta-api · CORS OK' };
+      return { dotClass: 'ok', label: 'API Connected' };
     }
     return { dotClass: 'loading', label: 'Connecting…' };
   })();
@@ -603,7 +603,6 @@ export default function InsightsPage() {
             <span className="logo-badge">GO+AI</span>
             <h1 className="app-title">Discovery &amp; Insights</h1>
           </div>
-          <span className="insights-badge insights-badge-cyan">E06 · /insights</span>
           <span className="insights-badge insights-badge-neutral" title={`API: ${apiBaseUrl}`}>
             <span className={`insights-api-dot ${apiStatus.dotClass}`} aria-hidden="true" />
             <span>{apiStatus.label}</span>
@@ -822,7 +821,7 @@ export default function InsightsPage() {
                   </div>
                   <div className="insights-stat-value">{summary.totalSamples}</div>
                   <p className="insights-stat-sub">
-                    All PostInsight rows, including entries with null or blank pillar/tone.
+                    Total posts analyzed across all pillars and tones.
                   </p>
                 </article>
 
@@ -917,28 +916,28 @@ export default function InsightsPage() {
                   <div className="insights-breakdown-grid">
                     <BreakdownPanel
                       title="Engagement by Pillar"
-                      subtitle="avgEngagementByPillar · click any row to sync Discovery pillar"
+                      subtitle="Click any row to filter Discovery by pillar"
                       accent="cyan"
                       rows={pillarRows}
                       meanScore={pillarMean}
                       chartMode={chartMode}
                       totalSamples={summary.totalSamples}
                       emptyFieldLabel="pillar"
-                      footnote="Null and blank pillar rows are excluded from this breakdown; persisted key casing is preserved verbatim."
+                      footnote="Posts without a pillar tag are excluded from this breakdown."
                       selectedKey={discoveryPillar}
                       onSelectRow={handleSyncPillar}
                     />
 
                     <BreakdownPanel
                       title="Engagement by Tone"
-                      subtitle="avgEngagementByTone · click any row to sync Discovery tone"
+                      subtitle="Click any row to filter Discovery by tone"
                       accent="violet"
                       rows={toneRows}
                       meanScore={toneMean}
                       chartMode={chartMode}
                       totalSamples={summary.totalSamples}
                       emptyFieldLabel="tone"
-                      footnote="Null and blank tone rows are excluded from this breakdown; persisted key casing is preserved verbatim."
+                      footnote="Posts without a tone tag are excluded from this breakdown."
                       selectedKey={discoveryTone}
                       onSelectRow={handleSyncTone}
                     />
@@ -1097,7 +1096,7 @@ export default function InsightsPage() {
                   ) : (
                     <>
                       <Play size={14} aria-hidden="true" />
-                      Queue Batch (202)
+                      Queue Batch
                     </>
                   )}
                 </button>

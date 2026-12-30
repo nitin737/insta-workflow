@@ -1,0 +1,121 @@
+next_id = 5
+
+[[entry]]
+id = 1
+type = "story"
+title = "Pre-publish linter and lifted parity overflow warnings"
+description = "Creators see non-blocking pre-publish lint warnings and lifted per-slide overflow status across Studio, the tabbed editor, and the publish modal without backend calls."
+verify = "Run `node --test tests/*.test.ts` on `publishLinter.ts` (all 6 rules incl. hashtag >30 only and STORY/REEL skips) and trigger overflow/caption limits in live Studio to confirm advisory warnings appear without blocking publish."
+covers = ["REQ-01", "REQ-02", "REQ-03", "REQ-04"]
+okrs = ["OKR-1"]
+invariants = ["INV-1"]
+context = [
+  "carousel-maker-ui/DESIGN.md",
+  "carousel-maker-ui/src/components/Slides/SlideWrapper.tsx",
+  "carousel-maker-ui/src/utils/slideHelpers.ts",
+  "carousel-maker-ui/src/components/TabbedSlideEditor.tsx",
+  "carousel-maker-ui/src/components/PublishToInstagramAction.tsx",
+  "_bmad-output/epic-studio-parity-and-ai/arch-epic-contracts/arch-epic-contracts.md"
+]
+references = [
+  "design — carousel-maker-ui/DESIGN.md",
+  "architecture — _bmad-output/epic-studio-parity-and-ai/arch-epic-contracts/arch-epic-contracts.md (AD-8)"
+]
+after = []
+hitl = false
+risk = "low"
+refine = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "Brand Kit SSR parity and sandboxed SSR HTML preview"
+description = "Server SSR rendering matches Studio Brand Kit styling (colors, bgStyle, bundled .woff2 fonts, header logo, SINGLE_IMAGE ctaFooter), and Studio previews exact SSR HTML inside a sandboxed iframe via insta-api."
+verify = "Run `fastTest --offline`, `renderer` tests asserting inlined @font-face / 36px header logo / bgStyle / CTA rules, and preview a custom Brand Kit in Studio inside `<iframe sandbox=\"\">` matching SSR output."
+covers = ["REQ-05", "REQ-06", "REQ-07", "REQ-08", "REQ-09", "REQ-10"]
+okrs = ["OKR-2"]
+invariants = ["INV-2", "INV-3", "INV-4", "INV-5"]
+context = [
+  "carousel-maker-ui/DESIGN.md",
+  "carousel-maker-ui/src/utils/brandKitStore.ts",
+  "carousel-maker-ui/src/styles/brand-kits.css",
+  "carousel-maker-ui/src/components/Slides/SlideWrapper.tsx",
+  "insta-api/src/main/java/com/instaworkflow/api/controller/BrandKitController.java",
+  "insta-api/src/main/java/com/instaworkflow/api/service/RenderingService.java",
+  "insta-api/src/main/java/com/instaworkflow/api/service/GenerationService.java",
+  "renderer/src/themes.ts",
+  "renderer/src/server.ts",
+  "renderer/src/renderer/renderTemplate.tsx",
+  "renderer/src/templates/slide1/components/SlideWrapper.tsx",
+  "renderer/src/templates/slide1/styles.css",
+  "_bmad-output/epic-studio-parity-and-ai/arch-epic-contracts/contract.yaml"
+]
+references = [
+  "design — carousel-maker-ui/DESIGN.md",
+  "architecture — _bmad-output/epic-studio-parity-and-ai/arch-epic-contracts/arch-epic-contracts.md (AD-1..AD-5)",
+  "contract — _bmad-output/epic-studio-parity-and-ai/arch-epic-contracts/contract.yaml"
+]
+after = []
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+id = 3
+type = "story"
+title = "Non-repo SlideBlock v2 archetypes (STEP_CODE, VS_TABLE, HOOK_STAT)"
+description = "Creators and non-repo deck prompts use STEP_CODE, VS_TABLE, and HOOK_STAT slide blocks across insta-api, renderer, and carousel-maker-ui with Brand Kit parity and overflow bounds."
+verify = "Run Java, renderer, and Studio tests covering all 3 block types, STEP_CODE fence-stripping/gofmt, updated deck prompts, and sample rendering in Studio + SSR preview with zero overflow."
+covers = ["REQ-11", "REQ-12", "REQ-13", "REQ-14"]
+okrs = ["OKR-3"]
+invariants = ["INV-2", "INV-3", "INV-4"]
+context = [
+  "carousel-maker-ui/DESIGN.md",
+  "insta-api/src/main/java/com/instaworkflow/api/dto/SlideBlock.java",
+  "insta-api/src/main/java/com/instaworkflow/api/service/CodeValidationService.java",
+  "insta-api/src/main/java/com/instaworkflow/api/service/ReelStoryboardService.java",
+  "renderer/src/renderer/renderTemplate.tsx",
+  "renderer/src/server.test.ts",
+  "carousel-maker-ui/src/types/carousel.ts",
+  "carousel-maker-ui/src/utils/slideBlockAdapter.ts",
+  "carousel-maker-ui/src/components/Slides/SlideBlockRenderer.tsx",
+  "carousel-maker-ui/src/components/TabbedSlideEditor.tsx",
+  "_bmad-output/epic-studio-parity-and-ai/arch-epic-contracts/contract.yaml"
+]
+references = [
+  "design — carousel-maker-ui/DESIGN.md",
+  "architecture — _bmad-output/epic-studio-parity-and-ai/arch-epic-contracts/arch-epic-contracts.md (AD-6)",
+  "contract — _bmad-output/epic-studio-parity-and-ai/arch-epic-contracts/contract.yaml"
+]
+after = [2]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 4
+type = "story"
+title = "Per-slide AI revisions and 3 caption/hook variants"
+description = "Creators regenerate or shorten a single slide (locked to its current SlideBlock.type) and generate 3 hook/caption/hashtag variants synchronously via insta-api without rewriting the whole deck."
+verify = "Run `fastTest --offline` with mocked ChatModel verifying 400 validation, 502 on mismatched type after 1 retry, exact 3-variant output, and test live Studio actions leaving state untouched on failure."
+covers = ["REQ-15", "REQ-16", "REQ-17", "REQ-18"]
+okrs = ["OKR-4"]
+invariants = ["INV-6"]
+context = [
+  "carousel-maker-ui/DESIGN.md",
+  "insta-api/src/main/java/com/instaworkflow/api/controller/GenerationController.java",
+  "insta-api/src/main/java/com/instaworkflow/api/dto/SlideBlock.java",
+  "insta-api/src/main/java/com/instaworkflow/api/service/CodeValidationService.java",
+  "carousel-maker-ui/src/components/TabbedSlideEditor.tsx",
+  "_bmad-output/epic-studio-parity-and-ai/arch-epic-contracts/contract.yaml",
+  "docs/specs/automation_spec.md"
+]
+references = [
+  "design — carousel-maker-ui/DESIGN.md",
+  "architecture — _bmad-output/epic-studio-parity-and-ai/arch-epic-contracts/arch-epic-contracts.md (AD-7)",
+  "contract — _bmad-output/epic-studio-parity-and-ai/arch-epic-contracts/contract.yaml"
+]
+after = [3]
+hitl = false
+risk = "medium"
+refine = true

@@ -1,0 +1,437 @@
+openapi: 3.1.0
+info:
+  title: insta-api Studio Parity, SlideBlock v2 & Per-Slide AI Contract
+  version: 0.1.0
+  description: >-
+    Proposed internal contracts across carousel-maker-ui, insta-api, and renderer.
+    Follows .agents/skills/rest-api-naming (plural lowercase hyphenated nouns, no verbs in URI paths).
+    Current runtime is single-tenant (DEFAULT_TENANT_ID = 1L); keep slide-revisions and
+    caption-variants localhost/private-only until auth-service JWT wiring lands.
+servers:
+  - url: http://localhost:8081
+    description: Local insta-api (Docker Compose)
+paths:
+  /api/v1/carousels/ssr-previews:
+    post:
+      operationId: createSsrPreview
+      summary: Proxy carousel/single/story payload to renderer SSR and return sandboxed HTML
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SsrPreviewRequest'
+      responses:
+        '200':
+          description: Rendered HTML document and metadata from renderer sidecar
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SsrPreviewResponse'
+        '400':
+          description: Invalid format, aspectRatio, brand tokens, or empty slides
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Renderer SSR sidecar is unconfigured or unreachable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/carousels/slide-revisions:
+    post:
+      operationId: createSlideRevision
+      summary: Synchronously regenerate or shorten a single SlideBlock while locking its type
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SlideRevisionRequest'
+      responses:
+        '200':
+          description: Revised SlideBlock with the exact same type discriminator as the request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SlideRevisionResponse'
+        '400':
+          description: Invalid mode, unsupported slide type, or field length limit exceeded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '502':
+          description: LLM returned empty, malformed JSON, or mismatched SlideBlock type after 1 retry
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/carousels/caption-variants:
+    post:
+      operationId: createCaptionVariants
+      summary: Synchronously generate 3 hook, caption, and hashtag variants for a deck
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CaptionVariantsRequest'
+      responses:
+        '200':
+          description: Exactly 3 caption variants derived from deck headlines and takeaways
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CaptionVariantsResponse'
+        '400':
+          description: Missing topic/slides or invalid request body
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '502':
+          description: LLM returned empty or malformed caption variants payload
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+components:
+  schemas:
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+    BgStyle:
+      type: string
+      enum: [solid, grid, radial]
+    FontPair:
+      type: string
+      enum: [space-jetbrains, system-mono, editorial-mono]
+    BrandThemePayload:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 255
+        handle:
+          type: string
+          maxLength: 128
+        initials:
+          type: string
+          maxLength: 4
+        logoDataUrl:
+          type: [string, 'null']
+          description: Base64 PNG, JPEG, or WebP data URL, UTF-8 byte length <= 524288
+          pattern: '^data:image/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$'
+        accent:
+          type: string
+          pattern: '^#[0-9A-Fa-f]{6}$'
+        secondaryAccent:
+          type: string
+          pattern: '^#[0-9A-Fa-f]{6}$'
+        bgHex:
+          type: string
+          pattern: '^#[0-9A-Fa-f]{6}$'
+        surfaceHex:
+          type: string
+          pattern: '^#[0-9A-Fa-f]{6}$'
+        bgStyle:
+          $ref: '#/components/schemas/BgStyle'
+        fontPair:
+          $ref: '#/components/schemas/FontPair'
+        ctaFooter:
+          type: string
+          maxLength: 80
+        isCustom:
+          type: boolean
+    ThemeTokens:
+      type: object
+      required: [name, primary, secondary, accent, neon, bright, muted, language, bgStyle, fontPair]
+      properties:
+        name:
+          type: string
+        primary:
+          type: string
+        secondary:
+          type: string
+        accent:
+          type: string
+        neon:
+          type: string
+        bright:
+          type: string
+        muted:
+          type: string
+        language:
+          type: string
+        bgStyle:
+          $ref: '#/components/schemas/BgStyle'
+        fontPair:
+          $ref: '#/components/schemas/FontPair'
+    SsrPreviewRequest:
+      type: object
+      properties:
+        topic:
+          type: string
+          maxLength: 200
+        pillar:
+          type: string
+        tone:
+          type: string
+        templateName:
+          type: string
+        format:
+          type: string
+          enum: [carousel, single, story]
+          default: carousel
+        aspectRatio:
+          type: string
+          enum: ['1:1', '4:5', '9:16']
+        brandKitId:
+          type: string
+          maxLength: 128
+        brandTokens:
+          $ref: '#/components/schemas/BrandThemePayload'
+        slideIndex:
+          type: integer
+          minimum: 0
+          maximum: 9
+        slides:
+          type: array
+          minItems: 1
+          maxItems: 10
+          items:
+            $ref: '#/components/schemas/SlideBlock'
+        slide1:
+          type: object
+        slide2:
+          type: object
+        slide3:
+          type: object
+        slide4:
+          type: object
+        slide5:
+          type: object
+    SsrPreviewResponse:
+      type: object
+      required: [html, slideCount, slideIds, theme, format]
+      properties:
+        html:
+          type: string
+        slideCount:
+          type: integer
+        slideIds:
+          type: array
+          items:
+            type: string
+        theme:
+          $ref: '#/components/schemas/ThemeTokens'
+        format:
+          type: string
+        aspectRatio:
+          type: string
+        width:
+          type: integer
+        height:
+          type: integer
+    SlideRevisionRequest:
+      type: object
+      required: [mode, slide, topic]
+      properties:
+        mode:
+          type: string
+          enum: [REGENERATE, SHORTEN]
+        slide:
+          $ref: '#/components/schemas/SlideBlock'
+        topic:
+          type: string
+          minLength: 1
+          maxLength: 200
+        pillar:
+          type: string
+          default: Go Bites
+        tone:
+          type: string
+          default: educational
+        instruction:
+          type: string
+          maxLength: 400
+        neighborContext:
+          type: object
+          properties:
+            prevHeadline:
+              type: string
+              maxLength: 140
+            nextHeadline:
+              type: string
+              maxLength: 140
+    SlideRevisionResponse:
+      type: object
+      required: [slide, warnings]
+      properties:
+        slide:
+          $ref: '#/components/schemas/SlideBlock'
+        warnings:
+          type: array
+          items:
+            type: string
+    CaptionVariantsRequest:
+      type: object
+      required: [topic, slides]
+      properties:
+        topic:
+          type: string
+          minLength: 1
+          maxLength: 200
+        pillar:
+          type: string
+          default: Go Bites
+        tone:
+          type: string
+          default: educational
+        slides:
+          type: array
+          minItems: 1
+          maxItems: 10
+          items:
+            $ref: '#/components/schemas/SlideBlock'
+        currentCaption:
+          type: string
+          maxLength: 2200
+    CaptionVariant:
+      type: object
+      required: [angle, hook, caption, hashtags]
+      properties:
+        angle:
+          type: string
+        hook:
+          type: string
+        caption:
+          type: string
+          maxLength: 2200
+        hashtags:
+          type: array
+          minItems: 5
+          maxItems: 8
+          items:
+            type: string
+    CaptionVariantsResponse:
+      type: object
+      required: [variants]
+      properties:
+        variants:
+          type: array
+          minItems: 3
+          maxItems: 3
+          items:
+            $ref: '#/components/schemas/CaptionVariant'
+    SlideBlock:
+      description: Polymorphic SlideBlock union (6 existing types + 3 new v2 types)
+      discriminator:
+        propertyName: type
+        mapping:
+          STEP_CODE: '#/components/schemas/StepCodeSlide'
+          VS_TABLE: '#/components/schemas/VsTableSlide'
+          HOOK_STAT: '#/components/schemas/HookStatSlide'
+      oneOf:
+        - $ref: '#/components/schemas/ExistingSlideBlock'
+        - $ref: '#/components/schemas/StepCodeSlide'
+        - $ref: '#/components/schemas/VsTableSlide'
+        - $ref: '#/components/schemas/HookStatSlide'
+    ExistingSlideBlock:
+      type: object
+      required: [type]
+      description: Existing SlideBlock subtypes unchanged (REPO_HERO, PAIN_CURE, CODE_DIFF, DEEP_DIVE_GRID, DIAGRAM, QUICKSTART_CTA)
+      properties:
+        type:
+          type: string
+          enum: [REPO_HERO, PAIN_CURE, CODE_DIFF, DEEP_DIVE_GRID, DIAGRAM, QUICKSTART_CTA]
+      additionalProperties: true
+    StepCodeSlide:
+      type: object
+      required: [type, stepNumber, headline, instruction, code, language]
+      properties:
+        type:
+          type: string
+          const: STEP_CODE
+        stepNumber:
+          type: integer
+          minimum: 1
+          maximum: 10
+        headline:
+          type: string
+        instruction:
+          type: string
+          maxLength: 220
+        code:
+          type: string
+          description: Single code snippet; prompt budget <= 14 lines
+        language:
+          type: string
+        note:
+          type: string
+        backgroundImage:
+          type: string
+    ComparisonRow:
+      type: object
+      required: [criterion, optionA, optionB]
+      properties:
+        criterion:
+          type: string
+        optionA:
+          type: string
+        optionB:
+          type: string
+        winner:
+          type: [string, 'null']
+          enum: [A, B, TIE, null]
+    VsTableSlide:
+      type: object
+      required: [type, headline, optionALabel, optionBLabel, rows]
+      properties:
+        type:
+          type: string
+          const: VS_TABLE
+        headline:
+          type: string
+        optionALabel:
+          type: string
+        optionBLabel:
+          type: string
+        rows:
+          type: array
+          minItems: 1
+          maxItems: 6
+          items:
+            $ref: '#/components/schemas/ComparisonRow'
+        verdict:
+          type: string
+        backgroundImage:
+          type: string
+    HookStatSlide:
+      type: object
+      required: [type, variant, value, headline]
+      properties:
+        type:
+          type: string
+          const: HOOK_STAT
+        variant:
+          type: string
+          enum: [stat, quote]
+          default: stat
+        kicker:
+          type: string
+        value:
+          type: string
+          maxLength: 140
+        headline:
+          type: string
+        attribution:
+          type: string
+        backgroundImage:
+          type: string

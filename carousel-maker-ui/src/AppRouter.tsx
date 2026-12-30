@@ -1,6 +1,7 @@
 import { Suspense, lazy } from 'react';
-import { HashRouter, NavLink, Navigate, Route, Routes } from 'react-router-dom';
+import { HashRouter, Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { Users } from 'lucide-react';
+import ErrorBoundary from './components/ErrorBoundary';
 import { InstagramAccountsProvider } from './context/InstagramAccountsProvider';
 import { useInstagramAccounts } from './context/InstagramAccountsContext';
 import { getHealthStatusTone } from './utils/instagramAccountHelpers';
@@ -67,6 +68,52 @@ function RouteFallback() {
   );
 }
 
+function WorkspaceRoutes() {
+  const location = useLocation();
+  return (
+    <ErrorBoundary
+      resetKey={location.pathname}
+      fallback={({ message, reset }) => (
+        <main
+          role="alert"
+          style={{
+            flex: 1,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '32px 16px',
+          }}
+        >
+          <div className="error-boundary-box" style={{ maxWidth: 520, width: '100%' }}>
+            <strong className="error-boundary-title">Workspace View Error</strong>
+            <p style={{ marginTop: 6, marginBottom: 14, color: 'var(--color-text-secondary)' }}>
+              {message || 'Something unexpected interrupted this page. Your saved drafts remain safe.'}
+            </p>
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+              <button type="button" className="btn btn-primary btn-sm" onClick={reset}>
+                Reload view
+              </button>
+              <Link to="/" className="btn btn-sm" onClick={reset}>
+                Go to Classic Studio
+              </Link>
+            </div>
+          </div>
+        </main>
+      )}
+    >
+      <Suspense fallback={<RouteFallback />}>
+        <Routes>
+          <Route path="/" element={<App />} />
+          <Route path="/auto" element={<AutoGeneratorPage />} />
+          <Route path="/queue" element={<QueuePage />} />
+          <Route path="/insights" element={<InsightsPage />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </Suspense>
+    </ErrorBoundary>
+  );
+}
+
 export default function AppRouter() {
   return (
     <InstagramAccountsProvider>
@@ -90,15 +137,7 @@ export default function AppRouter() {
           <AccountsNavButton />
         </nav>
 
-        <Suspense fallback={<RouteFallback />}>
-          <Routes>
-            <Route path="/" element={<App />} />
-            <Route path="/auto" element={<AutoGeneratorPage />} />
-            <Route path="/queue" element={<QueuePage />} />
-            <Route path="/insights" element={<InsightsPage />} />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
-        </Suspense>
+        <WorkspaceRoutes />
       </HashRouter>
     </InstagramAccountsProvider>
   );

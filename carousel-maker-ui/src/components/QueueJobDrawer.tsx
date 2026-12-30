@@ -236,7 +236,7 @@ export default function QueueJobDrawer({
               {job.topic || 'Untitled carousel'}
             </h2>
             <p className="drawer-subtitle" title={job.jobId}>
-              ID: {shortId(job.jobId)} · <code>POST /approve</code>
+              ID: {shortId(job.jobId)}
             </p>
           </div>
           <button
@@ -347,7 +347,7 @@ export default function QueueJobDrawer({
                 className={`queue-status-badge queue-status-badge--${rawTone}`}
                 data-testid="drawer-raw-status"
               >
-                Raw: {getStatusLabel(job.status)}
+                {getStatusLabel(job.status)}
               </span>
               {derivedScheduled && (
                 <span

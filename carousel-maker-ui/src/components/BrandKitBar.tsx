@@ -1,5 +1,6 @@
-import { useEffect, useId, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useId, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
+import { useDialogFocus } from '../hooks/useDialogFocus';
 import {
   AlertTriangle,
   Check,
@@ -30,6 +31,7 @@ import {
   FONT_PAIR_OPTIONS,
   MAX_BRAND_LOGO_DATA_URL_BYTES,
   deriveBrandInitials,
+  computeContrastRatio,
   evaluateContrastAa,
   validateLogoDataUrl,
   type BrandBgStyle,
@@ -39,6 +41,12 @@ import {
   type UpdateBrandKitInput,
 } from '../utils/brandKitStore';
 import type { BrandKitErrorState } from '../hooks/useBrandKits';
+
+const getAvatarInk = (accentHex: string): string => {
+  const darkRatio = computeContrastRatio('#0b0f19', accentHex) ?? 0;
+  const lightRatio = computeContrastRatio('#f8fafc', accentHex) ?? 0;
+  return darkRatio >= lightRatio ? '#0b0f19' : '#f8fafc';
+};
 
 export interface BrandKitBarProps {
   kits: BrandKit[];
@@ -141,7 +149,9 @@ export default function BrandKitBar({
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const manageTriggerRef = useRef<HTMLButtonElement | null>(null);
   const manageCloseRef = useRef<HTMLButtonElement | null>(null);
-  const wasManageOpenRef = useRef(false);
+  const manageDialogRef = useRef<HTMLDivElement>(null);
+  const editDialogRef = useRef<HTMLDivElement>(null);
+  const nameInputRef = useRef<HTMLInputElement | null>(null);
 
   const isBuiltIn = activeKit.id === DEFAULT_BRAND_KIT_ID;
   const contrast = useMemo(
@@ -149,34 +159,28 @@ export default function BrandKitBar({
     [form.accent, form.bgHex],
   );
 
-  useEffect(() => {
-    if (isManageModalOpen) {
-      wasManageOpenRef.current = true;
-      manageCloseRef.current?.focus();
-    } else if (wasManageOpenRef.current) {
-      wasManageOpenRef.current = false;
-      manageTriggerRef.current?.focus();
-    }
-  }, [isManageModalOpen]);
-
-  useEffect(() => {
-    if (!isModalOpen && !isManageModalOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !isSaving) {
-        if (isModalOpen) {
-          setIsModalOpen(false);
-          return;
-        }
-        if (confirmDeleteId) {
-          setConfirmDeleteId(null);
-          return;
-        }
-        setIsManageModalOpen(false);
+  useDialogFocus({
+    isOpen: isManageModalOpen,
+    dialogRef: manageDialogRef,
+    initialFocusRef: manageCloseRef,
+    onEscape: () => {
+      if (isSaving) return;
+      if (confirmDeleteId) {
+        setConfirmDeleteId(null);
+        return;
       }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [confirmDeleteId, isManageModalOpen, isModalOpen, isSaving]);
+      setIsManageModalOpen(false);
+    },
+  });
+
+  useDialogFocus({
+    isOpen: isModalOpen,
+    dialogRef: editDialogRef,
+    initialFocusRef: nameInputRef,
+    onEscape: () => {
+      if (!isSaving) setIsModalOpen(false);
+    },
+  });
 
   const openCreateModal = () => {
     setEditingKitId(null);
@@ -349,6 +353,7 @@ export default function BrandKitBar({
               className="brand-kit-avatar"
               style={{
                 background: `linear-gradient(135deg, ${activeKit.accent}, ${activeKit.secondaryAccent})`,
+                color: getAvatarInk(activeKit.accent),
               }}
               aria-hidden="true"
             >
@@ -456,15 +461,17 @@ export default function BrandKitBar({
       )}
 
       <div className="brand-kit-actions-row">
-        <button
-          type="button"
-          className="btn btn-primary btn-sm"
-          onClick={openCreateModal}
-          disabled={isSaving}
-        >
-          <Plus size={13} aria-hidden="true" />
-          <span>New Kit</span>
-        </button>
+        {kits.length > 0 && (
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            onClick={openCreateModal}
+            disabled={isSaving}
+          >
+            <Plus size={13} aria-hidden="true" />
+            <span>New Kit</span>
+          </button>
+        )}
         <button
           type="button"
           className="btn btn-sm"
@@ -542,6 +549,8 @@ export default function BrandKitBar({
             }}
           >
             <div
+              ref={manageDialogRef}
+              tabIndex={-1}
               className="publish-modal brand-kit-manage-modal"
               role="dialog"
               aria-modal="true"
@@ -636,6 +645,7 @@ export default function BrandKitBar({
                             className="brand-kit-avatar"
                             style={{
                               background: `linear-gradient(135deg, ${DEFAULT_BRAND_KIT.accent}, ${DEFAULT_BRAND_KIT.secondaryAccent})`,
+                              color: getAvatarInk(DEFAULT_BRAND_KIT.accent),
                             }}
                             aria-hidden="true"
                           >
@@ -745,6 +755,7 @@ export default function BrandKitBar({
                                   className="brand-kit-avatar"
                                   style={{
                                     background: `linear-gradient(135deg, ${kit.accent}, ${kit.secondaryAccent})`,
+                                    color: getAvatarInk(kit.accent),
                                   }}
                                   aria-hidden="true"
                                 >
@@ -917,6 +928,8 @@ export default function BrandKitBar({
             }}
           >
             <div
+              ref={editDialogRef}
+              tabIndex={-1}
               className="publish-modal brand-kit-modal"
               role="dialog"
               aria-modal="true"
@@ -957,6 +970,7 @@ export default function BrandKitBar({
                       Kit Name <span className="publish-required">*</span>
                     </label>
                     <input
+                      ref={nameInputRef}
                       id={nameId}
                       type="text"
                       className="channel-handle-input form-input-compact"
@@ -967,7 +981,6 @@ export default function BrandKitBar({
                       }}
                       placeholder="e.g. Neural Lab"
                       disabled={isSaving}
-                      autoFocus
                     />
                   </div>
                   <div className="publish-field">

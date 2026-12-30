@@ -111,6 +111,8 @@ const HASH_ROUTE_MAP: Readonly<Record<string, string>> = {
 const LOCAL_DATETIME_RE = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/;
 const DISPLAY_LOCAL_DATETIME_RE =
   /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,9})?)?$/;
+const DISPLAY_OFFSET_DATETIME_RE =
+  /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,9})?)?(?:Z|[+-]\d{2}:\d{2})$/;
 
 /**
  * Normalizes direct SPA paths (`/auto`, `/queue` with optional trailing slash)
@@ -218,7 +220,7 @@ export const formatScheduledAt = (scheduledAt: string | null | undefined): strin
     return 'Immediate (unscheduled)';
   }
   const trimmed = scheduledAt.trim();
-  const match = DISPLAY_LOCAL_DATETIME_RE.exec(trimmed);
+  const match = DISPLAY_LOCAL_DATETIME_RE.exec(trimmed) ?? DISPLAY_OFFSET_DATETIME_RE.exec(trimmed);
   if (match) {
     return `${match[1]}-${match[2]}-${match[3]} ${match[4]}:${match[5]}`;
   }

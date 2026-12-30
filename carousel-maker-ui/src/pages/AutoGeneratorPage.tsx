@@ -11,6 +11,7 @@ import {
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { jsonrepair } from 'jsonrepair';
+import ConfirmDialog from '../components/ConfirmDialog';
 import {
   AlertTriangle,
   Check,
@@ -606,14 +607,39 @@ export default function AutoGeneratorPage() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [effectiveTotalSlides, viewMode, data]);
 
-  const handleGenerate = (e?: FormEvent<HTMLFormElement>) => {
-    e?.preventDefault();
-    if (
-      isDirty &&
-      !window.confirm('Replace your current unsaved slide changes with newly generated JSON?')
-    ) {
-      return;
-    }
+  const [pendingConfirm, setPendingConfirm] = useState<{
+    title: string;
+    message: string;
+    confirmLabel: string;
+    onConfirm: () => void;
+    onCancel?: () => void;
+  } | null>(null);
+  const confirmResolverRef = useRef<((ok: boolean) => void) | null>(null);
+
+  const requestConfirm = useCallback(
+    (title: string, message: string, confirmLabel = 'Replace'): Promise<boolean> =>
+      new Promise((resolve) => {
+        confirmResolverRef.current = resolve;
+        setPendingConfirm({
+          title,
+          message,
+          confirmLabel,
+          onConfirm: () => {
+            confirmResolverRef.current = null;
+            setPendingConfirm(null);
+            resolve(true);
+          },
+          onCancel: () => {
+            confirmResolverRef.current = null;
+            setPendingConfirm(null);
+            resolve(false);
+          },
+        });
+      }),
+    [],
+  );
+
+  const runGenerate = () => {
     setStatusMessage(null);
     generateMutation.mutate(
       isNonRepoFormat
@@ -630,6 +656,23 @@ export default function AutoGeneratorPage() {
             tone,
           },
     );
+  };
+
+  const handleGenerate = (e?: FormEvent<HTMLFormElement>) => {
+    e?.preventDefault();
+    if (!isDirty) {
+      runGenerate();
+      return;
+    }
+    setPendingConfirm({
+      title: 'Replace unsaved changes?',
+      message: 'Replace your current unsaved slide changes with newly generated JSON?',
+      confirmLabel: 'Generate & Replace',
+      onConfirm: () => {
+        setPendingConfirm(null);
+        runGenerate();
+      },
+    });
   };
 
   const handleCancelGenerate = () => {
@@ -690,22 +733,32 @@ export default function AutoGeneratorPage() {
     const message = isDirty
       ? 'Discard your unsaved changes and clear the slide content and preview?'
       : 'Clear the generated slide content and preview?';
-    if (window.confirm(message)) {
-      latestJsonInputRef.current = '';
-      writeStorage(AUTO_STORAGE_KEYS.jsonInput, '');
-      setJsonInput('');
-      setData(null);
-      setJsonError(null);
-      setStatusMessage(null);
-      draftLibrary.clearActiveDraft();
-      generateMutation.reset();
-    }
+    setPendingConfirm({
+      title: isDirty ? 'Discard unsaved changes?' : 'Clear slide content?',
+      message,
+      confirmLabel: 'Clear Content',
+      onConfirm: () => {
+        setPendingConfirm(null);
+        latestJsonInputRef.current = '';
+        writeStorage(AUTO_STORAGE_KEYS.jsonInput, '');
+        setJsonInput('');
+        setData(null);
+        setJsonError(null);
+        setStatusMessage(null);
+        draftLibrary.clearActiveDraft();
+        generateMutation.reset();
+      },
+    });
   };
 
   const handleOpenDraft = async (draft: CarouselDraft): Promise<boolean> => {
     if (
       isDirty &&
-      !window.confirm('Replace your current unsaved changes with this saved draft?')
+      !(await requestConfirm(
+        'Replace unsaved changes?',
+        'Replace your current unsaved changes with this saved draft?',
+        'Load Draft',
+      ))
     ) {
       return false;
     }
@@ -1831,6 +1884,23 @@ export default function AutoGeneratorPage() {
           )}
         </main>
       </div>
+      <ConfirmDialog
+        isOpen={pendingConfirm !== null}
+        title={pendingConfirm?.title ?? ''}
+        message={pendingConfirm?.message ?? ''}
+        confirmLabel={pendingConfirm?.confirmLabel ?? 'Confirm'}
+        tone="danger"
+        onConfirm={() => pendingConfirm?.onConfirm()}
+        onCancel={() => {
+          if (pendingConfirm?.onCancel) {
+            pendingConfirm.onCancel();
+          } else {
+            confirmResolverRef.current?.(false);
+            confirmResolverRef.current = null;
+            setPendingConfirm(null);
+          }
+        }}
+      />
     </div>
   );
 }

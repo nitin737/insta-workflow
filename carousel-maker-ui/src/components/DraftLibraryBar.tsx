@@ -1,5 +1,7 @@
-import { useEffect, useId, useMemo, useState, type FormEvent } from 'react';
+import { useId, useMemo, useRef, useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
+import { useDialogFocus } from '../hooks/useDialogFocus';
+import ConfirmDialog from './ConfirmDialog';
 import {
   AlertTriangle,
   Check,
@@ -90,6 +92,10 @@ export default function DraftLibraryBar({
   const [renameValue, setRenameValue] = useState('');
   const [renameError, setRenameError] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [confirmResetOpen, setConfirmResetOpen] = useState(false);
+  const saveDialogRef = useRef<HTMLDivElement>(null);
+  const openDialogRef = useRef<HTMLDivElement>(null);
+  const saveNameInputRef = useRef<HTMLInputElement | null>(null);
 
   const saveDisabled = hasJsonError || !hasValidData || isSaving;
   const visibleDrafts = useMemo(
@@ -98,30 +104,36 @@ export default function DraftLibraryBar({
   );
   const hasActiveSearch = searchQuery.trim().length > 0;
 
-  useEffect(() => {
-    if (!isSaveModalOpen && !isOpenModalOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !isSaving) {
-        if (renamingId) {
-          setRenamingId(null);
-          setRenameError(null);
-          return;
-        }
-        if (confirmDeleteId) {
-          setConfirmDeleteId(null);
-          return;
-        }
-        if (isOpenModalOpen && searchQuery && document.activeElement?.id === searchInputId) {
-          setSearchQuery('');
-          return;
-        }
-        setIsSaveModalOpen(false);
-        setIsOpenModalOpen(false);
+  useDialogFocus({
+    isOpen: isSaveModalOpen,
+    dialogRef: saveDialogRef,
+    initialFocusRef: saveNameInputRef,
+    onEscape: () => {
+      if (!isSaving) setIsSaveModalOpen(false);
+    },
+  });
+
+  useDialogFocus({
+    isOpen: isOpenModalOpen,
+    dialogRef: openDialogRef,
+    onEscape: () => {
+      if (isSaving) return;
+      if (renamingId) {
+        setRenamingId(null);
+        setRenameError(null);
+        return;
       }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [confirmDeleteId, isOpenModalOpen, isSaveModalOpen, isSaving, renamingId, searchInputId, searchQuery]);
+      if (confirmDeleteId) {
+        setConfirmDeleteId(null);
+        return;
+      }
+      if (searchQuery && document.activeElement?.id === searchInputId) {
+        setSearchQuery('');
+        return;
+      }
+      setIsOpenModalOpen(false);
+    },
+  });
 
   const openSaveDialog = () => {
     setDraftNameInput(activeDraft ? `${activeDraft.name}` : defaultDraftName);
@@ -168,13 +180,7 @@ export default function DraftLibraryBar({
   };
 
   const handleResetStoreClick = () => {
-    if (
-      window.confirm(
-        'Reset the IndexedDB Draft Library? This clears unreadable saved drafts. Your current on-screen canvas will stay intact.',
-      )
-    ) {
-      void onResetCorruptStore();
-    }
+    setConfirmResetOpen(true);
   };
 
   const handlePickDraft = async (draft: CarouselDraft) => {
@@ -351,6 +357,8 @@ export default function DraftLibraryBar({
             }}
           >
             <div
+              ref={saveDialogRef}
+              tabIndex={-1}
               className="publish-modal"
               role="dialog"
               aria-modal="true"
@@ -389,6 +397,7 @@ export default function DraftLibraryBar({
                     Draft Name <span className="publish-required">*</span>
                   </label>
                   <input
+                    ref={saveNameInputRef}
                     id={saveNameInputId}
                     type="text"
                     className="channel-handle-input"
@@ -399,7 +408,6 @@ export default function DraftLibraryBar({
                     }}
                     placeholder="e.g. Cobra CLI Deep Dive"
                     disabled={isSaving}
-                    autoFocus
                   />
                 </div>
 
@@ -449,6 +457,8 @@ export default function DraftLibraryBar({
             }}
           >
             <div
+              ref={openDialogRef}
+              tabIndex={-1}
               className="publish-modal draft-modal"
               role="dialog"
               aria-modal="true"
@@ -742,6 +752,18 @@ export default function DraftLibraryBar({
           </div>,
           document.body,
         )}
+      <ConfirmDialog
+        isOpen={confirmResetOpen}
+        title="Reset Draft Library?"
+        message="This clears unreadable saved drafts from IndexedDB. Your current on-screen canvas will stay intact."
+        confirmLabel="Reset Library"
+        tone="danger"
+        onCancel={() => setConfirmResetOpen(false)}
+        onConfirm={() => {
+          setConfirmResetOpen(false);
+          void onResetCorruptStore();
+        }}
+      />
     </section>
   );
 }

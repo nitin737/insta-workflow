@@ -509,7 +509,7 @@ export default function InstagramAccountsModal({
               Instagram Accounts
             </h2>
             <p className="publish-modal-subtitle">
-              Encrypted server-side with AES-GCM. Tokens are never saved in browser storage.
+              Tokens are encrypted on the server and never saved in this browser.
             </p>
           </div>
           <button
@@ -530,15 +530,17 @@ export default function InstagramAccountsModal({
                 ? 'Loading accounts…'
                 : `${accounts.length} connected ${accounts.length === 1 ? 'account' : 'accounts'}`}
             </span>
-            <button
-              type="button"
-              className="btn btn-primary btn-sm"
-              onClick={handleOpenAddForm}
-              data-testid="btn-add-ig-account"
-            >
-              <Plus size={14} aria-hidden="true" />
-              Add Instagram Account
-            </button>
+            {!isLoading && accounts.length > 0 && (
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={handleOpenAddForm}
+                data-testid="btn-add-ig-account"
+              >
+                <Plus size={14} aria-hidden="true" />
+                Add Instagram Account
+              </button>
+            )}
           </div>
 
           {statusNotice && (
@@ -671,7 +673,7 @@ export default function InstagramAccountsModal({
                   </button>
                 </div>
                 <span className="ig-token-helper">
-                  Encrypted server-side with AES-GCM. Never stored in this browser.
+                  Encrypted on the server. Never stored in this browser.
                 </span>
               </div>
 
@@ -720,6 +722,7 @@ export default function InstagramAccountsModal({
                   type="button"
                   className="btn btn-primary btn-sm"
                   onClick={handleOpenAddForm}
+                  data-testid="btn-add-ig-account"
                 >
                   <Plus size={14} aria-hidden="true" />
                   Add Instagram Account

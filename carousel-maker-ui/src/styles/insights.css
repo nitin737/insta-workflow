@@ -6,7 +6,7 @@
   flex: 1;
   min-height: 0;
   overflow: hidden;
-  background-color: #05070c;
+  background-color: var(--color-shell-void);
 }
 
 .insights-page-header {
@@ -50,7 +50,7 @@
 
 .insights-badge-violet {
   background: rgba(139, 92, 246, 0.14);
-  color: #a78bfa;
+  color: var(--color-status-scheduled);
   border: 1px solid rgba(139, 92, 246, 0.38);
 }
 
@@ -69,12 +69,12 @@
 }
 
 .insights-api-dot.ok {
-  background: #34d399;
+  background: var(--color-status-success);
   box-shadow: 0 0 8px rgba(52, 211, 153, 0.7);
 }
 
 .insights-api-dot.warn {
-  background: #fbbf24;
+  background: var(--color-status-warning);
   box-shadow: 0 0 8px rgba(251, 191, 36, 0.6);
 }
 
@@ -84,7 +84,7 @@
 }
 
 .insights-api-dot.error {
-  background: #f87171;
+  background: var(--color-status-danger);
   box-shadow: 0 0 8px rgba(248, 113, 113, 0.7);
 }
 
@@ -114,7 +114,7 @@
     radial-gradient(circle at 12% 0%, rgba(0, 173, 216, 0.08), transparent 36%),
     radial-gradient(circle at 88% 10%, rgba(139, 92, 246, 0.08), transparent 34%),
     radial-gradient(rgba(148, 163, 184, 0.08) 1px, transparent 1px),
-    #05070c;
+    var(--color-shell-void);
   background-size: auto, auto, 24px 24px, auto;
 }
 
@@ -168,7 +168,7 @@
 .insights-error-safe-note {
   font-family: var(--font-mono);
   font-size: 0.72rem;
-  color: #cbd5e1;
+  color: var(--color-text-secondary);
 }
 
 /* Hero Command Deck */
@@ -185,7 +185,7 @@
     135deg,
     rgba(0, 173, 216, 0.15) 0%,
     rgba(11, 15, 25, 0.96) 62%,
-    #111827 100%
+    var(--color-shell-card-solid) 100%
   );
   border: 1px solid rgba(0, 173, 216, 0.48);
   border-radius: 12px;
@@ -357,7 +357,7 @@
 
 .insights-segmented {
   display: inline-flex;
-  background: #070a12;
+  background: var(--color-shell-nav);
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: var(--rounded-sm);
   padding: 2px;
@@ -514,7 +514,7 @@
 .insights-bar-track {
   height: 8px;
   border-radius: var(--rounded-full);
-  background: #070a12;
+  background: var(--color-shell-nav);
   border: 1px solid rgba(255, 255, 255, 0.05);
   overflow: hidden;
 }
@@ -526,11 +526,11 @@
 }
 
 .insights-bar-fill.cyan {
-  background: linear-gradient(90deg, #006684 0%, #00add8 100%);
+  background: linear-gradient(90deg, #006684 0%, var(--color-tertiary) 100%);
 }
 
 .insights-bar-fill.violet {
-  background: linear-gradient(90deg, #5b21b6 0%, #8b5cf6 100%);
+  background: linear-gradient(90deg, #5b21b6 0%, var(--color-neon-ai) 100%);
 }
 
 /* Radial Tile Mode */
@@ -678,13 +678,13 @@
 
 .insights-badge-amber {
   background: rgba(251, 191, 36, 0.12);
-  color: #fbbf24;
+  color: var(--color-status-warning);
   border: 1px solid rgba(251, 191, 36, 0.35);
 }
 
 .insights-badge-emerald {
   background: rgba(16, 185, 129, 0.12);
-  color: #34d399;
+  color: var(--color-status-success);
   border: 1px solid rgba(16, 185, 129, 0.35);
 }
 
@@ -832,7 +832,7 @@
   grid-template-columns: minmax(180px, 1.35fr) minmax(150px, 1fr) 96px auto auto;
   gap: 10px;
   align-items: end;
-  background: #111827;
+  background: var(--color-shell-card-solid);
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 10px;
   padding: 13px 14px;
@@ -857,7 +857,7 @@
 .insights-input,
 .insights-select {
   width: 100%;
-  background: #070a12;
+  background: var(--color-shell-nav);
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: var(--rounded-sm);
   padding: 8px 10px;
@@ -990,7 +990,7 @@
 }
 
 .insights-coverage-meta strong {
-  color: #34d399;
+  color: var(--color-status-success);
 }
 
 .insights-coverage-track {
@@ -998,12 +998,12 @@
   height: 6px;
   border-radius: var(--rounded-full);
   overflow: hidden;
-  background: #070a12;
+  background: var(--color-shell-nav);
   gap: 2px;
 }
 
 .insights-coverage-seg-ready {
-  background: #34d399;
+  background: var(--color-status-success);
   transition: width 0.3s ease;
 }
 
@@ -1180,8 +1180,24 @@
 
   .insights-header-actions .btn,
   .insights-discovery-controls .btn,
+  .insights-error-banner .btn,
   .insights-lang-pill {
     min-height: 44px;
+  }
+
+  .insights-input,
+  .insights-select {
+    min-height: 40px;
+  }
+
+  .insights-bar-row-top {
+    flex-wrap: nowrap;
+    align-items: flex-start;
+  }
+
+  .insights-bar-metrics,
+  .insights-bar-score {
+    flex-shrink: 0;
   }
 
   .insights-header-actions .btn {

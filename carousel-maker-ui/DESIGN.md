@@ -1,6 +1,6 @@
 ---
 name: Go-AI Tech Neon
-version: 0.2.0-alpha
+version: 0.3.0
 description: "Carousel frame and Studio workspace design system combining deep obsidian surfaces with Go Cyan and Neural Violet accents."
 colors:
   # Exported Carousel Frame Tokens (unchanged baseline)
@@ -100,6 +100,17 @@ components:
     textColor: "{colors.neutral-muted}"
     activeAccent: "{colors.tertiary}"
     minHeight: "44px"
+  accounts-nav-btn:
+    backgroundColor: "{colors.shell-card-solid}"
+    borderColor: "{colors.neutral-muted}"
+    activeBorder: "{colors.tertiary}"
+    textColor: "{colors.neutral-bright}"
+    rounded: "{rounded.sm}"
+    minHeight: "36px" # 44px on <= 640px
+  account-expiry-banner:
+    dangerBackground: "rgba(239, 68, 68, 0.12)"
+    warningBackground: "rgba(245, 158, 11, 0.12)"
+    rounded: "{rounded.sm}"
   brand-kit-card:
     backgroundColor: "{colors.secondary}"
     activeBorder: "{colors.tertiary}"
@@ -141,9 +152,11 @@ components:
 ## Overview
 High-retention tech blogging meets architectural minimalism. The interface replicates an ultra-premium IDE theme. Layouts should emphasize a spacious syntax-highlighted layout over messy graphic elements to instantly command the attention of professional software engineers.
 
-The system now spans two coupled layers anchored in the approved interactive prototype (`_bmad-output/initiative-carousel-studio-mvp/mockups/carousel-studio-mvp-prototype.html`):
-1. **Exported Carousel Frame** — the 1080×1080 (1:1) or 1080×1350 (4:5) renderable slides, customizable per Brand Kit (`E02`).
-2. **Studio Workspace Shell** — the editor, Brand Kit manager, variable-length slide strip (`E03`), publish queue, and calendar views (`E05`).
+The system now spans two coupled layers anchored in the approved interactive prototypes (`_bmad-output/initiative-carousel-studio-mvp/mockups/carousel-studio-mvp-prototype.html` and `insights-e06-prototype.html`) and synced against shipped `carousel-maker-ui` (`v0.3.0`, 2026-12-30):
+1. **Exported Media Frames** — renderable `CAROUSEL` (`1080×1080` 1:1 or `1080×1350` 4:5), `SINGLE_IMAGE` (`1:1`/`4:5` JPEG), `STORY` (`1080×1920` 9:16 JPEG with 250px top/bottom chrome safe zones), and `REEL` (`9:16` MP4 + cover), customizable per Brand Kit.
+2. **Studio Workspace Shell** — four routed views (`Classic Studio`, `Auto-Generate (API)`, `Publish Queue`, `Insights`) plus shared modals (`Accounts`, `Brand Kits`, `Draft Library`, `Publish / Schedule`, `Repurpose`, `QueueJobDrawer`).
+
+> **Note (planned extension):** `epic-studio-parity-and-ai` adds `STEP_CODE`, `VS_TABLE`, and `HOOK_STAT` (`SlideBlock` v2), pre-publish linting, SSR HTML preview, and per-slide AI revisions. Only the 6 baseline `SlideBlock` types are shipped as of `v0.3.0`.
 
 ## Colors
 The system utilizes deep, high-contrast dark space backgrounds to allow clean neon code blocks and bold typography to jump off the mobile screen.
@@ -168,16 +181,30 @@ Monospace font pairing (`JetBrains Mono` and `Space Grotesk`) creates a high-aut
   - Mobile (`<= 1060px` / `390px` target): Single-column stacked workspace, full-width slide preview, scrollable 7-column month strip or single-column week stack, and `>= 40px` interactive touch targets.
 
 ## Components
-- **Route Nav (`route-nav`):** Top workspace bar linking `Classic Studio` (`/`), `Auto-Generate (API)` (`/auto`), and `Publish Queue` (`/queue`) plus a live active Brand Kit pill (`handle` + swatch dot).
-- **Brand Kit Card (`brand-kit-card`):** Displays gradient initials avatar, handle, linked draft count, color swatch bars, background style, and inline confirm Delete (never browser `window.confirm`). Pair custom accent pickers with a live AA contrast ratio indicator.
-- **Slide Strip Card (`slide-strip-card`):** Represents each slide in a variable-length deck (`1..N`) with drag handle (`⋮⋮`), layout-type pill (`REPO_HERO`, `PAIN_CURE`, `CODE_DIFF`, `DEEP_DIVE_GRID`, `DIAGRAM`, `QUICKSTART_CTA`), optional overflow icon, accessible `‹ / ›` reorder buttons, `Duplicate`, and guarded `Delete` (disabled when 1 slide remains).
-- **Calendar & Range Toolbar (`calendar-cell`):** Supports `Month`, `Week`, `Timeline`, and `List` view modes alongside status filter pills (`All`, `Awaiting`, `Approved`, derived `Scheduled*`, `Published`, `Failed`), `‹ Prev` / `Next ›` / `Today` date-range controls, and drag-and-drop event rescheduling into the slide-over `drawer-panel`.
+- **Route Nav (`route-nav`):** Top workspace bar linking `Classic Studio` (`/`), `Auto-Generate (API)` (`/auto`), `Publish Queue` (`/queue`), and `Insights` (`/insights`), plus the right-aligned **`Accounts` button** (`accounts-nav-btn`) showing a worst-case account health status dot (`ACTIVE` green, `EXPIRING_SOON` amber, `EXPIRED`/`REVOKED` red). On `<= 768px`, wrap links cleanly so the `Accounts` control never crowds narrow (`390px`) viewports.
+- **Brand Kit Card (`brand-kit-card`):** Displays gradient initials avatar, handle, linked Instagram account indicator, color swatch bars, background style (`solid`, `grid`, `radial`), font pair, and inline confirm Delete (never browser `window.confirm`). Pair custom accent pickers with a live AA contrast ratio indicator.
+- **Slide Strip Card (`slide-strip-card`):** Represents each slide in a variable-length deck (`1..N`) with drag handle (`⋮⋮`), layout-type pill (currently 6 shipped types: `REPO_HERO`, `PAIN_CURE`, `CODE_DIFF`, `DEEP_DIVE_GRID`, `DIAGRAM`, `QUICKSTART_CTA`), optional overflow icon, accessible `‹ / ›` reorder buttons, `Duplicate`, and guarded `Delete` (disabled when 1 slide remains).
+- **Calendar & Range Toolbar (`calendar-cell`):** Supports `Month`, `Week`, `Timeline`, and `List` view modes alongside status filter pills (`All`, `Awaiting`, `Approved`, derived `Scheduled*`, `Published`, `Failed`), account filter pills (`All`, `Legacy`, connected handles), `‹ Prev` / `Next ›` / `Today` date-range controls, and drag-and-drop event rescheduling into the slide-over `drawer-panel`.
+- **Queue Drawer & Repurpose Modal:** Slide-over `drawer-panel` handles scheduling with rollback safety, retry with optional container reset, lineage links (`sourceJobId`), reopen-in-Studio, and launching `RepurposeModal` (`STORY`, `SINGLE_IMAGE`, `REEL` fan-out from an existing carousel).
+- **Accounts Modal & Expiry Banners (`account-expiry-banner`):** Manages connected Instagram accounts with ephemeral token inputs (cleared on close/unmount, never persisted client-side), inline rotate/edit/delete flows, and non-blocking `EXPIRED`/`EXPIRING_SOON` banners in `/insights` linking straight to `Rotate token`.
+- **Discovery & Insights (`/insights`):** Shows 80/20 bandit split spotlight, bar/radial breakdown toggles by pillar and tone, click-to-sync discovery preview controls, and non-destructive handoff to `/auto`.
 - **Inline Banners (`inline-banner-error`):** Non-blocking recovery alerts for unreachable `insta-api`, validation failures, or local storage quota warnings that explicitly reassure creators local drafts and Brand Kits remain intact (`INV-5`).
 
 ## Do's and Don'ts
-- **Do** strip all editor-only chrome (drag handles, dashed safe-zone guides, overflow warning badges, `+` tiles, and frame borders) during PNG, ZIP, PDF, and direct publish export (`INV-2`).
+- **Do** strip all editor-only chrome (drag handles, dashed safe-zone guides, `250px` Story overlays, overflow warning badges, `+` tiles, and frame borders) during PNG, JPEG, ZIP, PDF, and direct publish export (`INV-2`).
 - **Do** pair drag-and-drop interactions (slide reordering, calendar rescheduling) with button/click alternatives for keyboard and touch users.
+- **Do** keep every modal/drawer on a shared accessibility contract: `role="dialog"`, `aria-modal="true"`, `Tab` focus trap, `Escape` dismissal, and focus restoration to the opener.
+- **Do** declare all shell/status tokens in `carousel-maker-ui/src/index.css :root` and honor `@media (prefers-reduced-motion: reduce)` globally rather than duplicating raw hex codes per feature stylesheet.
 - **Do** handle Populated, Empty, Loading (skeleton shimmer), and Error states on every workspace surface.
+- **Don't** surface internal epic/ticket IDs or transport jargon (e.g., `E06`, `E02`, `CORS OK`) in user-facing badges, status pills, or tooltips.
+- **Don't** use browser `window.confirm` / `window.alert` dialogs (use inline confirms or an in-page styled dialog — remaining legacy call sites tracked in `_bmad-output/ux-audit-carousel-studio/ux-audit-carousel-studio.md`).
 - **Don't** invent a `SCHEDULED` enum badge label that hides the underlying `APPROVED` status inside the detail drawer; always clarify the derived rule.
 - **Don't** mix Go Cyan (`{colors.tertiary}`) and Neural Violet (`{colors.neon-ai}`) in a 50/50 split on a single carousel card.
-- **Don't** commit API credentials or cloud-sync assumptions inside browser-local Brand Kit forms (`INV-4`).
+- **Don't** commit API credentials, persist Instagram tokens in browser storage, or assume cloud-sync inside browser-local Brand Kit forms (`INV-4`).
+
+## Implementation Drift Notes (`v0.3.0`)
+Tracked in [_bmad-output/ux-audit-carousel-studio/ux-audit-carousel-studio.md](../_bmad-output/ux-audit-carousel-studio/ux-audit-carousel-studio.md):
+- `src/index.css :root` does not yet declare the `shell-*` and `status-*` variables above or offline-safe font fallbacks (remediation slice `UX-1`).
+- `.route-nav` CSS currently lives in `src/styles/auto-generator.css` and expands to `141px` (3 rows) at `390×844` — consolidate into `src/index.css` as a compact `<=88px` bar with scroll fade cues on horizontal chip strips (`UX-2`).
+- Live Playwright `390×844` / `1440×900` contrast pass confirmed `--color-neutral-muted` (`#94A3B8`) passes AA `4.5:1` on dark shell surfaces, but flagged `.brand-kit-avatar` (`#F8FAFC` on `#00ADD8` = `2.52:1`), 4 Classic Studio slide accents (`.code-tab--danger` `3.39:1`, `.github-pill-slash` `3.81:1`, `.badge-ai` `4.13:1`, `.s2-card-icon--before` `4.45:1`), and Dreamstime watermarks in `public/background.png` and `public/slide1-bg.jpg` (`UX-1`).
+- `BrandKitBar` (Create/Edit), `DraftLibraryBar`, and `PublishToInstagramAction` modals still need `Tab` focus traps + trigger focus return; 7 `window.confirm` call sites remain (`UX-3`).

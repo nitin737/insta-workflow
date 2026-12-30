@@ -3,6 +3,9 @@ import { Component, type ErrorInfo, type ReactNode } from 'react';
 interface ErrorBoundaryProps {
   children: ReactNode;
   resetKey?: unknown;
+  title?: string;
+  description?: string;
+  fallback?: (info: { message: string; reset: () => void }) => ReactNode;
 }
 
 interface ErrorBoundaryState {
@@ -15,7 +18,7 @@ export default class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBo
   state: ErrorBoundaryState = { hasError: false, message: '', prevResetKey: this.props.resetKey };
 
   static getDerivedStateFromError(error: Error): Partial<ErrorBoundaryState> {
-    return { hasError: true, message: error.message || 'Unable to render slides.' };
+    return { hasError: true, message: error.message || 'Unable to render this view.' };
   }
 
   static getDerivedStateFromProps(
@@ -29,17 +32,29 @@ export default class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBo
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
-    console.error('Slide preview render error:', error, info);
+    console.error('Render error:', error, info);
   }
+
+  private handleReset = () => {
+    this.setState({ hasError: false, message: '' });
+  };
 
   render() {
     if (this.state.hasError) {
+      if (this.props.fallback) {
+        return this.props.fallback({
+          message: this.state.message,
+          reset: this.handleReset,
+        });
+      }
       return (
         <div role="alert" className="error-boundary-box">
-          <strong className="error-boundary-title">Preview Render Error</strong>
+          <strong className="error-boundary-title">
+            {this.props.title ?? 'Preview Render Error'}
+          </strong>
           {this.state.message}
           <div style={{ marginTop: '8px', opacity: 0.85 }}>
-            Check your JSON fields in the editor panel and try again.
+            {this.props.description ?? 'Check your JSON fields in the editor panel and try again.'}
           </div>
         </div>
       );

@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useMemo, useRef, type ChangeEvent, type TouchEvent } from 'react';
 import { jsonrepair } from 'jsonrepair';
+import ConfirmDialog from './components/ConfirmDialog';
 
 // Constants & Types
 import { presets } from './constants/presets';
@@ -63,6 +64,7 @@ import SlideBlockRenderer from './components/Slides/SlideBlockRenderer';
 import {
   SAMPLE_VARIABLE_DECK_6_SLIDES,
   SLIDE_BLOCK_META,
+  SLIDE_BLOCK_TYPES,
   appendSlideBlock,
   deleteSlideBlockAt,
   duplicateSlideBlockAt,
@@ -389,10 +391,46 @@ export default function App() {
     draftLibrary.clearActiveDraft();
   };
 
+  const [pendingConfirm, setPendingConfirm] = useState<{
+    title: string;
+    message: string;
+    confirmLabel: string;
+    onConfirm: () => void;
+    onCancel?: () => void;
+  } | null>(null);
+  const confirmResolverRef = useRef<((ok: boolean) => void) | null>(null);
+
+  const requestConfirm = useCallback(
+    (title: string, message: string, confirmLabel = 'Replace'): Promise<boolean> =>
+      new Promise((resolve) => {
+        confirmResolverRef.current = resolve;
+        setPendingConfirm({
+          title,
+          message,
+          confirmLabel,
+          onConfirm: () => {
+            confirmResolverRef.current = null;
+            setPendingConfirm(null);
+            resolve(true);
+          },
+          onCancel: () => {
+            confirmResolverRef.current = null;
+            setPendingConfirm(null);
+            resolve(false);
+          },
+        });
+      }),
+    [],
+  );
+
   const handleOpenDraft = async (draft: CarouselDraft): Promise<boolean> => {
     if (
       isDirty &&
-      !window.confirm('Replace your current unsaved changes with this saved draft?')
+      !(await requestConfirm(
+        'Replace unsaved changes?',
+        'Replace your current unsaved changes with this saved draft?',
+        'Load Draft',
+      ))
     ) {
       return false;
     }
@@ -494,16 +532,35 @@ export default function App() {
 
   const handlePresetChange = (e: ChangeEvent<HTMLSelectElement>) => {
     const presetKey = e.target.value;
-    if (isDirty && !window.confirm('Replace your current JSON edits with this preset?')) {
+    if (!isDirty) {
+      applyPreset(presetKey);
       return;
     }
-    applyPreset(presetKey);
+    setPendingConfirm({
+      title: 'Switch preset?',
+      message: 'Replace your current JSON edits with this preset?',
+      confirmLabel: 'Switch Preset',
+      onConfirm: () => {
+        setPendingConfirm(null);
+        applyPreset(presetKey);
+      },
+    });
   };
 
   const handleResetPreset = () => {
-    if (!isDirty || window.confirm('Reset editor back to the selected preset defaults?')) {
+    if (!isDirty) {
       applyPreset(selectedPreset);
+      return;
     }
+    setPendingConfirm({
+      title: 'Reset to preset defaults?',
+      message: 'Reset the editor back to the selected preset defaults?',
+      confirmLabel: 'Reset Editor',
+      onConfirm: () => {
+        setPendingConfirm(null);
+        applyPreset(selectedPreset);
+      },
+    });
   };
 
   const toggleScaling = () => {
@@ -991,8 +1048,8 @@ export default function App() {
                 <div className="auto-empty-badge">Variable Deck Composer</div>
                 <h2 className="auto-empty-title">Your deck has 0 slides</h2>
                 <p className="auto-empty-desc">
-                  Use <strong>Add Slide</strong> above to pick any of the 6 <code>SlideBlock</code>{' '}
-                  layouts, or load a preset from the left panel.
+                  Use <strong>Add Slide</strong> above to pick any of the {SLIDE_BLOCK_TYPES.length}{' '}
+                  slide layouts, or load a preset from the left panel.
                 </p>
               </div>
             ) : (
@@ -1122,6 +1179,23 @@ export default function App() {
           </ErrorBoundary>
         </main>
       </div>
+      <ConfirmDialog
+        isOpen={pendingConfirm !== null}
+        title={pendingConfirm?.title ?? ''}
+        message={pendingConfirm?.message ?? ''}
+        confirmLabel={pendingConfirm?.confirmLabel ?? 'Confirm'}
+        tone="danger"
+        onConfirm={() => pendingConfirm?.onConfirm()}
+        onCancel={() => {
+          if (pendingConfirm?.onCancel) {
+            pendingConfirm.onCancel();
+          } else {
+            confirmResolverRef.current?.(false);
+            confirmResolverRef.current = null;
+            setPendingConfirm(null);
+          }
+        }}
+      />
     </>
   );
 }

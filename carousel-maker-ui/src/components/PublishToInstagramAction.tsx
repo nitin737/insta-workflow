@@ -1,5 +1,6 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { useId, useRef, useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
+import { useDialogFocus } from '../hooks/useDialogFocus';
 import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -116,6 +117,8 @@ export default function PublishToInstagramAction({
   });
 
   const inFlightRef = useRef(false);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const closeBtnRef = useRef<HTMLButtonElement>(null);
   const isBusy = phase !== 'idle';
   const isStaticSingleFrame = mediaFormat === 'SINGLE_IMAGE' || mediaFormat === 'STORY';
   const isStory = mediaFormat === 'STORY';
@@ -142,16 +145,12 @@ export default function PublishToInstagramAction({
     setIsOpen(false);
   };
 
-  useEffect(() => {
-    if (!isOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !inFlightRef.current) {
-        setIsOpen(false);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isOpen]);
+  useDialogFocus({
+    isOpen,
+    dialogRef,
+    initialFocusRef: closeBtnRef,
+    onEscape: closeModal,
+  });
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -279,6 +278,8 @@ export default function PublishToInstagramAction({
             }}
           >
           <div
+            ref={dialogRef}
+            tabIndex={-1}
             className="publish-modal"
             role="dialog"
             aria-modal="true"
@@ -310,6 +311,7 @@ export default function PublishToInstagramAction({
                 </p>
               </div>
               <button
+                ref={closeBtnRef}
                 type="button"
                 className="publish-modal-close"
                 onClick={closeModal}

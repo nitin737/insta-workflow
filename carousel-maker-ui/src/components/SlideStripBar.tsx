@@ -314,7 +314,7 @@ export default function SlideStripBar({
                     Add Slide
                   </h2>
                   <p className="publish-modal-subtitle">
-                    Choose any of the 6 <code>SlideBlock</code> layouts to append to your deck.
+                    Choose any of the {SLIDE_BLOCK_TYPES.length} slide layouts to append to your deck.
                   </p>
                 </div>
                 <button
