@@ -5,6 +5,7 @@ import type {
   DiagramEdge,
   DiagramNode,
   DiagramSlideBlock,
+  HookStatSlideBlock,
   PainCureSlideBlock,
   QuickstartCtaSlideBlock,
   RepoHeroSlideBlock,
@@ -15,7 +16,16 @@ import type {
   Slide5Data,
   SlideBlock,
   SlideBlockType,
+  StepCodeSlideBlock,
+  VsTableSlideBlock,
 } from '../types/carousel.ts';
+
+export const STEP_CODE_MIN_STEP = 1;
+export const STEP_CODE_MAX_STEP = 10;
+export const STEP_CODE_MAX_INSTRUCTION_CHARS = 220;
+export const VS_TABLE_MIN_ROWS = 1;
+export const VS_TABLE_MAX_ROWS = 6;
+export const HOOK_STAT_MAX_VALUE_CHARS = 140;
 
 export const SLIDE_BLOCK_TYPES: readonly SlideBlockType[] = [
   'REPO_HERO',
@@ -24,6 +34,9 @@ export const SLIDE_BLOCK_TYPES: readonly SlideBlockType[] = [
   'DEEP_DIVE_GRID',
   'DIAGRAM',
   'QUICKSTART_CTA',
+  'STEP_CODE',
+  'VS_TABLE',
+  'HOOK_STAT',
 ];
 
 const SLIDE_BLOCK_TYPE_SET = new Set<string>(SLIDE_BLOCK_TYPES);
@@ -86,6 +99,30 @@ export const SLIDE_BLOCK_META: Record<SlideBlockType, SlideBlockMeta> = {
     badgeClass: 'badge-ai',
     description: 'Install command, minimal snippet, resource links, and save call-to-action.',
   },
+  STEP_CODE: {
+    type: 'STEP_CODE',
+    label: 'Step + Code',
+    shortLabel: 'Step',
+    badgeText: 'STEP',
+    badgeClass: 'badge-go',
+    description: 'Numbered tutorial step (1–10) with one focused code snippet and optional tip.',
+  },
+  VS_TABLE: {
+    type: 'VS_TABLE',
+    label: 'VS Comparison Table',
+    shortLabel: 'VS',
+    badgeText: 'COMPARISON',
+    badgeClass: 'badge-go',
+    description: 'Side-by-side A vs B table (1–6 rows) with optional winner badges and verdict.',
+  },
+  HOOK_STAT: {
+    type: 'HOOK_STAT',
+    label: 'Hook Stat / Quote',
+    shortLabel: 'Hook',
+    badgeText: 'KEY STAT',
+    badgeClass: 'badge-ai',
+    description: 'High-impact cover metric or quote callout (up to 140 characters).',
+  },
 };
 
 const isPlainObject = (value: unknown): value is Record<string, unknown> =>
@@ -123,6 +160,16 @@ export const isValidDiagramEdge = (item: Record<string, unknown>): boolean =>
   typeof item.to === 'string' &&
   item.to.trim().length > 0 &&
   isOptionalNullableString(item.label);
+
+export const isValidComparisonRow = (item: Record<string, unknown>): boolean =>
+  isOptionalNullableString(item.criterion) &&
+  isOptionalNullableString(item.optionA) &&
+  isOptionalNullableString(item.optionB) &&
+  (item.winner === undefined ||
+    item.winner === null ||
+    item.winner === 'A' ||
+    item.winner === 'B' ||
+    item.winner === 'TIE');
 
 export const isValidSlideBlock = (raw: unknown): raw is SlideBlock => {
   if (!isPlainObject(raw)) return false;
@@ -195,6 +242,45 @@ export const isValidSlideBlock = (raw: unknown): raw is SlideBlock => {
           raw.ctas,
           (cta) => isOptionalNullableString(cta.icon) && isOptionalNullableString(cta.text),
         )
+      );
+    case 'STEP_CODE':
+      return (
+        (raw.stepNumber === undefined ||
+          raw.stepNumber === null ||
+          (typeof raw.stepNumber === 'number' &&
+            Number.isInteger(raw.stepNumber) &&
+            raw.stepNumber >= STEP_CODE_MIN_STEP &&
+            raw.stepNumber <= STEP_CODE_MAX_STEP)) &&
+        isOptionalNullableString(raw.headline) &&
+        isOptionalNullableString(raw.instruction) &&
+        isOptionalNullableString(raw.code) &&
+        isOptionalNullableString(raw.language) &&
+        isOptionalNullableString(raw.note)
+      );
+    case 'VS_TABLE':
+      return (
+        isOptionalNullableString(raw.headline) &&
+        isOptionalNullableString(raw.optionALabel) &&
+        isOptionalNullableString(raw.optionBLabel) &&
+        isOptionalNullableString(raw.verdict) &&
+        (raw.rows === undefined ||
+          raw.rows === null ||
+          (Array.isArray(raw.rows) &&
+            raw.rows.length >= VS_TABLE_MIN_ROWS &&
+            raw.rows.length <= VS_TABLE_MAX_ROWS &&
+            raw.rows.every((row) => isPlainObject(row) && isValidComparisonRow(row))))
+      );
+    case 'HOOK_STAT':
+      return (
+        (raw.variant === undefined ||
+          raw.variant === null ||
+          raw.variant === 'stat' ||
+          raw.variant === 'quote') &&
+        isOptionalNullableString(raw.kicker) &&
+        isOptionalNullableString(raw.value) &&
+        (typeof raw.value !== 'string' || raw.value.length <= HOOK_STAT_MAX_VALUE_CHARS) &&
+        isOptionalNullableString(raw.headline) &&
+        isOptionalNullableString(raw.attribution)
       );
   }
 };
@@ -381,6 +467,38 @@ export const createDefaultSlideBlock = (type: SlideBlockType): SlideBlock => {
         resources: [{ label: 'Docs', url: 'github.com/owner/project' }],
         ctas: [{ icon: '💾', text: 'Save this post for later' }],
       } satisfies QuickstartCtaSlideBlock;
+    case 'STEP_CODE':
+      return {
+        type: 'STEP_CODE',
+        stepNumber: 1,
+        headline: 'Configure Timeout',
+        instruction: 'Always bound outbound HTTP calls with an explicit client timeout.',
+        code: 'client := &http.Client{\n  Timeout: 5 * time.Second,\n}',
+        language: 'go',
+        note: 'The default http.Client waits forever.',
+      } satisfies StepCodeSlideBlock;
+    case 'VS_TABLE':
+      return {
+        type: 'VS_TABLE',
+        headline: 'REST vs gRPC',
+        optionALabel: 'REST',
+        optionBLabel: 'gRPC',
+        rows: [
+          { criterion: 'Payload', optionA: 'JSON text', optionB: 'Protobuf', winner: 'B' },
+          { criterion: 'Browser', optionA: 'Native', optionB: 'Needs proxy', winner: 'A' },
+          { criterion: 'Streaming', optionA: 'SSE / WS', optionB: 'Bidirectional', winner: 'B' },
+        ],
+        verdict: 'Use gRPC internally and REST for public APIs.',
+      } satisfies VsTableSlideBlock;
+    case 'HOOK_STAT':
+      return {
+        type: 'HOOK_STAT',
+        variant: 'stat',
+        kicker: 'BENCHMARK',
+        value: '10×',
+        headline: 'Faster payload serialization with binary framing.',
+        attribution: 'Go HTTP/2 vs JSON load test',
+      } satisfies HookStatSlideBlock;
   }
 };
 

@@ -12,6 +12,9 @@ import Slide3 from '../templates/slide3/Slide3';
 import Slide4 from '../templates/slide4/Slide4';
 import Slide5 from '../templates/slide5/Slide5';
 import DiagramSlide from '../templates/diagram/DiagramSlide';
+import StepCodeSlide from '../templates/step-code/StepCodeSlide';
+import VsTableSlide from '../templates/vs-table/VsTableSlide';
+import HookStatSlide from '../templates/hook-stat/HookStatSlide';
 import {
   resolveBgStyle,
   resolveFontPair,
@@ -61,6 +64,9 @@ const templates: Record<string, React.FC<any>> = {
   slide4: Slide4,
   slide5: Slide5,
   diagram: DiagramSlide,
+  'step-code': StepCodeSlide,
+  'vs-table': VsTableSlide,
+  'hook-stat': HookStatSlide,
 };
 
 const TYPE_TO_TEMPLATE: Record<string, string> = {
@@ -70,6 +76,9 @@ const TYPE_TO_TEMPLATE: Record<string, string> = {
   DEEP_DIVE_GRID: 'slide4',
   QUICKSTART_CTA: 'slide5',
   DIAGRAM: 'diagram',
+  STEP_CODE: 'step-code',
+  VS_TABLE: 'vs-table',
+  HOOK_STAT: 'hook-stat',
   MODERN: 'modern',
 };
 

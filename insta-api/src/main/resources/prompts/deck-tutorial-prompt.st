@@ -13,12 +13,13 @@ Target Slide Count: {slideCount} (MUST return EXACTLY {slideCount} slides in `sl
 - Do NOT fabricate GitHub repository stats or include a `REPO_HERO` slide. This is a standalone concept/how-to tutorial.
 - Caption & Hashtags: Write a punchy Instagram `caption` (2-3 short paragraphs with a hook and a question for comments) and 5-8 relevant `hashtags` (without `#`).
 - Structure the {slideCount} slides as a clear step-by-step tutorial arc:
-  1. Start with a `PAIN_CURE` slide hooking the reader on the problem and what they will learn.
-  2. Use `CODE_DIFF` slides for progressive before/after implementation steps (keep each snippet under 14 lines, concise, and syntactically valid; set `language` appropriately).
+  1. Start with a `HOOK_STAT` (`variant: "stat" | "quote"`, `value <= 140` chars, optional `kicker`/`attribution`) OR `PAIN_CURE` slide hooking the reader on why this matters and what they will learn.
+  2. Prefer `STEP_CODE` slides for progressive single-snippet steps (`stepNumber` `1..10`, `headline`, `instruction <= 220` chars, `code <= 14` lines without markdown fences, `language`, optional `note`) instead of forcing Before/After splits. Use `CODE_DIFF` only when comparing old vs new code directly (keep each snippet `<= 14` lines).
   3. Include a `DEEP_DIVE_GRID` slide with 4 concise key takeaways, pitfalls, or mental-model rules.
   4. Optionally include a `DIAGRAM` slide showing data/control flow when helpful for longer decks (with clear `nodes` having unique `id`, `label`, optional `sublabel`, optional `kind` in neutral/primary/accent, and `edges` with `from`, `to`, optional `label`).
   5. Close with a `QUICKSTART_CTA` slide giving a runnable command/snippet, 2 helpful docs/reference links, and 4 short CTAs with emoji icons.
-- Allowed `type` discriminator values in `slides`: `PAIN_CURE`, `CODE_DIFF`, `DEEP_DIVE_GRID`, `DIAGRAM`, `QUICKSTART_CTA`.
+- Allowed `type` discriminator values in `slides`: `HOOK_STAT`, `STEP_CODE`, `PAIN_CURE`, `CODE_DIFF`, `DEEP_DIVE_GRID`, `DIAGRAM`, `QUICKSTART_CTA`.
+- Overflow density bounds: `STEP_CODE.code <= 14` lines, `STEP_CODE.instruction <= 220` chars, `VS_TABLE.rows <= 6` (if used), `HOOK_STAT.value <= 140` chars.
 - Keep every slide crisp enough to fit on a 1080x1080 card without overflowing.
 
 ### JSON Schema Output Format:

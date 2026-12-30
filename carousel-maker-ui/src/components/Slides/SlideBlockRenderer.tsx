@@ -4,6 +4,9 @@ import Slide3 from './Slide3';
 import Slide4 from './Slide4';
 import Slide5 from './Slide5';
 import DiagramSlide from './DiagramSlide';
+import StepCodeSlide from './StepCodeSlide';
+import VsTableSlide from './VsTableSlide';
+import HookStatSlide from './HookStatSlide';
 import type { SlideBlock } from '../../types/carousel';
 import type { AspectRatio } from '../../utils/slideHelpers';
 import type { BrandKitTokens } from '../../utils/brandKitStore';
@@ -63,5 +66,11 @@ export default function SlideBlockRenderer({
       return <DiagramSlide slideData={block} {...shared} />;
     case 'QUICKSTART_CTA':
       return <Slide5 slideData={block} {...shared} />;
+    case 'STEP_CODE':
+      return <StepCodeSlide slideData={block} {...shared} />;
+    case 'VS_TABLE':
+      return <VsTableSlide slideData={block} {...shared} />;
+    case 'HOOK_STAT':
+      return <HookStatSlide slideData={block} {...shared} />;
   }
 }

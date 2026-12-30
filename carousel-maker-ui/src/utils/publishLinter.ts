@@ -89,11 +89,9 @@ const extractCodeSnippets = (slide: SlideBlock): CodeSnippetEntry[] => {
     if (typeof slide.minimalSetup === 'string' && slide.minimalSetup.trim().length > 0) {
       snippets.push({ label: 'minimalSetup', code: slide.minimalSetup });
     }
-  } else {
-    // Future-safe support for archetypes carrying a top-level `code` field (e.g. STEP_CODE).
-    const maybeCode = (slide as unknown as Record<string, unknown>).code;
-    if (typeof maybeCode === 'string' && maybeCode.trim().length > 0) {
-      snippets.push({ label: 'code', code: maybeCode });
+  } else if (slide.type === 'STEP_CODE') {
+    if (typeof slide.code === 'string' && slide.code.trim().length > 0) {
+      snippets.push({ label: 'code', code: slide.code });
     }
   }
   return snippets;

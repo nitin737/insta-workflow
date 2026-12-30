@@ -3,11 +3,14 @@ import { AlertTriangle, Code2, Plus, SlidersHorizontal, Trash2, Wrench } from 'l
 import type {
   CarouselData,
   DiagramSlideBlock,
+  HookStatSlideBlock,
   Slide4Point,
   Slide5Cta,
   Slide5Resource,
   SlideBlock,
   SlideBlockType,
+  StepCodeSlideBlock,
+  VsTableSlideBlock,
 } from '../types/carousel';
 import {
   SLIDE_BLOCK_META,
@@ -21,6 +24,9 @@ import {
   type LintWarning,
 } from '../utils/publishLinter';
 import DiagramSlideForm from './DiagramSlideForm';
+import StepCodeSlideForm from './StepCodeSlideForm';
+import VsTableSlideForm from './VsTableSlideForm';
+import HookStatSlideForm from './HookStatSlideForm';
 import {
   SLIDE_TABS,
   addSlideListItem,
@@ -996,6 +1002,36 @@ export default function TabbedSlideEditor({
           );
         case 'QUICKSTART_CTA':
           return renderSlide5Form();
+        case 'STEP_CODE':
+          return (
+            <StepCodeSlideForm
+              idPrefix={idPrefix}
+              block={activeBlock as StepCodeSlideBlock}
+              onChange={(nextBlock) =>
+                onRawDataChange(updateSlideBlockAt(rawData, safeVariableIndex, nextBlock))
+              }
+            />
+          );
+        case 'VS_TABLE':
+          return (
+            <VsTableSlideForm
+              idPrefix={idPrefix}
+              block={activeBlock as VsTableSlideBlock}
+              onChange={(nextBlock) =>
+                onRawDataChange(updateSlideBlockAt(rawData, safeVariableIndex, nextBlock))
+              }
+            />
+          );
+        case 'HOOK_STAT':
+          return (
+            <HookStatSlideForm
+              idPrefix={idPrefix}
+              block={activeBlock as HookStatSlideBlock}
+              onChange={(nextBlock) =>
+                onRawDataChange(updateSlideBlockAt(rawData, safeVariableIndex, nextBlock))
+              }
+            />
+          );
       }
     }
     switch (safeLegacyTab) {

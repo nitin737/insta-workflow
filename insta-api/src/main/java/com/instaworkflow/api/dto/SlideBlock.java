@@ -1,5 +1,6 @@
 package com.instaworkflow.api.dto;
 
+import com.fasterxml.jackson.annotation.JsonPropertyDescription;
 import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 
@@ -12,7 +13,10 @@ import java.util.List;
         @JsonSubTypes.Type(value = SlideBlock.CodeDiffSlide.class, name = "CODE_DIFF"),
         @JsonSubTypes.Type(value = SlideBlock.DeepDiveGridSlide.class, name = "DEEP_DIVE_GRID"),
         @JsonSubTypes.Type(value = SlideBlock.DiagramSlide.class, name = "DIAGRAM"),
-        @JsonSubTypes.Type(value = SlideBlock.QuickstartCtaSlide.class, name = "QUICKSTART_CTA")
+        @JsonSubTypes.Type(value = SlideBlock.QuickstartCtaSlide.class, name = "QUICKSTART_CTA"),
+        @JsonSubTypes.Type(value = SlideBlock.StepCodeSlide.class, name = "STEP_CODE"),
+        @JsonSubTypes.Type(value = SlideBlock.VsTableSlide.class, name = "VS_TABLE"),
+        @JsonSubTypes.Type(value = SlideBlock.HookStatSlide.class, name = "HOOK_STAT")
 })
 public sealed interface SlideBlock permits
         SlideBlock.RepoHeroSlide,
@@ -20,7 +24,10 @@ public sealed interface SlideBlock permits
         SlideBlock.CodeDiffSlide,
         SlideBlock.DeepDiveGridSlide,
         SlideBlock.DiagramSlide,
-        SlideBlock.QuickstartCtaSlide {
+        SlideBlock.QuickstartCtaSlide,
+        SlideBlock.StepCodeSlide,
+        SlideBlock.VsTableSlide,
+        SlideBlock.HookStatSlide {
 
     record RepoHeroSlide(
             String owner,
@@ -85,6 +92,40 @@ public sealed interface SlideBlock permits
             String language,
             List<SlideResource> resources,
             List<SlideCta> ctas,
+            String backgroundImage) implements SlideBlock {
+    }
+
+    record StepCodeSlide(
+            @JsonPropertyDescription("Tutorial step number from 1 to 10") Integer stepNumber,
+            @JsonPropertyDescription("Short headline for this tutorial step") String headline,
+            @JsonPropertyDescription("Concise instruction text (<= 220 chars)") String instruction,
+            @JsonPropertyDescription("Single code snippet without markdown fences (<= 14 lines)") String code,
+            @JsonPropertyDescription("Programming language for syntax highlighting, e.g. go, typescript, python, bash") String language,
+            @JsonPropertyDescription("Optional short tip or gotcha note") String note,
+            String backgroundImage) implements SlideBlock {
+    }
+
+    record VsTableSlide(
+            @JsonPropertyDescription("Headline summarizing the A vs B comparison") String headline,
+            @JsonPropertyDescription("Column header label for Option A") String optionALabel,
+            @JsonPropertyDescription("Column header label for Option B") String optionBLabel,
+            @JsonPropertyDescription("1 to 6 comparison rows") List<ComparisonRow> rows,
+            @JsonPropertyDescription("Optional concise verdict stating when to pick A or B") String verdict,
+            String backgroundImage) implements SlideBlock {
+        public record ComparisonRow(
+                @JsonPropertyDescription("Dimension being compared") String criterion,
+                @JsonPropertyDescription("Option A value or behavior") String optionA,
+                @JsonPropertyDescription("Option B value or behavior") String optionB,
+                @JsonPropertyDescription("Winner marker: A, B, TIE, or null") String winner) {
+        }
+    }
+
+    record HookStatSlide(
+            @JsonPropertyDescription("Display variant: 'stat' or 'quote' (default 'stat')") String variant,
+            @JsonPropertyDescription("Optional short uppercase kicker label") String kicker,
+            @JsonPropertyDescription("Hero metric (e.g. '10x') or short punchy quote (<= 140 chars)") String value,
+            @JsonPropertyDescription("Supporting headline or takeaway beneath the metric/quote") String headline,
+            @JsonPropertyDescription("Optional source, benchmark note, or quote attribution") String attribution,
             String backgroundImage) implements SlideBlock {
     }
 }
