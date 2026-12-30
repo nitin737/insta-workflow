@@ -9,12 +9,15 @@ import com.instaworkflow.api.repository.AiReelProjectRepository;
 import com.instaworkflow.api.repository.AiReelSnapshotRepository;
 import com.instaworkflow.api.repository.AiReelStageRepository;
 import com.instaworkflow.api.repository.InstagramAccountRepository;
+import com.instaworkflow.api.repository.JobRepository;
+import com.instaworkflow.api.service.ReelRenderingService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -26,6 +29,11 @@ import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -51,6 +59,12 @@ class AiReelPersistenceControllerTests {
     @Autowired
     private InstagramAccountRepository accountRepository;
 
+    @Autowired
+    private JobRepository reelJobRepository;
+
+    @MockitoBean
+    private ReelRenderingService reelRenderingService;
+
     private final ObjectMapper objectMapper = new ObjectMapper();
     private MockMvc mvc;
 
@@ -60,6 +74,7 @@ class AiReelPersistenceControllerTests {
         jobRepository.deleteAll();
         snapshotRepository.deleteAll();
         projectRepository.deleteAll();
+        reelJobRepository.deleteAll();
         accountRepository.deleteAll();
         mvc = MockMvcBuilders.webAppContextSetup(wac).build();
     }
@@ -70,6 +85,7 @@ class AiReelPersistenceControllerTests {
         jobRepository.deleteAll();
         snapshotRepository.deleteAll();
         projectRepository.deleteAll();
+        reelJobRepository.deleteAll();
         accountRepository.deleteAll();
     }
 
@@ -306,6 +322,74 @@ class AiReelPersistenceControllerTests {
         assertThat(job.get("freshRunRequired").booleanValue()).isTrue();
         mvc.perform(post("/api/v1/ai-reels/jobs/" + jobId + "/start"))
                 .andExpect(status().isConflict());
+    }
+
+    @Test
+    void composesAccountIndependentExportAndQueuesAtAccountBinding() throws Exception {
+        MvcResult createdProject = mvc.perform(post("/api/v1/ai-reels/projects")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"Story 6 Reel","state":{"creationMode":"TOPIC_TO_REEL","source":"Story 6 topic","configuration":{"narration":"disabled"},"storyboard":{"hook":"Story 6 Hook","estimatedDurationSeconds":15,"scenes":[{"id":"scene-1","narration":"Narration 1","visualPrompt":"Visual 1","durationSeconds":5},{"id":"scene-2","narration":"Narration 2","visualPrompt":"Visual 2","durationSeconds":5},{"id":"scene-3","narration":"Narration 3","visualPrompt":"Visual 3","durationSeconds":5}]}}}
+                                """))
+                .andExpect(status().isOk())
+                .andReturn();
+        String projectId = objectMapper.readTree(createdProject.getResponse().getContentAsString()).get("id").textValue();
+
+        Map<String, Object> approval = new LinkedHashMap<>();
+        approval.put("approved", true);
+        approval.put("storyboardVersion", 1);
+        approval.put("storyboard", objectMapper.readValue("""
+                {"hook":"Story 6 Hook","estimatedDurationSeconds":15,"scenes":[{"id":"scene-1","narration":"Narration 1","visualPrompt":"Visual 1","durationSeconds":5},{"id":"scene-2","narration":"Narration 2","visualPrompt":"Visual 2","durationSeconds":5},{"id":"scene-3","narration":"Narration 3","visualPrompt":"Visual 3","durationSeconds":5}]}
+                """, Map.class));
+        approval.put("storyboardFingerprint", "{\"hook\":\"Story 6 Hook\",\"estimatedDurationSeconds\":15,\"scenes\":[{\"narration\":\"Narration 1\",\"visualPrompt\":\"Visual 1\",\"durationSeconds\":5},{\"narration\":\"Narration 2\",\"visualPrompt\":\"Visual 2\",\"durationSeconds\":5},{\"narration\":\"Narration 3\",\"visualPrompt\":\"Visual 3\",\"durationSeconds\":5}]}");
+        mvc.perform(post("/api/v1/ai-reels/projects/" + projectId + "/snapshots")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("approval", approval))))
+                .andExpect(status().isOk());
+
+        MvcResult createdJob = mvc.perform(post("/api/v1/ai-reels/projects/" + projectId + "/jobs")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isOk())
+                .andReturn();
+        String jobId = objectMapper.readTree(createdJob.getResponse().getContentAsString()).get("id").textValue();
+
+        when(reelRenderingService.renderReel(any(), anyString(), anyString(), anyString(),
+                isNull(), anyLong(), anyString())).thenReturn(
+                new ReelRenderingService.ReelRenderArtifacts(
+                        "https://example.com/story-6.mp4",
+                        null,
+                        15,
+                        1024,
+                        "none",
+                        null,
+                        100,
+                        "{}"));
+
+        MvcResult composed = mvc.perform(post("/api/v1/ai-reels/jobs/" + jobId + "/compose"))
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode export = objectMapper.readTree(composed.getResponse().getContentAsString());
+        assertThat(export.get("previewUrl").textValue()).matches("/api/v1/reels/.+/video");
+        assertThat(export.get("downloadUrl").textValue()).isEqualTo(export.get("previewUrl").textValue());
+
+        UUID accountId = UUID.randomUUID();
+        InstagramAccount account = new InstagramAccount();
+        account.setId(accountId);
+        account.setTenantId(1L);
+        account.setIgUserId("ig-user-" + accountId);
+        account.setHandle("@story-6-test");
+        account.setDisplayName("Story 6 Test");
+        account.setStatus(InstagramAccountStoredStatus.ACTIVE);
+        Instant now = Instant.now();
+        account.setCreatedAt(now);
+        account.setUpdatedAt(now);
+        accountRepository.save(account);
+
+        mvc.perform(post("/api/v1/ai-reels/jobs/" + jobId + "/queue")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"instagramAccountId\":\"%s\"}".formatted(accountId)))
+                .andExpect(status().isOk());
     }
 
     private void approveProject(String projectId) throws Exception {

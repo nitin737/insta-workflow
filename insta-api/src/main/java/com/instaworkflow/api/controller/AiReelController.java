@@ -10,6 +10,10 @@ import com.instaworkflow.api.entity.AiReelStageEntity;
 import com.instaworkflow.api.entity.AiReelProgressEventEntity;
 import com.instaworkflow.api.entity.BrandKitEntity;
 import com.instaworkflow.api.entity.InstagramAccount;
+import com.instaworkflow.api.entity.Job;
+import com.instaworkflow.api.entity.JobStatus;
+import com.instaworkflow.api.dto.ReelStoryboard;
+import com.instaworkflow.api.dto.SlideBlock;
 import com.instaworkflow.api.repository.AiReelJobRepository;
 import com.instaworkflow.api.repository.AiReelProjectRepository;
 import com.instaworkflow.api.repository.AiReelSnapshotRepository;
@@ -17,6 +21,8 @@ import com.instaworkflow.api.repository.AiReelStageRepository;
 import com.instaworkflow.api.repository.AiReelProgressEventRepository;
 import com.instaworkflow.api.repository.BrandKitRepository;
 import com.instaworkflow.api.repository.InstagramAccountRepository;
+import com.instaworkflow.api.repository.JobRepository;
+import com.instaworkflow.api.service.ReelRenderingService;
 import jakarta.persistence.OptimisticLockException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.ResponseEntity;
@@ -51,6 +57,8 @@ public class AiReelController {
     private final AiReelProgressEventRepository progressEventRepository;
     private final InstagramAccountRepository instagramAccountRepository;
     private final BrandKitRepository brandKitRepository;
+    private final JobRepository reelJobRepository;
+    private final ReelRenderingService reelRenderingService;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     public AiReelController(AiReelProjectRepository projectRepository,
@@ -59,7 +67,9 @@ public class AiReelController {
                              AiReelStageRepository stageRepository,
                              AiReelProgressEventRepository progressEventRepository,
                              InstagramAccountRepository instagramAccountRepository,
-                             BrandKitRepository brandKitRepository) {
+                             BrandKitRepository brandKitRepository,
+                             JobRepository reelJobRepository,
+                             ReelRenderingService reelRenderingService) {
         this.projectRepository = projectRepository;
         this.snapshotRepository = snapshotRepository;
         this.jobRepository = jobRepository;
@@ -67,6 +77,8 @@ public class AiReelController {
         this.progressEventRepository = progressEventRepository;
         this.instagramAccountRepository = instagramAccountRepository;
         this.brandKitRepository = brandKitRepository;
+        this.reelJobRepository = reelJobRepository;
+        this.reelRenderingService = reelRenderingService;
     }
 
     @GetMapping("/projects")
@@ -201,15 +213,20 @@ public class AiReelController {
                 || validateApproval(project, readJson(approvedSnapshot.getApprovalJson())) != null) {
             return badRequest("An approved storyboard snapshot is required before job creation.");
         }
-        if (request == null || request.get("instagramAccountId") == null) {
-            return badRequest("A valid instagramAccountId is required for queue/export handoff.");
+        UUID accountId = null;
+        if (request != null && request.get("instagramAccountId") != null) {
+            accountId = parseUuid(String.valueOf(request.get("instagramAccountId")));
+            if (accountId == null || instagramAccountRepository.findByIdAndTenantId(accountId, DEFAULT_TENANT_ID).isEmpty()) {
+                return badRequest("The Instagram account is not valid for tenant 1.");
+            }
         }
-        UUID accountId = parseUuid(String.valueOf(request.get("instagramAccountId")));
-        if (accountId == null || instagramAccountRepository.findByIdAndTenantId(accountId, DEFAULT_TENANT_ID).isEmpty()) {
-            return badRequest("The Instagram account is not valid for tenant 1.");
+        String brandKitId = request == null || request.get("brandKitId") == null
+                ? null
+                : String.valueOf(request.get("brandKitId"));
+        if (brandKitId != null && !brandKitId.isBlank() && accountId == null) {
+            return badRequest("A valid Instagram account is required when a Brand Kit is selected.");
         }
-        String brandKitId = request.get("brandKitId") == null ? null : String.valueOf(request.get("brandKitId"));
-        ResponseEntity<?> brandCheck = validateBrandKit(accountId, brandKitId);
+        ResponseEntity<?> brandCheck = accountId == null ? null : validateBrandKit(accountId, brandKitId);
         if (brandCheck != null) {
             return brandCheck;
         }
@@ -218,7 +235,7 @@ public class AiReelController {
         job.setId(UUID.randomUUID());
         job.setProjectId(id);
         job.setTenantId(DEFAULT_TENANT_ID);
-        job.setStatus(request.get("status") == null ? "QUEUED" : String.valueOf(request.get("status")));
+        job.setStatus(request == null || request.get("status") == null ? "QUEUED" : String.valueOf(request.get("status")));
         job.setResumable(!"CANCELLED".equals(job.getStatus()));
         job.setInstagramAccountId(accountId);
         job.setBrandKitId(brandKitId);
@@ -245,6 +262,137 @@ public class AiReelController {
                 .stream().map(this::stageResponse).toList());
         response.put("resumable", Boolean.TRUE.equals(job.getResumable()));
         response.put("freshRunRequired", "CANCELLED".equals(job.getStatus()) || "FAILED".equals(job.getStatus()));
+        return ResponseEntity.ok(response);
+    }
+
+    @PostMapping("/jobs/{jobId}/compose")
+    public ResponseEntity<?> composeJob(@PathVariable UUID jobId) {
+        var aiJobResult = jobRepository.findByIdAndTenantId(jobId, DEFAULT_TENANT_ID);
+        if (aiJobResult.isEmpty()) {
+            return ResponseEntity.status(404).body(Map.of("error", "AI Reel job was not found."));
+        }
+        AiReelJobEntity aiJob = aiJobResult.get();
+        var projectResult = projectRepository.findByIdAndTenantId(aiJob.getProjectId(), DEFAULT_TENANT_ID);
+        if (projectResult.isEmpty()) {
+            return ResponseEntity.status(404).body(Map.of("error", "AI Reel project was not found."));
+        }
+        AiReelProjectEntity project = projectResult.get();
+        var snapshots = snapshotRepository.findByProjectIdAndTenantIdOrderByCreatedAtDesc(
+                project.getId(), DEFAULT_TENANT_ID);
+        if (snapshots.isEmpty() || !project.getVersion().equals(snapshots.get(0).getProjectVersion())
+                || validateApproval(project, readJson(snapshots.get(0).getApprovalJson())) != null) {
+            return badRequest("An approved storyboard snapshot is required before composition.");
+        }
+        try {
+            ReelStoryboard storyboard = buildReelStoryboard(project, snapshots.get(0));
+            ReelRenderingService.ReelRenderArtifacts artifacts = reelRenderingService.renderReel(
+                    storyboard,
+                    "v1",
+                    projectState(project).path("pillar").isTextual()
+                            ? projectState(project).path("pillar").textValue()
+                            : "Go Bites",
+                    projectState(project).path("tone").isTextual()
+                            ? projectState(project).path("tone").textValue()
+                            : "educational",
+                    aiJob.getBrandKitId(),
+                    DEFAULT_TENANT_ID,
+                    "AI_REEL");
+
+            Job reelJob = new Job(storyboard.topic(), JobStatus.COMPLETED);
+            reelJob.setTenantId(DEFAULT_TENANT_ID);
+            reelJob.setBrandKitId(aiJob.getBrandKitId());
+            reelJob.setInstagramAccountId(aiJob.getInstagramAccountId());
+            reelJob.setMediaFormat("REEL");
+            reelJob.setAspectRatio("9:16");
+            reelJob.setPillar(projectState(project).path("pillar").isTextual()
+                    ? projectState(project).path("pillar").textValue()
+                    : "Go Bites");
+            reelJob.setTone(projectState(project).path("tone").isTextual()
+                    ? projectState(project).path("tone").textValue()
+                    : "educational");
+            reelJob.setTemplateName("v1");
+            reelJob.setVideoUrl(artifacts.videoUrl());
+            reelJob.setCoverUrl(artifacts.coverUrl());
+            reelJob.setDurationSeconds(artifacts.durationSeconds());
+            reelJob.setVideoSizeBytes(artifacts.videoSizeBytes());
+            reelJob.setAudioTrackId(artifacts.audioTrackUsed());
+            reelJob.setReelSpecJson(artifacts.reelSpecJson());
+            reelJob = reelJobRepository.save(reelJob);
+
+            Map<String, Object> export = new LinkedHashMap<>();
+            export.put("reelJobId", reelJob.getId());
+            String mediaUrl = "/api/v1/reels/" + reelJob.getId() + "/video";
+            export.put("previewUrl", mediaUrl);
+            export.put("downloadUrl", mediaUrl);
+            export.put("coverUrl", reelJob.getCoverUrl());
+            export.put("durationSeconds", reelJob.getDurationSeconds());
+            export.put("videoSizeBytes", reelJob.getVideoSizeBytes());
+
+            stageRepository.findByJobIdAndTenantIdAndName(jobId, DEFAULT_TENANT_ID, "export-validation")
+                    .ifPresent(stage -> {
+                        stage.setStatus("COMPLETED");
+                        stage.setProgress(100);
+                        stage.setOutputJson(jsonText(objectMapper.valueToTree(export)));
+                        stage.setUpdatedAt(Instant.now());
+                        stageRepository.save(stage);
+                    });
+            aiJob.setStatus("COMPLETED");
+            aiJob.setUpdatedAt(Instant.now());
+            jobRepository.save(aiJob);
+            emitEvent(aiJob, "export-validation", "COMPLETED", 100, export);
+            return ResponseEntity.ok(export);
+        } catch (IllegalArgumentException | IllegalStateException ex) {
+            return badRequest(ex.getMessage());
+        }
+    }
+
+    @PostMapping("/jobs/{jobId}/queue")
+    public ResponseEntity<?> queueJob(@PathVariable UUID jobId,
+                                      @RequestBody(required = false) Map<String, Object> request) {
+        var aiJobResult = jobRepository.findByIdAndTenantId(jobId, DEFAULT_TENANT_ID);
+        if (aiJobResult.isEmpty()) {
+            return ResponseEntity.status(404).body(Map.of("error", "AI Reel job was not found."));
+        }
+        AiReelJobEntity aiJob = aiJobResult.get();
+        if (request == null || request.get("instagramAccountId") == null) {
+            return badRequest("A valid Instagram account is required for queue handoff.");
+        }
+        UUID accountId = parseUuid(String.valueOf(request.get("instagramAccountId")));
+        if (accountId == null || instagramAccountRepository.findByIdAndTenantId(accountId, DEFAULT_TENANT_ID).isEmpty()) {
+            return badRequest("The Instagram account is not valid for tenant 1.");
+        }
+        String brandKitId = request.get("brandKitId") == null ? aiJob.getBrandKitId() : String.valueOf(request.get("brandKitId"));
+        ResponseEntity<?> brandCheck = validateBrandKit(accountId, brandKitId);
+        if (brandCheck != null) {
+            return brandCheck;
+        }
+        var exportStage = stageRepository.findByJobIdAndTenantIdAndName(
+                jobId, DEFAULT_TENANT_ID, "export-validation");
+        if (exportStage.isEmpty() || exportStage.get().getOutputJson() == null) {
+            return badRequest("A validated Reel export is required before queue handoff.");
+        }
+        JsonNode export = readJson(exportStage.get().getOutputJson());
+        if (!export.path("reelJobId").isTextual()) {
+            return badRequest("The Reel export is incomplete.");
+        }
+        UUID reelJobId = parseUuid(export.path("reelJobId").textValue());
+        if (reelJobId == null || reelJobRepository.findByIdAndTenantId(reelJobId, DEFAULT_TENANT_ID).isEmpty()) {
+            return badRequest("The Reel export was not found.");
+        }
+        reelJobRepository.findByIdAndTenantId(reelJobId, DEFAULT_TENANT_ID).ifPresent(reelJob -> {
+            reelJob.setInstagramAccountId(accountId);
+            reelJob.setBrandKitId(brandKitId);
+            reelJob.setStatus(JobStatus.APPROVED);
+            reelJobRepository.save(reelJob);
+        });
+        aiJob.setInstagramAccountId(accountId);
+        aiJob.setBrandKitId(brandKitId);
+        aiJob.setUpdatedAt(Instant.now());
+        jobRepository.save(aiJob);
+        Map<String, Object> response = new LinkedHashMap<>();
+        response.put("reelJobId", reelJobId);
+        response.put("instagramAccountId", accountId);
+        response.put("queued", true);
         return ResponseEntity.ok(response);
     }
 
@@ -639,6 +787,72 @@ public class AiReelController {
             return "export-validation";
         }
         return normalized;
+    }
+
+    private JsonNode projectState(AiReelProjectEntity project) {
+        return readJson(project.getStateJson());
+    }
+
+    private ReelStoryboard buildReelStoryboard(AiReelProjectEntity project, AiReelSnapshotEntity snapshot) {
+        JsonNode approval = readJson(snapshot.getApprovalJson());
+        JsonNode storyboard = approval.path("storyboard");
+        JsonNode scenesNode = storyboard.path("scenes");
+        if (!storyboard.isObject() || !scenesNode.isArray() || scenesNode.size() < 3 || scenesNode.size() > 8) {
+            throw new IllegalArgumentException("The approved storyboard must contain 3–8 scenes.");
+        }
+
+        JsonNode state = projectState(project);
+        String topic = state.path("source").isTextual() && !state.path("source").textValue().isBlank()
+                ? state.path("source").textValue()
+                : project.getName();
+        if (topic == null || topic.isBlank()) {
+            topic = "AI Reel";
+        }
+        String audioTrackId = "none";
+        if (state.path("configuration").isObject()) {
+            JsonNode narration = state.path("configuration").path("narration");
+            if (narration.isTextual() && "bundled".equals(narration.textValue())) {
+                audioTrackId = "local-narration-1";
+            }
+        }
+
+        List<ReelStoryboard.ReelScene> scenes = new java.util.ArrayList<>();
+        double totalDuration = 0;
+        for (int i = 0; i < scenesNode.size(); i++) {
+            JsonNode scene = scenesNode.get(i);
+            String narration = scene.path("narration").isTextual()
+                    ? scene.path("narration").textValue()
+                    : "Scene " + (i + 1);
+            String visualPrompt = scene.path("visualPrompt").isTextual()
+                    ? scene.path("visualPrompt").textValue()
+                    : narration;
+            double duration = scene.path("durationSeconds").isNumber()
+                    ? scene.path("durationSeconds").doubleValue()
+                    : 5.0;
+            SlideBlock slideBlock = new SlideBlock.PainCureSlide(
+                    "Scene " + (i + 1),
+                    visualPrompt,
+                    narration,
+                    List.of(narration),
+                    null);
+            scenes.add(new ReelStoryboard.ReelScene(
+                    "Scene " + (i + 1),
+                    narration,
+                    null,
+                    "en",
+                    List.of(narration),
+                    duration,
+                    slideBlock));
+            totalDuration += duration;
+        }
+        return new ReelStoryboard(
+                topic,
+                null,
+                List.of(),
+                scenes,
+                false,
+                audioTrackId,
+                totalDuration);
     }
 
     private boolean containsCredentialKey(JsonNode node) {
