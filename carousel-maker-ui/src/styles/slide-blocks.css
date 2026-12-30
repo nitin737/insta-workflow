@@ -70,6 +70,49 @@
   padding: 6px 8px;
 }
 
+.slide-form-tab.has-warning {
+  color: var(--color-status-warning);
+}
+
+.slide-form-tab-warn-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-left: 5px;
+  border-radius: var(--rounded-full);
+  background-color: var(--color-status-warning);
+  vertical-align: middle;
+}
+
+.editor-lint-warning-box {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 8px 10px;
+  border-radius: var(--rounded-sm);
+  border: 1px solid rgba(251, 191, 36, 0.45);
+  background: rgba(251, 191, 36, 0.12);
+  color: #fde68a;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  line-height: 1.4;
+}
+
+.editor-lint-warning-box svg {
+  color: var(--color-status-warning);
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.editor-lint-warning-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
 .slide-type-pill {
   display: inline-flex;
   align-items: center;

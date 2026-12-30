@@ -159,4 +159,5 @@ export interface BaseSlideProps<T> {
   brandTokens?: BrandKitTokens;
   isCustomBrandKit?: boolean;
   exportSingleSlide: (slideNumber: number) => void;
+  onOverflowChange?: (slideNumber: number, isOverflowing: boolean) => void;
 }

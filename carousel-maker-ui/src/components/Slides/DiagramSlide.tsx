@@ -107,6 +107,7 @@ export default function DiagramSlide({
   brandTokens,
   isCustomBrandKit,
   exportSingleSlide,
+  onOverflowChange,
 }: DiagramSlideProps) {
   const rawMarkerId = useId();
   const markerId = `diagram-arrow-${rawMarkerId.replace(/[^a-zA-Z0-9_-]/g, '')}`;
@@ -147,6 +148,7 @@ export default function DiagramSlide({
       brandTokens={brandTokens}
       isCustomBrandKit={isCustomBrandKit}
       exportSingleSlide={exportSingleSlide}
+      onOverflowChange={onOverflowChange}
       backgroundImage={backgroundImage}
       badgeText="ARCHITECTURE"
       badgeClass="badge-ai"

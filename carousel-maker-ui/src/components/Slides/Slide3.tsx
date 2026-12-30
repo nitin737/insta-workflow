@@ -15,6 +15,7 @@ export default function Slide3({
   brandTokens,
   isCustomBrandKit,
   exportSingleSlide,
+  onOverflowChange,
 }: Slide3Props) {
   const headline = slideData?.headline || '';
   const beforeCode = slideData?.beforeCode || '';
@@ -32,6 +33,7 @@ export default function Slide3({
       brandTokens={brandTokens}
       isCustomBrandKit={isCustomBrandKit}
       exportSingleSlide={exportSingleSlide}
+      onOverflowChange={onOverflowChange}
       backgroundImage={backgroundImage}
       badgeText="SIMPLICITY"
       badgeClass="badge-go"

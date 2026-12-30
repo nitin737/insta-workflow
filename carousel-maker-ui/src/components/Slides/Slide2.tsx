@@ -14,6 +14,7 @@ export default function Slide2({
   brandTokens,
   isCustomBrandKit,
   exportSingleSlide,
+  onOverflowChange,
 }: Slide2Props) {
   const headline = slideData?.headline || '';
   const pain = slideData?.pain || '';
@@ -31,6 +32,7 @@ export default function Slide2({
       brandTokens={brandTokens}
       isCustomBrandKit={isCustomBrandKit}
       exportSingleSlide={exportSingleSlide}
+      onOverflowChange={onOverflowChange}
       backgroundImage={backgroundImage}
       badgeText="THE PROBLEM & THE SOLUTION"
       badgeClass="badge-go"

@@ -25,6 +25,7 @@ export default function Slide1({
   brandTokens,
   isCustomBrandKit,
   exportSingleSlide,
+  onOverflowChange,
 }: Slide1Props) {
   const [failedAvatarUrls, setFailedAvatarUrls] = useState<Record<string, true>>({});
 
@@ -198,6 +199,7 @@ export default function Slide1({
       brandTokens={brandTokens}
       isCustomBrandKit={isCustomBrandKit}
       exportSingleSlide={exportSingleSlide}
+      onOverflowChange={onOverflowChange}
       backgroundImage={backgroundImage}
       showHeader={false}
       handle={handle}

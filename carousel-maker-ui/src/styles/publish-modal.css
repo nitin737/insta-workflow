@@ -209,6 +209,40 @@
   color: #fef3c7;
 }
 
+.publish-btn-warn-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 6px;
+  border-radius: var(--rounded-full);
+  border: 1px solid rgba(251, 191, 36, 0.55);
+  background: rgba(251, 191, 36, 0.16);
+  color: var(--color-status-warning);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+
+.publish-lint-box svg {
+  color: var(--color-status-warning);
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.publish-lint-content {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.publish-lint-list {
+  margin: 0;
+  padding-left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
 .publish-success-banner {
   display: flex;
   align-items: flex-start;
