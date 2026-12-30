@@ -14,6 +14,7 @@ export default function Slide4({
   brandTokens,
   isCustomBrandKit,
   exportSingleSlide,
+  onOverflowChange,
 }: Slide4Props) {
   const headline = slideData?.headline || '';
   const points = Array.isArray(slideData?.points) ? slideData.points : [];
@@ -29,6 +30,7 @@ export default function Slide4({
       brandTokens={brandTokens}
       isCustomBrandKit={isCustomBrandKit}
       exportSingleSlide={exportSingleSlide}
+      onOverflowChange={onOverflowChange}
       backgroundImage={backgroundImage}
       badgeText="INTEGRATION"
       badgeClass="badge-go"

@@ -502,10 +502,13 @@ class FormatAwarePublishAndRepurposeTests {
         sourceDynamic = jobRepository.saveAndFlush(sourceDynamic);
 
         RenderingService renderingService = mock(RenderingService.class);
+        RenderingService.SingleFrameRenderResult stubResult = new RenderingService.SingleFrameRenderResult(
+                new RenderingService.RenderArtifacts(List.of(JPEG_URL), null, com.instaworkflow.api.service.VisionQaService.UNSCORED, "Vision QA skipped"),
+                new byte[0]);
         when(renderingService.renderSingleFrame(any(), any(), any(), any(), any(), any(), eq(false)))
-                .thenReturn(new RenderingService.SingleFrameRenderResult(
-                        new RenderingService.RenderArtifacts(List.of(JPEG_URL), null, com.instaworkflow.api.service.VisionQaService.UNSCORED, "Vision QA skipped"),
-                        new byte[0]));
+                .thenReturn(stubResult);
+        when(renderingService.renderSingleFrame(any(), any(), any(), any(), any(), any(), eq(false), eq(kitA.getId()), eq(1L)))
+                .thenReturn(stubResult);
 
         InstagramProperties props = liveProps("global", "global");
         props.setDryRun(true);

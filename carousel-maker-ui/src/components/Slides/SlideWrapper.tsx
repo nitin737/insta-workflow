@@ -1,13 +1,16 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import {
   DEFAULT_ASPECT_RATIO,
+  OVERFLOW_BLOCK_SELECTOR,
+  OVERFLOW_ROOT_SELECTOR,
   getSlideDimensions,
-  hasElementOverflow,
+  hasAnyElementOverflow,
   type AspectRatio,
 } from '../../utils/slideHelpers';
 import {
   DEFAULT_BRAND_KIT,
   buildBrandKitSlideCssVars,
+  getSafeLogoDataUrl,
   type BrandKitTokens,
 } from '../../utils/brandKitStore';
 
@@ -19,6 +22,7 @@ interface SlideWrapperProps {
   brandTokens?: BrandKitTokens;
   isCustomBrandKit?: boolean;
   exportSingleSlide: (slideNumber: number) => void;
+  onOverflowChange?: (slideNumber: number, isOverflowing: boolean) => void;
   backgroundImage: string;
   showHeader?: boolean;
   badgeText?: string;
@@ -37,6 +41,7 @@ export default function SlideWrapper({
   brandTokens,
   isCustomBrandKit = false,
   exportSingleSlide,
+  onOverflowChange,
   backgroundImage,
   showHeader = true,
   badgeText = '',
@@ -51,6 +56,22 @@ export default function SlideWrapper({
   const slideInnerRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(0.38);
   const [isOverflowing, setIsOverflowing] = useState(false);
+  const onOverflowChangeRef = useRef(onOverflowChange);
+  const lastReportedOverflowRef = useRef<boolean | null>(null);
+
+  useEffect(() => {
+    onOverflowChangeRef.current = onOverflowChange;
+  }, [onOverflowChange]);
+
+  useEffect(() => {
+    lastReportedOverflowRef.current = null;
+    return () => {
+      if (lastReportedOverflowRef.current === true) {
+        onOverflowChangeRef.current?.(slideNumber, false);
+      }
+      lastReportedOverflowRef.current = null;
+    };
+  }, [slideNumber]);
 
   useEffect(() => {
     if (!isScalingActive) return;
@@ -76,25 +97,42 @@ export default function SlideWrapper({
     const slideEl = slideInnerRef.current;
     if (!slideEl) return;
 
-    const target = slideEl.querySelector<HTMLElement>('.slide-content, .github-hero-center') ?? slideEl;
+    const rootTarget =
+      slideEl.querySelector<HTMLElement>(OVERFLOW_ROOT_SELECTOR) ?? slideEl;
+    const innerBlocks = Array.from(
+      slideEl.querySelectorAll<HTMLElement>(OVERFLOW_BLOCK_SELECTOR),
+    );
+    const measuredTargets = [
+      rootTarget,
+      ...innerBlocks.filter((el) => el !== rootTarget),
+    ];
     let cancelled = false;
 
     const measureOverflow = () => {
       if (cancelled) return;
-      const overflowing = hasElementOverflow({
-        scrollHeight: target.scrollHeight,
-        clientHeight: target.clientHeight,
-        scrollWidth: target.scrollWidth,
-        clientWidth: target.clientWidth,
-      });
+      const overflowing = hasAnyElementOverflow(
+        measuredTargets.map((el) => ({
+          scrollHeight: el.scrollHeight,
+          clientHeight: el.clientHeight,
+          scrollWidth: el.scrollWidth,
+          clientWidth: el.clientWidth,
+        })),
+        2,
+      );
       setIsOverflowing((prev) => (prev === overflowing ? prev : overflowing));
+      if (lastReportedOverflowRef.current !== overflowing) {
+        lastReportedOverflowRef.current = overflowing;
+        onOverflowChangeRef.current?.(slideNumber, overflowing);
+      }
     };
 
     measureOverflow();
     const rafId = requestAnimationFrame(measureOverflow);
     const observer = new ResizeObserver(measureOverflow);
-    observer.observe(target);
-    if (target !== slideEl) {
+    for (const el of measuredTargets) {
+      observer.observe(el);
+    }
+    if (!measuredTargets.includes(slideEl)) {
       observer.observe(slideEl);
     }
 
@@ -107,7 +145,7 @@ export default function SlideWrapper({
       cancelAnimationFrame(rafId);
       observer.disconnect();
     };
-  }, [children, isScalingActive, slideWidth, slideHeight]);
+  }, [children, isScalingActive, slideNumber, slideWidth, slideHeight]);
 
   const resolvedBackground =
     backgroundImage && !/^(https?:|data:|\/)/.test(backgroundImage)
@@ -140,6 +178,7 @@ export default function SlideWrapper({
       ? brandTokens.ctaFooter
       : footerAction;
   const resolvedHandle = handle || brandTokens?.handle || '@golang_verse';
+  const safeLogoDataUrl = getSafeLogoDataUrl(brandTokens?.logoDataUrl);
 
   return (
     <div className="slide-card-shell">
@@ -163,7 +202,16 @@ export default function SlideWrapper({
           >
             {showHeader && (
               <div className="slide-header">
-                <div className={`slide-badge ${badgeClass}`}>{badgeText}</div>
+                <div className="slide-header-left">
+                  {safeLogoDataUrl && (
+                    <img
+                      className="slide-header-logo"
+                      src={safeLogoDataUrl}
+                      alt=""
+                    />
+                  )}
+                  <div className={`slide-badge ${badgeClass}`}>{badgeText}</div>
+                </div>
                 <div className="footer-page">{slideNumber} / {totalSlides}</div>
               </div>
             )}

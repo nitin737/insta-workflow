@@ -20,6 +20,7 @@ export interface SlideBlockRendererProps {
   brandTokens?: BrandKitTokens;
   isCustomBrandKit?: boolean;
   exportSingleSlide: (slideNumber: number) => void;
+  onOverflowChange?: (slideNumber: number, isOverflowing: boolean) => void;
 }
 
 export default function SlideBlockRenderer({
@@ -34,6 +35,7 @@ export default function SlideBlockRenderer({
   brandTokens,
   isCustomBrandKit,
   exportSingleSlide,
+  onOverflowChange,
 }: SlideBlockRendererProps) {
   const shared = {
     slideNumber,
@@ -45,6 +47,7 @@ export default function SlideBlockRenderer({
     brandTokens,
     isCustomBrandKit,
     exportSingleSlide,
+    onOverflowChange,
   };
 
   switch (block.type) {

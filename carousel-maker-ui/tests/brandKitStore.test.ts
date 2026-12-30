@@ -7,12 +7,14 @@ import {
   DEFAULT_BRAND_KIT,
   DEFAULT_BRAND_KIT_ID,
   MAX_BRAND_LOGO_DATA_URL_BYTES,
+  MAX_CTA_FOOTER_LENGTH,
   buildBrandKitSlideCssVars,
   computeContrastRatio,
   createInMemoryBrandKitRepository,
   createIndexedDbBrandKitRepository,
   evaluateContrastAa,
   extractBrandKitTokens,
+  getSafeLogoDataUrl,
   resolveActiveBrandKit,
   resolveSafeBackgroundHex,
   validateBrandKitRecord,
@@ -26,15 +28,23 @@ import {
 import { probeInstaApiReachable } from '../src/hooks/useInstaApiStatus.ts';
 
 describe('brandKitStore helpers & token contract (E02-REQ-01..03)', () => {
-  it('validates logo data URLs strictly (allows safe raster images within cap, rejects svg/urls/oversized)', () => {
+  it('validates logo data URLs strictly (allows png/jpeg/jpg/webp within UTF-8 512 KB, rejects gif/svg/urls/oversized)', () => {
     const validPng = 'data:image/png;base64,iVBORw0KGgo=';
+    const validJpg = 'data:image/jpg;base64,/9j/4AAQSkZJRg==';
+    const validWebp = 'data:image/webp;base64,UklGRg==';
     assert.equal(validateLogoDataUrl(validPng), validPng);
+    assert.equal(validateLogoDataUrl(validJpg), validJpg);
+    assert.equal(validateLogoDataUrl(validWebp), validWebp);
     assert.equal(validateLogoDataUrl(''), undefined);
+    assert.equal(getSafeLogoDataUrl(validPng), validPng);
+    assert.equal(getSafeLogoDataUrl('data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'), undefined);
 
     for (const bad of [
       'https://evil.example/logo.png',
       'javascript:alert(1)',
       'data:image/svg+xml;base64,PHN2Zz4=',
+      'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7',
+      'data:image/png;base64,abc"><script>alert(1)</script>',
       `data:image/png;base64,${'A'.repeat(MAX_BRAND_LOGO_DATA_URL_BYTES)}`,
     ]) {
       assert.throws(
@@ -42,6 +52,24 @@ describe('brandKitStore helpers & token contract (E02-REQ-01..03)', () => {
         (err: unknown) => err instanceof BrandKitStoreError && err.code === 'VALIDATION',
       );
     }
+  });
+
+  it('caps initials at 4 chars and includes initials and logoDataUrl in BrandKitTokens (REQ-05)', async () => {
+    const validLogo = 'data:image/png;base64,iVBORw0KGgo=';
+    const repo = createInMemoryBrandKitRepository({ idFactory: () => 'kit-4char' });
+    const created = await repo.create({
+      name: 'Four Char Lab',
+      handle: '@fourchar',
+      initials: 'abcdef',
+      logoDataUrl: validLogo,
+    });
+    assert.equal(created.initials, 'ABCD');
+    const tokens = extractBrandKitTokens(created);
+    assert.equal(tokens.initials, 'ABCD');
+    assert.equal(tokens.logoDataUrl, validLogo);
+
+    const updated = await repo.update('kit-4char', { initials: 'wxyz99' });
+    assert.equal(updated.initials, 'WXYZ');
   });
 
   it('falls back to built-in Go-AI Tech Neon when no kit matches or brandKitId is null', () => {
@@ -157,6 +185,84 @@ describe('BrandKitRepository persistence & reload (E02-REQ-01, 09)', () => {
         }),
       (err: unknown) => err instanceof BrandKitStoreError && err.code === 'CORRUPT',
     );
+    assert.throws(
+      () =>
+        validateBrandKitRecord({
+          ...DEFAULT_BRAND_KIT,
+          id: 'bad-js-logo',
+          logoDataUrl: 'javascript:alert(1)',
+        }),
+      (err: unknown) => err instanceof BrandKitStoreError && err.code === 'CORRUPT',
+    );
+    assert.throws(
+      () =>
+        validateBrandKitRecord({
+          ...DEFAULT_BRAND_KIT,
+          id: 'bad-num-logo',
+          logoDataUrl: 42,
+        }),
+      (err: unknown) => err instanceof BrandKitStoreError && err.code === 'CORRUPT',
+    );
+  });
+
+  it('strips legacy GIF logoDataUrl on IndexedDB read without throwing CORRUPT while keeping write rejection', async () => {
+    const legacyGif = 'data:IMAGE/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+    const record = validateBrandKitRecord({
+      ...DEFAULT_BRAND_KIT,
+      id: 'legacy-gif',
+      logoDataUrl: legacyGif,
+    });
+    assert.equal(record.id, 'legacy-gif');
+    assert.equal(record.logoDataUrl, undefined);
+
+    const backingStore = new Map<string, unknown>([
+      [
+        'legacy-gif',
+        {
+          ...DEFAULT_BRAND_KIT,
+          id: 'legacy-gif',
+          name: 'Legacy GIF Kit',
+          logoDataUrl: legacyGif,
+        },
+      ],
+    ]);
+    const repo = createInMemoryBrandKitRepository({ backingStore });
+    const list = await repo.list();
+    assert.equal(list.length, 1);
+    assert.equal(list[0].logoDataUrl, undefined);
+    await assert.rejects(
+      () => repo.update('legacy-gif', { logoDataUrl: legacyGif }),
+      (err: unknown) => err instanceof BrandKitStoreError && err.code === 'VALIDATION',
+    );
+  });
+
+  it('enforces MAX_CTA_FOOTER_LENGTH on writes while allowing legacy >80-char reads', async () => {
+    const exact80 = 'A'.repeat(MAX_CTA_FOOTER_LENGTH);
+    const over80 = 'B'.repeat(MAX_CTA_FOOTER_LENGTH + 1);
+    const repo = createInMemoryBrandKitRepository({ idFactory: () => 'cta-kit' });
+
+    const created = await repo.create({
+      name: 'CTA Kit',
+      handle: '@cta',
+      ctaFooter: `  ${exact80}  `,
+    });
+    assert.equal(created.ctaFooter, exact80);
+
+    await assert.rejects(
+      () => repo.create({ name: 'Long CTA', handle: '@cta', ctaFooter: over80 }),
+      (err: unknown) => err instanceof BrandKitStoreError && err.code === 'VALIDATION',
+    );
+    await assert.rejects(
+      () => repo.update('cta-kit', { ctaFooter: over80 }),
+      (err: unknown) => err instanceof BrandKitStoreError && err.code === 'VALIDATION',
+    );
+
+    const legacy = validateBrandKitRecord({
+      ...DEFAULT_BRAND_KIT,
+      id: 'legacy-cta',
+      ctaFooter: `  ${over80}  `,
+    });
+    assert.equal(legacy.ctaFooter, over80);
   });
 
   it('clears an existing logoDataUrl when update receives an empty string', async () => {

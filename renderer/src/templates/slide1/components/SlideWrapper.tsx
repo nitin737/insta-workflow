@@ -1,4 +1,5 @@
 import React, { ReactNode } from 'react';
+import { resolveBgStyle, sanitizeLogoDataUrl, type BgStyle } from '../../../themes';
 
 interface SlideWrapperProps {
   slideNumber: number;
@@ -9,6 +10,9 @@ interface SlideWrapperProps {
   handle?: string;
   footerAction?: string;
   totalSlides?: number;
+  logoDataUrl?: string;
+  bgStyle?: BgStyle;
+  isCustomBrandKit?: boolean;
   children?: ReactNode;
 }
 
@@ -29,31 +33,50 @@ export default function SlideWrapper({
   handle = '@golang_verse',
   footerAction = 'Swipe →',
   totalSlides = 5,
+  logoDataUrl,
+  bgStyle,
+  isCustomBrandKit = false,
   children
 }: SlideWrapperProps) {
   const safeBg = sanitizeCssUrl(backgroundImage);
+  const safeLogoDataUrl = sanitizeLogoDataUrl(logoDataUrl);
+  const resolvedBgStyle = resolveBgStyle(bgStyle, 'radial');
+  const innerClassName = isCustomBrandKit
+    ? `slide-inner slide-inner--bg-${resolvedBgStyle}`
+    : 'slide-inner';
+  const innerStyle = isCustomBrandKit
+    ? { backgroundColor: 'var(--color-primary)' }
+    : safeBg
+      ? {
+          backgroundImage: `linear-gradient(180deg, rgba(11, 15, 25, 0.36) 0%, rgba(11, 15, 25, 0.46) 100%), url('${safeBg}')`,
+          backgroundSize: 'cover',
+          backgroundPosition: 'center',
+          backgroundRepeat: 'no-repeat',
+        }
+      : undefined;
+
   return (
     <div 
       className={`slide-wrapper actual-size`} 
       id={`slide-${slideNumber}-wrap`}
     >
       <div 
-        className="slide-inner" 
+        className={innerClassName}
         id={`slide-${slideNumber}`} 
-        style={
-          safeBg
-            ? {
-                backgroundImage: `linear-gradient(180deg, rgba(11, 15, 25, 0.36) 0%, rgba(11, 15, 25, 0.46) 100%), url('${safeBg}')`,
-                backgroundSize: 'cover',
-                backgroundPosition: 'center',
-                backgroundRepeat: 'no-repeat',
-              }
-            : undefined
-        }
+        style={innerStyle}
       >
         {showHeader && (
           <div className="slide-header">
-            <div className={`slide-badge ${badgeClass}`}>{badgeText}</div>
+            <div className="slide-header-left">
+              {safeLogoDataUrl && (
+                <img
+                  className="slide-header-logo"
+                  src={safeLogoDataUrl}
+                  alt=""
+                />
+              )}
+              <div className={`slide-badge ${badgeClass}`}>{badgeText}</div>
+            </div>
             <div className="footer-page">{slideNumber} / {totalSlides}</div>
           </div>
         )}

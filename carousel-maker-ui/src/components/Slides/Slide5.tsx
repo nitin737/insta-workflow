@@ -16,6 +16,7 @@ export default function Slide5({
   brandTokens,
   isCustomBrandKit,
   exportSingleSlide,
+  onOverflowChange,
 }: Slide5Props) {
   const headline = slideData?.headline || 'Get Started in Seconds.';
   const quickstart = slideData?.quickstart || '';
@@ -35,6 +36,7 @@ export default function Slide5({
       brandTokens={brandTokens}
       isCustomBrandKit={isCustomBrandKit}
       exportSingleSlide={exportSingleSlide}
+      onOverflowChange={onOverflowChange}
       backgroundImage={backgroundImage}
       badgeText="GET STARTED"
       badgeClass="badge-ai"

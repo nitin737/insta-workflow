@@ -32,10 +32,17 @@ import {
   buildSlideJpegFileName,
   captureSlideJpegBlob,
   captureSlidePngBlobs,
+  parseHashtagsInput,
   type CaptureSlideJpegOptions,
   type CaptureSlidePngBlobsOptions,
   type CapturedSlidePng,
 } from '../utils/exportCarousel';
+import type { SlideBlock } from '../types/carousel';
+import {
+  formatLintSummaryLabel,
+  lintCarouselBeforePublish,
+  type LintWarning,
+} from '../utils/publishLinter';
 import {
   getFormatChipVariant,
   getStatusLabel,
@@ -61,6 +68,9 @@ export interface PublishToInstagramActionProps {
   activeBrandKit?: BrandKit | null;
   disabled?: boolean;
   totalSlides?: number;
+  slides?: readonly SlideBlock[];
+  overflowBySlide?: Record<number, boolean>;
+  lintWarnings?: readonly LintWarning[];
   buttonClassName?: string;
   captureBlobsFn?: (options: CaptureSlidePngBlobsOptions) => Promise<CapturedSlidePng[]>;
   captureJpegFn?: (options: CaptureSlideJpegOptions) => Promise<Blob>;
@@ -84,6 +94,9 @@ export default function PublishToInstagramAction({
   activeBrandKit = null,
   disabled = false,
   totalSlides = TOTAL_SLIDES,
+  slides,
+  overflowBySlide = {},
+  lintWarnings = [],
   buttonClassName = 'btn btn-publish',
   captureBlobsFn = captureSlidePngBlobs,
   captureJpegFn = captureSlideJpegBlob,
@@ -126,6 +139,16 @@ export default function PublishToInstagramAction({
   const effectiveAspectRatio: AspectRatio = isStory ? '9:16' : aspectRatio;
   const dimensionsLabel = formatSlideDimensions(effectiveAspectRatio);
   const apiBaseUrl = getInstaApiBaseUrl();
+  const modalLintWarnings: readonly LintWarning[] =
+    isOpen && Array.isArray(slides)
+      ? lintCarouselBeforePublish({
+          mediaFormat,
+          caption: isStory ? '' : caption,
+          hashtags: isStory ? [] : parseHashtagsInput(hashtags),
+          slides: [...slides],
+          overflowBySlide,
+        })
+      : lintWarnings;
 
   const openModal = () => {
     setTopic(defaultTopic.trim());
@@ -264,6 +287,16 @@ export default function PublishToInstagramAction({
       >
         <Send size={15} aria-hidden="true" />
         <span>Publish / Schedule to Instagram</span>
+        {lintWarnings.length > 0 && (
+          <span
+            className="publish-btn-warn-badge"
+            data-testid="publish-btn-lint-badge"
+            title={lintWarnings.map((w) => w.message).join('\n')}
+          >
+            <AlertTriangle size={12} aria-hidden="true" />
+            <span>{lintWarnings.length}</span>
+          </span>
+        )}
       </button>
 
       {isOpen &&
@@ -390,6 +423,29 @@ export default function PublishToInstagramAction({
                       {totalSlides - MAX_UPLOAD_SLIDES === 1 ? 'slide' : 'slides'} or export as
                       ZIP/PDF instead — your deck stays intact.
                     </span>
+                  </div>
+                )}
+
+                {modalLintWarnings.length > 0 && (
+                  <div
+                    role="status"
+                    className="publish-warning-box publish-lint-box"
+                    data-testid="publish-lint-warnings"
+                  >
+                    <AlertTriangle size={16} aria-hidden="true" />
+                    <div className="publish-lint-content">
+                      <strong>
+                        Pre-publish checks ({formatLintSummaryLabel(modalLintWarnings)} — advisory,
+                        does not block publishing)
+                      </strong>
+                      <ul className="publish-lint-list">
+                        {modalLintWarnings.map((warning, idx) => (
+                          <li key={`${warning.ruleId}-${warning.slideNumber ?? 'deck'}-${idx}`}>
+                            {warning.message}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
                   </div>
                 )}
 

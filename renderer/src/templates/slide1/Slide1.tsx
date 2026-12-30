@@ -5,6 +5,7 @@ import GithubHero from './components/GithubHero';
 import GithubStats from './components/GithubStats';
 import GithubLanguageBar from './components/GithubLanguageBar';
 import GithubContributors from './components/GithubContributors';
+import type { BgStyle } from '../../themes';
 
 export interface Slide1Props {
   owner?: string;
@@ -28,6 +29,9 @@ export interface Slide1Props {
   handle?: string;
   footerAction?: string;
   contributorAvatars?: string[];
+  logoDataUrl?: string;
+  bgStyle?: BgStyle;
+  isCustomBrandKit?: boolean;
   isTemplate?: boolean;
 }
 
@@ -53,6 +57,9 @@ export default function Slide1({
   handle = "@golang_verse",
   footerAction = "Swipe →",
   contributorAvatars,
+  logoDataUrl,
+  bgStyle,
+  isCustomBrandKit = false,
   isTemplate = false,
 }: Slide1Props) {
   // Convert relative path to absolute or correctly resolve for renderer
@@ -67,6 +74,9 @@ export default function Slide1({
       showHeader={false}
       handle={isTemplate ? "@[[${carousel.slide1.owner}]]" : handle}
       footerAction={footerAction}
+      logoDataUrl={logoDataUrl}
+      bgStyle={bgStyle}
+      isCustomBrandKit={isCustomBrandKit}
     >
       <div className="glow-accent-1"></div>
 

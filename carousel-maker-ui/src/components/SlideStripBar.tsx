@@ -11,6 +11,11 @@ import {
   X,
 } from 'lucide-react';
 import type { SlideBlock, SlideBlockType } from '../types/carousel';
+import {
+  formatLintSummaryLabel,
+  getWarningsForSlide,
+  type LintWarning,
+} from '../utils/publishLinter';
 import { SLIDE_BLOCK_META, SLIDE_BLOCK_TYPES } from '../utils/slideBlockAdapter';
 import { MAX_UPLOAD_SLIDES } from '../services/instaApi';
 
@@ -21,6 +26,7 @@ export interface SlideStripBarProps {
   activeSlideIndex: number;
   isLoading?: boolean;
   jsonError?: string | null;
+  lintWarnings?: readonly LintWarning[];
   onSelectSlide: (slideNumber: number) => void;
   onAddSlide: (type: SlideBlockType) => void;
   onDuplicateSlide: (index: number) => void;
@@ -33,6 +39,7 @@ export default function SlideStripBar({
   activeSlideIndex,
   isLoading = false,
   jsonError = null,
+  lintWarnings = [],
   onSelectSlide,
   onAddSlide,
   onDuplicateSlide,
@@ -107,6 +114,17 @@ export default function SlideStripBar({
           <span className="draft-count-badge" data-testid="slide-strip-count">
             {slides.length} {slides.length === 1 ? 'slide' : 'slides'}
           </span>
+          {lintWarnings.length > 0 && (
+            <span
+              className="slide-strip-lint-badge"
+              role="status"
+              data-testid="slide-strip-lint-summary"
+              title={lintWarnings.map((w) => w.message).join('\n')}
+            >
+              <AlertTriangle size={11} aria-hidden="true" />
+              <span>{formatLintSummaryLabel(lintWarnings)}</span>
+            </span>
+          )}
         </div>
         <button
           ref={addTriggerRef}
@@ -166,6 +184,8 @@ export default function SlideStripBar({
             const num = idx + 1;
             const meta = SLIDE_BLOCK_META[block.type];
             const isActive = activeSlideIndex === idx;
+            const slideWarnings = getWarningsForSlide(lintWarnings, num);
+            const hasOverflowWarning = slideWarnings.some((w) => w.ruleId === 'SLIDE_OVERFLOW');
             const isDragging = draggingIndex === idx;
             const isDragOver =
               dragOverIndex === idx && draggingIndex !== null && draggingIndex !== idx;
@@ -222,7 +242,7 @@ export default function SlideStripBar({
                   setDraggingIndex(null);
                   setDragOverIndex(null);
                 }}
-                className={`slide-strip-item ${isActive ? 'is-active' : ''} ${isDragging ? 'is-dragging' : ''} ${isDragOver ? 'is-drag-over' : ''}`}
+                className={`slide-strip-item ${isActive ? 'is-active' : ''} ${slideWarnings.length > 0 ? 'has-warning' : ''} ${isDragging ? 'is-dragging' : ''} ${isDragOver ? 'is-drag-over' : ''}`}
               >
                 <div className="slide-strip-select-row">
                   <span className="slide-strip-drag-handle" aria-hidden="true" title="Drag to reorder">
@@ -239,6 +259,18 @@ export default function SlideStripBar({
                     <span>·</span>
                     <span>{meta.shortLabel}</span>
                   </button>
+                  {slideWarnings.length > 0 && (
+                    <span
+                      className="slide-strip-item-warning"
+                      role="status"
+                      data-testid={`slide-strip-warning-${num}`}
+                      title={slideWarnings.map((w) => w.message).join('\n')}
+                      aria-label={slideWarnings.map((w) => w.message).join('; ')}
+                    >
+                      <AlertTriangle size={11} aria-hidden="true" />
+                      <span>{hasOverflowWarning ? 'Overflow' : slideWarnings.length}</span>
+                    </span>
+                  )}
                 </div>
 
                 <div className="slide-strip-item-actions">

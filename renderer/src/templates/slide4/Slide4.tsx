@@ -1,6 +1,7 @@
 import React from 'react';
 import SlideWrapper from '../slide1/components/SlideWrapper';
 import { TemplateArray } from '../../components/TemplateArray';
+import type { BgStyle } from '../../themes';
 
 export interface Slide4Props {
   slideNumber?: number;
@@ -10,6 +11,9 @@ export interface Slide4Props {
   backgroundImage?: string;
   handle?: string;
   footerAction?: string;
+  logoDataUrl?: string;
+  bgStyle?: BgStyle;
+  isCustomBrandKit?: boolean;
   isTemplate?: boolean;
 }
 
@@ -21,6 +25,9 @@ export default function Slide4({
   backgroundImage = "../assets/other-slide-bg.jpg",
   handle = "@golang_verse",
   footerAction = "Swipe →",
+  logoDataUrl,
+  bgStyle,
+  isCustomBrandKit = false,
   isTemplate = false,
 }: Slide4Props) {
   return (
@@ -32,6 +39,9 @@ export default function Slide4({
       badgeClass="badge-go"
       handle={isTemplate ? "@[[${carousel.slide1.owner}]]" : handle}
       footerAction={footerAction}
+      logoDataUrl={logoDataUrl}
+      bgStyle={bgStyle}
+      isCustomBrandKit={isCustomBrandKit}
     >
       <div className="slide-content" style={{ display: 'flex', flexDirection: 'column', gap: '32px', justifyContent: 'center', flex: 1 }}>
         <h2 className="slide-subtitle" style={{ fontSize: '2.8rem', color: '#f8fafc', marginBottom: '10px' }}>

@@ -5,6 +5,7 @@ export const BRAND_KITS_STORE_NAME = 'brand_kits';
 export const DEFAULT_BRAND_KIT_ID = 'builtin-go-ai-tech-neon';
 export const DEFAULT_SLIDE_BACKGROUND = '#0B0F19';
 export const MAX_BRAND_LOGO_DATA_URL_BYTES = 512 * 1024;
+export const MAX_CTA_FOOTER_LENGTH = 80;
 
 export type BrandBgStyle = 'solid' | 'grid' | 'radial';
 export type BrandFontPair = 'space-jetbrains' | 'system-mono' | 'editorial-mono';
@@ -42,6 +43,8 @@ export interface BrandKitTokens {
   fontPair: BrandFontPair;
   handle: string;
   ctaFooter: string;
+  initials?: string;
+  logoDataUrl?: string;
 }
 
 export interface CreateBrandKitInput {
@@ -164,7 +167,20 @@ export const evaluateContrastAa = (
 const HEX_COLOR_RE = /^#[0-9A-Fa-f]{6}$/;
 const VALID_BG_STYLES = new Set<BrandBgStyle>(['solid', 'grid', 'radial']);
 const VALID_FONT_PAIRS = new Set<BrandFontPair>(['space-jetbrains', 'system-mono', 'editorial-mono']);
-const SAFE_LOGO_DATA_URL_RE = /^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/i;
+const SAFE_LOGO_DATA_URL_RE = /^data:image\/(?:png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/i;
+const LEGACY_GIF_DATA_URL_RE = /^data:image\/gif;base64,/i;
+const UTF8_ENCODER = new TextEncoder();
+
+const getUtf8ByteLength = (value: string): number => UTF8_ENCODER.encode(value).byteLength;
+
+export const getSafeLogoDataUrl = (raw: unknown): string | undefined => {
+  if (typeof raw !== 'string') return undefined;
+  const trimmed = raw.trim();
+  if (!trimmed) return undefined;
+  if (!SAFE_LOGO_DATA_URL_RE.test(trimmed)) return undefined;
+  if (getUtf8ByteLength(trimmed) > MAX_BRAND_LOGO_DATA_URL_BYTES) return undefined;
+  return trimmed;
+};
 
 export const FONT_PAIR_OPTIONS: ReadonlyArray<{
   value: BrandFontPair;
@@ -187,7 +203,7 @@ export const FONT_PAIR_OPTIONS: ReadonlyArray<{
   {
     value: 'editorial-mono',
     label: 'Editorial Serif + JetBrains Mono',
-    headingFamily: "Georgia, 'Times New Roman', serif",
+    headingFamily: "'Lora', Georgia, 'Times New Roman', serif",
     monoFamily: "'JetBrains Mono', ui-monospace, Menlo, monospace",
   },
 ];
@@ -256,20 +272,36 @@ export const deriveBrandInitials = (name: string, handle = ''): string => {
   return source.slice(0, 2).toUpperCase();
 };
 
+const normalizeCtaFooter = (raw: unknown, fallback: string): string => {
+  if (raw === undefined || raw === null) return fallback;
+  if (typeof raw !== 'string') {
+    throw new BrandKitStoreError('VALIDATION', 'CTA footer must be text.');
+  }
+  const trimmed = raw.trim();
+  if (!trimmed) return fallback;
+  if (trimmed.length > MAX_CTA_FOOTER_LENGTH) {
+    throw new BrandKitStoreError(
+      'VALIDATION',
+      `CTA footer must be at most ${MAX_CTA_FOOTER_LENGTH} characters.`,
+    );
+  }
+  return trimmed;
+};
+
 export const validateLogoDataUrl = (raw: unknown): string | undefined => {
   if (raw === undefined || raw === null) return undefined;
   if (typeof raw !== 'string') {
-    throw new BrandKitStoreError('VALIDATION', 'Logo must be a PNG, JPEG, WebP, or GIF image data URL.');
+    throw new BrandKitStoreError('VALIDATION', 'Logo must be a PNG, JPEG, or WebP image data URL.');
   }
   const trimmed = raw.trim();
   if (!trimmed) return undefined;
   if (!SAFE_LOGO_DATA_URL_RE.test(trimmed)) {
     throw new BrandKitStoreError(
       'VALIDATION',
-      'Logo must be a PNG, JPEG, WebP, or GIF image data URL.',
+      'Logo must be a PNG, JPEG, or WebP image data URL.',
     );
   }
-  if (trimmed.length > MAX_BRAND_LOGO_DATA_URL_BYTES) {
+  if (getUtf8ByteLength(trimmed) > MAX_BRAND_LOGO_DATA_URL_BYTES) {
     throw new BrandKitStoreError(
       'VALIDATION',
       'Logo image exceeds the 512 KB local size cap. Choose a smaller image.',
@@ -312,12 +344,9 @@ export const buildNewBrandKitRecord = (
   const logoDataUrl = validateLogoDataUrl(input.logoDataUrl);
   const initials =
     typeof input.initials === 'string' && input.initials.trim()
-      ? input.initials.trim().slice(0, 3).toUpperCase()
+      ? input.initials.trim().slice(0, 4).toUpperCase()
       : deriveBrandInitials(name, handle);
-  const ctaFooter =
-    typeof input.ctaFooter === 'string' && input.ctaFooter.trim()
-      ? input.ctaFooter.trim()
-      : DEFAULT_BRAND_KIT.ctaFooter;
+  const ctaFooter = normalizeCtaFooter(input.ctaFooter, DEFAULT_BRAND_KIT.ctaFooter);
   const now = (options.nowFactory ?? (() => new Date().toISOString()))();
   const id = (options.idFactory ?? generateBrandKitId)();
 
@@ -421,11 +450,11 @@ export const applyBrandKitUpdate = (
     input.logoDataUrl !== undefined ? validateLogoDataUrl(input.logoDataUrl) : existing.logoDataUrl;
   const initials =
     input.initials !== undefined
-      ? input.initials.trim().slice(0, 3).toUpperCase() || deriveBrandInitials(name, handle)
+      ? input.initials.trim().slice(0, 4).toUpperCase() || deriveBrandInitials(name, handle)
       : existing.initials;
   const ctaFooter =
     input.ctaFooter !== undefined
-      ? input.ctaFooter.trim() || DEFAULT_BRAND_KIT.ctaFooter
+      ? normalizeCtaFooter(input.ctaFooter, DEFAULT_BRAND_KIT.ctaFooter)
       : existing.ctaFooter;
   const now = (options.nowFactory ?? (() => new Date().toISOString()))();
 
@@ -496,15 +525,23 @@ export const validateBrandKitRecord = (raw: unknown): BrandKit => {
   if (typeof raw.createdAt !== 'string' || typeof raw.updatedAt !== 'string') {
     throw new BrandKitStoreError('CORRUPT', 'Saved Brand Kit record is missing valid timestamps.');
   }
+  let sanitizedLogoDataUrl: string | undefined;
   if (raw.logoDataUrl !== undefined) {
-    try {
-      validateLogoDataUrl(raw.logoDataUrl);
-    } catch (err: unknown) {
-      throw new BrandKitStoreError(
-        'CORRUPT',
-        err instanceof Error ? err.message : 'Saved Brand Kit record contains an invalid logo.',
-        err,
-      );
+    if (
+      typeof raw.logoDataUrl === 'string' &&
+      LEGACY_GIF_DATA_URL_RE.test(raw.logoDataUrl.trim())
+    ) {
+      sanitizedLogoDataUrl = undefined;
+    } else {
+      try {
+        sanitizedLogoDataUrl = validateLogoDataUrl(raw.logoDataUrl);
+      } catch (err: unknown) {
+        throw new BrandKitStoreError(
+          'CORRUPT',
+          err instanceof Error ? err.message : 'Saved Brand Kit record contains an invalid logo.',
+          err,
+        );
+      }
     }
   }
 
@@ -520,14 +557,14 @@ export const validateBrandKitRecord = (raw: unknown): BrandKit => {
     surfaceHex: raw.surfaceHex.toUpperCase(),
     bgStyle: raw.bgStyle as BrandBgStyle,
     fontPair: raw.fontPair as BrandFontPair,
-    ctaFooter: raw.ctaFooter,
+    ctaFooter: raw.ctaFooter.trim(),
     isDefault: raw.isDefault,
     createdAt: raw.createdAt,
     updatedAt: raw.updatedAt,
   };
 
-  if (typeof raw.logoDataUrl === 'string' && raw.logoDataUrl.trim()) {
-    record.logoDataUrl = raw.logoDataUrl.trim();
+  if (sanitizedLogoDataUrl !== undefined) {
+    record.logoDataUrl = sanitizedLogoDataUrl;
   }
   if (
     raw.instagramAccountId !== undefined &&
@@ -548,16 +585,24 @@ export const validateBrandKitRecord = (raw: unknown): BrandKit => {
   return record;
 };
 
-export const extractBrandKitTokens = (kit: BrandKit): BrandKitTokens => ({
-  bgHex: kit.bgHex,
-  surfaceHex: kit.surfaceHex,
-  accent: kit.accent,
-  secondaryAccent: kit.secondaryAccent,
-  bgStyle: kit.bgStyle,
-  fontPair: kit.fontPair,
-  handle: kit.handle,
-  ctaFooter: kit.ctaFooter,
-});
+export const extractBrandKitTokens = (kit: BrandKit): BrandKitTokens => {
+  const safeLogo = getSafeLogoDataUrl(kit.logoDataUrl);
+  const tokens: BrandKitTokens = {
+    bgHex: kit.bgHex,
+    surfaceHex: kit.surfaceHex,
+    accent: kit.accent,
+    secondaryAccent: kit.secondaryAccent,
+    bgStyle: kit.bgStyle,
+    fontPair: kit.fontPair,
+    handle: kit.handle,
+    ctaFooter: kit.ctaFooter,
+    initials: kit.initials,
+  };
+  if (safeLogo !== undefined) {
+    tokens.logoDataUrl = safeLogo;
+  }
+  return tokens;
+};
 
 export const resolveActiveBrandKit = (
   kits: readonly BrandKit[],

@@ -3,6 +3,7 @@ import SlideWrapper from '../slide1/components/SlideWrapper';
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import vscDarkPlus from 'react-syntax-highlighter/dist/esm/styles/prism/vsc-dark-plus.js';
 import { TemplateArray } from '../../components/TemplateArray';
+import type { BgStyle } from '../../themes';
 
 export interface Slide5Props {
   slideNumber?: number;
@@ -18,6 +19,9 @@ export interface Slide5Props {
   backgroundImage?: string;
   handle?: string;
   footerAction?: string;
+  logoDataUrl?: string;
+  bgStyle?: BgStyle;
+  isCustomBrandKit?: boolean;
   isTemplate?: boolean;
 }
 
@@ -110,6 +114,9 @@ export default function Slide5({
   backgroundImage = "../assets/other-slide-bg.jpg",
   handle = "@golang_verse",
   footerAction = "Save Post 🔖",
+  logoDataUrl,
+  bgStyle,
+  isCustomBrandKit = false,
   isTemplate = false,
 }: Slide5Props) {
   const normalizedLang = normalizeLang(language);
@@ -125,6 +132,9 @@ export default function Slide5({
       badgeClass="badge-ai"
       handle={isTemplate ? "@[[${carousel.slide1.owner}]]" : handle}
       footerAction={footerAction}
+      logoDataUrl={logoDataUrl}
+      bgStyle={bgStyle}
+      isCustomBrandKit={isCustomBrandKit}
     >
       <div className="glow-accent-1"></div>
       <div className="glow-accent-2"></div>

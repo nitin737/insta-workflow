@@ -92,8 +92,10 @@ import {
   exportSlideElementAsJpeg,
   exportSlideElementAsPng,
   formatHashtags,
+  parseHashtagsInput,
   type ExportBundleFormat,
 } from '../utils/exportCarousel';
+import { lintCarouselBeforePublish } from '../utils/publishLinter';
 import {
   DEFAULT_EDITOR_MODE,
   parseEditorMode,
@@ -289,6 +291,19 @@ export default function AutoGeneratorPage() {
   const [exportedFormat, setExportedFormat] = useState<ExportBundleFormat | null>(null);
   const [isSingleExporting, setIsSingleExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
+  const [overflowBySlide, setOverflowBySlide] = useState<Record<number, boolean>>({});
+
+  const handleOverflowChange = useCallback((slideNumber: number, isOverflowing: boolean) => {
+    setOverflowBySlide((prev) => {
+      if (Boolean(prev[slideNumber]) === isOverflowing) return prev;
+      if (!isOverflowing) {
+        const next = { ...prev };
+        delete next[slideNumber];
+        return next;
+      }
+      return { ...prev, [slideNumber]: true };
+    });
+  }, []);
 
   const isExporting = exportingFormat !== null || isSingleExporting;
   const exportedTimerRef = useRef<number | null>(null);
@@ -846,6 +861,34 @@ export default function AutoGeneratorPage() {
 
   const formattedHashtags = formatHashtags(data?.hashtags);
 
+  const activeOverflowBySlide = useMemo(() => {
+    const pruned: Record<number, boolean> = {};
+    for (const [key, isOverflowing] of Object.entries(overflowBySlide)) {
+      const slideNumber = Number(key);
+      if (
+        isOverflowing === true &&
+        Number.isInteger(slideNumber) &&
+        slideNumber >= 1 &&
+        slideNumber <= effectiveTotalSlides
+      ) {
+        pruned[slideNumber] = true;
+      }
+    }
+    return pruned;
+  }, [effectiveTotalSlides, overflowBySlide]);
+
+  const lintWarnings = useMemo(() => {
+    if (!data) return [];
+    const effectiveFormat = mediaFormat === 'REEL' ? 'REEL' : mediaFormat;
+    return lintCarouselBeforePublish({
+      mediaFormat: effectiveFormat,
+      caption: effectiveFormat === 'STORY' ? '' : safeCaption,
+      hashtags: effectiveFormat === 'STORY' ? [] : parseHashtagsInput(formattedHashtags),
+      slides: stripSlides,
+      overflowBySlide: activeOverflowBySlide,
+    });
+  }, [activeOverflowBySlide, data, formattedHashtags, mediaFormat, safeCaption, stripSlides]);
+
   const handleCopyCaption = () => {
     const postText = buildCaptionText(data?.caption, data?.hashtags);
     if (!postText) return;
@@ -999,6 +1042,9 @@ export default function AutoGeneratorPage() {
             mediaFormat={mediaFormat === 'REEL' ? 'CAROUSEL' : mediaFormat}
             slideIndex={effectiveActiveSlide}
             totalSlides={effectiveTotalSlides}
+            slides={stripSlides}
+            overflowBySlide={activeOverflowBySlide}
+            lintWarnings={lintWarnings}
             backgroundColor={brandKits.activeTokens.bgHex}
             baseFileName={resolveBaseFileName()}
             activeBrandKit={brandKits.activeKit}
@@ -1510,6 +1556,7 @@ export default function AutoGeneratorPage() {
             jsonError={jsonError}
             jsonPlaceholder="Click Generate JSON above or paste slide JSON here…"
             copyError={copyError}
+            lintWarnings={lintWarnings}
             headerActions={
               <>
                 <button
@@ -1705,6 +1752,7 @@ export default function AutoGeneratorPage() {
                 )}
                 isLoading={draftLibrary.isLoading}
                 jsonError={jsonError}
+                lintWarnings={lintWarnings}
                 onSelectSlide={handleSelectStripSlide}
                 onAddSlide={handleAddSlide}
                 onDuplicateSlide={handleDuplicateSlide}
@@ -1785,6 +1833,7 @@ export default function AutoGeneratorPage() {
                             brandTokens={brandKits.activeTokens}
                             isCustomBrandKit={brandKits.activeKit.id !== DEFAULT_BRAND_KIT_ID}
                             exportSingleSlide={exportSingleSlide}
+                            onOverflowChange={handleOverflowChange}
                           />
                         </div>
                       );
@@ -1806,6 +1855,7 @@ export default function AutoGeneratorPage() {
                           brandTokens={brandKits.activeTokens}
                           isCustomBrandKit={brandKits.activeKit.id !== DEFAULT_BRAND_KIT_ID}
                           exportSingleSlide={exportSingleSlide}
+                          onOverflowChange={handleOverflowChange}
                         />
                       </div>
 
@@ -1823,6 +1873,7 @@ export default function AutoGeneratorPage() {
                           brandTokens={brandKits.activeTokens}
                           isCustomBrandKit={brandKits.activeKit.id !== DEFAULT_BRAND_KIT_ID}
                           exportSingleSlide={exportSingleSlide}
+                          onOverflowChange={handleOverflowChange}
                         />
                       </div>
 
@@ -1840,6 +1891,7 @@ export default function AutoGeneratorPage() {
                           brandTokens={brandKits.activeTokens}
                           isCustomBrandKit={brandKits.activeKit.id !== DEFAULT_BRAND_KIT_ID}
                           exportSingleSlide={exportSingleSlide}
+                          onOverflowChange={handleOverflowChange}
                         />
                       </div>
 
@@ -1857,6 +1909,7 @@ export default function AutoGeneratorPage() {
                           brandTokens={brandKits.activeTokens}
                           isCustomBrandKit={brandKits.activeKit.id !== DEFAULT_BRAND_KIT_ID}
                           exportSingleSlide={exportSingleSlide}
+                          onOverflowChange={handleOverflowChange}
                         />
                       </div>
 
@@ -1874,6 +1927,7 @@ export default function AutoGeneratorPage() {
                           brandTokens={brandKits.activeTokens}
                           isCustomBrandKit={brandKits.activeKit.id !== DEFAULT_BRAND_KIT_ID}
                           exportSingleSlide={exportSingleSlide}
+                          onOverflowChange={handleOverflowChange}
                         />
                       </div>
                     </>

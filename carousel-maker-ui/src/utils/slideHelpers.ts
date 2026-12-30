@@ -172,6 +172,15 @@ export const resolveAvatarSlots = (values: unknown, slotCount: number): Array<st
   return slots;
 };
 
+export const OVERFLOW_ROOT_SELECTOR = '.slide-content, .github-hero-center';
+
+export const OVERFLOW_BLOCK_SELECTOR = '.code-block, pre, .slide2-content-split, .s3-content';
+
 export const hasElementOverflow = (metrics: OverflowMetrics, tolerance = 2): boolean =>
   metrics.scrollHeight > metrics.clientHeight + tolerance ||
   metrics.scrollWidth > metrics.clientWidth + tolerance;
+
+export const hasAnyElementOverflow = (
+  metricsList: readonly OverflowMetrics[],
+  tolerance = 2,
+): boolean => metricsList.some((metrics) => hasElementOverflow(metrics, tolerance));
