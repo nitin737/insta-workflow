@@ -55,6 +55,7 @@ export function createRendererServer() {
         const status = message.includes('No slides')
           || message.includes("Invalid 'format'")
           || message.includes("Invalid 'aspectRatio'")
+          || message.includes('Unknown slide template')
           || err instanceof SyntaxError ? 400 : 500;
         return sendJson(res, status, { error: message });
       }

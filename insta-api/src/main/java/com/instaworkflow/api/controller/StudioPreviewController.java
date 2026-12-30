@@ -136,7 +136,11 @@ public class StudioPreviewController {
                     throw new IllegalArgumentException(
                             "'slideIndex' (" + slideIndex + ") is out of range for " + slidesNode.size() + " slides.");
                 }
-                slides.add(objectMapper.convertValue(slidesNode.get(slideIndex), Map.class));
+                JsonNode selected = slidesNode.get(slideIndex);
+                if (selected == null || !selected.isObject()) {
+                    throw new IllegalArgumentException("Each item in 'slides' must be a JSON object.");
+                }
+                slides.add(objectMapper.convertValue(selected, Map.class));
             } else {
                 for (JsonNode slide : slidesNode) {
                     if (slide == null || !slide.isObject()) {

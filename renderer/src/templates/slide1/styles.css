@@ -113,12 +113,16 @@
     linear-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px),
     linear-gradient(90deg, rgba(255, 255, 255, 0.045) 1px, transparent 1px) !important;
   background-size: 48px 48px !important;
+  background-position: 0 0 !important;
 }
 
 .slide-inner.slide-inner--bg-radial {
   background-image:
     radial-gradient(circle at 18% 12%, var(--brand-radial-primary, rgba(0, 173, 216, 0.24)), transparent 48%),
     radial-gradient(circle at 86% 88%, var(--brand-radial-secondary, rgba(139, 92, 246, 0.22)), transparent 50%) !important;
+  background-size: cover !important;
+  background-position: center !important;
+  background-repeat: no-repeat !important;
 }
 
 /* Header component in slide */

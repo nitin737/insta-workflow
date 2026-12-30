@@ -1032,12 +1032,10 @@ h1.app-title {
 }
 
 /* Sandboxed SSR HTML Preview Modal (INV-5, REQ-09) */
-.ssr-preview-modal {
+.publish-modal.ssr-preview-modal {
   max-width: 1140px;
   width: min(96vw, 1140px);
   max-height: 92vh;
-  display: flex;
-  flex-direction: column;
   gap: 12px;
 }
 

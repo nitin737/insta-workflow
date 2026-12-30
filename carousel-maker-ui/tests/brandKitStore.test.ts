@@ -7,6 +7,7 @@ import {
   DEFAULT_BRAND_KIT,
   DEFAULT_BRAND_KIT_ID,
   MAX_BRAND_LOGO_DATA_URL_BYTES,
+  MAX_CTA_FOOTER_LENGTH,
   buildBrandKitSlideCssVars,
   computeContrastRatio,
   createInMemoryBrandKitRepository,
@@ -184,6 +185,84 @@ describe('BrandKitRepository persistence & reload (E02-REQ-01, 09)', () => {
         }),
       (err: unknown) => err instanceof BrandKitStoreError && err.code === 'CORRUPT',
     );
+    assert.throws(
+      () =>
+        validateBrandKitRecord({
+          ...DEFAULT_BRAND_KIT,
+          id: 'bad-js-logo',
+          logoDataUrl: 'javascript:alert(1)',
+        }),
+      (err: unknown) => err instanceof BrandKitStoreError && err.code === 'CORRUPT',
+    );
+    assert.throws(
+      () =>
+        validateBrandKitRecord({
+          ...DEFAULT_BRAND_KIT,
+          id: 'bad-num-logo',
+          logoDataUrl: 42,
+        }),
+      (err: unknown) => err instanceof BrandKitStoreError && err.code === 'CORRUPT',
+    );
+  });
+
+  it('strips legacy GIF logoDataUrl on IndexedDB read without throwing CORRUPT while keeping write rejection', async () => {
+    const legacyGif = 'data:IMAGE/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+    const record = validateBrandKitRecord({
+      ...DEFAULT_BRAND_KIT,
+      id: 'legacy-gif',
+      logoDataUrl: legacyGif,
+    });
+    assert.equal(record.id, 'legacy-gif');
+    assert.equal(record.logoDataUrl, undefined);
+
+    const backingStore = new Map<string, unknown>([
+      [
+        'legacy-gif',
+        {
+          ...DEFAULT_BRAND_KIT,
+          id: 'legacy-gif',
+          name: 'Legacy GIF Kit',
+          logoDataUrl: legacyGif,
+        },
+      ],
+    ]);
+    const repo = createInMemoryBrandKitRepository({ backingStore });
+    const list = await repo.list();
+    assert.equal(list.length, 1);
+    assert.equal(list[0].logoDataUrl, undefined);
+    await assert.rejects(
+      () => repo.update('legacy-gif', { logoDataUrl: legacyGif }),
+      (err: unknown) => err instanceof BrandKitStoreError && err.code === 'VALIDATION',
+    );
+  });
+
+  it('enforces MAX_CTA_FOOTER_LENGTH on writes while allowing legacy >80-char reads', async () => {
+    const exact80 = 'A'.repeat(MAX_CTA_FOOTER_LENGTH);
+    const over80 = 'B'.repeat(MAX_CTA_FOOTER_LENGTH + 1);
+    const repo = createInMemoryBrandKitRepository({ idFactory: () => 'cta-kit' });
+
+    const created = await repo.create({
+      name: 'CTA Kit',
+      handle: '@cta',
+      ctaFooter: `  ${exact80}  `,
+    });
+    assert.equal(created.ctaFooter, exact80);
+
+    await assert.rejects(
+      () => repo.create({ name: 'Long CTA', handle: '@cta', ctaFooter: over80 }),
+      (err: unknown) => err instanceof BrandKitStoreError && err.code === 'VALIDATION',
+    );
+    await assert.rejects(
+      () => repo.update('cta-kit', { ctaFooter: over80 }),
+      (err: unknown) => err instanceof BrandKitStoreError && err.code === 'VALIDATION',
+    );
+
+    const legacy = validateBrandKitRecord({
+      ...DEFAULT_BRAND_KIT,
+      id: 'legacy-cta',
+      ctaFooter: `  ${over80}  `,
+    });
+    assert.equal(legacy.ctaFooter, over80);
   });
 
   it('clears an existing logoDataUrl when update receives an empty string', async () => {

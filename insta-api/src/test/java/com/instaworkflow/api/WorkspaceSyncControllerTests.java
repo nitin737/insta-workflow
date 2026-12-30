@@ -277,6 +277,21 @@ class WorkspaceSyncControllerTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.initials").value("ABCD"))
                 .andExpect(jsonPath("$.logoDataUrl").value("data:image/png;base64,iVBORw0KGgo="));
+
+        // Reject ctaFooter > 80 chars and accept exactly 80 chars
+        String overCtaFooter = "C".repeat(81);
+        mockMvc.perform(put("/api/v1/brand-kits/kit-cta-long")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Long CTA\",\"handle\":\"@cta\",\"ctaFooter\":\"" + overCtaFooter + "\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error", containsString("ctaFooter")));
+
+        String exactCtaFooter = "D".repeat(80);
+        mockMvc.perform(put("/api/v1/brand-kits/kit-cta-ok")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Exact CTA\",\"handle\":\"@cta\",\"ctaFooter\":\"  " + exactCtaFooter + "  \"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.ctaFooter").value(exactCtaFooter));
     }
 
     @Test

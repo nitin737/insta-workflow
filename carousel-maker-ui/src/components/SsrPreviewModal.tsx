@@ -1,5 +1,8 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { X } from 'lucide-react';
 import type { CarouselData } from '../types/carousel';
+import { useDialogFocus } from '../hooks/useDialogFocus';
 import {
   DEFAULT_BRAND_KIT_ID,
   getSafeLogoDataUrl,
@@ -10,6 +13,7 @@ import type { AspectRatio } from '../utils/slideHelpers';
 import {
   createSsrPreview,
   InstaApiError,
+  isAbortError,
   type SsrPreviewFormat,
   type SsrPreviewRequest,
   type SsrPreviewResponse,
@@ -41,8 +45,25 @@ export default function SsrPreviewModal({
   const [error, setError] = useState<string | null>(null);
   const [preview, setPreview] = useState<SsrPreviewResponse | null>(null);
 
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const closeBtnRef = useRef<HTMLButtonElement>(null);
+  const abortControllerRef = useRef<AbortController | null>(null);
+  const requestIdRef = useRef(0);
+
+  useDialogFocus({
+    isOpen,
+    dialogRef,
+    initialFocusRef: closeBtnRef,
+    onEscape: onClose,
+  });
+
   const runPreview = useCallback(
     async (selectedFormat: SsrPreviewFormat) => {
+      abortControllerRef.current?.abort();
+      const controller = new AbortController();
+      abortControllerRef.current = controller;
+      const requestId = ++requestIdRef.current;
+
       setLoading(true);
       setError(null);
       try {
@@ -90,9 +111,15 @@ export default function SsrPreviewModal({
           if (data.slide5) request.slide5 = data.slide5 as unknown as Record<string, unknown>;
         }
 
-        const response = await createSsrPreview(request);
+        const response = await createSsrPreview(request, { signal: controller.signal });
+        if (requestId !== requestIdRef.current || controller.signal.aborted) {
+          return;
+        }
         setPreview(response);
       } catch (err: unknown) {
+        if (requestId !== requestIdRef.current || controller.signal.aborted || isAbortError(err)) {
+          return;
+        }
         setPreview(null);
         if (err instanceof InstaApiError) {
           setError(err.message);
@@ -102,54 +129,62 @@ export default function SsrPreviewModal({
           setError('Unable to load SSR preview.');
         }
       } finally {
-        setLoading(false);
+        if (requestId === requestIdRef.current) {
+          abortControllerRef.current = null;
+          setLoading(false);
+        }
       }
     },
     [activeBrandKit, activeSlideNumber, aspectRatio, data, handle, topic],
   );
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) {
+      abortControllerRef.current?.abort();
+      abortControllerRef.current = null;
+      requestIdRef.current += 1;
+      setLoading(false);
+      return;
+    }
     void runPreview(format);
-  }, [format, isOpen, runPreview]);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onClose();
-      }
+    return () => {
+      abortControllerRef.current?.abort();
+      abortControllerRef.current = null;
+      requestIdRef.current += 1;
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isOpen, onClose]);
+  }, [format, isOpen, runPreview]);
 
   if (!isOpen) return null;
 
-  return (
+  return createPortal(
     <div
-      className="modal-backdrop"
+      className="publish-modal-backdrop"
       role="presentation"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
       <div
-        className="modal-panel ssr-preview-modal"
+        ref={dialogRef}
+        tabIndex={-1}
+        className="publish-modal ssr-preview-modal"
         role="dialog"
         aria-modal="true"
         aria-labelledby="ssr-preview-title"
         data-testid="ssr-preview-modal"
       >
-        <div className="modal-header">
-          <h2 id="ssr-preview-title">Actual SSR Render Preview</h2>
+        <div className="publish-modal-header">
+          <h2 id="ssr-preview-title" className="publish-modal-title">
+            Actual SSR Render Preview
+          </h2>
           <button
+            ref={closeBtnRef}
             type="button"
-            className="btn btn-sm"
+            className="publish-modal-close"
             onClick={onClose}
             aria-label="Close SSR preview"
           >
-            Close
+            <X size={18} aria-hidden="true" />
           </button>
         </div>
 
@@ -200,20 +235,23 @@ export default function SsrPreviewModal({
           </div>
         )}
 
-        <div className="ssr-preview-frame-shell">
-          {loading ? (
-            <div className="ssr-preview-loading">Rendering HTML via insta-api SSR proxy…</div>
-          ) : preview ? (
-            <iframe
-              sandbox=""
-              srcDoc={preview.html}
-              title="Actual SSR Render Preview"
-              className="ssr-preview-iframe"
-              data-testid="ssr-preview-iframe"
-            />
-          ) : null}
-        </div>
+        {(loading || preview) && (
+          <div className="ssr-preview-frame-shell">
+            {loading ? (
+              <div className="ssr-preview-loading">Rendering HTML via insta-api SSR proxy…</div>
+            ) : preview ? (
+              <iframe
+                sandbox=""
+                srcDoc={preview.html}
+                title="Actual SSR Render Preview"
+                className="ssr-preview-iframe"
+                data-testid="ssr-preview-iframe"
+              />
+            ) : null}
+          </div>
+        )}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

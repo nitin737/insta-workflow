@@ -325,6 +325,15 @@ test('POST /render returns 400 on invalid format/aspectRatio combos and 200 for 
     assert.equal(nonStringAspect.status, 400);
     const body6 = await nonStringAspect.json() as { error: string };
     assert.match(body6.error, /expected string/);
+
+    const unknownTemplate = await fetch(`${baseUrl}/render`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ slides: [{ type: 'nonexistent' }] }),
+    });
+    assert.equal(unknownTemplate.status, 400);
+    const body7 = await unknownTemplate.json() as { error: string };
+    assert.match(body7.error, /Unknown slide template/);
   } finally {
     await new Promise<void>((resolve, reject) => server.close((err) => (err ? reject(err) : resolve())));
   }
@@ -626,8 +635,14 @@ test('applies custom Brand Kit bgStyle CSS and omits default raster background (
     assert.ok(!res.html.includes('data:image/jpeg;base64,'), 'Custom Brand Kit must omit default raster bg');
     assert.ok(res.html.includes('@neural.lab'));
     assert.ok(res.html.includes('.slide-inner.slide-inner--bg-solid'));
-    assert.ok(res.html.includes('.slide-inner.slide-inner--bg-grid'));
-    assert.ok(res.html.includes('.slide-inner.slide-inner--bg-radial'));
+    const gridRule = res.html.match(/\.slide-inner\.slide-inner--bg-grid\s*\{([^}]+)\}/);
+    assert.ok(gridRule, 'Expected .slide-inner.slide-inner--bg-grid CSS rule');
+    assert.match(gridRule[1], /background-position:\s*0\s+0\s*!important/);
+    const radialRule = res.html.match(/\.slide-inner\.slide-inner--bg-radial\s*\{([^}]+)\}/);
+    assert.ok(radialRule, 'Expected .slide-inner.slide-inner--bg-radial CSS rule');
+    assert.match(radialRule[1], /background-size:\s*cover\s*!important/);
+    assert.match(radialRule[1], /background-position:\s*center\s*!important/);
+    assert.match(radialRule[1], /background-repeat:\s*no-repeat\s*!important/);
   }
 });
 

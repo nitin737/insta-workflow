@@ -196,6 +196,12 @@ public class BrandKitController {
             initials = initials.substring(0, 4);
         }
 
+        String ctaFooter = rawCtaFooter == null ? "" : rawCtaFooter.trim();
+        if (ctaFooter.length() > BrandThemePayload.MAX_CTA_FOOTER_LENGTH) {
+            return badRequest("Brand Kit 'ctaFooter' must be at most "
+                    + BrandThemePayload.MAX_CTA_FOOTER_LENGTH + " characters.");
+        }
+
         BrandKitEntity entity = existing.orElseGet(BrandKitEntity::new);
         entity.setId(id);
         entity.setTenantId(DEFAULT_TENANT_ID);
@@ -211,7 +217,7 @@ public class BrandKitController {
         entity.setSurfaceHex(surfaceHex.toUpperCase(Locale.ROOT));
         entity.setBgStyle(bgStyle);
         entity.setFontPair(fontPair);
-        entity.setCtaFooter(rawCtaFooter == null ? "" : rawCtaFooter.trim());
+        entity.setCtaFooter(ctaFooter);
         entity.setDefault(Boolean.TRUE.equals(isDefault));
         entity.setCreatedAt(createdAt);
         entity.setUpdatedAt(updatedAt);

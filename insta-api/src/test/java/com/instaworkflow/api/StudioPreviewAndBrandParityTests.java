@@ -14,13 +14,20 @@ import com.instaworkflow.api.repository.BrandKitRepository;
 import com.instaworkflow.api.service.RenderingService;
 import com.instaworkflow.api.service.storage.StorageService;
 import com.sun.net.httpserver.HttpServer;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.context.WebApplicationContext;
 import org.thymeleaf.TemplateEngine;
 
+import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
@@ -40,7 +47,56 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+@SpringBootTest
 class StudioPreviewAndBrandParityTests {
+
+    private static HttpServer stubRendererServer;
+    private static final AtomicReference<String> stubCapturedBody = new AtomicReference<>();
+
+    @Autowired
+    private WebApplicationContext webApplicationContext;
+
+    @DynamicPropertySource
+    static void configureStubRenderer(DynamicPropertyRegistry registry) throws IOException {
+        stubRendererServer = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        stubRendererServer.createContext("/render", exchange -> {
+            stubCapturedBody.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+            byte[] response = """
+                    {
+                      "html": "<!DOCTYPE html><html><body>WEBAPP SSR OK</body></html>",
+                      "slideCount": 1,
+                      "slideIds": ["slide-1"],
+                      "theme": {
+                        "name": "go",
+                        "primary": "#0B0F19",
+                        "secondary": "#1E293B",
+                        "accent": "#00ADD8",
+                        "neon": "#8B5CF6",
+                        "bright": "#F8FAFC",
+                        "muted": "#94A3B8",
+                        "language": "go",
+                        "bgStyle": "radial",
+                        "fontPair": "space-jetbrains"
+                      },
+                      "format": "carousel"
+                    }
+                    """.getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().add("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, response.length);
+            exchange.getResponseBody().write(response);
+            exchange.close();
+        });
+        stubRendererServer.start();
+        registry.add("app.renderer.url", () -> "http://127.0.0.1:" + stubRendererServer.getAddress().getPort());
+    }
+
+    @AfterAll
+    static void tearDownStubRenderer() {
+        if (stubRendererServer != null) {
+            stubRendererServer.stop(0);
+            stubRendererServer = null;
+        }
+    }
 
     private final ObjectMapper objectMapper = new ObjectMapper();
 
@@ -271,6 +327,13 @@ class StudioPreviewAndBrandParityTests {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error", containsString("initials")));
 
+        // Reject null slide item when single/story slideIndex is provided
+        mockMvc.perform(post("/api/v1/carousels/ssr-previews")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"format\":\"single\",\"slideIndex\":0,\"slides\":[null]}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error", containsString("JSON object")));
+
         // Unconfigured renderer -> 503
         mockMvc.perform(post("/api/v1/carousels/ssr-previews")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -292,5 +355,28 @@ class StudioPreviewAndBrandParityTests {
                         .content("{\"format\":\"carousel\",\"slide1\":{\"bigTitle\":\"Down\"}}"))
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(jsonPath("$.error").isNotEmpty());
+    }
+
+    @Test
+    void ssrPreviewsWorksThroughFullWebApplicationContext() throws Exception {
+        MockMvc fullMvc = MockMvcBuilders.webAppContextSetup(webApplicationContext).build();
+        stubCapturedBody.set(null);
+
+        fullMvc.perform(post("/api/v1/carousels/ssr-previews")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "topic": "Full Context SSR",
+                                  "format": "carousel",
+                                  "slide1": { "bigTitle": "Wired" }
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.html", containsString("WEBAPP SSR OK")))
+                .andExpect(jsonPath("$.slideCount").value(1));
+
+        JsonNode forwarded = objectMapper.readTree(stubCapturedBody.get());
+        assertEquals("Full Context SSR", forwarded.path("topic").asText());
+        assertEquals("Wired", forwarded.path("slide1").path("bigTitle").asText());
     }
 }
