@@ -5,6 +5,7 @@ import com.instaworkflow.api.entity.JobStatus;
 import com.instaworkflow.api.repository.JobRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
@@ -16,9 +17,16 @@ public class JobRecoveryService {
 
     private static final Logger log = LoggerFactory.getLogger(JobRecoveryService.class);
     private final JobRepository jobRepository;
+    private final NotificationService notificationService;
 
     public JobRecoveryService(JobRepository jobRepository) {
+        this(jobRepository, null);
+    }
+
+    @Autowired
+    public JobRecoveryService(JobRepository jobRepository, NotificationService notificationService) {
         this.jobRepository = jobRepository;
+        this.notificationService = notificationService;
     }
 
     @EventListener(ApplicationReadyEvent.class)
@@ -33,8 +41,30 @@ public class JobRecoveryService {
             JobStatus previous = job.getStatus();
             JobStatus target = previous == JobStatus.PUBLISHING ? JobStatus.PUBLISH_FAILED : JobStatus.FAILED;
             job.setStatus(target);
-            job.setErrorMessage("Interrupted by server restart while in " + previous);
-            jobRepository.save(job);
+            job.setErrorMessage(SecretRedactor.redact(buildRecoveryMessage(job, previous)));
+            Job saved = jobRepository.save(job);
+            if (notificationService != null) {
+                if (target == JobStatus.PUBLISH_FAILED) {
+                    notificationService.notifyPublishFailed(saved);
+                } else {
+                    notificationService.notifyJobFailed(saved);
+                }
+            }
         }
+    }
+
+    private static String buildRecoveryMessage(Job job, JobStatus previous) {
+        if (previous != JobStatus.PUBLISHING) {
+            return "Interrupted by server restart while in " + previous;
+        }
+        String containerId = job.getInstagramContainerId();
+        String jobId = job.getId() != null ? job.getId().toString() : "<jobId>";
+        if (containerId != null && !containerId.isBlank()) {
+            return "Interrupted by server restart while in PUBLISHING (instagramContainerId=" + containerId
+                    + "). Verify on Instagram whether this post went live before retrying. Use POST /api/v1/carousels/"
+                    + jobId + "/retry (keep resetContainer=false) to resume safely; only pass resetContainer=true if confirmed not published.";
+        }
+        return "Interrupted by server restart while in PUBLISHING before a Meta container ID was persisted. "
+                + "Verify on Instagram if unsure, then retry via POST /api/v1/carousels/" + jobId + "/retry.";
     }
 }

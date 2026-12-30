@@ -289,7 +289,15 @@ export async function renderCarouselHtml(payload: CarouselRenderRequest): Promis
     if (css) cssParts.push(css);
   }
   cssParts.push(themeToCss(theme));
-  cssParts.push(`.carousel-sheet { display: flex; flex-direction: column; gap: 0; background: ${theme.primary}; }`);
+  cssParts.push(`body, .slide-inner { color: var(--color-neutral-bright, #F8FAFC); }
+.slide-inner h1, .slide-inner h2, .slide-inner h3, .slide-inner p { color: var(--color-neutral-bright, #F8FAFC); }
+.s2-card { background: rgba(15, 23, 42, 0.86); border: 1px solid rgba(148, 163, 184, 0.22); }
+.s5-resources { background: rgba(15, 23, 42, 0.84); border: 1px solid rgba(148, 163, 184, 0.22); }
+.s5-resource-url { color: #38BDF8; }
+.code-block { background-color: #0F172A; color: #E2E8F0; border: 1px solid rgba(148, 163, 184, 0.24); }
+.code-block pre, .code-block code { color: #E2E8F0; background: transparent; }
+.slide-badge { background: rgba(15, 23, 42, 0.78); border: 1px solid rgba(56, 189, 248, 0.45); color: #38BDF8; }
+.carousel-sheet { display: flex; flex-direction: column; gap: 0; background: ${theme.primary}; }`);
 
   if (format === 'pdf') {
     cssParts.push(`@page { size: 1080px 1080px; margin: 0; }

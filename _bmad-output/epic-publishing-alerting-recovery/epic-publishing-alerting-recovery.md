@@ -2,7 +2,7 @@
 type: epic
 title: "Unattended Publishing, Alerting & Recovery"
 parent: ""
-covers: ["CAP-3"]
+covers: []
 okrs: ["OKR-3"]
 invariants: ["INV-1", "INV-2", "INV-3", "INV-4"]
 sources: []
@@ -10,9 +10,8 @@ companions:
   - docs/specs/automation_spec.md
   - docs/multi-account-setup.md
   - docs/reels-video-setup.md
-after: ["epic-local-stack-bug-fixes-baseline"]
+after: []
 refined: false
-status: dropped
 risk: high
 ---
 
@@ -64,3 +63,5 @@ A solo operator leaves scheduled queues running unattended, receives actionable 
 - Decision: 2026-12-27 — Thin epic created from approved split (parent `initiative-real-world-readiness`, deleted on `2026-12-30`); refine after `E02`.
 - Decision: 2026-12-30 — `E02` (`epic-visual-audio-quality`) was archived to `_bmad-output/.archive/epic-visual-audio-quality/`; `E03` now depends only on `E01`.
 - Dropped: 2026-12-30 — Archived by user request to `_bmad-output/.archive/epic-publishing-alerting-recovery/`.
+- Restored: 2026-12-30 — Restored to `_bmad-output/epic-publishing-alerting-recovery/` as a standalone unrefined epic (`covers: []`, `after: []`; `E01` code fixes already landed in PR `#49` and `85b13f0`, while `E01-REQ-06` browser smoke remains archived). Targets existing `insta-api` publishing/alerting/recovery across `CAROUSEL`, `SINGLE_IMAGE`, `STORY`, and v2 `REEL` jobs, not the archived `epic-ai-reel-studio`.
+- Verified (synthetic dry-run): 2026-12-30 — Slices 1 & 2 implemented (`fastTest --offline` green) and rebuilt into `insta-api`. Option 1 Slice 3 synthetic self-cleaning dry-run matrix passed (`INSTAGRAM_DRY_RUN=true`): 4 formats × 2 Brand-Kit-linked accounts (`0` misroutes, `0` live `media_publish` calls, `0` secret leaks), expired-account `PUBLISH_FAILED` + webhook, container-preserving `JobRecoveryService` (`ctr-slice3-recovery-999`, `keep resetContainer=false`) + webhook, and `AccountExpiryMonitor` dedupe (`TOKEN_EXPIRING_SOON` / `TOKEN_EXPIRED`). Evidence: [slice3-dryrun-verification.md](./slice3-dryrun-verification.md). Real-account dry-run / opt-in live Meta v25.0 check remains open until 2 real Instagram accounts are connected.

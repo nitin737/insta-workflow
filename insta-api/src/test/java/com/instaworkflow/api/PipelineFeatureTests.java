@@ -128,8 +128,12 @@ class PipelineFeatureTests {
         Job stuckRender = new Job("stuck-repo", JobStatus.RENDERING);
         stuckRender = jobRepository.save(stuckRender);
 
-        Job stuckPublish = new Job("stuck-publish", JobStatus.PUBLISHING);
-        stuckPublish = jobRepository.save(stuckPublish);
+        Job stuckPublishNoContainer = new Job("stuck-publish-no-ctr", JobStatus.PUBLISHING);
+        stuckPublishNoContainer = jobRepository.save(stuckPublishNoContainer);
+
+        Job stuckPublishWithContainer = new Job("stuck-publish-ctr", JobStatus.PUBLISHING);
+        stuckPublishWithContainer.setInstagramContainerId("ctr-12345");
+        stuckPublishWithContainer = jobRepository.save(stuckPublishWithContainer);
 
         jobRecoveryService.recoverInterruptedJobs();
 
@@ -137,9 +141,19 @@ class PipelineFeatureTests {
         assertThat(reloadedRender.getStatus()).isEqualTo(JobStatus.FAILED);
         assertThat(reloadedRender.getErrorMessage()).isEqualTo("Interrupted by server restart while in RENDERING");
 
-        Job reloadedPublish = jobRepository.findById(stuckPublish.getId()).orElseThrow();
-        assertThat(reloadedPublish.getStatus()).isEqualTo(JobStatus.PUBLISH_FAILED);
-        assertThat(reloadedPublish.getErrorMessage()).isEqualTo("Interrupted by server restart while in PUBLISHING");
+        Job reloadedPublishNoCtr = jobRepository.findById(stuckPublishNoContainer.getId()).orElseThrow();
+        assertThat(reloadedPublishNoCtr.getStatus()).isEqualTo(JobStatus.PUBLISH_FAILED);
+        assertThat(reloadedPublishNoCtr.getErrorMessage())
+                .contains("Interrupted by server restart while in PUBLISHING")
+                .contains("before a Meta container ID was persisted")
+                .contains("/retry");
+
+        Job reloadedPublishWithCtr = jobRepository.findById(stuckPublishWithContainer.getId()).orElseThrow();
+        assertThat(reloadedPublishWithCtr.getStatus()).isEqualTo(JobStatus.PUBLISH_FAILED);
+        assertThat(reloadedPublishWithCtr.getInstagramContainerId()).isEqualTo("ctr-12345");
+        assertThat(reloadedPublishWithCtr.getErrorMessage())
+                .contains("instagramContainerId=ctr-12345")
+                .contains("keep resetContainer=false");
     }
 
     @Test

@@ -49,16 +49,32 @@ export default function DiagramSlide({
   const boxW = cols === 1 ? 360 : cols === 2 ? 320 : 230;
   const boxH = 92;
   const gapX = cols > 1 ? (860 - cols * boxW) / (cols + 1) : (860 - boxW) / 2;
-  const gapY = rows === 1 ? (380 - boxH) / 2 : 56;
+  const gapY = rows === 1 ? (380 - boxH) / 2 : 76;
 
   const positions = new Map<string, { x: number; y: number; cx: number; cy: number }>();
   safeNodes.forEach((node, idx) => {
     const row = Math.floor(idx / cols);
     const col = idx % cols;
     const x = gapX + col * (boxW + gapX);
-    const y = (rows === 1 ? gapY : 48 + row * (boxH + gapY));
+    const y = (rows === 1 ? gapY : 38 + row * (boxH + gapY));
     positions.set(node.id, { x, y, cx: x + boxW / 2, cy: y + boxH / 2 });
   });
+
+  const clipToBoxEdge = (
+    from: { cx: number; cy: number },
+    to: { cx: number; cy: number },
+    pad = 6
+  ) => {
+    const dx = to.cx - from.cx;
+    const dy = to.cy - from.cy;
+    if (dx === 0 && dy === 0) return { x: from.cx, y: from.cy };
+    const hw = boxW / 2 + pad;
+    const hh = boxH / 2 + pad;
+    const scaleX = dx !== 0 ? hw / Math.abs(dx) : Infinity;
+    const scaleY = dy !== 0 ? hh / Math.abs(dy) : Infinity;
+    const t = Math.min(scaleX, scaleY);
+    return { x: from.cx + dx * t, y: from.cy + dy * t };
+  };
 
   const fillFor = (kind?: string) => {
     if (kind === 'primary') return 'rgba(0, 173, 216, 0.16)';
@@ -100,31 +116,47 @@ export default function DiagramSlide({
               const from = positions.get(edge.from);
               const to = positions.get(edge.to);
               if (!from || !to) return null;
-              const midX = (from.cx + to.cx) / 2;
-              const midY = (from.cy + to.cy) / 2;
+              const start = clipToBoxEdge(from, to, 4);
+              const end = clipToBoxEdge(to, from, 8);
+              const midX = (start.x + end.x) / 2;
+              const midY = (start.y + end.y) / 2;
+              const labelText = edge.label?.trim();
+              const labelW = labelText ? Math.max(60, labelText.length * 8.4 + 18) : 0;
               return (
                 <g key={`edge-${i}`}>
                   <line
-                    x1={from.cx}
-                    y1={from.cy}
-                    x2={to.cx}
-                    y2={to.cy}
+                    x1={start.x}
+                    y1={start.y}
+                    x2={end.x}
+                    y2={end.y}
                     stroke="var(--color-tertiary, #00ADD8)"
                     strokeWidth="2.5"
                     strokeDasharray="6 4"
                     markerEnd="url(#arrow)"
                   />
-                  {edge.label && (
-                    <text
-                      x={midX}
-                      y={midY - 8}
-                      textAnchor="middle"
-                      fill="#94A3B8"
-                      fontSize="14"
-                      fontFamily="var(--font-mono, monospace)"
-                    >
-                      {edge.label}
-                    </text>
+                  {labelText && (
+                    <g>
+                      <rect
+                        x={midX - labelW / 2}
+                        y={midY - 12}
+                        width={labelW}
+                        height={24}
+                        rx="6"
+                        fill="#0B0F19"
+                        stroke="rgba(56, 189, 248, 0.35)"
+                        strokeWidth="1"
+                      />
+                      <text
+                        x={midX}
+                        y={midY + 5}
+                        textAnchor="middle"
+                        fill="#CBD5E1"
+                        fontSize="13"
+                        fontFamily="var(--font-mono, monospace)"
+                      >
+                        {labelText}
+                      </text>
+                    </g>
                   )}
                 </g>
               );

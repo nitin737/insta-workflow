@@ -11,6 +11,7 @@ export interface Slide5Props {
   quickstart?: string;
   minimalSetup?: string;
   language?: string;
+  fileName?: string;
   resources?: any[];
   ctas?: any[];
   qrCodeDataUri?: string;
@@ -20,6 +21,41 @@ export interface Slide5Props {
   isTemplate?: boolean;
 }
 
+function resolveCodeMeta(language: string, minimalSetup: string, fileName?: string): { tab: string; highlight: string } {
+  if (fileName && fileName.trim()) {
+    return { tab: fileName.trim(), highlight: language || 'text' };
+  }
+  const rawLang = (language || '').trim().toLowerCase();
+  const code = (minimalSetup || '').trim();
+  const isGoCode = /\b(package\s+\w+|func\s+\w+|import\s*\(|:=\s*)/.test(code);
+
+  if (/\b(FROM\s+\S+|WORKDIR\s+|COPY\s+|RUN\s+)/i.test(code)) {
+    return { tab: 'Dockerfile', highlight: 'docker' };
+  }
+  if (/^\s*(services:|cache-from:|cache-to:|-\s+name:|steps:|jobs:)/m.test(code)) {
+    return { tab: 'workflow.yml', highlight: 'yaml' };
+  }
+  if (/^\s*(SELECT|INSERT|UPDATE|DELETE|CREATE\s+TABLE|ALTER\s+TABLE|CREATE\s+INDEX)\b/im.test(code)) {
+    return { tab: 'query.sql', highlight: 'sql' };
+  }
+  if (/^\s*(curl\s+|docker\s+|kubectl\s+|export\s+|npm\s+|go\s+get\s+)/m.test(code)) {
+    return { tab: 'terminal.sh', highlight: 'bash' };
+  }
+  if (rawLang === 'python') return { tab: 'main.py', highlight: 'python' };
+  if (rawLang === 'rust') return { tab: 'main.rs', highlight: 'rust' };
+  if (rawLang === 'java') return { tab: 'Main.java', highlight: 'java' };
+  if (rawLang === 'typescript' || rawLang === 'ts') return { tab: 'index.ts', highlight: 'typescript' };
+  if (rawLang === 'javascript' || rawLang === 'js') return { tab: 'index.js', highlight: 'javascript' };
+  if (rawLang === 'yaml' || rawLang === 'yml') return { tab: 'config.yml', highlight: 'yaml' };
+  if (rawLang === 'bash' || rawLang === 'sh' || rawLang === 'shell') return { tab: 'terminal.sh', highlight: 'bash' };
+  if (rawLang === 'sql') return { tab: 'query.sql', highlight: 'sql' };
+  if (rawLang === 'dockerfile' || rawLang === 'docker') return { tab: 'Dockerfile', highlight: 'docker' };
+  if (!rawLang || rawLang === 'go') {
+    return isGoCode || code === '' ? { tab: 'main.go', highlight: 'go' } : { tab: 'snippet', highlight: 'text' };
+  }
+  return { tab: `snippet.${rawLang}`, highlight: rawLang };
+}
+
 export default function Slide5({
   slideNumber = 5,
   totalSlides = 5,
@@ -27,6 +63,7 @@ export default function Slide5({
   quickstart = "",
   minimalSetup = "",
   language = "go",
+  fileName,
   resources = [],
   ctas = [],
   qrCodeDataUri = "",
@@ -35,6 +72,7 @@ export default function Slide5({
   footerAction = "Save Post 🔖",
   isTemplate = false,
 }: Slide5Props) {
+  const codeMeta = resolveCodeMeta(language, minimalSetup, fileName);
   return (
     <SlideWrapper
       slideNumber={slideNumber}
@@ -64,9 +102,9 @@ export default function Slide5({
         {(isTemplate || minimalSetup) && (
           <div className="code-block" style={{ marginTop: '10px' }}>
             <div className="code-block-header">
-              <div className="code-tab">main.{language === 'python' ? 'py' : language === 'rust' ? 'rs' : language === 'java' ? 'java' : 'go'}</div>
+              <div className="code-tab">{isTemplate ? 'main.go' : codeMeta.tab}</div>
             </div>
-            <SyntaxHighlighter language={language} style={vscDarkPlus} customStyle={{ margin: 0, background: 'transparent', padding: '16px', fontSize: 'var(--code-font-size, 0.9rem)' }}>
+            <SyntaxHighlighter language={isTemplate ? language : codeMeta.highlight} style={vscDarkPlus} customStyle={{ margin: 0, background: 'transparent', padding: '16px', fontSize: 'var(--code-font-size, 0.9rem)' }}>
               {isTemplate ? "[[${slide.minimalSetup}]]" : minimalSetup}
             </SyntaxHighlighter>
           </div>

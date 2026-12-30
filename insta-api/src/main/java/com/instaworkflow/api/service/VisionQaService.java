@@ -1,5 +1,6 @@
 package com.instaworkflow.api.service;
 
+import com.instaworkflow.api.dto.MediaFormat;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.messages.UserMessage;
@@ -9,6 +10,7 @@ import org.springframework.ai.content.Media;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.stereotype.Service;
+import org.springframework.util.MimeType;
 import org.springframework.util.MimeTypeUtils;
 
 import java.util.List;
@@ -28,30 +30,76 @@ public class VisionQaService {
         this.enabled = enabled;
     }
 
+    public boolean isEnabled() {
+        return enabled;
+    }
+
     public QaReport inspectSlide(byte[] pngBytes, int slideNumber) {
-        if (!enabled || pngBytes == null || pngBytes.length == 0) {
+        return inspectSlide(pngBytes, slideNumber, MediaFormat.CAROUSEL, MediaFormat.ASPECT_1_1, MimeTypeUtils.IMAGE_PNG);
+    }
+
+    public QaReport inspectSlide(
+            byte[] imageBytes,
+            int slideNumber,
+            MediaFormat mediaFormat,
+            String aspectRatio,
+            MimeType mimeType) {
+        if (!enabled || imageBytes == null || imageBytes.length == 0) {
             return new QaReport(100, "Vision QA skipped");
         }
+        if (mimeType == null || (!MimeTypeUtils.IMAGE_PNG.equals(mimeType) && !MimeTypeUtils.IMAGE_JPEG.equals(mimeType))) {
+            log.warn("Vision QA skipped for slide {}: unsupported media type {}", slideNumber, mimeType);
+            return new QaReport(100, "Vision QA skipped: unsupported media type");
+        }
         try {
-            var media = new Media(MimeTypeUtils.IMAGE_PNG, new ByteArrayResource(pngBytes));
+            MediaFormat effectiveFormat = mediaFormat != null ? mediaFormat : MediaFormat.CAROUSEL;
+            String effectiveAspectRatio = effectiveFormat == MediaFormat.CAROUSEL
+                    ? MediaFormat.ASPECT_1_1
+                    : MediaFormat.resolveAspectRatio(effectiveFormat, aspectRatio);
+            int[] dimensions = MediaFormat.dimensionsForAspectRatio(effectiveAspectRatio);
+            String promptText = buildPrompt(effectiveFormat, effectiveAspectRatio, dimensions[0], dimensions[1], slideNumber);
+
+            var media = new Media(mimeType, new ByteArrayResource(imageBytes));
             var message = UserMessage.builder()
-                    .text("Inspect this 1080x1080 Instagram carousel slide #" + slideNumber
-                            + " for text clipping, overlapping elements, or unreadable contrast. "
-                            + "Reply with a score 1-100 on the first line (e.g. '95') followed by a one-sentence note.")
+                    .text(promptText)
                     .media(List.of(media))
                     .build();
 
             String reply = chatModel.call(new Prompt(message)).getResult().getOutput().getText();
             int score = parseLeadingScore(reply);
-            return new QaReport(score, reply != null ? reply.trim() : "OK");
+            return new QaReport(score, reply != null ? SecretRedactor.redact(reply.trim()) : "OK");
         } catch (Exception e) {
-            log.warn("Vision QA failed for slide {}: {}", slideNumber, e.getMessage());
-            return new QaReport(100, "Vision QA unavailable: " + e.getMessage());
+            String safeMessage = SecretRedactor.redact(e.getMessage());
+            log.warn("Vision QA failed for slide {}: {}", slideNumber, safeMessage);
+            return new QaReport(100, "Vision QA unavailable: " + safeMessage);
         }
     }
 
+    String buildPrompt(MediaFormat format, String aspectRatio, int width, int height, int slideNumber) {
+        String dims = width + "x" + height;
+        String suffix = " Reply with a score 1-100 on the first line (e.g. '95') followed by a one-sentence note.";
+        return switch (format) {
+            case CAROUSEL -> "Inspect this " + dims + " Instagram carousel slide #" + slideNumber
+                    + " for text clipping, overlapping elements, code block truncation, or unreadable contrast."
+                    + suffix;
+            case SINGLE_IMAGE -> "Inspect this " + dims + " (" + aspectRatio + ") Instagram single-image post"
+                    + " for text clipping, overlapping elements, unreadable contrast, and balanced edge padding / crop-safe framing."
+                    + suffix;
+            case STORY -> "Inspect this " + dims + " (9:16) Instagram Story frame"
+                    + " for safe-zone intrusion (no text, logos, or focal content inside the top 250px header or bottom 250px reply bar),"
+                    + " text clipping, overlapping elements, or unreadable contrast."
+                    + suffix;
+            case REEL -> "Inspect this " + dims + " (9:16) Instagram Reel cover frame"
+                    + " for safe-zone intrusion (no text, logos, or focal content inside the top 250px header or bottom 250px chrome area),"
+                    + " 4:5 center-grid legibility, text clipping, overlapping elements, or unreadable contrast."
+                    + suffix;
+        };
+    }
+
     private int parseLeadingScore(String text) {
-        if (text == null || text.isBlank()) return 90;
+        if (text == null || text.isBlank()) {
+            return 90;
+        }
         String firstToken = text.trim().split("\\s+")[0].replaceAll("[^0-9]", "");
         try {
             int val = Integer.parseInt(firstToken);

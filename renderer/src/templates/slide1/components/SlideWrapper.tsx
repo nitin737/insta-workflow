@@ -31,7 +31,16 @@ export default function SlideWrapper({
       <div 
         className="slide-inner" 
         id={`slide-${slideNumber}`} 
-        style={{ backgroundImage: `url('${backgroundImage}')` }}
+        style={
+          backgroundImage
+            ? {
+                backgroundImage: `linear-gradient(180deg, rgba(11, 15, 25, 0.36) 0%, rgba(11, 15, 25, 0.46) 100%), url('${backgroundImage}')`,
+                backgroundSize: 'cover',
+                backgroundPosition: 'center',
+                backgroundRepeat: 'no-repeat',
+              }
+            : undefined
+        }
       >
         {showHeader && (
           <div className="slide-header">

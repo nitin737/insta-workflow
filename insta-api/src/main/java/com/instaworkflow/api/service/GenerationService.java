@@ -1148,6 +1148,9 @@ public class GenerationService {
             log.error("Error processing generation request for job ID: {}: {}", job.getId(), safeMessage);
             job.setErrorMessage(safeMessage);
             updateJobStatus(job, JobStatus.FAILED, safeMessage);
+            if (notificationService != null) {
+                notificationService.notifyJobFailed(job);
+            }
             throw new RuntimeException("Failed to process generation request", e);
         }
     }
@@ -1184,6 +1187,9 @@ public class GenerationService {
             log.error("Error processing REEL generation request for job ID: {}: {}", job.getId(), safeMessage);
             job.setErrorMessage(safeMessage);
             updateJobStatus(job, JobStatus.FAILED, safeMessage);
+            if (notificationService != null) {
+                notificationService.notifyJobFailed(job);
+            }
             throw new RuntimeException("Failed to process REEL generation request", e);
         }
     }
@@ -1197,6 +1203,9 @@ public class GenerationService {
             log.error("Error rendering REEL job ID: {}: {}", job.getId(), safeMessage);
             job.setErrorMessage(safeMessage);
             updateJobStatus(job, JobStatus.FAILED, safeMessage);
+            if (notificationService != null) {
+                notificationService.notifyJobFailed(job);
+            }
             throw new RuntimeException("Failed to render REEL job", e);
         }
     }

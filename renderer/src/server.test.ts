@@ -371,3 +371,58 @@ test('renders PAIN_CURE and DEEP_DIVE_GRID as single-frame #slide-1 (1 / 1) with
   assert.ok(!storyGrid.html.includes('Swipe →'));
   assert.ok(!storyGrid.html.includes('class="footer-action"'));
 });
+
+test('DiagramSlide clips arrows to box edges and Slide5 infers non-Go code tab labels', async () => {
+  const result = await renderCarouselHtml({
+    topic: 'Token Bucket',
+    pillar: 'Architecture',
+    slides: [
+      {
+        type: 'DIAGRAM',
+        headline: 'Request Flow',
+        nodes: [
+          { id: 'a', label: 'Client', kind: 'neutral' },
+          { id: 'b', label: 'Bucket', kind: 'primary' },
+          { id: 'c', label: '200 OK', kind: 'accent' },
+          { id: 'd', label: '429', kind: 'neutral' },
+        ],
+        edges: [
+          { from: 'a', to: 'b', label: 'Request' },
+          { from: 'b', to: 'c', label: 'Allow' },
+        ],
+      },
+      {
+        type: 'QUICKSTART_CTA',
+        headline: 'Enable Caching',
+        quickstart: 'docker buildx build .',
+        minimalSetup: 'FROM node:22-alpine\nCOPY package*.json ./',
+        language: 'go',
+      },
+      {
+        type: 'QUICKSTART_CTA',
+        headline: 'Use SQL',
+        minimalSetup: 'CREATE INDEX idx_users_email ON users(email);',
+      },
+      {
+        type: 'QUICKSTART_CTA',
+        headline: 'Try Note',
+        minimalSetup: 'Export all intermediate layers across CI builds.',
+      },
+    ],
+  });
+
+  // Edge label renders inside a dark pill rect
+  assert.ok(result.html.includes('fill="#0B0F19"'));
+  assert.ok(result.html.includes('Request'));
+  // Non-Go tab labels inferred accurately (no misleading main.go)
+  assert.ok(result.html.includes('<div class="code-tab">Dockerfile</div>'));
+  assert.ok(result.html.includes('<div class="code-tab">query.sql</div>'));
+  assert.ok(result.html.includes('<div class="code-tab">snippet</div>'));
+  assert.ok(!result.html.includes('<div class="code-tab">main.go</div>'));
+  // Horizontal edge a -> b stops cleanly outside box rects (x1 > box right edge, x2 < box left edge)
+  const lineMatch = result.html.match(/<line x1="([^"]+)" y1="([^"]+)" x2="([^"]+)" y2="([^"]+)"/);
+  assert.ok(lineMatch, 'Expected SVG edge line');
+  const x1 = Number(lineMatch[1]);
+  const x2 = Number(lineMatch[3]);
+  assert.ok(x1 > 390 && x2 < 470, `Expected edge clipped outside boxes, got x1=${x1}, x2=${x2}`);
+});

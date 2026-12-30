@@ -5,6 +5,7 @@ import com.instaworkflow.api.entity.JobStatus;
 import com.instaworkflow.api.repository.JobRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
@@ -18,14 +19,25 @@ public class PublisherScheduler {
     private final JobRepository jobRepository;
     private final InstagramPublisherService publisherService;
     private final JobEventService jobEventService;
+    private final NotificationService notificationService;
 
     public PublisherScheduler(
             JobRepository jobRepository,
             InstagramPublisherService publisherService,
             JobEventService jobEventService) {
+        this(jobRepository, publisherService, jobEventService, null);
+    }
+
+    @Autowired
+    public PublisherScheduler(
+            JobRepository jobRepository,
+            InstagramPublisherService publisherService,
+            JobEventService jobEventService,
+            NotificationService notificationService) {
         this.jobRepository = jobRepository;
         this.publisherService = publisherService;
         this.jobEventService = jobEventService;
+        this.notificationService = notificationService;
     }
 
     @Scheduled(fixedDelay = 60000)
@@ -79,8 +91,7 @@ public class PublisherScheduler {
         } catch (AccountCredentialException ex) {
             String safeMessage = SecretRedactor.redact(ex.getMessage());
             log.error("Credential failure publishing job {}: {}", job.getId(), safeMessage);
-            job.setErrorMessage(safeMessage);
-            updateJobStatus(job, JobStatus.PUBLISH_FAILED, safeMessage);
+            markPublishFailed(job, safeMessage);
             return job;
         } catch (IllegalStateException conflict) {
             if (throwIfAlreadyClaimed && job.getStatus() == JobStatus.APPROVED) {
@@ -88,15 +99,21 @@ public class PublisherScheduler {
             }
             String safeMessage = SecretRedactor.redact(conflict.getMessage());
             log.error("Failed to publish job {}: {}", job.getId(), safeMessage);
-            job.setErrorMessage(safeMessage);
-            updateJobStatus(job, JobStatus.PUBLISH_FAILED, safeMessage);
+            markPublishFailed(job, safeMessage);
             return job;
         } catch (Exception e) {
             String safeMessage = SecretRedactor.redact(e.getMessage());
             log.error("Failed to publish job {}: {}", job.getId(), safeMessage);
-            job.setErrorMessage(safeMessage);
-            updateJobStatus(job, JobStatus.PUBLISH_FAILED, safeMessage);
+            markPublishFailed(job, safeMessage);
             return job;
+        }
+    }
+
+    private void markPublishFailed(Job job, String safeMessage) {
+        job.setErrorMessage(safeMessage);
+        updateJobStatus(job, JobStatus.PUBLISH_FAILED, safeMessage);
+        if (notificationService != null) {
+            notificationService.notifyPublishFailed(job);
         }
     }
 
