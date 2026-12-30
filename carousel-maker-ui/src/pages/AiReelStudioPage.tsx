@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { ArrowDown, ArrowUp, CheckCircle2, Plus, Trash2 } from 'lucide-react';
 import {
+  AiReelApiError,
   approveAiReelStoryboard,
   composeAiReelJob,
   createAiReelJob,
@@ -8,11 +9,18 @@ import {
   fetchAiReelCatalog,
   queueAiReelJob,
   resolveAiReelStoryboard,
+  runAiReelPolicyCheck,
   updateAiReelProject,
   type AiReelCatalog,
   type AiReelExport,
 } from '../services/aiReelApi';
 import { useInstagramAccounts } from '../context/InstagramAccountsContext';
+import {
+  formatPolicyArea,
+  isPolicyReviewRequired,
+  summarizePolicyState,
+  type AiReelPolicyResult,
+} from '../utils/aiReelPolicy';
 import {
   approvalMatchesProject,
   normalizeStoryboard,
@@ -48,6 +56,7 @@ export default function AiReelStudioPage() {
   const [accountId, setAccountId] = useState('');
   const [aiReelJobId, setAiReelJobId] = useState<string | null>(null);
   const [exportedReel, setExportedReel] = useState<AiReelExport | null>(null);
+  const [policyResult, setPolicyResult] = useState<AiReelPolicyResult | null>(null);
   const [queued, setQueued] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -67,6 +76,7 @@ export default function AiReelStudioPage() {
     setApprovedProjectId(null);
     setAiReelJobId(null);
     setExportedReel(null);
+    setPolicyResult(null);
     setQueued(false);
   };
 
@@ -196,9 +206,43 @@ export default function AiReelStudioPage() {
       setApprovedProjectId(null);
       setAiReelJobId(null);
       setExportedReel(null);
+      setPolicyResult(null);
       setQueued(false);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Could not save project.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const ensureJobId = async (): Promise<string> => {
+    if (aiReelJobId) return aiReelJobId;
+    if (!projectId) {
+      throw new Error('Approve the storyboard before running policy checks or composition.');
+    }
+    const job = await createAiReelJob(projectId);
+    setAiReelJobId(job.id);
+    return job.id;
+  };
+
+  const runPolicyPrecheck = async () => {
+    if (!projectId || !approved) {
+      setError('Approve the storyboard before running policy checks.');
+      return;
+    }
+    setLoading(true);
+    setError('');
+    try {
+      const jobId = await ensureJobId();
+      const result = await runAiReelPolicyCheck(jobId, accountId ? 'QUEUE_HANDOFF' : 'PRE_EXPORT', {
+        instagramAccountId: accountId || undefined,
+      });
+      setPolicyResult(result);
+    } catch (reason) {
+      if (reason instanceof AiReelApiError && reason.policyResult) {
+        setPolicyResult(reason.policyResult);
+      }
+      setError(reason instanceof Error ? reason.message : 'Policy check failed.');
     } finally {
       setLoading(false);
     }
@@ -212,15 +256,14 @@ export default function AiReelStudioPage() {
     setLoading(true);
     setError('');
     try {
-      let jobId = aiReelJobId;
-      if (!jobId) {
-        const job = await createAiReelJob(projectId);
-        jobId = job.id;
-        setAiReelJobId(jobId);
-      }
+      const jobId = await ensureJobId();
       setExportedReel(await composeAiReelJob(jobId));
+      setPolicyResult(null);
       setQueued(false);
     } catch (reason) {
+      if (reason instanceof AiReelApiError && reason.policyResult) {
+        setPolicyResult(reason.policyResult);
+      }
       setError(reason instanceof Error ? reason.message : 'Could not compose Reel.');
     } finally {
       setLoading(false);
@@ -239,6 +282,9 @@ export default function AiReelStudioPage() {
       await queueAiReelJob(aiReelJobId, accountId);
       setQueued(true);
     } catch (reason) {
+      if (reason instanceof AiReelApiError && reason.policyResult) {
+        setPolicyResult(reason.policyResult);
+      }
       setError(reason instanceof Error ? reason.message : 'Could not queue Reel.');
     } finally {
       setLoading(false);
@@ -329,12 +375,43 @@ export default function AiReelStudioPage() {
                       {accounts.map((account) => <option key={account.id} value={account.id}>{account.handle}</option>)}
                     </select>
                   </label>
-                  <button type="button" onClick={compose} disabled={loading}>
-                    Compose and validate Reel
-                  </button>
-                  <button type="button" onClick={saveProject} disabled={loading || !projectId}>
-                    Save project
-                  </button>
+                  <div className="ai-reel-studio__export-buttons">
+                    <button type="button" onClick={runPolicyPrecheck} disabled={loading}>
+                      Run policy precheck
+                    </button>
+                    <button type="button" onClick={compose} disabled={loading}>
+                      Compose and validate Reel
+                    </button>
+                    <button type="button" onClick={saveProject} disabled={loading || !projectId}>
+                      Save project
+                    </button>
+                  </div>
+                  <div className="ai-reel-studio__policy" aria-label="Policy checks">
+                    <div className="ai-reel-studio__policy-header">
+                      <strong>Policy checks</strong>
+                      <span className={`ai-reel-studio__policy-badge ${(policyResult?.status ?? 'not_evaluated').toLowerCase()}`}>
+                        {isPolicyReviewRequired(policyResult) ? 'POLICY_REVIEW_REQUIRED' : (policyResult?.status ?? 'NOT_EVALUATED')}
+                      </span>
+                    </div>
+                    <p className="ai-reel-studio__policy-summary">{summarizePolicyState(policyResult)}</p>
+                    {policyResult && policyResult.checks.length > 0 && (
+                      <ul className="ai-reel-studio__policy-list">
+                        {policyResult.checks.map((check) => (
+                          <li className="ai-reel-studio__policy-item" key={check.area}>
+                            <div className="ai-reel-studio__policy-item-top">
+                              <span>{formatPolicyArea(check.area)}</span>
+                              <span className={`ai-reel-studio__policy-badge ${check.status.toLowerCase()}`}>
+                                {check.status} ({check.code})
+                              </span>
+                            </div>
+                            {check.remediation && (
+                              <p className="ai-reel-studio__policy-remediation">{check.remediation}</p>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
                   {exportedReel && (
                     <div className="ai-reel-studio__export-actions">
                       <video controls preload="metadata" src={exportedReel.previewUrl} />
