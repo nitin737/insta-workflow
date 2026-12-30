@@ -512,3 +512,187 @@ test('Slide5 respects explicit language, avoids Dockerfile/terminal collisions, 
   assert.ok(result.html.includes('<div class="code-tab">terminal.sh</div>'));
   assert.ok(result.html.includes('<div class="code-tab">deploy.py</div>'));
 });
+
+test('embeds active bundled woff2 @font-face rules only, zero bytes for system-mono, and zero external link tags (REQ-06, INV-3)', async () => {
+  const baseSlides = [
+    {
+      type: 'PAIN_CURE',
+      headline: 'Font Parity',
+      pain: 'Missing fonts under network guard',
+      cure: 'Inline base64 woff2 subsets',
+      features: ['Offline safe'],
+    },
+  ];
+
+  const spaceResult = await renderCarouselHtml({
+    topic: 'Font Test',
+    slides: baseSlides,
+    brand: { fontPair: 'space-jetbrains' },
+  });
+  assert.equal(spaceResult.theme.fontPair, 'space-jetbrains');
+  assert.ok(spaceResult.html.includes("font-family: 'Space Grotesk'"));
+  assert.ok(spaceResult.html.includes("font-family: 'JetBrains Mono'"));
+  assert.ok(!spaceResult.html.includes("font-family: 'Lora'"));
+  assert.ok(spaceResult.html.includes('data:font/woff2;base64,'));
+  assert.ok(!/<link[^>]+href=["']https?:\/\//i.test(spaceResult.html));
+  assert.ok(spaceResult.html.includes('--font-headings:'));
+  assert.ok(spaceResult.html.includes('--font-body:'));
+  assert.ok(spaceResult.html.includes('--font-mono:'));
+  assert.ok(spaceResult.html.includes('--brand-radial-primary:'));
+  assert.ok(spaceResult.html.includes('--brand-radial-secondary:'));
+
+  const editorialResult = await renderCarouselHtml({
+    topic: 'Font Test',
+    slides: baseSlides,
+    brand: { fontPair: 'editorial-mono' },
+  });
+  assert.equal(editorialResult.theme.fontPair, 'editorial-mono');
+  assert.ok(editorialResult.html.includes("font-family: 'Lora'"));
+  assert.ok(editorialResult.html.includes("font-family: 'JetBrains Mono'"));
+  assert.ok(!editorialResult.html.includes("font-family: 'Space Grotesk'"));
+  assert.ok(editorialResult.html.includes('data:font/woff2;base64,'));
+  assert.ok(!/<link[^>]+href=["']https?:\/\//i.test(editorialResult.html));
+
+  const systemResult = await renderCarouselHtml({
+    topic: 'Font Test',
+    slides: baseSlides,
+    brand: { fontPair: 'system-mono' },
+  });
+  assert.equal(systemResult.theme.fontPair, 'system-mono');
+  assert.ok(!systemResult.html.includes('@font-face'));
+  assert.ok(!systemResult.html.includes('data:font/woff2;base64,'));
+  assert.ok(!/<link[^>]+href=["']https?:\/\//i.test(systemResult.html));
+});
+
+test('renders 36x36 header logo for valid raster data URLs and omits invalid logos (REQ-05, INV-2)', async () => {
+  const validLogo = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+  const withLogo = await renderCarouselHtml({
+    topic: 'Logo Test',
+    slides: [
+      {
+        type: 'PAIN_CURE',
+        headline: 'Logo In Header',
+        pain: 'None',
+        cure: 'Clean brand presence',
+      },
+    ],
+    brand: { logoDataUrl: validLogo, isCustom: true, bgStyle: 'grid' },
+  });
+  assert.ok(withLogo.html.includes('class="slide-header-left"'));
+  assert.ok(withLogo.html.includes(`<img class="slide-header-logo" src="${validLogo}" alt=""/>`));
+  assert.ok(withLogo.html.includes('width: 36px;'));
+  assert.ok(withLogo.html.includes('height: 36px;'));
+
+  const oversized = `data:image/png;base64,${'A'.repeat(512 * 1024)}`;
+  for (const badLogo of [
+    'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7',
+    'data:image/svg+xml;base64,PHN2Zz4=',
+    'https://evil.example/logo.png',
+    'data:image/png;base64,abc"><script>alert(1)</script>',
+    oversized,
+  ]) {
+    const res = await renderCarouselHtml({
+      topic: 'Bad Logo Test',
+      slides: [{ type: 'PAIN_CURE', headline: 'No Bad Logo', pain: 'x', cure: 'y' }],
+      brand: { logoDataUrl: badLogo },
+    });
+    assert.ok(!res.html.includes('slide-header-logo" src='), `Expected invalid logo omitted: ${badLogo.slice(0, 40)}`);
+    assert.ok(!res.html.includes('<script>alert(1)</script>'));
+  }
+});
+
+test('applies custom Brand Kit bgStyle CSS and omits default raster background (REQ-07)', async () => {
+  for (const bgStyle of ['solid', 'grid', 'radial'] as const) {
+    const res = await renderCarouselHtml({
+      topic: `BG ${bgStyle}`,
+      theme: {
+        primary: '#0D0B18',
+        secondary: '#18142B',
+        accent: '#8B5CF6',
+        neon: '#22D3EE',
+      },
+      brand: {
+        name: 'Neural Lab',
+        handle: '@neural.lab',
+        bgStyle,
+        fontPair: 'space-jetbrains',
+        isCustom: true,
+      },
+      slides: [{ type: 'DEEP_DIVE_GRID', headline: 'Brand Test', points: [{ title: 'A', desc: 'B' }] }],
+    });
+    assert.equal(res.theme.bgStyle, bgStyle);
+    assert.ok(res.html.includes(`class="slide-inner slide-inner--bg-${bgStyle}"`));
+    assert.ok(res.html.includes('background-color:var(--color-primary)'));
+    assert.ok(!res.html.includes('data:image/jpeg;base64,'), 'Custom Brand Kit must omit default raster bg');
+    assert.ok(res.html.includes('@neural.lab'));
+    assert.ok(res.html.includes('.slide-inner.slide-inner--bg-solid'));
+    assert.ok(res.html.includes('.slide-inner.slide-inner--bg-grid'));
+    assert.ok(res.html.includes('.slide-inner.slide-inner--bg-radial'));
+  }
+});
+
+test('overrides single ctaFooter, forces empty story CTA, and respects carousel non-final Swipe rule (REQ-08, INV-4)', async () => {
+  const singleCustom = await renderCarouselHtml({
+    topic: 'Single Brand CTA',
+    format: 'single',
+    aspectRatio: '4:5',
+    brand: { ctaFooter: 'Read docs →', bgStyle: 'grid', isCustom: true },
+    slides: [{ type: 'PAIN_CURE', headline: 'Custom CTA', pain: 'Old', cure: 'New' }],
+  });
+  assert.ok(singleCustom.html.includes('Read docs →'));
+  assert.ok(singleCustom.html.includes('slide-inner--bg-grid'));
+  assert.ok(!singleCustom.html.includes('Save Post 🔖'));
+
+  const singleBlank = await renderCarouselHtml({
+    topic: 'Single Default CTA',
+    format: 'single',
+    brand: { ctaFooter: '   ' },
+    slides: [{ type: 'PAIN_CURE', headline: 'Default CTA', pain: 'Old', cure: 'New' }],
+  });
+  assert.ok(singleBlank.html.includes('Save Post 🔖'));
+
+  const storyCustom = await renderCarouselHtml({
+    topic: 'Story Empty CTA',
+    format: 'story',
+    brand: { ctaFooter: 'Read docs →' },
+    slides: [{ type: 'PAIN_CURE', headline: 'No CTA', pain: 'Old', cure: 'New', footerAction: 'Tap me' }],
+  });
+  assert.ok(!storyCustom.html.includes('Read docs →'));
+  assert.ok(!storyCustom.html.includes('Tap me'));
+  assert.ok(!storyCustom.html.includes('class="footer-action"'));
+
+  const carouselSwipe = await renderCarouselHtml({
+    topic: 'Carousel Swipe Rule',
+    format: 'carousel',
+    brand: { ctaFooter: 'Swipe →' },
+    slides: [
+      { type: 'PAIN_CURE', headline: 'Slide 1', pain: 'a', cure: 'b' },
+      { type: 'DEEP_DIVE_GRID', headline: 'Slide 2', points: [{ title: 't', desc: 'd' }] },
+    ],
+  });
+  const footerActionMatches = carouselSwipe.html.match(/class="footer-action"/g) ?? [];
+  assert.equal(footerActionMatches.length, 1, 'Swipe → should render only on non-final slide');
+});
+
+test('server emits zero browser CORS headers on /render and /health (INV-5)', async () => {
+  const server = createRendererServer();
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address() as AddressInfo;
+  const baseUrl = `http://127.0.0.1:${port}`;
+  try {
+    const healthRes = await fetch(`${baseUrl}/health`, {
+      headers: { Origin: 'http://localhost:3000' },
+    });
+    assert.equal(healthRes.headers.get('access-control-allow-origin'), null);
+
+    const renderRes = await fetch(`${baseUrl}/render`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Origin: 'http://localhost:3000' },
+      body: JSON.stringify({ slide1: { bigTitle: 'No CORS' } }),
+    });
+    assert.equal(renderRes.status, 200);
+    assert.equal(renderRes.headers.get('access-control-allow-origin'), null);
+  } finally {
+    await new Promise<void>((resolve, reject) => server.close((err) => (err ? reject(err) : resolve())));
+  }
+});

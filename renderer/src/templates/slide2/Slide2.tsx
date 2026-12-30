@@ -2,6 +2,7 @@ import React from 'react';
 import SlideWrapper from '../slide1/components/SlideWrapper';
 import Slide2PainCard from './components/Slide2PainCard';
 import Slide2CureCard from './components/Slide2CureCard';
+import type { BgStyle } from '../../themes';
 
 export interface Slide2Props {
   slideNumber?: number;
@@ -13,6 +14,9 @@ export interface Slide2Props {
   backgroundImage?: string;
   handle?: string;
   footerAction?: string;
+  logoDataUrl?: string;
+  bgStyle?: BgStyle;
+  isCustomBrandKit?: boolean;
   isTemplate?: boolean;
 }
 
@@ -26,6 +30,9 @@ export default function Slide2({
   backgroundImage = "../assets/other-slide-bg.jpg",
   handle = "@golang_verse",
   footerAction = "Swipe →",
+  logoDataUrl,
+  bgStyle,
+  isCustomBrandKit = false,
   isTemplate = false,
 }: Slide2Props) {
   return (
@@ -37,6 +44,9 @@ export default function Slide2({
       badgeClass="badge-go"
       handle={isTemplate ? "@[[${carousel.slide1.owner}]]" : handle}
       footerAction={footerAction}
+      logoDataUrl={logoDataUrl}
+      bgStyle={bgStyle}
+      isCustomBrandKit={isCustomBrandKit}
     >
       <div className="s2-glow-red" />
       <div className="s2-glow-cyan" />

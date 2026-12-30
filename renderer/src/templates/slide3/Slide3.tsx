@@ -2,6 +2,7 @@ import React from 'react';
 import SlideWrapper from '../slide1/components/SlideWrapper';
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import vscDarkPlus from 'react-syntax-highlighter/dist/esm/styles/prism/vsc-dark-plus.js';
+import type { BgStyle } from '../../themes';
 
 export interface Slide3Props {
   slideNumber?: number;
@@ -14,6 +15,9 @@ export interface Slide3Props {
   backgroundImage?: string;
   handle?: string;
   footerAction?: string;
+  logoDataUrl?: string;
+  bgStyle?: BgStyle;
+  isCustomBrandKit?: boolean;
   isTemplate?: boolean;
 }
 
@@ -28,6 +32,9 @@ export default function Slide3({
   backgroundImage = "../assets/other-slide-bg.jpg",
   handle = "@golang_verse",
   footerAction = "Swipe →",
+  logoDataUrl,
+  bgStyle,
+  isCustomBrandKit = false,
   isTemplate = false,
 }: Slide3Props) {
   return (
@@ -39,6 +46,9 @@ export default function Slide3({
       badgeClass="badge-go"
       handle={isTemplate ? "@[[${carousel.slide1.owner}]]" : handle}
       footerAction={footerAction}
+      logoDataUrl={logoDataUrl}
+      bgStyle={bgStyle}
+      isCustomBrandKit={isCustomBrandKit}
     >
       <div className="s3-content" style={{ display: 'flex', flexDirection: 'column', gap: '24px', flex: 1, justifyContent: 'center' }}>
         <div className="s3-header">

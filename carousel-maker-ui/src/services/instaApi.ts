@@ -1772,3 +1772,84 @@ export const deleteInstagramAccount = async (
     }
   }
 };
+
+export type SsrPreviewFormat = 'carousel' | 'single' | 'story';
+
+export interface SsrPreviewBrandTokens {
+  name?: string;
+  handle?: string;
+  initials?: string;
+  logoDataUrl?: string | null;
+  accent?: string;
+  secondaryAccent?: string;
+  bgHex?: string;
+  surfaceHex?: string;
+  bgStyle?: 'solid' | 'grid' | 'radial';
+  fontPair?: 'space-jetbrains' | 'system-mono' | 'editorial-mono';
+  ctaFooter?: string;
+  isCustom?: boolean;
+}
+
+export interface SsrPreviewRequest {
+  topic?: string;
+  pillar?: string;
+  tone?: string;
+  templateName?: string;
+  format?: SsrPreviewFormat;
+  aspectRatio?: AspectRatio;
+  brandKitId?: string;
+  brandTokens?: SsrPreviewBrandTokens;
+  slideIndex?: number;
+  slides?: SlideBlock[];
+  slide1?: Record<string, unknown>;
+  slide2?: Record<string, unknown>;
+  slide3?: Record<string, unknown>;
+  slide4?: Record<string, unknown>;
+  slide5?: Record<string, unknown>;
+}
+
+export interface SsrPreviewResponse {
+  html: string;
+  slideCount: number;
+  slideIds: string[];
+  theme: Record<string, unknown>;
+  format: string;
+  aspectRatio?: string;
+  width?: number;
+  height?: number;
+}
+
+export const createSsrPreview = async (
+  payload: SsrPreviewRequest,
+  options: QueueRequestOptions = {},
+): Promise<SsrPreviewResponse> => {
+  const format = payload.format ?? 'carousel';
+  if (format !== 'carousel' && format !== 'single' && format !== 'story') {
+    throw new InstaApiError(
+      `Invalid SSR preview format '${String(format)}'. Supported values: carousel, single, story.`,
+      'VALIDATION',
+    );
+  }
+  const hasSlides = Array.isArray(payload.slides) && payload.slides.length > 0;
+  const hasLegacy = Boolean(
+    payload.slide1 || payload.slide2 || payload.slide3 || payload.slide4 || payload.slide5,
+  );
+  if (!hasSlides && !hasLegacy) {
+    throw new InstaApiError('SSR preview requires slides or legacy slide1..slide5.', 'VALIDATION');
+  }
+  const baseUrl = getInstaApiBaseUrl(options.baseUrl);
+  const { data } = await requestInstaApiJson(
+    `${baseUrl}/api/v1/carousels/ssr-previews`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    },
+    options,
+    DEFAULT_QUEUE_TIMEOUT_MS,
+  );
+  if (!data || typeof data !== 'object' || typeof (data as { html?: unknown }).html !== 'string') {
+    throw new InstaApiError('Invalid SSR preview response payload.', 'INVALID_RESPONSE');
+  }
+  return data as SsrPreviewResponse;
+};

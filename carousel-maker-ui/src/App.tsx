@@ -44,6 +44,7 @@ import BrandKitBar from './components/BrandKitBar';
 import PublishToInstagramAction from './components/PublishToInstagramAction';
 import DraftLibraryBar from './components/DraftLibraryBar';
 import SlideStripBar from './components/SlideStripBar';
+import SsrPreviewModal from './components/SsrPreviewModal';
 import { useBrandKits } from './hooks/useBrandKits';
 import { useDraftLibrary } from './hooks/useDraftLibrary';
 import { useInstaApiStatus } from './hooks/useInstaApiStatus';
@@ -191,6 +192,7 @@ export default function App() {
   const [exportedFormat, setExportedFormat] = useState<ExportBundleFormat | null>(null);
   const [isSingleExporting, setIsSingleExporting] = useState(false);
   const [overflowBySlide, setOverflowBySlide] = useState<Record<number, boolean>>({});
+  const [isSsrPreviewOpen, setIsSsrPreviewOpen] = useState(false);
 
   const handleOverflowChange = useCallback((slideNumber: number, isOverflowing: boolean) => {
     setOverflowBySlide((prev) => {
@@ -985,6 +987,17 @@ export default function App() {
             <button
               type="button"
               className="btn btn-sm"
+              data-testid="btn-ssr-preview"
+              disabled={isEmptyDeck || Boolean(jsonError)}
+              onClick={() => setIsSsrPreviewOpen(true)}
+              title="Preview actual server SSR HTML inside a sandboxed iframe"
+            >
+              Preview Actual SSR Render
+            </button>
+
+            <button
+              type="button"
+              className="btn btn-sm"
               data-testid="btn-export-jpeg"
               disabled={isExporting || isEmptyDeck}
               onClick={() => exportSingleSlideJpeg(effectiveActiveSlide)}
@@ -1232,6 +1245,16 @@ export default function App() {
           </ErrorBoundary>
         </main>
       </div>
+      <SsrPreviewModal
+        isOpen={isSsrPreviewOpen}
+        onClose={() => setIsSsrPreviewOpen(false)}
+        data={data}
+        topic={defaultPublishTopic}
+        handle={handle}
+        aspectRatio={aspectRatio}
+        activeSlideNumber={effectiveActiveSlide}
+        activeBrandKit={brandKits.activeKit}
+      />
       <ConfirmDialog
         isOpen={pendingConfirm !== null}
         title={pendingConfirm?.title ?? ''}

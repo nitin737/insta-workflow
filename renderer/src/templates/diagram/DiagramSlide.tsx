@@ -1,5 +1,6 @@
 import React from 'react';
 import SlideWrapper from '../slide1/components/SlideWrapper';
+import type { BgStyle } from '../../themes';
 
 export interface DiagramNode {
   id: string;
@@ -24,6 +25,9 @@ export interface DiagramSlideProps {
   backgroundImage?: string;
   handle?: string;
   footerAction?: string;
+  logoDataUrl?: string;
+  bgStyle?: BgStyle;
+  isCustomBrandKit?: boolean;
 }
 
 export default function DiagramSlide({
@@ -36,6 +40,9 @@ export default function DiagramSlide({
   backgroundImage = '../assets/other-slide-bg.jpg',
   handle = '@golang_verse',
   footerAction = 'Swipe →',
+  logoDataUrl,
+  bgStyle,
+  isCustomBrandKit = false,
 }: DiagramSlideProps) {
   const safeNodes = nodes.length > 0 ? nodes.slice(0, 6) : [
     { id: 'n1', label: 'Input', kind: 'neutral' as const },
@@ -97,6 +104,9 @@ export default function DiagramSlide({
       badgeClass="badge-ai"
       handle={handle}
       footerAction={footerAction}
+      logoDataUrl={logoDataUrl}
+      bgStyle={bgStyle}
+      isCustomBrandKit={isCustomBrandKit}
     >
       <div className="diagram-content">
         <div className="diagram-header">
