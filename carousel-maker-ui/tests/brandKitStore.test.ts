@@ -13,6 +13,7 @@ import {
   createIndexedDbBrandKitRepository,
   evaluateContrastAa,
   extractBrandKitTokens,
+  getSafeLogoDataUrl,
   resolveActiveBrandKit,
   resolveSafeBackgroundHex,
   validateBrandKitRecord,
@@ -26,15 +27,23 @@ import {
 import { probeInstaApiReachable } from '../src/hooks/useInstaApiStatus.ts';
 
 describe('brandKitStore helpers & token contract (E02-REQ-01..03)', () => {
-  it('validates logo data URLs strictly (allows safe raster images within cap, rejects svg/urls/oversized)', () => {
+  it('validates logo data URLs strictly (allows png/jpeg/jpg/webp within UTF-8 512 KB, rejects gif/svg/urls/oversized)', () => {
     const validPng = 'data:image/png;base64,iVBORw0KGgo=';
+    const validJpg = 'data:image/jpg;base64,/9j/4AAQSkZJRg==';
+    const validWebp = 'data:image/webp;base64,UklGRg==';
     assert.equal(validateLogoDataUrl(validPng), validPng);
+    assert.equal(validateLogoDataUrl(validJpg), validJpg);
+    assert.equal(validateLogoDataUrl(validWebp), validWebp);
     assert.equal(validateLogoDataUrl(''), undefined);
+    assert.equal(getSafeLogoDataUrl(validPng), validPng);
+    assert.equal(getSafeLogoDataUrl('data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'), undefined);
 
     for (const bad of [
       'https://evil.example/logo.png',
       'javascript:alert(1)',
       'data:image/svg+xml;base64,PHN2Zz4=',
+      'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7',
+      'data:image/png;base64,abc"><script>alert(1)</script>',
       `data:image/png;base64,${'A'.repeat(MAX_BRAND_LOGO_DATA_URL_BYTES)}`,
     ]) {
       assert.throws(
@@ -42,6 +51,24 @@ describe('brandKitStore helpers & token contract (E02-REQ-01..03)', () => {
         (err: unknown) => err instanceof BrandKitStoreError && err.code === 'VALIDATION',
       );
     }
+  });
+
+  it('caps initials at 4 chars and includes initials and logoDataUrl in BrandKitTokens (REQ-05)', async () => {
+    const validLogo = 'data:image/png;base64,iVBORw0KGgo=';
+    const repo = createInMemoryBrandKitRepository({ idFactory: () => 'kit-4char' });
+    const created = await repo.create({
+      name: 'Four Char Lab',
+      handle: '@fourchar',
+      initials: 'abcdef',
+      logoDataUrl: validLogo,
+    });
+    assert.equal(created.initials, 'ABCD');
+    const tokens = extractBrandKitTokens(created);
+    assert.equal(tokens.initials, 'ABCD');
+    assert.equal(tokens.logoDataUrl, validLogo);
+
+    const updated = await repo.update('kit-4char', { initials: 'wxyz99' });
+    assert.equal(updated.initials, 'WXYZ');
   });
 
   it('falls back to built-in Go-AI Tech Neon when no kit matches or brandKitId is null', () => {

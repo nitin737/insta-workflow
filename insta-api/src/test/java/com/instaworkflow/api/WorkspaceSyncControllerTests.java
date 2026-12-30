@@ -228,6 +228,58 @@ class WorkspaceSyncControllerTests {
     }
 
     @Test
+    void brandKitEnforcesStrictRasterLogoAllowlistByteCapAndFourCharInitials() throws Exception {
+        // Reject GIF
+        mockMvc.perform(put("/api/v1/brand-kits/kit-gif")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "name": "GIF Kit",
+                                  "handle": "@gif",
+                                  "logoDataUrl": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error", containsString("logoDataUrl")));
+
+        // Reject malformed base64 payload with attribute breakout attempt
+        mockMvc.perform(put("/api/v1/brand-kits/kit-xss")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "name": "XSS Kit",
+                                  "handle": "@xss",
+                                  "logoDataUrl": "data:image/png;base64,abc\\"><script>alert(1)</script>"
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error", containsString("logoDataUrl")));
+
+        // Reject > 512 KB UTF-8 payload
+        String oversizedLogo = "data:image/png;base64," + "A".repeat(512 * 1024);
+        mockMvc.perform(put("/api/v1/brand-kits/kit-big")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Big\",\"handle\":\"@big\",\"logoDataUrl\":\"" + oversizedLogo + "\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error", containsString("logoDataUrl")));
+
+        // Accept valid PNG and cap initials at 4 chars
+        mockMvc.perform(put("/api/v1/brand-kits/kit-initials")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "name": "Alpha Beta",
+                                  "handle": "@alpha",
+                                  "initials": "abcdef",
+                                  "logoDataUrl": "data:image/png;base64,iVBORw0KGgo="
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.initials").value("ABCD"))
+                .andExpect(jsonPath("$.logoDataUrl").value("data:image/png;base64,iVBORw0KGgo="));
+    }
+
+    @Test
     void draftAndBrandKitParseOffsetIsoTimestampsAndFallbackOnBlankOrMalformed() throws Exception {
         mockMvc.perform(put("/api/v1/drafts/draft-tz")
                         .contentType(MediaType.APPLICATION_JSON)

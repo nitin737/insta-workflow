@@ -12,12 +12,46 @@ import Slide3 from '../templates/slide3/Slide3';
 import Slide4 from '../templates/slide4/Slide4';
 import Slide5 from '../templates/slide5/Slide5';
 import DiagramSlide from '../templates/diagram/DiagramSlide';
-import { resolveTheme, themeToCss, ThemeTokens } from '../themes';
+import {
+  resolveBgStyle,
+  resolveFontPair,
+  resolveTheme,
+  sanitizeLogoDataUrl,
+  themeToCss,
+  type BrandPayload,
+  type FontPair,
+  type ThemeTokens,
+} from '../themes';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const SRC_ROOT = path.resolve(__dirname, '..');
 const ASSETS_DIR = path.join(SRC_ROOT, 'assets');
+const FONTS_DIR = path.join(ASSETS_DIR, 'fonts');
+
+interface FontFaceSpec {
+  family: string;
+  weight: number;
+  file: string;
+}
+
+const FONT_PAIR_FACES: Record<FontPair, FontFaceSpec[]> = {
+  'space-jetbrains': [
+    { family: 'Space Grotesk', weight: 500, file: 'space-grotesk-500.woff2' },
+    { family: 'Space Grotesk', weight: 700, file: 'space-grotesk-700.woff2' },
+    { family: 'JetBrains Mono', weight: 400, file: 'jetbrains-mono-400.woff2' },
+    { family: 'JetBrains Mono', weight: 600, file: 'jetbrains-mono-600.woff2' },
+    { family: 'JetBrains Mono', weight: 700, file: 'jetbrains-mono-700.woff2' },
+  ],
+  'editorial-mono': [
+    { family: 'Lora', weight: 600, file: 'lora-600.woff2' },
+    { family: 'Lora', weight: 700, file: 'lora-700.woff2' },
+    { family: 'JetBrains Mono', weight: 400, file: 'jetbrains-mono-400.woff2' },
+    { family: 'JetBrains Mono', weight: 600, file: 'jetbrains-mono-600.woff2' },
+    { family: 'JetBrains Mono', weight: 700, file: 'jetbrains-mono-700.woff2' },
+  ],
+  'system-mono': [],
+};
 
 const templates: Record<string, React.FC<any>> = {
   modern: ModernSlide,
@@ -41,6 +75,37 @@ const TYPE_TO_TEMPLATE: Record<string, string> = {
 
 const assetCache = new Map<string, string>();
 const cssCache = new Map<string, string>();
+const fontCssCache = new Map<FontPair, string>();
+
+function loadFontFaceCss(fontPair: FontPair): string {
+  const resolved = resolveFontPair(fontPair, 'space-jetbrains');
+  if (fontCssCache.has(resolved)) {
+    return fontCssCache.get(resolved)!;
+  }
+  const specs = FONT_PAIR_FACES[resolved];
+  if (!specs || specs.length === 0) {
+    fontCssCache.set(resolved, '');
+    return '';
+  }
+  const rules: string[] = [];
+  for (const spec of specs) {
+    const filePath = path.join(FONTS_DIR, spec.file);
+    if (!fs.existsSync(filePath)) {
+      continue;
+    }
+    const b64 = fs.readFileSync(filePath).toString('base64');
+    rules.push(`@font-face {
+  font-family: '${spec.family}';
+  font-style: normal;
+  font-weight: ${spec.weight};
+  font-display: swap;
+  src: url('data:font/woff2;base64,${b64}') format('woff2');
+}`);
+  }
+  const css = rules.join('\n');
+  fontCssCache.set(resolved, css);
+  return css;
+}
 
 function loadAssetDataUri(filename: string): string {
   if (assetCache.has(filename)) {
@@ -148,6 +213,7 @@ export interface CarouselRenderRequest {
   aspectRatio?: '1:1' | '4:5' | '9:16' | string;
   handle?: string;
   theme?: Partial<ThemeTokens>;
+  brand?: BrandPayload;
   slides?: Array<{ type: string; [key: string]: any }>;
   slide1?: Record<string, any>;
   slide2?: Record<string, any>;
@@ -209,7 +275,19 @@ function resolveStaticAspect(
 }
 
 export async function renderCarouselHtml(payload: CarouselRenderRequest): Promise<CarouselRenderResult> {
-  const theme = resolveTheme(payload.pillar, payload.tone, payload.theme);
+  const brand = payload.brand;
+  const effectiveBgStyle = resolveBgStyle(brand?.bgStyle ?? payload.theme?.bgStyle, 'radial');
+  const effectiveFontPair = resolveFontPair(brand?.fontPair ?? payload.theme?.fontPair, 'space-jetbrains');
+  const theme = resolveTheme(payload.pillar, payload.tone, {
+    ...payload.theme,
+    bgStyle: effectiveBgStyle,
+    fontPair: effectiveFontPair,
+  });
+  const isCustomBrandKit = brand?.isCustom === true;
+  const safeLogoDataUrl = sanitizeLogoDataUrl(brand?.logoDataUrl);
+  const brandCtaFooter = typeof brand?.ctaFooter === 'string' ? brand.ctaFooter.trim() : '';
+  const hasBrandObject = brand !== undefined && brand !== null;
+
   const format = payload.format || 'carousel';
   if (!VALID_FORMATS.has(format)) {
     throw new Error(`Invalid 'format' value '${format}'. Supported values: carousel, pdf, reel, single, story.`);
@@ -251,7 +329,10 @@ export async function renderCarouselHtml(payload: CarouselRenderRequest): Promis
   const slideFragments: string[] = [];
   const slideIds: string[] = [];
 
-  const defaultHandle = payload.handle || (payload.slide1?.owner ? `@${payload.slide1.owner}` : '@golang_verse');
+  const brandHandle = typeof brand?.handle === 'string' ? brand.handle.trim() : '';
+  const payloadHandle = typeof payload.handle === 'string' ? payload.handle.trim() : '';
+  const defaultHandle =
+    brandHandle || payloadHandle || (payload.slide1?.owner ? `@${payload.slide1.owner}` : '@golang_verse');
 
   slidesToRender.forEach((item, index) => {
     const slideNumber = index + 1;
@@ -262,10 +343,27 @@ export async function renderCarouselHtml(payload: CarouselRenderRequest): Promis
     usedTemplates.add(item.templateKey);
 
     const isFirst = slideNumber === 1 || item.templateKey === 'slide1';
-    const backgroundImage = resolveBackgroundAsset(item.props.backgroundImage, isFirst);
+    const backgroundImage = isCustomBrandKit ? '' : resolveBackgroundAsset(item.props.backgroundImage, isFirst);
 
-    const defaultFooterAction = format === 'story' ? '' : format === 'single' ? 'Save Post 🔖' : undefined;
-    const footerActionProp = format === 'story' ? '' : (item.props.footerAction ?? defaultFooterAction);
+    const slideFooterAction =
+      typeof item.props.footerAction === 'string' && item.props.footerAction.trim().length > 0
+        ? item.props.footerAction
+        : undefined;
+
+    let footerActionProp: string | undefined;
+    if (format === 'story') {
+      footerActionProp = '';
+    } else if (format === 'single') {
+      footerActionProp = brandCtaFooter || 'Save Post 🔖';
+    } else if (slideFooterAction !== undefined) {
+      footerActionProp = slideFooterAction;
+    } else if (brandCtaFooter && (brandCtaFooter !== 'Swipe →' || slideNumber < totalSlides)) {
+      footerActionProp = brandCtaFooter;
+    } else if (hasBrandObject) {
+      footerActionProp = slideNumber < totalSlides ? 'Swipe →' : '';
+    } else {
+      footerActionProp = item.props.footerAction;
+    }
 
     const element = (
       <Component
@@ -274,7 +372,10 @@ export async function renderCarouselHtml(payload: CarouselRenderRequest): Promis
         totalSlides={totalSlides}
         language={item.props.language || theme.language}
         backgroundImage={backgroundImage}
-        handle={item.props.handle || defaultHandle}
+        handle={brandHandle || item.props.handle || defaultHandle}
+        {...(safeLogoDataUrl ? { logoDataUrl: safeLogoDataUrl } : {})}
+        bgStyle={theme.bgStyle}
+        isCustomBrandKit={isCustomBrandKit}
         {...(footerActionProp !== undefined ? { footerAction: footerActionProp } : {})}
         qrCodeDataUri={item.props.qrCodeDataUri || (item.templateKey === 'slide5' ? qrCodeDataUri : undefined)}
         isTemplate={false}
@@ -286,6 +387,10 @@ export async function renderCarouselHtml(payload: CarouselRenderRequest): Promis
   });
 
   const cssParts: string[] = [];
+  const fontFaceCss = loadFontFaceCss(theme.fontPair);
+  if (fontFaceCss) {
+    cssParts.push(fontFaceCss);
+  }
   // Base contrast fallbacks emitted before template CSS (via :where so template/variant/theme rules win)
   cssParts.push(`:where(body, .slide-inner) { color: var(--color-neutral-bright, #F8FAFC); }
 :where(.slide-inner h1, .slide-inner h2, .slide-inner h3, .slide-inner p) { color: var(--color-neutral-bright, #F8FAFC); }

@@ -8,6 +8,7 @@ import {
 import {
   DEFAULT_BRAND_KIT,
   buildBrandKitSlideCssVars,
+  getSafeLogoDataUrl,
   type BrandKitTokens,
 } from '../../utils/brandKitStore';
 
@@ -140,6 +141,7 @@ export default function SlideWrapper({
       ? brandTokens.ctaFooter
       : footerAction;
   const resolvedHandle = handle || brandTokens?.handle || '@golang_verse';
+  const safeLogoDataUrl = getSafeLogoDataUrl(brandTokens?.logoDataUrl);
 
   return (
     <div className="slide-card-shell">
@@ -163,7 +165,16 @@ export default function SlideWrapper({
           >
             {showHeader && (
               <div className="slide-header">
-                <div className={`slide-badge ${badgeClass}`}>{badgeText}</div>
+                <div className="slide-header-left">
+                  {safeLogoDataUrl && (
+                    <img
+                      className="slide-header-logo"
+                      src={safeLogoDataUrl}
+                      alt=""
+                    />
+                  )}
+                  <div className={`slide-badge ${badgeClass}`}>{badgeText}</div>
+                </div>
                 <div className="footer-page">{slideNumber} / {totalSlides}</div>
               </div>
             )}

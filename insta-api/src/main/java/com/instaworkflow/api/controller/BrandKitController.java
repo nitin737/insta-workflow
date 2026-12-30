@@ -3,6 +3,7 @@ package com.instaworkflow.api.controller;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.instaworkflow.api.dto.BrandThemePayload;
 import com.instaworkflow.api.entity.BrandKitEntity;
 import com.instaworkflow.api.repository.BrandKitRepository;
 import com.instaworkflow.api.repository.InstagramAccountRepository;
@@ -20,7 +21,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
-import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeParseException;
@@ -30,7 +30,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import java.util.regex.Pattern;
 
 @RestController
 @CrossOrigin(origins = "*")
@@ -40,15 +39,8 @@ public class BrandKitController {
     public static final String DEFAULT_BRAND_KIT_ID = "builtin-go-ai-tech-neon";
     private static final long DEFAULT_TENANT_ID = 1L;
     private static final int MAX_ID_LENGTH = 128;
-    private static final int MAX_LOGO_BYTES = 512 * 1024;
-    private static final Pattern HEX_COLOR_PATTERN = Pattern.compile("^#[0-9A-Fa-f]{6}$");
-    private static final Set<String> VALID_BG_STYLES = Set.of("solid", "grid", "radial");
-    private static final Set<String> VALID_FONT_PAIRS = Set.of("space-jetbrains", "system-mono", "editorial-mono");
-    private static final List<String> ALLOWED_LOGO_PREFIXES = List.of(
-            "data:image/png;base64,",
-            "data:image/jpeg;base64,",
-            "data:image/jpg;base64,",
-            "data:image/webp;base64,");
+    private static final Set<String> VALID_BG_STYLES = BrandThemePayload.VALID_BG_STYLES;
+    private static final Set<String> VALID_FONT_PAIRS = BrandThemePayload.VALID_FONT_PAIRS;
 
     private final BrandKitRepository brandKitRepository;
     private final InstagramAccountRepository instagramAccountRepository;
@@ -291,20 +283,11 @@ public class BrandKitController {
     }
 
     private static boolean isValidHex(String value) {
-        return value != null && HEX_COLOR_PATTERN.matcher(value).matches();
+        return BrandThemePayload.isValidHexColor(value);
     }
 
     private static boolean isValidLogoDataUrl(String value) {
-        if (value.getBytes(StandardCharsets.UTF_8).length > MAX_LOGO_BYTES) {
-            return false;
-        }
-        String lower = value.toLowerCase(Locale.ROOT);
-        for (String prefix : ALLOWED_LOGO_PREFIXES) {
-            if (lower.startsWith(prefix)) {
-                return true;
-            }
-        }
-        return false;
+        return BrandThemePayload.isValidLogoDataUrl(value);
     }
 
     private static String deriveInitials(String name) {

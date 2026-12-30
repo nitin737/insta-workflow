@@ -384,14 +384,26 @@ public class GenerationService {
                     targetFormat.name(), resolvedAspectRatio, targetTenantId);
         }
 
-        RenderingService.SingleFrameRenderResult renderResult = renderingService.renderSingleFrame(
-                selectedData,
-                source.getTemplateName(),
-                source.getPillar(),
-                source.getTone(),
-                targetFormat,
-                resolvedAspectRatio,
-                false);
+        RenderingService.SingleFrameRenderResult renderResult =
+                (routing.brandKitId() != null && !routing.brandKitId().isBlank())
+                        ? renderingService.renderSingleFrame(
+                                selectedData,
+                                source.getTemplateName(),
+                                source.getPillar(),
+                                source.getTone(),
+                                targetFormat,
+                                resolvedAspectRatio,
+                                false,
+                                routing.brandKitId(),
+                                targetTenantId)
+                        : renderingService.renderSingleFrame(
+                                selectedData,
+                                source.getTemplateName(),
+                                source.getPillar(),
+                                source.getTone(),
+                                targetFormat,
+                                resolvedAspectRatio,
+                                false);
         RenderingService.RenderArtifacts artifacts = renderResult.artifacts();
 
         Job derived = new Job(source.getTopic(), JobStatus.COMPLETED);
@@ -1147,12 +1159,21 @@ public class GenerationService {
 
             updateJobStatus(job, JobStatus.RENDERING, "Rendering slides and running visual QA");
             MediaFormat mediaFormat = MediaFormat.parseOrDefault(job.getMediaFormat());
+            boolean hasBrandKit = job.getBrandKitId() != null && !job.getBrandKitId().isBlank();
             var artifacts = mediaFormat.isStaticSingleFrame()
-                    ? renderingService.renderSingleFrameWithArtifacts(
-                            data, request.templateName(), request.pillar(), request.tone(),
-                            mediaFormat, job.getAspectRatio())
-                    : renderingService.renderCarouselWithArtifacts(
-                            data, request.templateName(), request.pillar(), request.tone(), exportPdfEnabled);
+                    ? (hasBrandKit
+                            ? renderingService.renderSingleFrameWithArtifacts(
+                                    data, request.templateName(), request.pillar(), request.tone(),
+                                    mediaFormat, job.getAspectRatio(), job.getBrandKitId(), job.getTenantId())
+                            : renderingService.renderSingleFrameWithArtifacts(
+                                    data, request.templateName(), request.pillar(), request.tone(),
+                                    mediaFormat, job.getAspectRatio()))
+                    : (hasBrandKit
+                            ? renderingService.renderCarouselWithArtifacts(
+                                    data, request.templateName(), request.pillar(), request.tone(), exportPdfEnabled,
+                                    job.getBrandKitId(), job.getTenantId())
+                            : renderingService.renderCarouselWithArtifacts(
+                                    data, request.templateName(), request.pillar(), request.tone(), exportPdfEnabled));
 
             job.setImageUrls(artifacts.imageUrls());
             job.setPdfUrl(artifacts.pdfUrl());

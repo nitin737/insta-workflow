@@ -1,9 +1,13 @@
 package com.instaworkflow.api.service;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.instaworkflow.api.controller.BrandKitController;
+import com.instaworkflow.api.dto.BrandThemePayload;
 import com.instaworkflow.api.dto.CarouselData;
 import com.instaworkflow.api.dto.MediaFormat;
 import com.instaworkflow.api.dto.SlideBlock;
+import com.instaworkflow.api.repository.BrandKitRepository;
 import com.instaworkflow.api.service.storage.StorageService;
 import com.microsoft.playwright.Browser;
 import com.microsoft.playwright.BrowserContext;
@@ -21,6 +25,9 @@ import org.springframework.http.MediaType;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.util.MimeTypeUtils;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.HttpServerErrorException;
+import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 import org.thymeleaf.TemplateEngine;
 import org.thymeleaf.context.Context;
@@ -56,6 +63,7 @@ public class RenderingService {
     private final TemplateEngine templateEngine;
     private final StorageService storageService;
     private final VisionQaService visionQaService;
+    private final BrandKitRepository brandKitRepository;
     private final RestClient rendererClient;
     private final String rendererUrl;
     private final String fallbackBaseUrl;
@@ -72,12 +80,14 @@ public class RenderingService {
             TemplateEngine templateEngine,
             StorageService storageService,
             VisionQaService visionQaService,
+            BrandKitRepository brandKitRepository,
             @Value("${app.renderer.url:}") String rendererUrl,
             @Value("${server.port:8081}") int serverPort,
             @Value("${app.render.export-pdf:false}") boolean exportPdfByDefault) {
         this.templateEngine = templateEngine;
         this.storageService = storageService;
         this.visionQaService = visionQaService;
+        this.brandKitRepository = brandKitRepository;
         this.rendererUrl = rendererUrl != null ? rendererUrl.trim() : "";
         this.fallbackBaseUrl = "http://localhost:" + serverPort + "/";
         this.exportPdfByDefault = exportPdfByDefault;
@@ -90,8 +100,86 @@ public class RenderingService {
                 : RestClient.builder().baseUrl(this.rendererUrl).requestFactory(factory).build();
     }
 
+    public RenderingService(
+            TemplateEngine templateEngine,
+            StorageService storageService,
+            VisionQaService visionQaService,
+            String rendererUrl,
+            int serverPort,
+            boolean exportPdfByDefault) {
+        this(templateEngine, storageService, visionQaService, null, rendererUrl, serverPort, exportPdfByDefault);
+    }
+
     public RenderingService(TemplateEngine templateEngine, StorageService storageService) {
-        this(templateEngine, storageService, null, "", 8081, false);
+        this(templateEngine, storageService, null, null, "", 8081, false);
+    }
+
+    public BrandThemePayload.ThemeAndBrand resolveBrandRenderData(String brandKitId, Long tenantId) {
+        if (brandKitId == null || brandKitId.isBlank()) {
+            return null;
+        }
+        String trimmedId = brandKitId.trim();
+        if (brandKitRepository == null || tenantId == null) {
+            log.warn("Brand Kit '{}' could not be resolved (repository or tenant unavailable); rendering without brand overrides.",
+                    trimmedId);
+            return null;
+        }
+        return brandKitRepository.findByIdAndTenantId(trimmedId, tenantId)
+                .map(entity -> BrandThemePayload.fromEntity(entity, BrandKitController.DEFAULT_BRAND_KIT_ID))
+                .orElseGet(() -> {
+                    log.warn("Brand Kit '{}' was not found for tenant {}; rendering without brand overrides.",
+                            trimmedId, tenantId);
+                    return null;
+                });
+    }
+
+    public JsonNode proxySsrPreview(Map<String, Object> rendererPayload) {
+        if (rendererClient == null) {
+            throw new RendererUnavailableException(
+                    "SSR renderer is not configured (app.renderer.url is empty).");
+        }
+        final String payloadJson;
+        try {
+            payloadJson = objectMapper.writeValueAsString(rendererPayload);
+        } catch (Exception ex) {
+            throw new IllegalArgumentException("Could not serialize SSR preview payload: " + ex.getMessage(), ex);
+        }
+        try {
+            String rawResponse = rendererClient.post()
+                    .uri("/render")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(payloadJson)
+                    .retrieve()
+                    .body(String.class);
+            if (rawResponse == null || rawResponse.isBlank()) {
+                throw new RendererUnavailableException("SSR renderer returned an empty response.");
+            }
+            return objectMapper.readTree(rawResponse);
+        } catch (HttpClientErrorException ex) {
+            throw new IllegalArgumentException(extractRendererError(ex.getResponseBodyAsString(), ex.getMessage()), ex);
+        } catch (ResourceAccessException | HttpServerErrorException ex) {
+            throw new RendererUnavailableException(
+                    "SSR renderer is unreachable at " + rendererUrl + ": " + SecretRedactor.redact(ex.getMessage()), ex);
+        } catch (RendererUnavailableException ex) {
+            throw ex;
+        } catch (Exception ex) {
+            throw new RendererUnavailableException(
+                    "SSR renderer failed at " + rendererUrl + ": " + SecretRedactor.redact(ex.getMessage()), ex);
+        }
+    }
+
+    private String extractRendererError(String body, String fallback) {
+        if (body != null && !body.isBlank()) {
+            try {
+                JsonNode node = objectMapper.readTree(body);
+                if (node.hasNonNull("error") && node.get("error").isTextual()) {
+                    return node.get("error").asText();
+                }
+            } catch (Exception ignored) {
+                // fall through to fallback
+            }
+        }
+        return fallback != null ? fallback : "Invalid SSR preview request.";
     }
 
     public List<String> renderCarousel(CarouselData data, String templateName) {
@@ -104,6 +192,17 @@ public class RenderingService {
 
     public RenderArtifacts renderCarouselWithArtifacts(
             CarouselData data, String templateName, String pillar, String tone, boolean exportPdf) {
+        return renderCarouselWithArtifacts(data, templateName, pillar, tone, exportPdf, null, null);
+    }
+
+    public RenderArtifacts renderCarouselWithArtifacts(
+            CarouselData data,
+            String templateName,
+            String pillar,
+            String tone,
+            boolean exportPdf,
+            String brandKitId,
+            Long tenantId) {
         var runId = UUID.randomUUID().toString().substring(0, 8);
         log.info("Starting carousel rendering with runId: {}", runId);
 
@@ -121,11 +220,15 @@ public class RenderingService {
                     "SSR renderer is unreachable (app.renderer.url is not configured); cannot render variable-length slides[] deck.");
         }
 
+        BrandThemePayload.ThemeAndBrand brandData = resolveBrandRenderData(brandKitId, tenantId);
+
         try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
             SidecarRenderResponse sidecarHtml = tryRenderViaSidecar(
-                    data, baseTemplate, pillar, tone, "carousel", hasVariableSlides);
+                    data, baseTemplate, pillar, tone, "carousel", null, hasVariableSlides,
+                    "variable-length slides[] deck", brandData);
             SidecarRenderResponse pdfHtml = exportPdf
-                    ? tryRenderViaSidecar(data, baseTemplate, pillar, tone, "pdf", hasVariableSlides)
+                    ? tryRenderViaSidecar(data, baseTemplate, pillar, tone, "pdf", null, hasVariableSlides,
+                            "variable-length slides[] deck", brandData)
                     : null;
 
             var uploadTasks = new ArrayList<Future<String>>();
@@ -251,7 +354,20 @@ public class RenderingService {
             String tone,
             MediaFormat mediaFormat,
             String aspectRatio) {
-        return renderSingleFrame(data, templateName, pillar, tone, mediaFormat, aspectRatio, true).artifacts();
+        return renderSingleFrameWithArtifacts(data, templateName, pillar, tone, mediaFormat, aspectRatio, null, null);
+    }
+
+    public RenderArtifacts renderSingleFrameWithArtifacts(
+            CarouselData data,
+            String templateName,
+            String pillar,
+            String tone,
+            MediaFormat mediaFormat,
+            String aspectRatio,
+            String brandKitId,
+            Long tenantId) {
+        return renderSingleFrame(data, templateName, pillar, tone, mediaFormat, aspectRatio, true, brandKitId, tenantId)
+                .artifacts();
     }
 
     public boolean isVisionQaEnabled() {
@@ -276,6 +392,19 @@ public class RenderingService {
             MediaFormat mediaFormat,
             String aspectRatio,
             boolean runVisionQa) {
+        return renderSingleFrame(data, templateName, pillar, tone, mediaFormat, aspectRatio, runVisionQa, null, null);
+    }
+
+    public SingleFrameRenderResult renderSingleFrame(
+            CarouselData data,
+            String templateName,
+            String pillar,
+            String tone,
+            MediaFormat mediaFormat,
+            String aspectRatio,
+            boolean runVisionQa,
+            String brandKitId,
+            Long tenantId) {
         if (mediaFormat == null || !mediaFormat.isStaticSingleFrame()) {
             throw new IllegalArgumentException(
                     "renderSingleFrameWithArtifacts requires SINGLE_IMAGE or STORY mediaFormat.");
@@ -304,9 +433,11 @@ public class RenderingService {
                     "SSR renderer is unreachable (app.renderer.url is not configured); cannot render " + failureSubject + ".");
         }
 
+        BrandThemePayload.ThemeAndBrand brandData = resolveBrandRenderData(brandKitId, tenantId);
+
         try {
             SidecarRenderResponse sidecarHtml = tryRenderViaSidecar(
-                    data, baseTemplate, pillar, tone, rendererFormat, resolvedAspectRatio, true, failureSubject);
+                    data, baseTemplate, pillar, tone, rendererFormat, resolvedAspectRatio, true, failureSubject, brandData);
             byte[] jpegBytes;
             browserLock.lock();
             try {
@@ -393,7 +524,7 @@ public class RenderingService {
     private SidecarRenderResponse tryRenderViaSidecar(
             CarouselData data, String templateName, String pillar, String tone, String format, boolean requireSidecar) {
         return tryRenderViaSidecar(
-                data, templateName, pillar, tone, format, null, requireSidecar, "variable-length slides[] deck");
+                data, templateName, pillar, tone, format, null, requireSidecar, "variable-length slides[] deck", null);
     }
 
     private SidecarRenderResponse tryRenderViaSidecar(
@@ -404,7 +535,8 @@ public class RenderingService {
             String format,
             String aspectRatio,
             boolean requireSidecar,
-            String failureSubject) {
+            String failureSubject,
+            BrandThemePayload.ThemeAndBrand brandData) {
         if (rendererClient == null) {
             if (requireSidecar) {
                 throw new IllegalStateException(
@@ -422,6 +554,14 @@ public class RenderingService {
             body.put("format", format);
             if (aspectRatio != null && !aspectRatio.isBlank()) {
                 body.put("aspectRatio", aspectRatio);
+            }
+            if (brandData != null) {
+                if (!brandData.theme().isEmpty()) {
+                    body.put("theme", brandData.theme());
+                }
+                if (!brandData.brand().isEmpty()) {
+                    body.put("brand", brandData.brand());
+                }
             }
             if (data.slides() != null && !data.slides().isEmpty()) {
                 List<Object> serializedSlides = new ArrayList<>(data.slides().size());

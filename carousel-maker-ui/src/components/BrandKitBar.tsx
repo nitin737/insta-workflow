@@ -1008,7 +1008,7 @@ export default function BrandKitBar({
                       id={initialsId}
                       type="text"
                       className="channel-handle-input form-input-compact"
-                      maxLength={3}
+                      maxLength={4}
                       value={form.initials}
                       onChange={(e) => setForm((prev) => ({ ...prev, initials: e.target.value }))}
                       placeholder="NL"
@@ -1289,7 +1289,7 @@ export default function BrandKitBar({
 
                 <div className="publish-field">
                   <span className="publish-label">
-                    Logo Image (optional, PNG/JPEG/WebP/GIF, max 512 KB)
+                    Logo Image (optional, PNG/JPEG/WebP, max 512 KB)
                   </span>
                   <div className="brand-kit-logo-row">
                     <label className="btn btn-sm brand-kit-file-label">
@@ -1297,7 +1297,7 @@ export default function BrandKitBar({
                       <span>Upload Logo</span>
                       <input
                         type="file"
-                        accept="image/png,image/jpeg,image/webp,image/gif"
+                        accept="image/png,image/jpeg,image/webp"
                         onChange={handleLogoFileChange}
                         className="sr-only"
                       />
