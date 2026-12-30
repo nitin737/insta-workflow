@@ -332,6 +332,36 @@ public class ReelStoryboardService {
                     stripIfPresent(cta.minimalSetup()),
                     cta.language(), cta.resources(), cta.ctas(), cta.backgroundImage());
         }
+        if (block instanceof SlideBlock.StepCodeSlide step) {
+            int safeStep = step.stepNumber() != null ? step.stepNumber() : 1;
+            return new SlideBlock.StepCodeSlide(
+                    safeStep,
+                    truncateHeadline(step.headline(), "Step " + safeStep),
+                    step.instruction(),
+                    stripIfPresent(step.code()),
+                    step.language(),
+                    step.note(),
+                    step.backgroundImage());
+        }
+        if (block instanceof SlideBlock.VsTableSlide vs) {
+            return new SlideBlock.VsTableSlide(
+                    truncateHeadline(vs.headline(), "Comparison"),
+                    vs.optionALabel(),
+                    vs.optionBLabel(),
+                    vs.rows(),
+                    vs.verdict(),
+                    vs.backgroundImage());
+        }
+        if (block instanceof SlideBlock.HookStatSlide hook) {
+            String variant = (hook.variant() == null || hook.variant().isBlank()) ? "stat" : hook.variant();
+            return new SlideBlock.HookStatSlide(
+                    variant,
+                    hook.kicker(),
+                    hook.value(),
+                    truncateHeadline(hook.headline(), "Key Highlight"),
+                    hook.attribution(),
+                    hook.backgroundImage());
+        }
         return block;
     }
 
@@ -442,18 +472,23 @@ public class ReelStoryboardService {
         if (block instanceof SlideBlock.DeepDiveGridSlide grid) return truncateHeadline(grid.headline(), fallbackTopic);
         if (block instanceof SlideBlock.DiagramSlide diagram) return truncateHeadline(diagram.headline(), fallbackTopic);
         if (block instanceof SlideBlock.QuickstartCtaSlide cta) return truncateHeadline(cta.headline(), fallbackTopic);
+        if (block instanceof SlideBlock.StepCodeSlide step) return truncateHeadline(step.headline(), fallbackTopic);
+        if (block instanceof SlideBlock.VsTableSlide vs) return truncateHeadline(vs.headline(), fallbackTopic);
+        if (block instanceof SlideBlock.HookStatSlide hook) return truncateHeadline(hook.headline(), fallbackTopic);
         return truncateHeadline(fallbackTopic, "Slide " + index);
     }
 
     private static String extractCode(SlideBlock block) {
         if (block instanceof SlideBlock.CodeDiffSlide diff) return diff.afterCode();
         if (block instanceof SlideBlock.QuickstartCtaSlide cta) return cta.minimalSetup();
+        if (block instanceof SlideBlock.StepCodeSlide step) return step.code();
         return null;
     }
 
     private static String extractLanguage(SlideBlock block) {
         if (block instanceof SlideBlock.CodeDiffSlide diff) return diff.language();
         if (block instanceof SlideBlock.QuickstartCtaSlide cta) return cta.language();
+        if (block instanceof SlideBlock.StepCodeSlide step) return step.language();
         return null;
     }
 

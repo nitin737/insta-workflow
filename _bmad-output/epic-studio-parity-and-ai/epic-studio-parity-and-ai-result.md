@@ -1,7 +1,7 @@
 ---
 status: in-progress
 epic: epic-studio-parity-and-ai
-wave: "S1+S2 (Wave 1 complete; S3+S4 pending)"
+wave: "S1+S2+S3 complete; S4 pending"
 integration_branch: feat/epic-studio-parity-and-ai
 baseline_revision: 71659f9634deaa9abdaaafd1a98337591ddcc514
 head_commit: 9f98209
@@ -21,8 +21,8 @@ Wave 1 (**Story 1** and **Story 2**) implemented in parallel isolated worktrees,
 | S1 | Pre-publish linter and lifted parity overflow warnings | built | `5475351` / `1c90ddd` (merged `4d5b8d4`) | [`tickets/story-pre-publish-linter-and-parity-overflow-result.md`](tickets/story-pre-publish-linter-and-parity-overflow-result.md) | 222/222 UI tests at worker tip |
 | S2 | Brand Kit SSR parity and sandboxed SSR HTML preview | built | `9c6784c` / `0cc3b17` (merged `758c249`) | [`tickets/story-brand-kit-ssr-parity-and-preview-result.md`](tickets/story-brand-kit-ssr-parity-and-preview-result.md) | 193 insta-api, 16 renderer, 207 UI tests at worker tip |
 | Review fixes | Post-review confirmed defects across UI, `renderer`, `insta-api` | built | `9f98209` | See `## Review` below | 7 defects fixed & re-verified |
-| S3 | Non-repo SlideBlock v2 archetypes (`STEP_CODE`, `VS_TABLE`, `HOOK_STAT`) | backlog | — | — | Unblocked now (`after: [2]`) |
-| S4 | Per-slide AI revisions and 3 caption/hook variants | backlog | — | — | Blocked on S3 (`after: [3]`) |
+| S3 | Non-repo SlideBlock v2 archetypes (`STEP_CODE`, `VS_TABLE`, `HOOK_STAT`) | built | Branch `feat/story-3-slideblock-v2-archetypes` | [`tickets/story-slideblock-v2-archetypes-result.md`](tickets/story-slideblock-v2-archetypes-result.md) | 201 insta-api, 17 renderer, 229 UI tests; medium review fixed 8 findings |
+| S4 | Per-slide AI revisions and 3 caption/hook variants | backlog | — | — | Unblocked now (`after: [3]`) |
 
 ## Verification (Final Integrated Tree `9f98209`)
 
@@ -52,7 +52,8 @@ Wave 1 (**Story 1** and **Story 2**) implemented in parallel isolated worktrees,
 | REQ-09 (OKR-2) | `POST /api/v1/carousels/ssr-previews` proxy without Playwright/`browserLock` + `<iframe sandbox="" srcDoc={html}>` | PASS — `StudioPreviewAndBrandParityTests` (incl. full `WebApplicationContext` MockMvc) + `SsrPreviewModal.tsx` (portaled + `useDialogFocus` + `AbortController` in `9f98209`) / Live Studio **NOT VERIFIED** |
 | REQ-10 (OKR-2) | Missing `brandKitId` logs single `WARN`; unreachable `renderer` returns `503 {"error": "..."}` | PASS — `StudioPreviewAndBrandParityTests` + `RenderingService` tests |
 | INV-1..INV-5 | Non-blocking linter, unified raster validation, offline SSR fonts, format CTA parity, isolated preview proxy | PASS (automated checks green) |
-| REQ-11..REQ-18 | Stories 3 & 4 | Not in scope for this run (`backlog`) |
+| REQ-11..REQ-14 (OKR-3) | Story 3 — `STEP_CODE`, `VS_TABLE`, `HOOK_STAT`, sanitizer, storyboard, templates, prompts | PASS (automated) — [`tickets/story-slideblock-v2-archetypes-result.md`](tickets/story-slideblock-v2-archetypes-result.md) / Live Studio **NOT VERIFIED** |
+| REQ-15..REQ-18 | Story 4 — Per-slide AI revisions & caption variants | Not in scope yet (`backlog`, unblocked now) |
 
 ## Review
 

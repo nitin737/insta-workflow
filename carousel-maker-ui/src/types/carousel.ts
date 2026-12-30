@@ -121,6 +121,60 @@ export interface QuickstartCtaSlideBlock extends Slide5Data {
   type: 'QUICKSTART_CTA';
 }
 
+export interface StepCodeSlideData {
+  stepNumber?: number;
+  headline?: string;
+  instruction?: string;
+  code?: string;
+  language?: string;
+  note?: string;
+  backgroundImage?: string;
+}
+
+export interface StepCodeSlideBlock extends StepCodeSlideData {
+  id?: string;
+  type: 'STEP_CODE';
+}
+
+export type ComparisonWinner = 'A' | 'B' | 'TIE' | null;
+
+export interface ComparisonRow {
+  criterion?: string;
+  optionA?: string;
+  optionB?: string;
+  winner?: ComparisonWinner;
+}
+
+export interface VsTableSlideData {
+  headline?: string;
+  optionALabel?: string;
+  optionBLabel?: string;
+  rows?: ComparisonRow[];
+  verdict?: string;
+  backgroundImage?: string;
+}
+
+export interface VsTableSlideBlock extends VsTableSlideData {
+  id?: string;
+  type: 'VS_TABLE';
+}
+
+export type HookStatVariant = 'stat' | 'quote';
+
+export interface HookStatSlideData {
+  variant?: HookStatVariant;
+  kicker?: string;
+  value?: string;
+  headline?: string;
+  attribution?: string;
+  backgroundImage?: string;
+}
+
+export interface HookStatSlideBlock extends HookStatSlideData {
+  id?: string;
+  type: 'HOOK_STAT';
+}
+
 /**
  * Discriminated union matching `insta-api`'s `SlideBlock.java` sealed interface.
  */
@@ -130,7 +184,10 @@ export type SlideBlock =
   | CodeDiffSlideBlock
   | DeepDiveGridSlideBlock
   | DiagramSlideBlock
-  | QuickstartCtaSlideBlock;
+  | QuickstartCtaSlideBlock
+  | StepCodeSlideBlock
+  | VsTableSlideBlock
+  | HookStatSlideBlock;
 
 export type SlideBlockType = SlideBlock['type'];
 

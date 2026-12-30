@@ -64,8 +64,8 @@ const LEGACY_PRESET: CarouselData = {
   },
 };
 
-describe('SlideBlock schema & legacy 5-slide adapter (E03-REQ-01, E03-REQ-02)', () => {
-  it('supports all 6 SlideBlock.java types with valid starter defaults', () => {
+describe('SlideBlock schema & legacy 5-slide adapter (E03-REQ-01, E03-REQ-02, REQ-11)', () => {
+  it('supports all 9 SlideBlock.java types with valid starter defaults', () => {
     assert.deepEqual(SLIDE_BLOCK_TYPES, [
       'REPO_HERO',
       'PAIN_CURE',
@@ -73,6 +73,9 @@ describe('SlideBlock schema & legacy 5-slide adapter (E03-REQ-01, E03-REQ-02)', 
       'DEEP_DIVE_GRID',
       'DIAGRAM',
       'QUICKSTART_CTA',
+      'STEP_CODE',
+      'VS_TABLE',
+      'HOOK_STAT',
     ]);
     for (const type of SLIDE_BLOCK_TYPES) {
       const block = createDefaultSlideBlock(type);
@@ -82,6 +85,67 @@ describe('SlideBlock schema & legacy 5-slide adapter (E03-REQ-01, E03-REQ-02)', 
     assert.equal(isValidSlideBlock({ type: 'UNKNOWN' }), false);
     assert.equal(isValidSlideBlock({ type: 'DIAGRAM', nodes: [{ id: '', label: 'Bad' }] }), false);
     assert.equal(isValidSlideBlockArray([]), false);
+  });
+
+  it('enforces SlideBlock v2 bounds for STEP_CODE, VS_TABLE, and HOOK_STAT', () => {
+    assert.equal(isValidSlideBlock({ type: 'STEP_CODE', stepNumber: 1, headline: 'Step 1' }), true);
+    assert.equal(isValidSlideBlock({ type: 'STEP_CODE', stepNumber: 10, headline: 'Step 10' }), true);
+    assert.equal(isValidSlideBlock({ type: 'STEP_CODE', stepNumber: 0 }), false);
+    assert.equal(isValidSlideBlock({ type: 'STEP_CODE', stepNumber: 11 }), false);
+    assert.equal(isValidSlideBlock({ type: 'STEP_CODE', stepNumber: 1.5 }), false);
+
+    const row = { criterion: 'Speed', optionA: 'Fast', optionB: 'Faster', winner: 'B' };
+    assert.equal(
+      isValidSlideBlock({
+        type: 'VS_TABLE',
+        rows: [row],
+      }),
+      true,
+    );
+    assert.equal(
+      isValidSlideBlock({
+        type: 'VS_TABLE',
+        rows: Array.from({ length: 6 }, () => ({ ...row, winner: 'TIE' })),
+      }),
+      true,
+    );
+    assert.equal(isValidSlideBlock({ type: 'VS_TABLE', rows: [] }), false);
+    assert.equal(
+      isValidSlideBlock({
+        type: 'VS_TABLE',
+        rows: Array.from({ length: 7 }, () => row),
+      }),
+      false,
+    );
+    assert.equal(
+      isValidSlideBlock({
+        type: 'VS_TABLE',
+        rows: [{ criterion: 'X', optionA: '1', optionB: '2', winner: 'C' }],
+      }),
+      false,
+    );
+
+    assert.equal(
+      isValidSlideBlock({ type: 'HOOK_STAT', variant: 'stat', value: 'x'.repeat(140) }),
+      true,
+    );
+    assert.equal(
+      isValidSlideBlock({ type: 'HOOK_STAT', variant: 'quote', value: 'Simple is better.' }),
+      true,
+    );
+    assert.equal(
+      isValidSlideBlock({ type: 'HOOK_STAT', variant: 'stat', value: 'x'.repeat(141) }),
+      false,
+    );
+    assert.equal(
+      isValidSlideBlock({ type: 'HOOK_STAT', variant: 'banner', value: '10x' }),
+      false,
+    );
+    // Missing/null optional stepNumber and non-string scalar rejections
+    assert.equal(isValidSlideBlock({ type: 'STEP_CODE', stepNumber: null, headline: 'Step' }), true);
+    assert.equal(isValidSlideBlock({ type: 'STEP_CODE', code: 123 }), false);
+    assert.equal(isValidSlideBlock({ type: 'VS_TABLE', optionALabel: 42, rows: [row] }), false);
+    assert.equal(isValidSlideBlock({ type: 'HOOK_STAT', attribution: ['bad'] }), false);
   });
 
   it('losslessly converts legacy slide1-slide5 presets into 5 typed SlideBlocks and round-trips cleanly', () => {

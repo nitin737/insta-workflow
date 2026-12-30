@@ -711,3 +711,112 @@ test('server emits zero browser CORS headers on /render and /health (INV-5)', as
     await new Promise<void>((resolve, reject) => server.close((err) => (err ? reject(err) : resolve())));
   }
 });
+
+test('renders STEP_CODE, VS_TABLE, and HOOK_STAT across carousel, single, and story with Brand Kit parity (REQ-11, REQ-13, INV-2..4)', async () => {
+  const validLogo = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+  const v2Slides = [
+    {
+      type: 'STEP_CODE',
+      stepNumber: 2,
+      headline: 'Configure Timeout',
+      instruction: 'Bound outbound HTTP calls.',
+      code: 'client := &http.Client{Timeout: 5 * time.Second}',
+      language: 'go',
+      note: 'Avoid default infinite wait.',
+    },
+    {
+      type: 'VS_TABLE',
+      headline: 'REST vs gRPC',
+      optionALabel: 'REST',
+      optionBLabel: 'gRPC',
+      rows: [
+        { criterion: 'Payload', optionA: 'JSON', optionB: 'Protobuf', winner: 'B' },
+        { criterion: 'Debug', optionA: 'curl', optionB: 'grpcurl', winner: 'TIE' },
+      ],
+      verdict: 'Use gRPC internally.',
+    },
+    {
+      type: 'HOOK_STAT',
+      variant: 'quote',
+      kicker: 'PRINCIPLE',
+      value: 'Make the zero value useful.',
+      headline: 'Design APIs that work without boilerplate.',
+      attribution: 'Go Proverbs',
+    },
+  ];
+
+  const carouselRes = await renderCarouselHtml({
+    topic: 'Go v2 Archetypes',
+    format: 'carousel',
+    brand: {
+      handle: '@go_team',
+      logoDataUrl: validLogo,
+      bgStyle: 'radial',
+      fontPair: 'editorial-mono',
+      isCustom: true,
+    },
+    slides: v2Slides,
+  });
+  assert.equal(carouselRes.slideCount, 3);
+  assert.deepEqual(carouselRes.slideIds, ['slide-1', 'slide-2', 'slide-3']);
+  assert.ok(carouselRes.html.includes('STEP 2'));
+  assert.ok(carouselRes.html.includes('Configure Timeout'));
+  assert.ok(carouselRes.html.includes('REST vs gRPC'));
+  assert.ok(carouselRes.html.includes('vs-winner-badge'));
+  assert.ok(carouselRes.html.includes('Make the zero value useful.'));
+  assert.ok(carouselRes.html.includes('Go Proverbs'));
+  assert.ok(carouselRes.html.includes('slide-header-logo'));
+  assert.ok(carouselRes.html.includes("font-family: 'Lora'"));
+  assert.ok(carouselRes.html.includes('slide-inner--bg-radial'));
+
+  for (const block of v2Slides) {
+    const singleRes = await renderCarouselHtml({
+      topic: 'Single Check',
+      format: 'single',
+      aspectRatio: '4:5',
+      brand: { logoDataUrl: validLogo, ctaFooter: 'Save Checklist', isCustom: true, bgStyle: 'solid' },
+      slides: [block],
+    });
+    assert.equal(singleRes.slideCount, 1);
+    assert.ok(singleRes.html.includes('1 / 1'));
+    assert.ok(singleRes.html.includes('Save Checklist'));
+    assert.ok(singleRes.html.includes('slide-header-logo'));
+    assert.ok(singleRes.html.includes('slide-inner--bg-solid'));
+
+    const storyRes = await renderCarouselHtml({
+      topic: 'Story Check',
+      format: 'story',
+      brand: { logoDataUrl: validLogo, ctaFooter: 'Should Not Render', isCustom: true, bgStyle: 'grid' },
+      slides: [block],
+    });
+    assert.equal(storyRes.slideCount, 1);
+    assert.ok(storyRes.html.includes('1 / 1'));
+    assert.ok(!storyRes.html.includes('Should Not Render'));
+    assert.ok(!storyRes.html.includes('class="footer-action"'));
+    assert.ok(storyRes.html.includes('slide-header-logo'));
+    assert.ok(storyRes.html.includes('slide-inner--bg-grid'));
+  }
+
+  // Standalone STEP_CODE must ship its own code header/dot CSS and wrap long lines
+  const standaloneStep = await renderCarouselHtml({
+    topic: 'Standalone Step',
+    format: 'single',
+    slides: [v2Slides[0]],
+  });
+  assert.ok(standaloneStep.html.includes('.step-code-block .code-block-header'));
+  assert.ok(standaloneStep.html.includes('.step-code-block .code-dots'));
+  assert.ok(standaloneStep.html.includes('.step-code-block .dot-red'));
+  assert.ok(standaloneStep.html.includes('overflow-x:hidden'));
+  assert.ok(standaloneStep.html.includes('white-space:pre-wrap'));
+
+  // Standalone VS_TABLE must ship .accent-line, header word wrapping, and WIN/TIE badges
+  const standaloneVs = await renderCarouselHtml({
+    topic: 'Standalone VS',
+    format: 'single',
+    slides: [v2Slides[1]],
+  });
+  assert.ok(standaloneVs.html.includes('.vs-table-header .accent-line'));
+  assert.ok(standaloneVs.html.includes('overflow-wrap: break-word'));
+  assert.ok(standaloneVs.html.includes('>WIN</span>'));
+  assert.ok(standaloneVs.html.includes('>TIE</span>'));
+});
