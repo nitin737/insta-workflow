@@ -321,21 +321,6 @@ test('rejects invalid scene inputs and caps caller size limits at 50 MB', () => 
   assert.equal(normalized.duration, 20);
 });
 
-test('normalizes silent and bundled narration payloads and rejects unsupported TTS', () => {
-  const base = {
-    html: '<main></main>',
-    slideIds: ['one', 'two', 'three'],
-    sceneDurationsSeconds: [2, 2, 2],
-  };
-  assert.equal(normalizeRequest(base).narrationMode, 'silent');
-  assert.equal(normalizeRequest({
-    ...base,
-    narrationMode: 'bundled',
-    narrationTrackId: 'local-narration-1',
-  }).narrationTrackId, 'local-narration-1');
-  assert.throws(() => normalizeRequest({ ...base, narrationMode: 'tts' }), /TTS is unsupported/);
-});
-
 test('rejects scene counts and durations outside the contract at the HTTP boundary', async () => {
   const service = await startService();
   try {

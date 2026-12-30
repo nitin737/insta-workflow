@@ -1,18 +1,18 @@
 ---
 type: epic
 title: "Real-World Visual & Audio Quality"
-parent: initiative-real-world-readiness
+parent: ""
 covers: ["CAP-2"]
 okrs: ["OKR-2"]
 invariants: ["INV-3", "INV-4"]
-sources:
-  - _bmad-output/initiative-real-world-readiness/initiative-real-world-readiness.md
+sources: []
 companions:
   - docs/specs/automation_spec.md
   - docs/reels-video-setup.md
   - carousel-maker-ui/DESIGN.md
 after: ["epic-local-stack-bug-fixes-baseline"]
 refined: false
+status: dropped
 risk: medium
 ---
 
@@ -52,7 +52,7 @@ A solo operator generates non-repo decks and fresh-prompt Reels with music and g
 
 ## References
 
-- parent — `_bmad-output/initiative-real-world-readiness/initiative-real-world-readiness.md`, section Capabilities (`CAP-2`)
+- parent — deleted (`initiative-real-world-readiness` removed on `2026-12-30`; previously `CAP-2`)
 - code — `insta-api/src/main/java/com/instaworkflow/api/service/VisionQaService.java`
 - code — `insta-api/src/main/resources/prompts/`
 - code — `video-renderer/assets/audio/`
@@ -60,5 +60,6 @@ A solo operator generates non-repo decks and fresh-prompt Reels with music and g
 
 ## Notes
 
-- Decision: 2026-12-27 — Thin epic created from approved `initiative-real-world-readiness` split; refine after `E01`.
+- Decision: 2026-12-27 — Thin epic created from approved split (parent `initiative-real-world-readiness`, deleted on `2026-12-30`); refine after `E01`.
 - Open question: Confirm license-clean source/style preferences for the `3–5` bundled royalty-free audio tracks (Owner: User; needed before refining `E02` audio story).
+- Dropped: 2026-12-30 — Archived by user request to `_bmad-output/.archive/epic-visual-audio-quality/`.

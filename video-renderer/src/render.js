@@ -65,17 +65,6 @@ function normalizeRequest(body) {
   if (typeof audioTrackId !== 'string' || audioTrackId.length > 128) {
     throw makeError('audioTrackId must be a string');
   }
-  const narrationMode = body.narrationMode ?? 'silent';
-  if (!['silent', 'bundled'].includes(narrationMode)) {
-    throw makeError('Narration TTS is unsupported; narrationMode must be silent or bundled');
-  }
-  const narrationTrackId = body.narrationTrackId ?? 'silent';
-  if (typeof narrationTrackId !== 'string' || narrationTrackId.length > 128) {
-    throw makeError('narrationTrackId must be a string');
-  }
-  if (narrationMode === 'bundled' && narrationTrackId === 'silent') {
-    throw makeError('bundled narrationMode requires a narrationTrackId');
-  }
   return {
     html: body.html,
     slideIds: [...body.slideIds],
@@ -86,8 +75,6 @@ function normalizeRequest(body) {
     maxBytes,
     duration,
     audioTrackId,
-    narrationMode,
-    narrationTrackId: narrationMode === 'silent' ? 'silent' : narrationTrackId,
   };
 }
 
@@ -167,18 +154,12 @@ export async function renderReel(body, { directory, audioCatalog }) {
   const browser = await chromium.launch({ headless: true, args: ['--no-sandbox'] });
   let audioTrackUsed = 'silent';
   let audioPath = null;
-  let narrationPath = null;
   try {
     if (request.audioTrackId !== 'none') {
       const track = audioCatalog.find((item) => item.id === request.audioTrackId);
       if (!track) throw makeError(`Unknown audioTrackId "${request.audioTrackId}"`);
       audioTrackUsed = track.id;
       audioPath = track.filePath;
-    }
-    if (request.narrationMode === 'bundled') {
-      const track = audioCatalog.find((item) => item.id === request.narrationTrackId);
-      if (!track) throw makeError(`Unknown narrationTrackId "${request.narrationTrackId}"`);
-      narrationPath = track.filePath;
     }
     const frames = await screenshotScenes(browser, request, directory);
     const videoPath = path.join(directory, 'render.mp4');
@@ -189,7 +170,6 @@ export async function renderReel(body, { directory, audioCatalog }) {
       fps: request.fps,
       duration: request.duration,
       audioPath,
-      narrationPath,
       maxBytes: request.maxBytes,
     });
     await extractCover(videoPath, coverPath);

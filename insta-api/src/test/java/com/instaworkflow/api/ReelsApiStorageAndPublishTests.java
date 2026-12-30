@@ -343,8 +343,7 @@ class ReelsApiStorageAndPublishTests {
         when(client.listAudioTracks()).thenReturn(List.of(
                 new AudioTrack("lofi-1", "Lo-Fi Pulse", "calm", 32.0, "CC0")));
 
-        JobRepository jobRepository = mock(JobRepository.class);
-        MockMvc mvc = MockMvcBuilders.standaloneSetup(new ReelsController(client, jobRepository)).build();
+        MockMvc mvc = MockMvcBuilders.standaloneSetup(new ReelsController(client)).build();
         mvc.perform(get("/api/v1/reels/audio-tracks"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].id").value("lofi-1"))

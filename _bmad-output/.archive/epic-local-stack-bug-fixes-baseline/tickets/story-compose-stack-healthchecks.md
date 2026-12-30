@@ -55,7 +55,7 @@ Verify: From repo root, run `docker compose config --quiet` and `docker compose 
 
 ## References
 
-- parent — `_bmad-output/initiative-real-world-readiness/tickets/epic-local-stack-bug-fixes-baseline/epic-local-stack-bug-fixes-baseline.md`, section Requirements
+- parent — `_bmad-output/.archive/epic-local-stack-bug-fixes-baseline/epic-local-stack-bug-fixes-baseline.md`, section Requirements
 
 ## Notes
 

@@ -12,7 +12,6 @@ const App = lazy(() => import('./App'));
 const AutoGeneratorPage = lazy(() => import('./pages/AutoGeneratorPage'));
 const QueuePage = lazy(() => import('./pages/QueuePage'));
 const InsightsPage = lazy(() => import('./pages/InsightsPage'));
-const AiReelStudioPage = lazy(() => import('./pages/AiReelStudioPage'));
 
 // Preserve direct dev navigation to `/auto`, `/queue`, and `/insights` without a hash by normalizing once before HashRouter mounts
 const normalizedHashRoute = normalizeHashRoutePath(window.location.pathname, window.location.hash);
@@ -89,9 +88,6 @@ export default function AppRouter() {
             <NavLink to="/insights" className={navLinkClass}>
               Insights
             </NavLink>
-            <NavLink to="/ai-reel-studio" className={navLinkClass}>
-              AI Reel Studio
-            </NavLink>
           </div>
           <AccountsNavButton />
         </nav>
@@ -102,7 +98,6 @@ export default function AppRouter() {
             <Route path="/auto" element={<AutoGeneratorPage />} />
             <Route path="/queue" element={<QueuePage />} />
             <Route path="/insights" element={<InsightsPage />} />
-            <Route path="/ai-reel-studio" element={<AiReelStudioPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </Suspense>

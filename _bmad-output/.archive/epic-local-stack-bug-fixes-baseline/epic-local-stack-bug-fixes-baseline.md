@@ -1,17 +1,17 @@
 ---
 type: epic
 title: "Local Stack, Bug Fixes & Quality Baseline"
-parent: initiative-real-world-readiness
+parent: ""
 covers: ["CAP-1"]
 okrs: ["OKR-1"]
 invariants: ["INV-2", "INV-3", "INV-4"]
-sources:
-  - _bmad-output/initiative-real-world-readiness/initiative-real-world-readiness.md
+sources: []
 companions:
   - docs/specs/automation_spec.md
   - carousel-maker-ui/DESIGN.md
 after: []
 refined: true
+status: dropped
 risk: low
 ---
 
@@ -68,7 +68,7 @@ A solo operator runs `docker compose up` once to get every Studio service health
 
 ## References
 
-- parent — `_bmad-output/initiative-real-world-readiness/initiative-real-world-readiness.md`, section Capabilities (`CAP-1`)
+- parent — deleted (`initiative-real-world-readiness` removed on `2026-12-30`; previously `CAP-1`)
 - code — `docker-compose.yml`
 - code — `renderer/src/server.ts`
 - code — `insta-api/src/main/java/com/instaworkflow/api/controller/BrandKitController.java`
@@ -81,3 +81,4 @@ A solo operator runs `docker compose up` once to get every Studio service health
 
 - Decision: 2026-12-27 — No separate `prd-epic`, `ux-epic`, or `arch-epic` needed for `E01`: scope is purely bug fixes, Compose wiring, strict lint, and live smoke checks against existing contracts.
 - Decision: 2026-12-27 — Sliced into 2 sequential stories (`1 → 2`): Story `2`'s browser smoke check runs directly against the healthy Compose stack enabled by Story `1`.
+- Dropped: 2026-12-30 — Archived by user request to `_bmad-output/.archive/epic-local-stack-bug-fixes-baseline/`. Story `1` (`story-compose-stack-healthchecks.md`) was already built and merged (PR `#49`); Story `2` (`story-timestamp-lint-browser-smoke.md`) was unbuilt at archive time.

@@ -20,7 +20,7 @@ context = [
   "insta-api/AGENTS.md"
 ]
 references = [
-  "parent — _bmad-output/initiative-real-world-readiness/tickets/epic-local-stack-bug-fixes-baseline/epic-local-stack-bug-fixes-baseline.md, section Requirements"
+  "parent — _bmad-output/.archive/epic-local-stack-bug-fixes-baseline/epic-local-stack-bug-fixes-baseline.md, section Requirements"
 ]
 after = []
 hitl = false
@@ -44,7 +44,7 @@ context = [
   "carousel-maker-ui/DESIGN.md"
 ]
 references = [
-  "parent — _bmad-output/initiative-real-world-readiness/tickets/epic-local-stack-bug-fixes-baseline/epic-local-stack-bug-fixes-baseline.md, section Requirements",
+  "parent — _bmad-output/.archive/epic-local-stack-bug-fixes-baseline/epic-local-stack-bug-fixes-baseline.md, section Requirements",
   "design — carousel-maker-ui/DESIGN.md"
 ]
 after = [1]

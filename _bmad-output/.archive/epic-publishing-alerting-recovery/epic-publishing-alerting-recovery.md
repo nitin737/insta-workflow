@@ -1,18 +1,18 @@
 ---
 type: epic
 title: "Unattended Publishing, Alerting & Recovery"
-parent: initiative-real-world-readiness
+parent: ""
 covers: ["CAP-3"]
 okrs: ["OKR-3"]
 invariants: ["INV-1", "INV-2", "INV-3", "INV-4"]
-sources:
-  - _bmad-output/initiative-real-world-readiness/initiative-real-world-readiness.md
+sources: []
 companions:
   - docs/specs/automation_spec.md
   - docs/multi-account-setup.md
   - docs/reels-video-setup.md
-after: ["epic-local-stack-bug-fixes-baseline", "epic-visual-audio-quality"]
+after: ["epic-local-stack-bug-fixes-baseline"]
 refined: false
+status: dropped
 risk: high
 ---
 
@@ -53,7 +53,7 @@ A solo operator leaves scheduled queues running unattended, receives actionable 
 
 ## References
 
-- parent — `_bmad-output/initiative-real-world-readiness/initiative-real-world-readiness.md`, section Capabilities (`CAP-3`)
+- parent — deleted (`initiative-real-world-readiness` removed on `2026-12-30`; previously `CAP-3`)
 - code — `insta-api/src/main/java/com/instaworkflow/api/service/NotificationService.java`
 - code — `insta-api/src/main/java/com/instaworkflow/api/service/JobRecoveryService.java`
 - code — `insta-api/src/main/java/com/instaworkflow/api/service/PublisherScheduler.java`
@@ -61,4 +61,6 @@ A solo operator leaves scheduled queues running unattended, receives actionable 
 
 ## Notes
 
-- Decision: 2026-12-27 — Thin epic created from approved `initiative-real-world-readiness` split; refine after `E02`.
+- Decision: 2026-12-27 — Thin epic created from approved split (parent `initiative-real-world-readiness`, deleted on `2026-12-30`); refine after `E02`.
+- Decision: 2026-12-30 — `E02` (`epic-visual-audio-quality`) was archived to `_bmad-output/.archive/epic-visual-audio-quality/`; `E03` now depends only on `E01`.
+- Dropped: 2026-12-30 — Archived by user request to `_bmad-output/.archive/epic-publishing-alerting-recovery/`.
