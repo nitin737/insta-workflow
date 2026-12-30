@@ -1,10 +1,8 @@
 import { Suspense, lazy } from 'react';
 import { HashRouter, NavLink, Navigate, Route, Routes } from 'react-router-dom';
 import { Users } from 'lucide-react';
-import {
-  InstagramAccountsProvider,
-  useInstagramAccounts,
-} from './context/InstagramAccountsContext';
+import { InstagramAccountsProvider } from './context/InstagramAccountsProvider';
+import { useInstagramAccounts } from './context/InstagramAccountsContext';
 import { getHealthStatusTone } from './utils/instagramAccountHelpers';
 import { normalizeHashRoutePath } from './utils/queueHelpers';
 

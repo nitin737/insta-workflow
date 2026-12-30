@@ -226,4 +226,65 @@ class WorkspaceSyncControllerTests {
         mockMvc.perform(get("/api/v1/brand-kits/kit-rust"))
                 .andExpect(status().isNotFound());
     }
+
+    @Test
+    void draftAndBrandKitParseOffsetIsoTimestampsAndFallbackOnBlankOrMalformed() throws Exception {
+        mockMvc.perform(put("/api/v1/drafts/draft-tz")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "name": "Offset Draft",
+                                  "source": "classic",
+                                  "data": {},
+                                  "createdAt": "2026-12-27T10:00:00+05:30",
+                                  "updatedAt": "2026-12-27T10:00:00-04:00"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.createdAt").value("2026-12-27T04:30:00Z"))
+                .andExpect(jsonPath("$.updatedAt").value("2026-12-27T14:00:00Z"));
+
+        mockMvc.perform(put("/api/v1/drafts/draft-tz")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "name": "Offset Draft Fallback",
+                                  "source": "classic",
+                                  "data": {},
+                                  "createdAt": "   ",
+                                  "updatedAt": "not-a-date"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.createdAt").value("2026-12-27T04:30:00Z"))
+                .andExpect(jsonPath("$.updatedAt").isNotEmpty());
+
+        mockMvc.perform(put("/api/v1/brand-kits/kit-tz")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "name": "Offset Kit",
+                                  "handle": "@tz_test",
+                                  "createdAt": "2026-12-27T10:00:00+05:30",
+                                  "updatedAt": "2026-12-27T15:30:00Z"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.createdAt").value("2026-12-27T04:30:00Z"))
+                .andExpect(jsonPath("$.updatedAt").value("2026-12-27T15:30:00Z"));
+
+        mockMvc.perform(put("/api/v1/brand-kits/kit-tz")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "name": "Offset Kit Neg",
+                                  "handle": "@tz_test",
+                                  "createdAt": "not-a-date",
+                                  "updatedAt": "2026-12-27T10:00:00-04:00"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.createdAt").value("2026-12-27T04:30:00Z"))
+                .andExpect(jsonPath("$.updatedAt").value("2026-12-27T14:00:00Z"));
+    }
 }

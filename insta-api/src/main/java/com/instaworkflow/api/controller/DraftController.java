@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Map;
@@ -167,7 +168,7 @@ public class DraftController {
     private static Instant parseInstantOrFallback(String raw, Instant fallback) {
         if (raw == null || raw.isBlank()) return fallback;
         try {
-            return Instant.parse(raw.trim());
+            return OffsetDateTime.parse(raw.trim()).toInstant();
         } catch (DateTimeParseException ignored) {
             return fallback;
         }
