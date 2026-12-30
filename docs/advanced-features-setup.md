@@ -8,7 +8,7 @@ This document summarizes the advanced capabilities added across `renderer` and `
 
 ## 2. AI Quality Guardrails
 - **`CodeValidationService`**: Strips accidental markdown fences, checks bracket/brace/quote balance, and runs `gofmt` (when installed) on Go snippets before rendering.
-- **`VisionQaService`**: Optional Gemini Vision inspection (`app.qa.vision-enabled=true`) that scores rendered slides (`qaScore`, `qaNotes` on `Job`).
+- **`VisionQaService`**: Optional Gemini Vision inspection (`app.qa.vision-enabled=true`) supporting PNG and JPEG inputs across `1:1`, `4:5`, and `9:16` safe-zone prompts (`qaScore`, `qaNotes` on `Job`) with `SecretRedactor`-scrubbed replies/errors.
 
 ## 3. Next-Gen `renderer` Outputs & Studio UI
 - **QR Code on Slide 5 & Contributor Avatars on Slide 1**: Generates scannable repository QR codes via `qrcode` and renders real contributor avatars.
@@ -17,5 +17,5 @@ This document summarizes the advanced capabilities added across `renderer` and `
 
 ## 4. Phase 4 Analytics, Webhooks & Crash Recovery
 - **`AnalyticsService` & `AnalyticsController`**: Collects Instagram Insights (`impressions`, `reach`, `saved`, `shares`) into `post_insights`, computes weighted `engagementScore`, and exposes an epsilon-greedy pillar recommender (`GET /api/v1/analytics/recommended-pillar`).
-- **`NotificationService`**: Posts Slack/Discord-compatible webhooks (`app.notifications.webhook-url`) when a job reaches `COMPLETED`.
-- **`JobRecoveryService`**: Marks interrupted in-flight jobs as `FAILED` on application startup so no job stays orphaned.
+- **`NotificationService` & `AccountExpiryMonitor`**: Posts Slack/Discord-compatible, recursively `SecretRedactor`-redacted webhooks (`app.notifications.webhook-url`; blank is a no-op) for `JOB_READY` (all 4 formats), `JOB_FAILED`, `PUBLISH_FAILED` (with `instagramMediaId` / `instagramContainerId` guidance), and `TOKEN_EXPIRING_SOON` / `TOKEN_EXPIRED` alerts (with configurable `NOTIFICATION_EXPIRY_CHECK_INTERVAL_MS` and `NOTIFICATION_EXPIRY_COOLDOWN_HOURS`, gated by `SCHEDULING_ENABLED=true`).
+- **`JobRecoveryService`**: On application startup, recovers interrupted `PENDING`/`GENERATING`/`RENDERING` jobs to `FAILED`, recovers interrupted `PUBLISHING` jobs with a persisted `instagramMediaId` to `PUBLISHED`, and transitions remaining `PUBLISHING` jobs atomically to `PUBLISH_FAILED` preserving `instagramContainerId` and `resetContainer=false` retry guidance, dispatching failure webhooks asynchronously.

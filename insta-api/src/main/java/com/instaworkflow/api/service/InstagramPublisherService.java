@@ -151,7 +151,12 @@ public class InstagramPublisherService {
             }
 
             // 3. Poll parent carousel container readiness before publishing
-            waitForContainerReady("carousel", carouselId, accessToken);
+            String containerStatus = waitForContainerReady("carousel", carouselId, accessToken);
+            if ("PUBLISHED".equals(containerStatus)) {
+                log.warn("Carousel container {} for job ID {} already reports status_code=PUBLISHED; skipping duplicate media_publish.",
+                        carouselId, job.getId());
+                return;
+            }
 
             // 4. Publish the carousel
             String mediaId = publishContainer(accountId, accessToken, carouselId);
@@ -215,7 +220,12 @@ public class InstagramPublisherService {
                         format.name(), job.getId(), containerId);
             }
 
-            waitForContainerReady(format == MediaFormat.STORY ? "story" : "single image", containerId, accessToken);
+            String containerStatus = waitForContainerReady(format == MediaFormat.STORY ? "story" : "single image", containerId, accessToken);
+            if ("PUBLISHED".equals(containerStatus)) {
+                log.warn("{} container {} for job ID {} already reports status_code=PUBLISHED; skipping duplicate media_publish.",
+                        format.name(), containerId, job.getId());
+                return;
+            }
 
             String mediaId = publishContainer(accountId, accessToken, containerId);
             job.setInstagramMediaId(mediaId);
@@ -281,12 +291,17 @@ public class InstagramPublisherService {
                         job.getId(), containerId);
             }
 
-            waitForContainerReady(
+            String containerStatus = waitForContainerReady(
                     "REEL",
                     containerId,
                     accessToken,
                     properties.getReelPollMaxAttempts(),
                     properties.getReelPollIntervalMs());
+            if ("PUBLISHED".equals(containerStatus)) {
+                log.warn("REEL container {} for job ID {} already reports status_code=PUBLISHED; skipping duplicate media_publish.",
+                        containerId, job.getId());
+                return;
+            }
 
             String mediaId = publishContainer(accountId, accessToken, containerId);
             job.setInstagramMediaId(mediaId);
@@ -484,12 +499,12 @@ public class InstagramPublisherService {
         return tags.isEmpty() ? base : base + "\n\n" + tags;
     }
 
-    private void waitForContainerReady(String kind, String containerId, String accessToken) {
-        waitForContainerReady(kind, containerId, accessToken,
+    private String waitForContainerReady(String kind, String containerId, String accessToken) {
+        return waitForContainerReady(kind, containerId, accessToken,
                 properties.getPollMaxAttempts(), properties.getPollIntervalMs());
     }
 
-    private void waitForContainerReady(
+    private String waitForContainerReady(
             String kind,
             String containerId,
             String accessToken,
@@ -519,7 +534,7 @@ public class InstagramPublisherService {
                 String code = rawCode.toString().trim().toUpperCase(Locale.ROOT);
                 lastStatus = code;
                 if ("FINISHED".equals(code) || "PUBLISHED".equals(code)) {
-                    return;
+                    return code;
                 }
                 if ("ERROR".equals(code) || "EXPIRED".equals(code)) {
                     throw new IllegalStateException(

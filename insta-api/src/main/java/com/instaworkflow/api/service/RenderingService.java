@@ -6,6 +6,7 @@ import com.instaworkflow.api.dto.MediaFormat;
 import com.instaworkflow.api.dto.SlideBlock;
 import com.instaworkflow.api.service.storage.StorageService;
 import com.microsoft.playwright.Browser;
+import com.microsoft.playwright.BrowserContext;
 import com.microsoft.playwright.BrowserType;
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
@@ -24,16 +25,20 @@ import org.springframework.web.client.RestClient;
 import org.thymeleaf.TemplateEngine;
 import org.thymeleaf.context.Context;
 
+import java.net.InetAddress;
+import java.net.URI;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.IntFunction;
 import java.util.stream.Collectors;
 
@@ -57,7 +62,8 @@ public class RenderingService {
     private final boolean exportPdfByDefault;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
-    private final Object browserLock = new Object();
+    private final ReentrantLock browserLock = new ReentrantLock();
+    private volatile boolean shuttingDown = false;
     private Playwright playwright;
     private Browser browser;
 
@@ -123,16 +129,20 @@ public class RenderingService {
                     : null;
 
             var uploadTasks = new ArrayList<Future<String>>();
+            List<String> uploadedFileNames = new ArrayList<>();
             byte[] firstSlideBytes = null;
             byte[] pdfBytes = null;
+            boolean useSsr = sidecarHtml != null && sidecarHtml.html() != null && sidecarHtml.slideIds() != null;
 
-            synchronized (browserLock) {
+            browserLock.lock();
+            try {
                 Browser activeBrowser = getOrLaunchBrowser();
                 try (var context = activeBrowser.newContext(new Browser.NewContextOptions()
                         .setViewportSize(VIEWPORT_WIDTH, VIEWPORT_HEIGHT));
                         var page = context.newPage()) {
+                    installNetworkGuard(context, !useSsr);
 
-                    if (sidecarHtml != null && sidecarHtml.html() != null && sidecarHtml.slideIds() != null) {
+                    if (useSsr) {
                         log.info("Rendering {} slides via SSR sidecar in single-pass mode", sidecarHtml.slideIds().size());
                         page.setContent(sidecarHtml.html());
                         page.waitForLoadState();
@@ -145,6 +155,7 @@ public class RenderingService {
                                 firstSlideBytes = screenshotBytes;
                             }
                             String fileName = "%s_slide_%d_%s".formatted(safeTopic, slideNumber, runId);
+                            uploadedFileNames.add(fileName);
                             uploadTasks.add(executor.submit(() -> storageService.saveImage(screenshotBytes, fileName)));
                         }
                     } else {
@@ -167,6 +178,7 @@ public class RenderingService {
                                 firstSlideBytes = screenshotBytes;
                             }
                             String fileName = "%s_slide_%d_%s".formatted(safeTopic, slideNumber, runId);
+                            uploadedFileNames.add(fileName);
                             uploadTasks.add(executor.submit(() -> storageService.saveImage(screenshotBytes, fileName)));
                         }
                     }
@@ -180,31 +192,54 @@ public class RenderingService {
                                 .setPrintBackground(true));
                     }
                 }
+            } finally {
+                browserLock.unlock();
             }
 
-            String pdfUrl = pdfBytes != null
-                    ? storageService.savePdf(pdfBytes, "%s_carousel_%s".formatted(safeTopic, runId))
-                    : null;
+            List<String> urls;
+            String pdfUrl;
+            VisionQaService.QaReport qaReport;
+            try {
+                pdfUrl = pdfBytes != null
+                        ? storageService.savePdf(pdfBytes, "%s_carousel_%s".formatted(safeTopic, runId))
+                        : null;
 
-            VisionQaService.QaReport qaReport = (visionQaService != null && firstSlideBytes != null)
-                    ? visionQaService.inspectSlide(firstSlideBytes, 1)
-                    : new VisionQaService.QaReport(100, "Vision QA skipped");
+                qaReport = (visionQaService != null && firstSlideBytes != null)
+                        ? visionQaService.inspectSlide(firstSlideBytes, 1)
+                        : null;
+                if (qaReport == null) {
+                    qaReport = new VisionQaService.QaReport(VisionQaService.UNSCORED, "Vision QA skipped");
+                }
 
-            List<String> urls = uploadTasks.stream()
-                    .map(this::getFutureResult)
-                    .filter(Objects::nonNull)
-                    .collect(Collectors.toList());
+                urls = uploadTasks.stream()
+                        .map(this::getFutureResult)
+                        .filter(Objects::nonNull)
+                        .collect(Collectors.toList());
+            } catch (Exception postRenderError) {
+                for (Future<String> task : uploadTasks) {
+                    try {
+                        task.get();
+                    } catch (InterruptedException ie) {
+                        Thread.currentThread().interrupt();
+                        break;
+                    } catch (Exception ignored) {
+                        // upload failed; still attempt cleanup of completed siblings
+                    }
+                }
+                cleanupUploadedImagesQuietly(uploadedFileNames);
+                throw postRenderError;
+            }
 
             return new RenderArtifacts(urls, pdfUrl, qaReport.score(), qaReport.notes());
         } catch (IllegalStateException e) {
             if (hasVariableSlides) {
-                log.error("Variable-length carousel rendering failed for runId: {}: {}", runId, e.getMessage(), e);
+                log.error("Variable-length carousel rendering failed for runId: {}: {}", runId, SecretRedactor.redact(e.getMessage()));
                 throw e;
             }
-            log.error("Carousel rendering process failed for runId: {}", runId, e);
+            log.error("Carousel rendering process failed for runId: {}: {}", runId, SecretRedactor.redact(e.getMessage()));
             throw new RuntimeException("Failed to render carousel: " + runId, e);
         } catch (Exception e) {
-            log.error("Carousel rendering process failed for runId: {}", runId, e);
+            log.error("Carousel rendering process failed for runId: {}: {}", runId, SecretRedactor.redact(e.getMessage()));
             throw new RuntimeException("Failed to render carousel: " + runId, e);
         }
     }
@@ -216,6 +251,31 @@ public class RenderingService {
             String tone,
             MediaFormat mediaFormat,
             String aspectRatio) {
+        return renderSingleFrame(data, templateName, pillar, tone, mediaFormat, aspectRatio, true).artifacts();
+    }
+
+    public boolean isVisionQaEnabled() {
+        return visionQaService != null && visionQaService.isEnabled();
+    }
+
+    public VisionQaService.QaReport inspectSingleFrame(byte[] jpegBytes, MediaFormat mediaFormat, String aspectRatio) {
+        if (visionQaService == null || jpegBytes == null || jpegBytes.length == 0) {
+            return new VisionQaService.QaReport(VisionQaService.UNSCORED, "Vision QA skipped");
+        }
+        String resolvedAspectRatio = MediaFormat.resolveAspectRatio(mediaFormat, aspectRatio);
+        VisionQaService.QaReport report = visionQaService.inspectSlide(
+                jpegBytes, 1, mediaFormat, resolvedAspectRatio, MimeTypeUtils.IMAGE_JPEG);
+        return report != null ? report : new VisionQaService.QaReport(VisionQaService.UNSCORED, "Vision QA skipped");
+    }
+
+    public SingleFrameRenderResult renderSingleFrame(
+            CarouselData data,
+            String templateName,
+            String pillar,
+            String tone,
+            MediaFormat mediaFormat,
+            String aspectRatio,
+            boolean runVisionQa) {
         if (mediaFormat == null || !mediaFormat.isStaticSingleFrame()) {
             throw new IllegalArgumentException(
                     "renderSingleFrameWithArtifacts requires SINGLE_IMAGE or STORY mediaFormat.");
@@ -248,11 +308,13 @@ public class RenderingService {
             SidecarRenderResponse sidecarHtml = tryRenderViaSidecar(
                     data, baseTemplate, pillar, tone, rendererFormat, resolvedAspectRatio, true, failureSubject);
             byte[] jpegBytes;
-            synchronized (browserLock) {
+            browserLock.lock();
+            try {
                 Browser activeBrowser = getOrLaunchBrowser();
                 try (var context = activeBrowser.newContext(new Browser.NewContextOptions()
                         .setViewportSize(width, height));
                         var page = context.newPage()) {
+                    installNetworkGuard(context, false);
 
                     String slideId = sidecarHtml.slideIds().get(0);
                     page.setContent(sidecarHtml.html());
@@ -260,26 +322,36 @@ public class RenderingService {
 
                     jpegBytes = captureSingleFrameJpeg(page, "#" + slideId, mediaFormat);
                 }
+            } finally {
+                browserLock.unlock();
             }
             String fileName = "%s_%s_%s".formatted(safeTopic, rendererFormat, runId);
             String imageUrl = storageService.saveImage(jpegBytes, fileName);
-            VisionQaService.QaReport qaReport = (visionQaService != null)
-                    ? visionQaService.inspectSlide(
-                            jpegBytes, 1, mediaFormat, resolvedAspectRatio, MimeTypeUtils.IMAGE_JPEG)
-                    : null;
-            if (qaReport == null) {
-                qaReport = new VisionQaService.QaReport(100, "Vision QA skipped");
+            VisionQaService.QaReport qaReport;
+            if (!runVisionQa) {
+                qaReport = new VisionQaService.QaReport(
+                        VisionQaService.UNSCORED,
+                        isVisionQaEnabled() ? "Vision QA pending" : "Vision QA skipped");
+            } else {
+                qaReport = (visionQaService != null)
+                        ? visionQaService.inspectSlide(
+                                jpegBytes, 1, mediaFormat, resolvedAspectRatio, MimeTypeUtils.IMAGE_JPEG)
+                        : null;
+                if (qaReport == null) {
+                    qaReport = new VisionQaService.QaReport(VisionQaService.UNSCORED, "Vision QA skipped");
+                }
             }
-            return new RenderArtifacts(
+            RenderArtifacts artifacts = new RenderArtifacts(
                     List.of(imageUrl),
                     null,
                     qaReport.score(),
                     qaReport.notes());
+            return new SingleFrameRenderResult(artifacts, jpegBytes);
         } catch (IllegalStateException e) {
-            log.error("{} rendering failed for runId: {}: {}", mediaFormat.name(), runId, e.getMessage(), e);
+            log.error("{} rendering failed for runId: {}: {}", mediaFormat.name(), runId, SecretRedactor.redact(e.getMessage()));
             throw e;
         } catch (Exception e) {
-            log.error("{} rendering failed for runId: {}", mediaFormat.name(), runId, e);
+            log.error("{} rendering failed for runId: {}: {}", mediaFormat.name(), runId, SecretRedactor.redact(e.getMessage()));
             throw new RuntimeException("Failed to render " + mediaFormat.name() + ": " + runId, e);
         }
     }
@@ -482,8 +554,71 @@ public class RenderingService {
         }
     }
 
+    private void installNetworkGuard(BrowserContext context, boolean allowFallbackLoopback) {
+        context.route("**/*", route -> {
+            String url = route.request().url();
+            if (url == null || url.startsWith("data:") || url.startsWith("about:") || url.startsWith("blob:")) {
+                route.resume();
+                return;
+            }
+            if (allowFallbackLoopback && fallbackBaseUrl != null && !fallbackBaseUrl.isBlank()
+                    && url.startsWith(fallbackBaseUrl)) {
+                route.resume();
+                return;
+            }
+            if (isBlockedRenderUrl(url)) {
+                log.warn("Blocked disallowed Playwright request URL host during rendering");
+                route.abort();
+                return;
+            }
+            route.resume();
+        });
+    }
+
+    static boolean isBlockedRenderUrl(String rawUrl) {
+        try {
+            URI uri = URI.create(rawUrl);
+            String scheme = uri.getScheme() != null ? uri.getScheme().toLowerCase(Locale.ROOT) : "";
+            if (!"https".equals(scheme) && !"http".equals(scheme)) {
+                return true;
+            }
+            String host = uri.getHost();
+            if (host == null || host.isBlank()) {
+                return true;
+            }
+            String lowerHost = host.toLowerCase(Locale.ROOT);
+            if ("localhost".equals(lowerHost) || lowerHost.endsWith(".localhost")
+                    || lowerHost.endsWith(".internal") || "metadata.google.internal".equals(lowerHost)) {
+                return true;
+            }
+            if (lowerHost.matches("^\\d+\\.\\d+\\.\\d+\\.\\d+$") || lowerHost.contains(":")) {
+                InetAddress addr = InetAddress.getByName(host);
+                return addr.isLoopbackAddress() || addr.isAnyLocalAddress()
+                        || addr.isLinkLocalAddress() || addr.isSiteLocalAddress();
+            }
+            return false;
+        } catch (Exception e) {
+            return true;
+        }
+    }
+
+    private void cleanupUploadedImagesQuietly(List<String> fileNames) {
+        for (String name : fileNames) {
+            try {
+                storageService.deleteImage(name);
+            } catch (Exception cleanupError) {
+                log.warn("Best-effort slide cleanup failed for {}: {}",
+                        name, SecretRedactor.redact(cleanupError.getMessage()));
+            }
+        }
+    }
+
     private Browser getOrLaunchBrowser() {
-        synchronized (browserLock) {
+        browserLock.lock();
+        try {
+            if (shuttingDown) {
+                throw new IllegalStateException("RenderingService is shutting down");
+            }
             if (browser != null && browser.isConnected()) {
                 return browser;
             }
@@ -493,26 +628,36 @@ public class RenderingService {
             log.info("Launching warm headless Chromium browser instance");
             browser = playwright.chromium().launch(new BrowserType.LaunchOptions().setHeadless(true));
             return browser;
+        } finally {
+            browserLock.unlock();
         }
     }
 
     @PreDestroy
     public void shutdownBrowser() {
-        synchronized (browserLock) {
+        browserLock.lock();
+        try {
+            shuttingDown = true;
             try {
                 if (browser != null) {
                     browser.close();
                 }
             } catch (Exception e) {
-                log.debug("Error closing Playwright browser: {}", e.getMessage());
+                log.debug("Error closing Playwright browser: {}", SecretRedactor.redact(e.getMessage()));
+            } finally {
+                browser = null;
             }
             try {
                 if (playwright != null) {
                     playwright.close();
                 }
             } catch (Exception e) {
-                log.debug("Error closing Playwright: {}", e.getMessage());
+                log.debug("Error closing Playwright: {}", SecretRedactor.redact(e.getMessage()));
+            } finally {
+                playwright = null;
             }
+        } finally {
+            browserLock.unlock();
         }
     }
 
@@ -533,5 +678,8 @@ public class RenderingService {
     }
 
     public record RenderArtifacts(List<String> imageUrls, String pdfUrl, int qaScore, String qaNotes) {
+    }
+
+    public record SingleFrameRenderResult(RenderArtifacts artifacts, byte[] jpegBytes) {
     }
 }

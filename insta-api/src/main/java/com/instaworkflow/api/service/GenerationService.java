@@ -384,13 +384,15 @@ public class GenerationService {
                     targetFormat.name(), resolvedAspectRatio, targetTenantId);
         }
 
-        RenderingService.RenderArtifacts artifacts = renderingService.renderSingleFrameWithArtifacts(
+        RenderingService.SingleFrameRenderResult renderResult = renderingService.renderSingleFrame(
                 selectedData,
                 source.getTemplateName(),
                 source.getPillar(),
                 source.getTone(),
                 targetFormat,
-                resolvedAspectRatio);
+                resolvedAspectRatio,
+                false);
+        RenderingService.RenderArtifacts artifacts = renderResult.artifacts();
 
         Job derived = new Job(source.getTopic(), JobStatus.COMPLETED);
         derived.setSourceJobId(source.getId());
@@ -416,6 +418,24 @@ public class GenerationService {
         }
 
         Job saved = jobRepository.save(derived);
+        if (renderResult.jpegBytes() != null && renderResult.jpegBytes().length > 0 && renderingService.isVisionQaEnabled()) {
+            UUID derivedId = saved.getId();
+            byte[] jpegCopy = renderResult.jpegBytes();
+            java.util.concurrent.CompletableFuture.runAsync(() -> {
+                try {
+                    VisionQaService.QaReport report = renderingService.inspectSingleFrame(
+                            jpegCopy, targetFormat, resolvedAspectRatio);
+                    jobRepository.findById(derivedId).ifPresent(j -> {
+                        j.setQaScore(report.score());
+                        j.setQaNotes(report.notes());
+                        jobRepository.save(j);
+                    });
+                } catch (Exception ex) {
+                    log.warn("Async Vision QA failed for repurposed job {}: {}",
+                            derivedId, SecretRedactor.redact(ex.getMessage()));
+                }
+            });
+        }
         jobEventService.publish(
                 saved.getId(),
                 JobStatus.COMPLETED,
@@ -1140,7 +1160,9 @@ public class GenerationService {
             job.setQaNotes(artifacts.qaNotes());
             updateJobStatus(job, JobStatus.COMPLETED, "Carousel rendered successfully");
             Job saved = jobRepository.save(job);
-            notificationService.notifyJobReady(saved);
+            if (notificationService != null) {
+                notificationService.notifyJobReady(saved);
+            }
             return saved;
 
         } catch (Exception e) {
@@ -1231,7 +1253,9 @@ public class GenerationService {
         job.setReelSpecJson(artifacts.reelSpecJson());
         updateJobStatus(job, JobStatus.COMPLETED, "REEL rendered successfully");
         Job saved = jobRepository.save(job);
-        notificationService.notifyJobReady(saved);
+        if (notificationService != null) {
+            notificationService.notifyJobReady(saved);
+        }
         return saved;
     }
 

@@ -34,7 +34,7 @@ A solo operator generates non-repo decks and fresh-prompt Reels (with silent 48 
 ## Invariants
 
 - **INV-3 — Legacy backwards compatibility:** `insta-api`, `renderer`, and `carousel-maker-ui` shall preserve existing 5-slide `CAROUSEL` generation, PNG/ZIP/PDF exports, and silent stereo AAC Reel fallback when audio tracks are omitted.
-- **INV-4 — No premature auth or cloud coupling:** Quality checks and bundled local audio rendering shall run locally without requiring auth/JWT or cloud workers.
+- **INV-4 — No premature auth or cloud coupling:** Quality checks and silent stereo AAC Reel fallback rendering shall run locally without requiring auth/JWT or cloud workers.
 
 ## Done when
 

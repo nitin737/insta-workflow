@@ -40,7 +40,7 @@ public class PublisherScheduler {
         this.notificationService = notificationService;
     }
 
-    @Scheduled(fixedDelay = 60000)
+    @Scheduled(initialDelayString = "${instagram.scheduler.initial-delay-ms:30000}", fixedDelay = 60000)
     public void schedulePublishing() {
         log.debug("Checking for approved jobs ready to publish...");
         List<Job> readyJobs = jobRepository.findReadyToPublish(JobStatus.APPROVED, LocalDateTime.now());
@@ -98,11 +98,21 @@ public class PublisherScheduler {
                 throw conflict;
             }
             String safeMessage = SecretRedactor.redact(conflict.getMessage());
+            if (publisherService.isDryRun()) {
+                log.warn("Dry-run validation failed for job {}: {}", job.getId(), safeMessage);
+                jobEventService.publish(job.getId(), JobStatus.APPROVED, "Dry-run validation failed: " + safeMessage);
+                return job;
+            }
             log.error("Failed to publish job {}: {}", job.getId(), safeMessage);
             markPublishFailed(job, safeMessage);
             return job;
         } catch (Exception e) {
             String safeMessage = SecretRedactor.redact(e.getMessage());
+            if (publisherService.isDryRun()) {
+                log.warn("Dry-run validation failed for job {}: {}", job.getId(), safeMessage);
+                jobEventService.publish(job.getId(), JobStatus.APPROVED, "Dry-run validation failed: " + safeMessage);
+                return job;
+            }
             log.error("Failed to publish job {}: {}", job.getId(), safeMessage);
             markPublishFailed(job, safeMessage);
             return job;

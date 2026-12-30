@@ -11,6 +11,7 @@ import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 
 @Service
 public class JobRecoveryService {
@@ -39,18 +40,44 @@ public class JobRecoveryService {
         log.warn("Recovering {} interrupted jobs after startup", stuck.size());
         for (Job job : stuck) {
             JobStatus previous = job.getStatus();
-            JobStatus target = previous == JobStatus.PUBLISHING ? JobStatus.PUBLISH_FAILED : JobStatus.FAILED;
-            job.setStatus(target);
-            job.setErrorMessage(SecretRedactor.redact(buildRecoveryMessage(job, previous)));
-            Job saved = jobRepository.save(job);
-            if (notificationService != null) {
-                if (target == JobStatus.PUBLISH_FAILED) {
-                    notificationService.notifyPublishFailed(saved);
-                } else {
-                    notificationService.notifyJobFailed(saved);
+            boolean hasMediaId = previous == JobStatus.PUBLISHING
+                    && job.getInstagramMediaId() != null
+                    && !job.getInstagramMediaId().isBlank();
+            if (hasMediaId) {
+                int updated = jobRepository.recoverStatus(job.getId(), previous, JobStatus.PUBLISHED, null);
+                if (updated == 0) {
+                    log.info("Skipping recovery for job {}: status changed concurrently", job.getId());
+                    continue;
                 }
+                job.setStatus(JobStatus.PUBLISHED);
+                job.setErrorMessage(null);
+                log.info("Recovered already-published job {} (instagramMediaId={}) to PUBLISHED",
+                        job.getId(), job.getInstagramMediaId());
+                continue;
+            }
+            JobStatus target = previous == JobStatus.PUBLISHING ? JobStatus.PUBLISH_FAILED : JobStatus.FAILED;
+            String message = SecretRedactor.redact(buildRecoveryMessage(job, previous));
+            int updated = jobRepository.recoverStatus(job.getId(), previous, target, message);
+            if (updated == 0) {
+                log.info("Skipping recovery for job {}: status changed concurrently", job.getId());
+                continue;
+            }
+            job.setStatus(target);
+            job.setErrorMessage(message);
+            if (notificationService != null) {
+                notifyAsync(job, target);
             }
         }
+    }
+
+    protected void notifyAsync(Job job, JobStatus target) {
+        CompletableFuture.runAsync(() -> {
+            if (target == JobStatus.PUBLISH_FAILED) {
+                notificationService.notifyPublishFailed(job);
+            } else {
+                notificationService.notifyJobFailed(job);
+            }
+        });
     }
 
     private static String buildRecoveryMessage(Job job, JobStatus previous) {
@@ -62,9 +89,11 @@ public class JobRecoveryService {
         if (containerId != null && !containerId.isBlank()) {
             return "Interrupted by server restart while in PUBLISHING (instagramContainerId=" + containerId
                     + "). Verify on Instagram whether this post went live before retrying. Use POST /api/v1/carousels/"
-                    + jobId + "/retry (keep resetContainer=false) to resume safely; only pass resetContainer=true if confirmed not published.";
+                    + jobId + "/retry (keep resetContainer=false) to resume safely; only pass resetContainer=true if confirmed not published. "
+                    + "If SCHEDULING_ENABLED=false, trigger POST /api/v1/carousels/" + jobId + "/publish-now after retry.";
         }
         return "Interrupted by server restart while in PUBLISHING before a Meta container ID was persisted. "
-                + "Verify on Instagram if unsure, then retry via POST /api/v1/carousels/" + jobId + "/retry.";
+                + "Verify on Instagram if unsure, then retry via POST /api/v1/carousels/" + jobId + "/retry "
+                + "(and /publish-now if SCHEDULING_ENABLED=false).";
     }
 }

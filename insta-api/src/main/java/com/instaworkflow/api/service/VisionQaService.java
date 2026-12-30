@@ -20,6 +20,8 @@ public class VisionQaService {
 
     private static final Logger log = LoggerFactory.getLogger(VisionQaService.class);
 
+    public static final int UNSCORED = -1;
+
     private final ChatModel chatModel;
     private final boolean enabled;
 
@@ -45,11 +47,12 @@ public class VisionQaService {
             String aspectRatio,
             MimeType mimeType) {
         if (!enabled || imageBytes == null || imageBytes.length == 0) {
-            return new QaReport(100, "Vision QA skipped");
+            return new QaReport(UNSCORED, "Vision QA skipped");
         }
-        if (mimeType == null || (!MimeTypeUtils.IMAGE_PNG.equals(mimeType) && !MimeTypeUtils.IMAGE_JPEG.equals(mimeType))) {
+        if (mimeType == null || (!MimeTypeUtils.IMAGE_PNG.equalsTypeAndSubtype(mimeType)
+                && !MimeTypeUtils.IMAGE_JPEG.equalsTypeAndSubtype(mimeType))) {
             log.warn("Vision QA skipped for slide {}: unsupported media type {}", slideNumber, mimeType);
-            return new QaReport(100, "Vision QA skipped: unsupported media type");
+            return new QaReport(UNSCORED, "Vision QA skipped: unsupported media type");
         }
         try {
             MediaFormat effectiveFormat = mediaFormat != null ? mediaFormat : MediaFormat.CAROUSEL;
@@ -71,7 +74,7 @@ public class VisionQaService {
         } catch (Exception e) {
             String safeMessage = SecretRedactor.redact(e.getMessage());
             log.warn("Vision QA failed for slide {}: {}", slideNumber, safeMessage);
-            return new QaReport(100, "Vision QA unavailable: " + safeMessage);
+            return new QaReport(UNSCORED, "Vision QA unavailable: " + safeMessage);
         }
     }
 
@@ -86,11 +89,11 @@ public class VisionQaService {
                     + " for text clipping, overlapping elements, unreadable contrast, and balanced edge padding / crop-safe framing."
                     + suffix;
             case STORY -> "Inspect this " + dims + " (9:16) Instagram Story frame"
-                    + " for safe-zone intrusion (no text, logos, or focal content inside the top 250px header or bottom 250px reply bar),"
+                    + " for safe-zone intrusion (no text, logos, or focal content inside the top 260px header or bottom 260px reply bar),"
                     + " text clipping, overlapping elements, or unreadable contrast."
                     + suffix;
             case REEL -> "Inspect this " + dims + " (9:16) Instagram Reel cover frame"
-                    + " for safe-zone intrusion (no text, logos, or focal content inside the top 250px header or bottom 250px chrome area),"
+                    + " for safe-zone intrusion (no text, logos, or focal content inside the top 260px header or bottom 260px chrome area),"
                     + " 4:5 center-grid legibility, text clipping, overlapping elements, or unreadable contrast."
                     + suffix;
         };

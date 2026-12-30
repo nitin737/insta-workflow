@@ -12,6 +12,14 @@ interface SlideWrapperProps {
   children?: ReactNode;
 }
 
+function sanitizeCssUrl(raw?: string): string {
+  if (typeof raw !== 'string') return '';
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  if (/['"()\\<>\r\n]/.test(trimmed)) return '';
+  return trimmed;
+}
+
 export default function SlideWrapper({
   slideNumber,
   backgroundImage,
@@ -23,6 +31,7 @@ export default function SlideWrapper({
   totalSlides = 5,
   children
 }: SlideWrapperProps) {
+  const safeBg = sanitizeCssUrl(backgroundImage);
   return (
     <div 
       className={`slide-wrapper actual-size`} 
@@ -32,9 +41,9 @@ export default function SlideWrapper({
         className="slide-inner" 
         id={`slide-${slideNumber}`} 
         style={
-          backgroundImage
+          safeBg
             ? {
-                backgroundImage: `linear-gradient(180deg, rgba(11, 15, 25, 0.36) 0%, rgba(11, 15, 25, 0.46) 100%), url('${backgroundImage}')`,
+                backgroundImage: `linear-gradient(180deg, rgba(11, 15, 25, 0.36) 0%, rgba(11, 15, 25, 0.46) 100%), url('${safeBg}')`,
                 backgroundSize: 'cover',
                 backgroundPosition: 'center',
                 backgroundRepeat: 'no-repeat',

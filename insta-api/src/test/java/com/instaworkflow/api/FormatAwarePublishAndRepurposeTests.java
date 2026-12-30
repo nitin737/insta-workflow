@@ -502,8 +502,10 @@ class FormatAwarePublishAndRepurposeTests {
         sourceDynamic = jobRepository.saveAndFlush(sourceDynamic);
 
         RenderingService renderingService = mock(RenderingService.class);
-        when(renderingService.renderSingleFrameWithArtifacts(any(), any(), any(), any(), any(), any()))
-                .thenReturn(new RenderingService.RenderArtifacts(List.of(JPEG_URL), null, 100, "ok"));
+        when(renderingService.renderSingleFrame(any(), any(), any(), any(), any(), any(), eq(false)))
+                .thenReturn(new RenderingService.SingleFrameRenderResult(
+                        new RenderingService.RenderArtifacts(List.of(JPEG_URL), null, com.instaworkflow.api.service.VisionQaService.UNSCORED, "Vision QA skipped"),
+                        new byte[0]));
 
         InstagramProperties props = liveProps("global", "global");
         props.setDryRun(true);
@@ -562,9 +564,9 @@ class FormatAwarePublishAndRepurposeTests {
                 .andExpect(jsonPath("$.hashtags").value("golang,cli"));
 
         ArgumentCaptor<CarouselData> dataCaptor = ArgumentCaptor.forClass(CarouselData.class);
-        verify(renderingService).renderSingleFrameWithArtifacts(
+        verify(renderingService).renderSingleFrame(
                 dataCaptor.capture(), any(), eq("Go Bites"), eq("educational"),
-                eq(MediaFormat.SINGLE_IMAGE), eq("1:1"));
+                eq(MediaFormat.SINGLE_IMAGE), eq("1:1"), eq(false));
         CarouselData slide3Payload = dataCaptor.getValue();
         assertThat(slide3Payload.slide3()).isNotNull();
         assertThat(slide3Payload.slide1()).isNull();
@@ -757,6 +759,6 @@ class FormatAwarePublishAndRepurposeTests {
                 .andExpect(jsonPath("$.error", containsString("scheduledAt")));
 
         assertThat(jobRepository.count()).isEqualTo(countBefore);
-        verify(renderingService, never()).renderSingleFrameWithArtifacts(any(), any(), any(), any(), any(), any());
+        verify(renderingService, never()).renderSingleFrame(any(), any(), any(), any(), any(), any(), eq(false));
     }
 }

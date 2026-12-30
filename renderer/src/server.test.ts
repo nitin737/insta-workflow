@@ -411,18 +411,104 @@ test('DiagramSlide clips arrows to box edges and Slide5 infers non-Go code tab l
     ],
   });
 
-  // Edge label renders inside a dark pill rect
+  // Edge labels render inside dark pill rects AFTER node rects so labels are never occluded
   assert.ok(result.html.includes('fill="#0B0F19"'));
-  assert.ok(result.html.includes('Request'));
+  assert.ok(result.html.includes('>Request</text>'));
+  assert.ok(result.html.includes('>Allow</text>'));
+  const nodeIdx = result.html.indexOf('rx="14"');
+  const labelIdx = result.html.indexOf('class="diagram-edge-label"');
+  assert.ok(nodeIdx !== -1 && labelIdx > nodeIdx, 'Expected edge labels rendered after nodes');
   // Non-Go tab labels inferred accurately (no misleading main.go)
   assert.ok(result.html.includes('<div class="code-tab">Dockerfile</div>'));
   assert.ok(result.html.includes('<div class="code-tab">query.sql</div>'));
   assert.ok(result.html.includes('<div class="code-tab">snippet</div>'));
   assert.ok(!result.html.includes('<div class="code-tab">main.go</div>'));
-  // Horizontal edge a -> b stops cleanly outside box rects (x1 > box right edge, x2 < box left edge)
-  const lineMatch = result.html.match(/<line x1="([^"]+)" y1="([^"]+)" x2="([^"]+)" y2="([^"]+)"/);
-  assert.ok(lineMatch, 'Expected SVG edge line');
-  const x1 = Number(lineMatch[1]);
-  const x2 = Number(lineMatch[3]);
-  assert.ok(x1 > 390 && x2 < 470, `Expected edge clipped outside boxes, got x1=${x1}, x2=${x2}`);
+  // Horizontal edge a -> b stops cleanly outside box rects (a right=393.33, b left=466.67) and diagonal edge b -> c is present
+  const lines = [...result.html.matchAll(/<line[^>]*x1="([^"]+)" y1="([^"]+)" x2="([^"]+)" y2="([^"]+)"/g)];
+  assert.equal(lines.length, 2, 'Expected 2 SVG edge lines');
+  const x1 = Number(lines[0][1]);
+  const x2 = Number(lines[0][3]);
+  assert.ok(x1 > 393.34 && x2 < 466.66, `Expected horizontal edge clipped outside boxes, got x1=${x1}, x2=${x2}`);
+  const bToCY1 = Number(lines[1][2]);
+  const bToCY2 = Number(lines[1][4]);
+  assert.ok(bToCY2 > bToCY1, `Expected cross-row edge b -> c moving downward, got y1=${bToCY1}, y2=${bToCY2}`);
+});
+
+test('Slide5 respects explicit language, avoids Dockerfile/terminal collisions, handles fileName and non-string props, and sanitizes CSS', async () => {
+  const result = await renderCarouselHtml({
+    topic: 'Polyglot Snippets',
+    pillar: 'Go Bites',
+    theme: {
+      primary: 'red}</style><script>alert(1)</script>',
+    },
+    slides: [
+      {
+        type: 'QUICKSTART_CTA',
+        headline: 'SQL Select',
+        minimalSetup: 'SELECT * FROM users WHERE id = 1;',
+        language: 'sql',
+      },
+      {
+        type: 'QUICKSTART_CTA',
+        headline: 'Python Import',
+        minimalSetup: 'from pathlib import Path\nprint(Path("."))',
+        language: 'python',
+      },
+      {
+        type: 'QUICKSTART_CTA',
+        headline: 'TS Export',
+        minimalSetup: 'export const answer = 42;',
+        language: 'typescript',
+      },
+      {
+        type: 'QUICKSTART_CTA',
+        headline: 'Go Receiver',
+        minimalSetup: 'func (s *Server) Start() {}',
+      },
+      {
+        type: 'QUICKSTART_CTA',
+        headline: 'YAML Workflow',
+        minimalSetup: 'jobs:\n  build:\n    steps:\n      - name: Test',
+      },
+      {
+        type: 'QUICKSTART_CTA',
+        headline: 'Shell Cmd',
+        minimalSetup: 'curl -sf https://example.com/health',
+      },
+      {
+        type: 'QUICKSTART_CTA',
+        headline: 'Explicit File',
+        minimalSetup: 'print("hi")',
+        fileName: 'deploy.py',
+        language: 'PYTHON',
+      },
+      {
+        type: 'QUICKSTART_CTA',
+        headline: 'Bad Types',
+        minimalSetup: 123 as unknown as string,
+        language: 456 as unknown as string,
+        fileName: {} as unknown as string,
+        backgroundImage: "https://evil.test/x.jpg');background:url('http://169.254.169.254",
+      },
+    ],
+  });
+
+  // Theme injection neutralized (no script breakout)
+  assert.ok(!result.html.includes('<script>alert(1)</script>'));
+  // SlideWrapper cover/scrim & :where base contrast rules present without clobbering variant CSS
+  assert.ok(result.html.includes('background-size:cover'));
+  assert.ok(result.html.includes('background-repeat:no-repeat'));
+  assert.ok(result.html.includes('linear-gradient('));
+  assert.ok(result.html.includes(':where(.s2-card)'));
+  assert.ok(result.html.includes(':where(.slide-badge)'));
+  // Disallowed CSS quote/paren backgroundImage dropped
+  assert.ok(!result.html.includes('169.254.169.254'));
+  // Slide5 tab labels accurate
+  assert.ok(result.html.includes('<div class="code-tab">query.sql</div>'));
+  assert.ok(result.html.includes('<div class="code-tab">main.py</div>'));
+  assert.ok(result.html.includes('<div class="code-tab">index.ts</div>'));
+  assert.ok(result.html.includes('<div class="code-tab">main.go</div>'));
+  assert.ok(result.html.includes('<div class="code-tab">workflow.yml</div>'));
+  assert.ok(result.html.includes('<div class="code-tab">terminal.sh</div>'));
+  assert.ok(result.html.includes('<div class="code-tab">deploy.py</div>'));
 });

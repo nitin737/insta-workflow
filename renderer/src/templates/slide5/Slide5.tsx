@@ -21,39 +21,79 @@ export interface Slide5Props {
   isTemplate?: boolean;
 }
 
-function resolveCodeMeta(language: string, minimalSetup: string, fileName?: string): { tab: string; highlight: string } {
-  if (fileName && fileName.trim()) {
-    return { tab: fileName.trim(), highlight: language || 'text' };
-  }
-  const rawLang = (language || '').trim().toLowerCase();
-  const code = (minimalSetup || '').trim();
-  const isGoCode = /\b(package\s+\w+|func\s+\w+|import\s*\(|:=\s*)/.test(code);
+const ALLOWED_PRISM_LANGS = new Set([
+  'go', 'python', 'rust', 'java', 'typescript', 'javascript',
+  'yaml', 'bash', 'sql', 'docker', 'json', 'toml', 'text',
+]);
 
-  if (/\b(FROM\s+\S+|WORKDIR\s+|COPY\s+|RUN\s+)/i.test(code)) {
+function normalizeLang(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  const cleaned = raw.trim().toLowerCase();
+  if (cleaned === 'golang') return 'go';
+  if (cleaned === 'ts') return 'typescript';
+  if (cleaned === 'js') return 'javascript';
+  if (cleaned === 'yml') return 'yaml';
+  if (cleaned === 'sh' || cleaned === 'shell') return 'bash';
+  if (cleaned === 'dockerfile') return 'docker';
+  return cleaned;
+}
+
+function safeHighlight(lang: string): string {
+  return ALLOWED_PRISM_LANGS.has(lang) ? lang : 'text';
+}
+
+function tabForLanguage(rawLang: string): { tab: string; highlight: string } | null {
+  switch (rawLang) {
+    case 'python': return { tab: 'main.py', highlight: 'python' };
+    case 'rust': return { tab: 'main.rs', highlight: 'rust' };
+    case 'java': return { tab: 'Main.java', highlight: 'java' };
+    case 'typescript': return { tab: 'index.ts', highlight: 'typescript' };
+    case 'javascript': return { tab: 'index.js', highlight: 'javascript' };
+    case 'yaml': return { tab: 'config.yml', highlight: 'yaml' };
+    case 'bash': return { tab: 'terminal.sh', highlight: 'bash' };
+    case 'sql': return { tab: 'query.sql', highlight: 'sql' };
+    case 'docker': return { tab: 'Dockerfile', highlight: 'docker' };
+    default: return null;
+  }
+}
+
+function resolveCodeMeta(language: unknown, minimalSetup: unknown, fileName?: unknown): { tab: string; highlight: string } {
+  const rawLang = normalizeLang(language);
+  const code = typeof minimalSetup === 'string' ? minimalSetup.trim() : '';
+  const safeFile = typeof fileName === 'string' ? fileName.trim() : '';
+
+  if (safeFile) {
+    const ext = safeFile.includes('.') ? safeFile.split('.').pop()!.toLowerCase() : '';
+    const inferred = safeFile.toLowerCase() === 'dockerfile'
+      ? 'docker'
+      : normalizeLang(ext === 'py' ? 'python' : ext === 'rs' ? 'rust' : ext);
+    return { tab: safeFile, highlight: safeHighlight(inferred || rawLang || 'text') };
+  }
+
+  // Respect explicit non-Go language before content heuristics
+  const explicit = tabForLanguage(rawLang);
+  if (explicit) {
+    return explicit;
+  }
+
+  // Anchored, unambiguous content heuristics for empty/default ('go') language
+  const isGoCode = /\b(?:package\s+\w+|func\s*(?:\(|\w+)|import\s*\(|:=\s*|type\s+\w+\s+struct\b|http3?\.\w+\{)/.test(code);
+  if (/^\s*(?:FROM\s+\S+|WORKDIR\s+\S+|COPY\s+\S+|RUN\s+\S+)/m.test(code)) {
     return { tab: 'Dockerfile', highlight: 'docker' };
   }
-  if (/^\s*(services:|cache-from:|cache-to:|-\s+name:|steps:|jobs:)/m.test(code)) {
+  if (/^\s*(?:services:|cache-from:|cache-to:|-\s+name:|steps:|jobs:)/m.test(code)) {
     return { tab: 'workflow.yml', highlight: 'yaml' };
   }
-  if (/^\s*(SELECT|INSERT|UPDATE|DELETE|CREATE\s+TABLE|ALTER\s+TABLE|CREATE\s+INDEX)\b/im.test(code)) {
+  if (/^\s*(?:SELECT\s+.+\s+FROM|INSERT\s+INTO|UPDATE\s+\w+\s+SET|DELETE\s+FROM|CREATE\s+TABLE|ALTER\s+TABLE|CREATE\s+INDEX)\b/im.test(code)) {
     return { tab: 'query.sql', highlight: 'sql' };
   }
-  if (/^\s*(curl\s+|docker\s+|kubectl\s+|export\s+|npm\s+|go\s+get\s+)/m.test(code)) {
+  if (/^\s*(?:curl\s+|docker\s+|kubectl\s+|npm\s+|go\s+get\s+|export\s+[A-Z_][A-Z0-9_]*=)/m.test(code)) {
     return { tab: 'terminal.sh', highlight: 'bash' };
   }
-  if (rawLang === 'python') return { tab: 'main.py', highlight: 'python' };
-  if (rawLang === 'rust') return { tab: 'main.rs', highlight: 'rust' };
-  if (rawLang === 'java') return { tab: 'Main.java', highlight: 'java' };
-  if (rawLang === 'typescript' || rawLang === 'ts') return { tab: 'index.ts', highlight: 'typescript' };
-  if (rawLang === 'javascript' || rawLang === 'js') return { tab: 'index.js', highlight: 'javascript' };
-  if (rawLang === 'yaml' || rawLang === 'yml') return { tab: 'config.yml', highlight: 'yaml' };
-  if (rawLang === 'bash' || rawLang === 'sh' || rawLang === 'shell') return { tab: 'terminal.sh', highlight: 'bash' };
-  if (rawLang === 'sql') return { tab: 'query.sql', highlight: 'sql' };
-  if (rawLang === 'dockerfile' || rawLang === 'docker') return { tab: 'Dockerfile', highlight: 'docker' };
   if (!rawLang || rawLang === 'go') {
     return isGoCode || code === '' ? { tab: 'main.go', highlight: 'go' } : { tab: 'snippet', highlight: 'text' };
   }
-  return { tab: `snippet.${rawLang}`, highlight: rawLang };
+  return { tab: `snippet.${rawLang}`, highlight: safeHighlight(rawLang) };
 }
 
 export default function Slide5({
@@ -72,7 +112,10 @@ export default function Slide5({
   footerAction = "Save Post 🔖",
   isTemplate = false,
 }: Slide5Props) {
-  const codeMeta = resolveCodeMeta(language, minimalSetup, fileName);
+  const normalizedLang = normalizeLang(language);
+  const safeMinimalSetup = typeof minimalSetup === 'string' ? minimalSetup : '';
+  const codeMeta = resolveCodeMeta(language, safeMinimalSetup, fileName);
+  const templateTab = tabForLanguage(normalizedLang)?.tab || 'main.go';
   return (
     <SlideWrapper
       slideNumber={slideNumber}
@@ -93,19 +136,19 @@ export default function Slide5({
 
         {/* Quickstart */}
         {(isTemplate || quickstart) && (
-          <div className="code-block" style={{ background: '#0d1117', border: '1px solid #30363d', padding: '16px', borderRadius: '8px' }}>
+          <div className="code-block" style={{ padding: '16px', borderRadius: '8px' }}>
             <code style={{ color: '#58a6ff', fontFamily: 'var(--font-mono)' }}>$ {isTemplate ? "[[${slide.quickstart}]]" : quickstart}</code>
           </div>
         )}
 
         {/* Minimal Setup Code Block */}
-        {(isTemplate || minimalSetup) && (
+        {(isTemplate || safeMinimalSetup) && (
           <div className="code-block" style={{ marginTop: '10px' }}>
             <div className="code-block-header">
-              <div className="code-tab">{isTemplate ? 'main.go' : codeMeta.tab}</div>
+              <div className="code-tab">{isTemplate ? templateTab : codeMeta.tab}</div>
             </div>
-            <SyntaxHighlighter language={isTemplate ? language : codeMeta.highlight} style={vscDarkPlus} customStyle={{ margin: 0, background: 'transparent', padding: '16px', fontSize: 'var(--code-font-size, 0.9rem)' }}>
-              {isTemplate ? "[[${slide.minimalSetup}]]" : minimalSetup}
+            <SyntaxHighlighter language={isTemplate ? safeHighlight(normalizedLang || 'go') : codeMeta.highlight} style={vscDarkPlus} customStyle={{ margin: 0, background: 'transparent', padding: '16px', fontSize: 'var(--code-font-size, 0.9rem)' }}>
+              {isTemplate ? "[[${slide.minimalSetup}]]" : safeMinimalSetup}
             </SyntaxHighlighter>
           </div>
         )}
@@ -113,7 +156,7 @@ export default function Slide5({
         {/* Resources + QR */}
         <div style={{ display: 'flex', gap: '24px', marginTop: '20px', alignItems: 'stretch' }}>
           {(isTemplate || resources.length > 0) && (
-            <div className="s5-resources" style={{ flex: 1, padding: '20px', background: 'rgba(255,255,255,0.03)', borderRadius: '12px' }}>
+            <div className="s5-resources" style={{ flex: 1, padding: '20px', borderRadius: '12px' }}>
               <div style={{ marginBottom: '12px', color: '#cbd5e1', fontWeight: 600, fontSize: '1.2rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Resources</div>
               <TemplateArray name="resources" items={resources} isTemplate={isTemplate}>
                 {(res, i) => (
@@ -122,7 +165,7 @@ export default function Slide5({
                     <span className="s5-resource-label" style={{ color: '#f8fafc', fontWeight: 500, marginRight: '8px' }}>
                       {isTemplate ? "[[${resourcesItem.label}]]" : res.label}:
                     </span>
-                    <span className="s5-resource-url" style={{ color: '#00ADD8' }}>
+                    <span className="s5-resource-url">
                       {isTemplate ? "[[${resourcesItem.url}]]" : res.url}
                     </span>
                   </div>

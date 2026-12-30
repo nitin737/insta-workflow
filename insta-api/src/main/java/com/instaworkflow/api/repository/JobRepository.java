@@ -94,4 +94,13 @@ public interface JobRepository extends JpaRepository<Job, UUID> {
             @Param("id") UUID id,
             @Param("expected") JobStatus expected,
             @Param("next") JobStatus next);
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Transactional
+    @Query("UPDATE Job j SET j.status = :next, j.errorMessage = :errorMessage WHERE j.id = :id AND j.status = :expected")
+    int recoverStatus(
+            @Param("id") UUID id,
+            @Param("expected") JobStatus expected,
+            @Param("next") JobStatus next,
+            @Param("errorMessage") String errorMessage);
 }

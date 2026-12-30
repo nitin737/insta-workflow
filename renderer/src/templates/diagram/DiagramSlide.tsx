@@ -112,96 +112,115 @@ export default function DiagramSlide({
               </marker>
             </defs>
 
-            {edges.map((edge, i) => {
-              const from = positions.get(edge.from);
-              const to = positions.get(edge.to);
-              if (!from || !to) return null;
-              const start = clipToBoxEdge(from, to, 4);
-              const end = clipToBoxEdge(to, from, 8);
-              const midX = (start.x + end.x) / 2;
-              const midY = (start.y + end.y) / 2;
-              const labelText = edge.label?.trim();
-              const labelW = labelText ? Math.max(60, labelText.length * 8.4 + 18) : 0;
-              return (
-                <g key={`edge-${i}`}>
-                  <line
-                    x1={start.x}
-                    y1={start.y}
-                    x2={end.x}
-                    y2={end.y}
-                    stroke="var(--color-tertiary, #00ADD8)"
-                    strokeWidth="2.5"
-                    strokeDasharray="6 4"
-                    markerEnd="url(#arrow)"
-                  />
-                  {labelText && (
-                    <g>
-                      <rect
-                        x={midX - labelW / 2}
-                        y={midY - 12}
-                        width={labelW}
-                        height={24}
-                        rx="6"
-                        fill="#0B0F19"
-                        stroke="rgba(56, 189, 248, 0.35)"
-                        strokeWidth="1"
-                      />
-                      <text
-                        x={midX}
-                        y={midY + 5}
-                        textAnchor="middle"
-                        fill="#CBD5E1"
-                        fontSize="13"
-                        fontFamily="var(--font-mono, monospace)"
-                      >
-                        {labelText}
-                      </text>
-                    </g>
-                  )}
-                </g>
-              );
-            })}
+            {(() => {
+              const safeEdges = edges.slice(0, 12);
+              const renderedEdges = safeEdges
+                .map((edge, i) => {
+                  const from = positions.get(edge.from);
+                  const to = positions.get(edge.to);
+                  if (!from || !to) return null;
+                  const start = clipToBoxEdge(from, to, 4);
+                  const end = clipToBoxEdge(to, from, 8);
+                  const dx = end.x - start.x;
+                  const dy = end.y - start.y;
+                  const edgeLength = Math.hypot(dx, dy);
+                  const midX = (start.x + end.x) / 2;
+                  const midY = (start.y + end.y) / 2;
+                  const labelText = edge.label?.trim();
+                  const labelW = labelText ? Math.max(48, labelText.length * 7.2 + 14) : 0;
+                  const isShortHorizontal = labelText && Math.abs(dy) < 20 && edgeLength < labelW + 12;
+                  const pillY = isShortHorizontal ? midY - 26 : midY;
+                  return { i, start, end, midX, pillY, labelText, labelW };
+                })
+                .filter((e): e is NonNullable<typeof e> => e !== null);
 
-            {safeNodes.map((node) => {
-              const pos = positions.get(node.id)!;
               return (
-                <g key={node.id}>
-                  <rect
-                    x={pos.x}
-                    y={pos.y}
-                    width={boxW}
-                    height={boxH}
-                    rx="14"
-                    fill={fillFor(node.kind)}
-                    stroke={strokeFor(node.kind)}
-                    strokeWidth="2"
-                  />
-                  <text
-                    x={pos.cx}
-                    y={node.sublabel ? pos.cy - 6 : pos.cy + 6}
-                    textAnchor="middle"
-                    fill="#F8FAFC"
-                    fontSize="20"
-                    fontWeight="700"
-                    fontFamily="var(--font-headings, sans-serif)"
-                  >
-                    {node.label}
-                  </text>
-                  {node.sublabel && (
-                    <text
-                      x={pos.cx}
-                      y={pos.cy + 20}
-                      textAnchor="middle"
-                      fill="#94A3B8"
-                      fontSize="14"
-                      fontFamily="var(--font-mono, monospace)"
-                    >
-                      {node.sublabel}
-                    </text>
+                <>
+                  {renderedEdges.map(({ i, start, end }) => (
+                    <line
+                      key={`edge-line-${i}`}
+                      x1={start.x}
+                      y1={start.y}
+                      x2={end.x}
+                      y2={end.y}
+                      stroke="var(--color-tertiary, #00ADD8)"
+                      strokeWidth="2.5"
+                      strokeDasharray="6 4"
+                      markerEnd="url(#arrow)"
+                    />
+                  ))}
+
+                  {safeNodes.map((node) => {
+                    const pos = positions.get(node.id)!;
+                    return (
+                      <g key={node.id}>
+                        <rect
+                          x={pos.x}
+                          y={pos.y}
+                          width={boxW}
+                          height={boxH}
+                          rx="14"
+                          fill={fillFor(node.kind)}
+                          stroke={strokeFor(node.kind)}
+                          strokeWidth="2"
+                        />
+                        <text
+                          x={pos.cx}
+                          y={node.sublabel ? pos.cy - 6 : pos.cy + 6}
+                          textAnchor="middle"
+                          fill="#F8FAFC"
+                          fontSize="20"
+                          fontWeight="700"
+                          fontFamily="var(--font-headings, sans-serif)"
+                        >
+                          {node.label}
+                        </text>
+                        {node.sublabel && (
+                          <text
+                            x={pos.cx}
+                            y={pos.cy + 20}
+                            textAnchor="middle"
+                            fill="#94A3B8"
+                            fontSize="14"
+                            fontFamily="var(--font-mono, monospace)"
+                          >
+                            {node.sublabel}
+                          </text>
+                        )}
+                      </g>
+                    );
+                  })}
+
+                  {/* Render edge label pills on top of nodes so labels are never occluded */}
+                  {renderedEdges.map(({ i, midX, pillY, labelText, labelW }) =>
+                    labelText ? (
+                      <g key={`edge-label-${i}`} className="diagram-edge-label">
+                        <rect
+                          x={midX - labelW / 2}
+                          y={pillY - 11}
+                          width={labelW}
+                          height={22}
+                          rx="6"
+                          fill="#0B0F19"
+                          stroke="rgba(56, 189, 248, 0.35)"
+                          strokeWidth="1"
+                        />
+                        <text
+                          x={midX}
+                          y={pillY + 4}
+                          textAnchor="middle"
+                          fill="#CBD5E1"
+                          fontSize="12"
+                          fontFamily="var(--font-mono, monospace)"
+                        >
+                          {labelText}
+                        </text>
+                      </g>
+                    ) : null
                   )}
-                </g>
+                </>
               );
-            })}
+            })()}
           </svg>
         </div>
 

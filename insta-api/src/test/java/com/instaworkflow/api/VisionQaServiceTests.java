@@ -28,10 +28,12 @@ class VisionQaServiceTests {
         ChatModel chatModel = mock(ChatModel.class);
 
         VisionQaService disabled = new VisionQaService(chatModel, false);
-        assertThat(disabled.inspectSlide(new byte[]{1, 2, 3}, 1)).isEqualTo(new VisionQaService.QaReport(100, "Vision QA skipped"));
+        assertThat(disabled.inspectSlide(new byte[]{1, 2, 3}, 1))
+                .isEqualTo(new VisionQaService.QaReport(VisionQaService.UNSCORED, "Vision QA skipped"));
 
         VisionQaService enabled = new VisionQaService(chatModel, true);
-        assertThat(enabled.inspectSlide(new byte[0], 1)).isEqualTo(new VisionQaService.QaReport(100, "Vision QA skipped"));
+        assertThat(enabled.inspectSlide(new byte[0], 1))
+                .isEqualTo(new VisionQaService.QaReport(VisionQaService.UNSCORED, "Vision QA skipped"));
         assertThat(enabled.inspectSlide(new byte[]{1, 2}, 1, MediaFormat.STORY, "9:16", MimeTypeUtils.IMAGE_GIF).notes())
                 .contains("unsupported media type");
 
@@ -77,23 +79,59 @@ class VisionQaServiceTests {
         UserMessage storyMsg = captureUserMessage(storyModel);
         assertThat(storyMsg.getText())
                 .contains("1080x1920")
-                .contains("250px")
+                .contains("260px")
                 .contains("Story");
         assertThat(storyMsg.getMedia().get(0).getMimeType()).isEqualTo(MimeTypeUtils.IMAGE_JPEG);
+
+        // Parameterized JPEG MIME type + REEL prompt + CAROUSEL aspect override
+        ChatModel extraModel = mock(ChatModel.class);
+        when(extraModel.call(any(Prompt.class))).thenReturn(chatReply("93\nLooks great."));
+        VisionQaService extraService = new VisionQaService(extraModel, true);
+        VisionQaService.QaReport reelReport = extraService.inspectSlide(
+                new byte[]{7, 8, 9}, 1, MediaFormat.REEL, "9:16",
+                new org.springframework.util.MimeType("image", "jpeg", java.util.Map.of("q", "1.0")));
+        assertThat(reelReport.score()).isEqualTo(93);
+        UserMessage reelMsg = captureUserMessage(extraModel);
+        assertThat(reelMsg.getText()).contains("1080x1920").contains("260px").contains("4:5 center-grid");
+
+        ChatModel carouselOverrideModel = mock(ChatModel.class);
+        when(carouselOverrideModel.call(any(Prompt.class))).thenReturn(chatReply("90\nOK"));
+        new VisionQaService(carouselOverrideModel, true)
+                .inspectSlide(new byte[]{1}, 1, MediaFormat.CAROUSEL, "4:5", MimeTypeUtils.IMAGE_PNG);
+        assertThat(captureUserMessage(carouselOverrideModel).getText()).contains("1080x1080");
     }
 
     @Test
-    void redactsSecretsWhenModelCallThrows() {
+    void redactsSecretsInModelReplyAndLogsWhenModelCallThrows() {
         String secret = "EAAGm0PX4ZCps1234567890abcdef";
+        ChatModel replyModel = mock(ChatModel.class);
+        when(replyModel.call(any(Prompt.class))).thenReturn(chatReply("85\nEchoed access_token=" + secret));
+        VisionQaService.QaReport replyReport = new VisionQaService(replyModel, true)
+                .inspectSlide(new byte[]{1, 2, 3}, 1, MediaFormat.SINGLE_IMAGE, "1:1", MimeTypeUtils.IMAGE_JPEG);
+        assertThat(replyReport.score()).isEqualTo(85);
+        assertThat(replyReport.notes()).contains("[REDACTED]").doesNotContain(secret);
+
         ChatModel chatModel = mock(ChatModel.class);
         when(chatModel.call(any(Prompt.class))).thenThrow(new RuntimeException("auth failed access_token=" + secret));
 
-        VisionQaService service = new VisionQaService(chatModel, true);
-        VisionQaService.QaReport report = service.inspectSlide(
-                new byte[]{1, 2, 3}, 1, MediaFormat.STORY, "9:16", MimeTypeUtils.IMAGE_JPEG);
+        ch.qos.logback.classic.Logger logger =
+                (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger(VisionQaService.class);
+        ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent> appender =
+                new ch.qos.logback.core.read.ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            VisionQaService service = new VisionQaService(chatModel, true);
+            VisionQaService.QaReport report = service.inspectSlide(
+                    new byte[]{1, 2, 3}, 1, MediaFormat.STORY, "9:16", MimeTypeUtils.IMAGE_JPEG);
 
-        assertThat(report.score()).isEqualTo(100);
-        assertThat(report.notes()).contains("[REDACTED]").doesNotContain(secret);
+            assertThat(report.score()).isEqualTo(VisionQaService.UNSCORED);
+            assertThat(report.notes()).contains("[REDACTED]").doesNotContain(secret);
+            assertThat(appender.list).isNotEmpty();
+            assertThat(appender.list.get(0).getFormattedMessage()).contains("[REDACTED]").doesNotContain(secret);
+        } finally {
+            logger.detachAppender(appender);
+        }
     }
 
     private static ChatResponse chatReply(String text) {

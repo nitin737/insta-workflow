@@ -34,7 +34,15 @@ public class AccountExpiryMonitor {
             InstagramAccountRepository accountRepository,
             NotificationService notificationService,
             @Value("${app.notifications.expiry-cooldown-hours:24}") long cooldownHours) {
-        this(accountRepository, notificationService, Duration.ofHours(Math.max(1L, cooldownHours)), Clock.systemUTC());
+        this(accountRepository, notificationService, Duration.ofHours(clampCooldownHours(cooldownHours)), Clock.systemUTC());
+    }
+
+    private static long clampCooldownHours(long cooldownHours) {
+        if (cooldownHours < 1L) {
+            log.warn("NOTIFICATION_EXPIRY_COOLDOWN_HOURS={} is below minimum 1 hour; clamping to 1 hour.", cooldownHours);
+            return 1L;
+        }
+        return cooldownHours;
     }
 
     AccountExpiryMonitor(
@@ -48,7 +56,9 @@ public class AccountExpiryMonitor {
         this.clock = clock != null ? clock : Clock.systemUTC();
     }
 
-    @Scheduled(fixedDelayString = "${app.notifications.expiry-check-interval-ms:21600000}")
+    @Scheduled(
+            initialDelayString = "${app.notifications.expiry-initial-delay-ms:30000}",
+            fixedDelayString = "${app.notifications.expiry-check-interval-ms:21600000}")
     public void checkExpiringAccounts() {
         if (notificationService == null || !notificationService.isConfigured()) {
             return;
@@ -69,9 +79,10 @@ public class AccountExpiryMonitor {
             Instant previous = lastAlertSentAt.get(key);
             if (previous == null || !now.isBefore(previous.plus(cooldown))) {
                 log.info("Sending {} token alert for Instagram account {} ({})",
-                        status.name(), account.getHandle(), account.getId());
-                notificationService.notifyAccountTokenStatus(account, status);
-                lastAlertSentAt.put(key, now);
+                        status.name(), SecretRedactor.redact(account.getHandle()), account.getId());
+                if (notificationService.notifyAccountTokenStatus(account, status)) {
+                    lastAlertSentAt.put(key, now);
+                }
             }
         }
 
