@@ -1,6 +1,6 @@
 ---
 ticket: 2
-status: built
+status: done
 baseline_revision: 71659f9634deaa9abdaaafd1a98337591ddcc514
 commit: 9c6784cf5416689967e83c90cbbed45d376da81a
 ---
@@ -9,7 +9,7 @@ commit: 9c6784cf5416689967e83c90cbbed45d376da81a
 
 ## Summary of Changes
 
-Implemented Story 2 (`REQ-05`–`REQ-10`, `INV-2`–`INV-5`) across `carousel-maker-ui`, `insta-api`, `renderer`, and `docs/specs/automation_spec.md`, strictly respecting the parallel ownership seam with Story 1:
+Implemented Story 2 (`REQ-05`–`REQ-10`, `INV-2`–`INV-5`, `OKR-2`) across `carousel-maker-ui`, `insta-api`, `renderer`, and `docs/specs/automation_spec.md`, strictly respecting the parallel ownership seam with Story 1:
 
 1. **Unified raster logo validation & header logo (`REQ-05`, `INV-2`):**
    - `carousel-maker-ui/src/utils/brandKitStore.ts`: extended `BrandKitTokens` with optional `initials?` and `logoDataUrl?`; dropped `gif` from `SAFE_LOGO_DATA_URL_RE` (`^data:image/(?:png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$`, case-insensitive); switched size validation to UTF-8 byte length (`<= 512 * 1024`); exported `getSafeLogoDataUrl`; capped `initials` at `4` chars. Updated `BrandKitBar.tsx` `maxLength={4}` and PNG/JPEG/WebP accept/label copy.

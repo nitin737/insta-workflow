@@ -18,7 +18,7 @@ context:
   - renderer/src/server.ts
   - renderer/src/renderer/renderTemplate.tsx
   - renderer/src/templates/slide1/components/SlideWrapper.tsx
-  - renderer/src/templates/slide1/styles.css
+  - renderer/src/templates/shared/base-slide.css
   - _bmad-output/epic-studio-parity-and-ai/arch-epic-contracts/contract.yaml
 after: []
 refined: true

@@ -1,6 +1,6 @@
 ---
 ticket: 1
-status: built
+status: done
 baseline_revision: 71659f9634deaa9abdaaafd1a98337591ddcc514
 commit: 54753518faf34501724927f27fb1ce13b1432b3d
 ---
@@ -13,7 +13,7 @@ Implemented pure client-side pre-publish linting (`publishLinter.ts`), parity ov
 
 All changes remain strictly inside Story 1's parallel ownership seam: no `.slide-header` logo markup/CSS changes, no SSR preview toggle/iframe, and no edits to `brandKitStore.ts`, `insta-api/`, `renderer/`, `docs/specs/automation_spec.md`, `_bmad-output/deferred-work.md`, or `_bmad-output/epic-studio-parity-and-ai/epic-studio-parity-and-ai-result.md`.
 
-## Requirements Coverage
+## Requirements Coverage (`OKR-1`)
 
 - **REQ-01 — Lifted overflow state:** Added `onOverflowChange?: (slideNumber: number, isOverflowing: boolean) => void` on `SlideWrapper` and `BaseSlideProps`, forwarded through `Slide1`–`Slide5`, `DiagramSlide`, and `SlideBlockRenderer`. `App.tsx` and `AutoGeneratorPage.tsx` lift `overflowBySlide` and prune entries outside `1..effectiveTotalSlides`. `SlideWrapper` clears stale `true` entries on unmount or `slideNumber` change via a dedicated effect cleanup.
 - **REQ-02 — Parity overflow selectors:** Exported `OVERFLOW_ROOT_SELECTOR` (`.slide-content, .github-hero-center`), `OVERFLOW_BLOCK_SELECTOR` (`.code-block, pre, .slide2-content-split, .s3-content`), and `hasAnyElementOverflow(metricsList, 2)` in `carousel-maker-ui/src/utils/slideHelpers.ts`. Updated `SlideWrapper` to observe and measure both root and all inner constrained block descendants at the stricter `2px` tolerance.

@@ -270,7 +270,7 @@ describe('MISSING_FINAL_CTA rule', () => {
 });
 
 describe('CODE_LINE_COUNT and CODE_LINE_WIDTH rules', () => {
-  it('passes at 14 lines and warns at 15 lines across CODE_DIFF and QUICKSTART_CTA', () => {
+  it('passes at CODE_MAX_LINES and warns at CODE_MAX_LINES + 1 across CODE_DIFF and QUICKSTART_CTA', () => {
     const fourteenLines = Array.from({ length: CODE_MAX_LINES }, (_, i) => `l${i + 1}`).join('\n');
     const fifteenLines = Array.from({ length: CODE_MAX_LINES + 1 }, (_, i) => `l${i + 1}`).join('\n');
 

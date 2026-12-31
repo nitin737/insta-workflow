@@ -1,7 +1,7 @@
 ---
 title: "Per-slide AI revisions and 3 caption/hook variants"
 ticket: 4
-status: built
+status: done
 interactive: true
 review: medium
 baseline_revision: "3dbfe241222e7f94ddd2956320cdcb30b717fbe1"

@@ -1,7 +1,7 @@
 ---
 title: "Non-repo SlideBlock v2 archetypes (STEP_CODE, VS_TABLE, HOOK_STAT)"
 ticket: 3
-status: built
+status: done
 interactive: true
 review: medium
 baseline_revision: "414e776"
