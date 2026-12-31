@@ -28,3 +28,4 @@ Instagram carousel generation and publishing API. Java 21, Spring Boot 4.1.0, Sp
 - Spring Boot `4.1.0` defaults MVC converters to Jackson 3 (`tools.jackson.*`), while several controllers/services parse JSON manually via Jackson 2 (`com.fasterxml.jackson.databind.ObjectMapper`).
 - Spring Framework 7 removed `SimpleClientHttpRequestFactory.setBufferRequestBody(boolean)` — use `JdkClientHttpRequestFactory` (`HTTP_1_1`) for non-buffered streaming multipart uploads.
 - `src/test/resources/application.properties` replaces `src/main/resources/application.properties` in `@SpringBootTest`; read `src/main/resources/application.properties` directly when asserting default placeholder bindings (matching `GenerationUploadEndpointTests`).
+- StringTemplate 4 (`.st` prompts) emits platform `\r\n` on Windows; normalize `\r\n` to `\n` in tests asserting prompt character budgets.

@@ -12,7 +12,7 @@ Frontend carousel editor and AI auto-generator. React 19, Vite 8, TypeScript 6, 
 ## Running and verifying
 
 - Dev server: `npm run dev` (Vite).
-- Lint: `npm run lint` (runs `oxlint`, not `eslint`).
+- Lint: `npm run lint` (runs `oxlint --deny-warnings`, not `eslint`; CI runs `test`, `typecheck`, `lint`, and `build` on `main`/`master` pushes & PRs).
 - Typecheck: `npm run typecheck` (`tsc --noEmit`).
 - Test: `npm test` (`node --test tests/*.test.ts`).
 - Build: `npm run build` (`vite build`).
