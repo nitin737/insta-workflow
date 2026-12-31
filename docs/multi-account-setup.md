@@ -13,7 +13,7 @@ Previously, `insta-api` relied on Hibernate `ddl-auto=update` and a single globa
   - `spring.jpa.hibernate.ddl-auto=validate`
   - `spring.flyway.enabled=true`
   - `spring.flyway.baseline-on-migrate=true`
-  - `spring.flyway.baseline-version=1`
+  - `spring.flyway.baseline-version=0`
   - `instagram.encryption.key=${INSTAGRAM_TOKEN_ENCRYPTION_KEY:}`
   - `instagram.encryption.key-version=${INSTAGRAM_TOKEN_ENCRYPTION_KEY_VERSION:1}`
 - **Environment Variables** (documented in `.env.example`):
@@ -23,7 +23,7 @@ Previously, `insta-api` relied on Hibernate `ddl-auto=update` and a single globa
 ## Flyway Migrations & Pre-Deploy Check
 - `V1__baseline_existing_schema.sql`: Captures pre-E02 tables (`jobs`, `job_image_urls`, `brand_kits`, `carousel_drafts`, `post_insights`) using `CREATE TABLE IF NOT EXISTS` compatible with both PostgreSQL and H2 `MODE=PostgreSQL`.
 - `V2__multi_account_publishing.sql`: Additive migration adding `instagram_accounts` (`tenant_id`, unique `(tenant_id, ig_user_id)`), `brand_kits.instagram_account_id`, `jobs.brand_kit_id`, `jobs.instagram_account_id`, `jobs.media_format` (default `'CAROUSEL'`), and `post_insights.instagram_account_id`. Foreign keys on `brand_kits` and `jobs` use `ON DELETE RESTRICT`.
-- **Pre-deploy live database inspection:** Before running `V1`/`V2` against an existing PostgreSQL/Supabase instance managed previously by `ddl-auto=update`, inspect the live schema (for example, `pg_dump --schema-only` or `\dt+`) to confirm there is no column or index drift relative to the current JPA entities before `baseline-on-migrate=true` baselines at version `1`.
+- **Pre-deploy live database inspection:** Before running `V1`/`V2` against an existing PostgreSQL/Supabase instance managed previously by `ddl-auto=update`, inspect the live schema (for example, `pg_dump --schema-only` or `\dt+`) to confirm there is no column or index drift relative to the current JPA entities before `baseline-on-migrate=true` baselines at version `0` (so `V1` executes idempotently).
 
 ## Token Encryption & Secret Redaction
 - **`InstagramTokenCryptoService.java`**: Uses JDK `AES/GCM/NoPadding` with a fresh 12-byte `SecureRandom` IV, 128-bit GCM tag, row-bound AAD (`{tenantId}:{accountId}`), and envelope format `v1:{keyVersion}:{base64(iv)}:{base64(ciphertext+tag)}`. Fails closed with `EncryptionKeyUnavailableException` when the key is missing/invalid and `TokenDecryptionException` on tampered envelopes, AAD mismatches, malformed formats, or key-version mismatches (never including plaintext or ciphertext in exception messages).

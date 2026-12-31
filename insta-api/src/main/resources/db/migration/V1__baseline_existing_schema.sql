@@ -1,6 +1,8 @@
 -- V1 baseline capturing existing pre-E02 insta-api schema.
--- Existing ddl-auto=update PostgreSQL/Supabase databases baseline at version 1
--- (spring.flyway.baseline-on-migrate=true, spring.flyway.baseline-version=1).
+-- Existing ddl-auto=update or shared PostgreSQL/Supabase databases baseline at version 0
+-- (spring.flyway.baseline-on-migrate=true, spring.flyway.baseline-version=0) so V1's
+-- idempotent CREATE TABLE IF NOT EXISTS statements still run even when other services
+-- (e.g., auth-service, resume-api) already created tables in the shared public schema.
 
 CREATE TABLE IF NOT EXISTS jobs (
     id UUID PRIMARY KEY,
