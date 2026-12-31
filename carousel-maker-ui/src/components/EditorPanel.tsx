@@ -1,6 +1,7 @@
 import type { ChangeEvent, ReactNode } from 'react';
-import { Check, Copy } from 'lucide-react';
+import { Check, Copy, Loader2, Sparkles } from 'lucide-react';
 import type { CarouselData } from '../types/carousel';
+import type { CaptionVariant, SlideRevisionMode } from '../services/instaApi';
 import type { LintWarning } from '../utils/publishLinter';
 import type { EditorMode } from '../utils/slideFormHelpers';
 import TabbedSlideEditor from './TabbedSlideEditor';
@@ -45,6 +46,19 @@ interface EditorPanelProps {
   captionCopyError: string | null;
   hasCaptionContent: boolean;
   lintWarnings?: readonly LintWarning[];
+  onReviseActiveSlide?: (mode: SlideRevisionMode, instruction?: string) => Promise<void>;
+  isRevisingSlide?: boolean;
+  slideRevisionMode?: SlideRevisionMode | null;
+  slideRevisionError?: string | null;
+  slideRevisionWarnings?: readonly string[];
+  onDismissSlideRevisionError?: () => void;
+  onGenerateCaptionVariants?: () => Promise<void>;
+  isGeneratingCaptionVariants?: boolean;
+  captionVariants?: readonly CaptionVariant[];
+  captionVariantsError?: string | null;
+  onApplyCaptionVariant?: (variant: CaptionVariant) => void;
+  onDismissCaptionVariants?: () => void;
+  onDismissCaptionVariantsError?: () => void;
   draftLibrarySlot?: ReactNode;
   brandKitSlot?: ReactNode;
 }
@@ -84,6 +98,19 @@ export default function EditorPanel({
   captionCopyError,
   hasCaptionContent,
   lintWarnings,
+  onReviseActiveSlide,
+  isRevisingSlide,
+  slideRevisionMode,
+  slideRevisionError,
+  slideRevisionWarnings,
+  onDismissSlideRevisionError,
+  onGenerateCaptionVariants,
+  isGeneratingCaptionVariants = false,
+  captionVariants = [],
+  captionVariantsError = null,
+  onApplyCaptionVariant,
+  onDismissCaptionVariants,
+  onDismissCaptionVariantsError,
   draftLibrarySlot,
   brandKitSlot,
 }: EditorPanelProps) {
@@ -193,6 +220,12 @@ export default function EditorPanel({
         onRepairJson={onRepairJson}
         jsonError={jsonError}
         lintWarnings={lintWarnings}
+        onReviseActiveSlide={onReviseActiveSlide}
+        isRevisingSlide={isRevisingSlide}
+        slideRevisionMode={slideRevisionMode}
+        slideRevisionError={slideRevisionError}
+        slideRevisionWarnings={slideRevisionWarnings}
+        onDismissSlideRevisionError={onDismissSlideRevisionError}
       />
 
       <div className="caption-editor-card">
@@ -238,6 +271,89 @@ export default function EditorPanel({
             : 'Space or comma separated; # is added automatically in copy & caption.txt.'}
         </p>
         {captionCopyError && <div role="alert" className="copy-error-text">{captionCopyError}</div>}
+
+        {onGenerateCaptionVariants && (
+          <div className="caption-variants-panel" data-testid="caption-variants-section">
+            <button
+              type="button"
+              className="btn btn-sm"
+              data-testid="btn-generate-caption-variants"
+              disabled={isGeneratingCaptionVariants || Boolean(jsonError)}
+              onClick={() => void onGenerateCaptionVariants()}
+            >
+              {isGeneratingCaptionVariants ? (
+                <Loader2 size={12} className="spin" aria-hidden="true" />
+              ) : (
+                <Sparkles size={12} aria-hidden="true" />
+              )}
+              Generate 3 caption/hook variants
+            </button>
+
+            {captionVariantsError && (
+              <div
+                role="alert"
+                className="slide-ai-error-banner"
+                data-testid="caption-variants-error"
+              >
+                <span>{captionVariantsError}</span>
+                {onDismissCaptionVariantsError && (
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={onDismissCaptionVariantsError}
+                    aria-label="Dismiss caption variants error"
+                  >
+                    ✕
+                  </button>
+                )}
+              </div>
+            )}
+
+            {captionVariants.length > 0 && (
+              <>
+                <div className="caption-variants-header">
+                  <span>Choose a variant ({captionVariants.length})</span>
+                  {onDismissCaptionVariants && (
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={onDismissCaptionVariants}
+                    >
+                      Clear
+                    </button>
+                  )}
+                </div>
+                {captionVariants.map((variant, idx) => (
+                  <div
+                    key={`${variant.angle}-${idx}`}
+                    className="caption-variant-card"
+                    data-testid={`caption-variant-${idx}`}
+                  >
+                    <div className="caption-variant-top">
+                      <span className="caption-variant-angle">{variant.angle}</span>
+                      {onApplyCaptionVariant && (
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          data-testid={`btn-apply-caption-variant-${idx}`}
+                          disabled={Boolean(jsonError)}
+                          onClick={() => onApplyCaptionVariant(variant)}
+                        >
+                          Apply
+                        </button>
+                      )}
+                    </div>
+                    <p className="caption-variant-hook">{variant.hook}</p>
+                    <p className="caption-variant-caption">{variant.caption}</p>
+                    <p className="caption-variant-tags">
+                      {variant.hashtags.map((tag) => `#${tag.replace(/^#+/, '')}`).join(' ')}
+                    </p>
+                  </div>
+                ))}
+              </>
+            )}
+          </div>
+        )}
       </div>
 
       <div className="help-banner">

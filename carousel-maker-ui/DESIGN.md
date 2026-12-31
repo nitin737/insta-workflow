@@ -156,7 +156,7 @@ The system now spans two coupled layers anchored in the approved interactive pro
 1. **Exported Media Frames** — renderable `CAROUSEL` (`1080×1080` 1:1 or `1080×1350` 4:5), `SINGLE_IMAGE` (`1:1`/`4:5` JPEG), `STORY` (`1080×1920` 9:16 JPEG with 250px top/bottom chrome safe zones), and `REEL` (`9:16` MP4 + cover), customizable per Brand Kit.
 2. **Studio Workspace Shell** — four routed views (`Classic Studio`, `Auto-Generate (API)`, `Publish Queue`, `Insights`) plus shared modals (`Accounts`, `Brand Kits`, `Draft Library`, `Publish / Schedule`, `Repurpose`, `QueueJobDrawer`).
 
-> **Note (`epic-studio-parity-and-ai`):** `SlideBlock` v2 (`STEP_CODE`, `VS_TABLE`, `HOOK_STAT`), pre-publish linting, and sandboxed SSR HTML preview are implemented across Studio, `insta-api`, and `renderer`. Per-slide AI revisions (`Story 4`) remain planned.
+> **Note (`epic-studio-parity-and-ai`):** `SlideBlock` v2 (`STEP_CODE`, `VS_TABLE`, `HOOK_STAT`), pre-publish linting, sandboxed SSR HTML preview, and Classic Studio per-slide AI revisions / 3 caption variants (`Story 4`) are implemented across Studio, `insta-api`, and `renderer`.
 
 ## Colors
 The system utilizes deep, high-contrast dark space backgrounds to allow clean neon code blocks and bold typography to jump off the mobile screen.

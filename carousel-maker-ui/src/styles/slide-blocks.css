@@ -393,3 +393,116 @@
   font-size: 1.1rem;
   color: var(--color-neutral-muted, #94a3b8);
 }
+
+/* Per-slide AI revision toolbar & 3 caption/hook variants (Story 4) */
+.slide-ai-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: var(--rounded-sm);
+  border: 1px solid rgba(139, 92, 246, 0.35);
+  background: rgba(139, 92, 246, 0.08);
+}
+
+.slide-ai-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.slide-ai-actions .btn {
+  flex: 1 1 auto;
+  justify-content: center;
+}
+
+.slide-ai-error-banner {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--rounded-sm);
+  border: 1px solid rgba(248, 113, 113, 0.45);
+  background: rgba(248, 113, 113, 0.12);
+  color: #fecaca;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  line-height: 1.4;
+}
+
+.slide-ai-error-banner button {
+  flex-shrink: 0;
+}
+
+.caption-variants-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.caption-variants-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-neutral-muted);
+}
+
+.caption-variant-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+  border-radius: var(--rounded-sm);
+  border: 1px solid var(--color-code-border, #30363d);
+  background: var(--color-shell-card-solid, #111827);
+}
+
+.caption-variant-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.caption-variant-angle {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: var(--rounded-sm);
+  background: rgba(139, 92, 246, 0.14);
+  border: 1px solid rgba(139, 92, 246, 0.35);
+  color: #ddd6fe;
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  font-weight: 600;
+}
+
+.caption-variant-hook {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--color-neutral-bright);
+  line-height: 1.35;
+}
+
+.caption-variant-caption {
+  margin: 0;
+  font-size: 0.72rem;
+  color: var(--color-text-secondary, #cbd5e1);
+  line-height: 1.4;
+  white-space: pre-wrap;
+}
+
+.caption-variant-tags {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  color: var(--color-tertiary);
+  word-break: break-word;
+}

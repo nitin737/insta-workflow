@@ -13,7 +13,19 @@ import {
   type CarouselJob,
   type JobStatus,
 } from '../utils/queueHelpers.ts';
-import { isValidSlideBlockArray } from '../utils/slideBlockAdapter.ts';
+import { isValidSlideBlock, isValidSlideBlockArray } from '../utils/slideBlockAdapter.ts';
+import {
+  SLIDE_AI_MAX_CAPTION_CHARS,
+  SLIDE_AI_MAX_HASHTAGS,
+  SLIDE_AI_MAX_INSTRUCTION_CHARS,
+  SLIDE_AI_MAX_NEIGHBOR_HEADLINE_CHARS,
+  SLIDE_AI_MAX_SLIDES,
+  SLIDE_AI_MAX_TOPIC_CHARS,
+  SLIDE_AI_MIN_HASHTAGS,
+  SLIDE_AI_MIN_SLIDES,
+  SLIDE_AI_VARIANT_COUNT,
+  type SlideAiNeighborContext,
+} from '../utils/slideAiHelpers.ts';
 
 export type {
   CarouselJob,
@@ -1852,4 +1864,199 @@ export const createSsrPreview = async (
     throw new InstaApiError('Invalid SSR preview response payload.', 'INVALID_RESPONSE');
   }
   return data as SsrPreviewResponse;
+};
+
+export type SlideRevisionMode = 'REGENERATE' | 'SHORTEN';
+
+export interface SlideRevisionRequest {
+  mode: SlideRevisionMode;
+  slide: SlideBlock;
+  topic: string;
+  pillar?: string;
+  tone?: string;
+  instruction?: string;
+  neighborContext?: SlideAiNeighborContext;
+}
+
+export interface SlideRevisionResponse {
+  slide: SlideBlock;
+  warnings: string[];
+}
+
+export interface CaptionVariant {
+  angle: string;
+  hook: string;
+  caption: string;
+  hashtags: string[];
+}
+
+export interface CaptionVariantsRequest {
+  topic: string;
+  pillar?: string;
+  tone?: string;
+  slides: SlideBlock[];
+  currentCaption?: string;
+}
+
+export interface CaptionVariantsResponse {
+  variants: CaptionVariant[];
+}
+
+export const createSlideRevision = async (
+  payload: SlideRevisionRequest,
+  options: QueueRequestOptions = {},
+): Promise<SlideRevisionResponse> => {
+  if (payload.mode !== 'REGENERATE' && payload.mode !== 'SHORTEN') {
+    throw new InstaApiError(
+      `Invalid revision mode '${String(payload.mode)}'. Supported values: REGENERATE, SHORTEN.`,
+      'VALIDATION',
+    );
+  }
+  if (!isValidSlideBlock(payload.slide)) {
+    throw new InstaApiError('Slide payload must be a valid SlideBlock object.', 'VALIDATION');
+  }
+  const topic = typeof payload.topic === 'string' ? payload.topic.trim() : '';
+  if (!topic || topic.length > SLIDE_AI_MAX_TOPIC_CHARS) {
+    throw new InstaApiError(
+      `'topic' must be between 1 and ${SLIDE_AI_MAX_TOPIC_CHARS} characters.`,
+      'VALIDATION',
+    );
+  }
+  if (
+    payload.instruction !== undefined &&
+    payload.instruction.length > SLIDE_AI_MAX_INSTRUCTION_CHARS
+  ) {
+    throw new InstaApiError(
+      `'instruction' must be at most ${SLIDE_AI_MAX_INSTRUCTION_CHARS} characters.`,
+      'VALIDATION',
+    );
+  }
+  if (payload.neighborContext) {
+    const { prevHeadline, nextHeadline } = payload.neighborContext;
+    if (
+      prevHeadline !== undefined &&
+      prevHeadline.length > SLIDE_AI_MAX_NEIGHBOR_HEADLINE_CHARS
+    ) {
+      throw new InstaApiError(
+        `'neighborContext.prevHeadline' must be at most ${SLIDE_AI_MAX_NEIGHBOR_HEADLINE_CHARS} characters.`,
+        'VALIDATION',
+      );
+    }
+    if (
+      nextHeadline !== undefined &&
+      nextHeadline.length > SLIDE_AI_MAX_NEIGHBOR_HEADLINE_CHARS
+    ) {
+      throw new InstaApiError(
+        `'neighborContext.nextHeadline' must be at most ${SLIDE_AI_MAX_NEIGHBOR_HEADLINE_CHARS} characters.`,
+        'VALIDATION',
+      );
+    }
+  }
+
+  const baseUrl = getInstaApiBaseUrl(options.baseUrl);
+  const { data } = await requestInstaApiJson(
+    `${baseUrl}/api/v1/carousels/slide-revisions`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...payload, topic }),
+    },
+    options,
+    DEFAULT_REQUEST_TIMEOUT_MS,
+  );
+
+  if (!isPlainObject(data) || !isValidSlideBlock(data.slide)) {
+    throw new InstaApiError('Invalid slide revision response payload.', 'INVALID_RESPONSE');
+  }
+  if (data.slide.type !== payload.slide.type) {
+    throw new InstaApiError(
+      `Slide revision returned unexpected type '${data.slide.type}' (expected '${payload.slide.type}').`,
+      'INVALID_RESPONSE',
+    );
+  }
+  const warnings = Array.isArray(data.warnings)
+    ? data.warnings.filter((w): w is string => typeof w === 'string')
+    : [];
+  return { slide: data.slide, warnings };
+};
+
+export const createCaptionVariants = async (
+  payload: CaptionVariantsRequest,
+  options: QueueRequestOptions = {},
+): Promise<CaptionVariantsResponse> => {
+  const topic = typeof payload.topic === 'string' ? payload.topic.trim() : '';
+  if (!topic || topic.length > SLIDE_AI_MAX_TOPIC_CHARS) {
+    throw new InstaApiError(
+      `'topic' must be between 1 and ${SLIDE_AI_MAX_TOPIC_CHARS} characters.`,
+      'VALIDATION',
+    );
+  }
+  if (
+    !Array.isArray(payload.slides) ||
+    payload.slides.length < SLIDE_AI_MIN_SLIDES ||
+    payload.slides.length > SLIDE_AI_MAX_SLIDES ||
+    !isValidSlideBlockArray(payload.slides)
+  ) {
+    throw new InstaApiError(
+      `'slides' must contain between ${SLIDE_AI_MIN_SLIDES} and ${SLIDE_AI_MAX_SLIDES} valid SlideBlock items.`,
+      'VALIDATION',
+    );
+  }
+  if (
+    payload.currentCaption !== undefined &&
+    payload.currentCaption.length > SLIDE_AI_MAX_CAPTION_CHARS
+  ) {
+    throw new InstaApiError(
+      `'currentCaption' must be at most ${SLIDE_AI_MAX_CAPTION_CHARS} characters.`,
+      'VALIDATION',
+    );
+  }
+
+  const baseUrl = getInstaApiBaseUrl(options.baseUrl);
+  const { data } = await requestInstaApiJson(
+    `${baseUrl}/api/v1/carousels/caption-variants`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...payload, topic }),
+    },
+    options,
+    DEFAULT_REQUEST_TIMEOUT_MS,
+  );
+
+  if (!isPlainObject(data) || !Array.isArray(data.variants)) {
+    throw new InstaApiError('Invalid caption variants response payload.', 'INVALID_RESPONSE');
+  }
+  if (data.variants.length !== SLIDE_AI_VARIANT_COUNT) {
+    throw new InstaApiError(
+      `Expected exactly ${SLIDE_AI_VARIANT_COUNT} caption variants, received ${data.variants.length}.`,
+      'INVALID_RESPONSE',
+    );
+  }
+
+  const variants: CaptionVariant[] = [];
+  for (const item of data.variants) {
+    if (!isPlainObject(item)) {
+      throw new InstaApiError('Invalid caption variant entry.', 'INVALID_RESPONSE');
+    }
+    const angle = typeof item.angle === 'string' ? item.angle.trim() : '';
+    const hook = typeof item.hook === 'string' ? item.hook.trim() : '';
+    const caption = typeof item.caption === 'string' ? item.caption.trim() : '';
+    const hashtags = Array.isArray(item.hashtags)
+      ? item.hashtags.filter((tag): tag is string => typeof tag === 'string' && tag.trim().length > 0)
+      : [];
+    if (
+      !angle ||
+      !hook ||
+      !caption ||
+      caption.length > SLIDE_AI_MAX_CAPTION_CHARS ||
+      hashtags.length < SLIDE_AI_MIN_HASHTAGS ||
+      hashtags.length > SLIDE_AI_MAX_HASHTAGS
+    ) {
+      throw new InstaApiError('Caption variant violated response contract.', 'INVALID_RESPONSE');
+    }
+    variants.push({ angle, hook, caption, hashtags });
+  }
+
+  return { variants };
 };

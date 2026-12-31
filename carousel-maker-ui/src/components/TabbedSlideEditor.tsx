@@ -1,5 +1,5 @@
 import { useState, type ChangeEvent, type KeyboardEvent, type ReactNode } from 'react';
-import { AlertTriangle, Code2, Plus, SlidersHorizontal, Trash2, Wrench } from 'lucide-react';
+import { AlertTriangle, Code2, Loader2, Minimize2, Plus, RefreshCw, SlidersHorizontal, Sparkles, Trash2, Wrench } from 'lucide-react';
 import type {
   CarouselData,
   DiagramSlideBlock,
@@ -23,6 +23,8 @@ import {
   getWarningsForSlide,
   type LintWarning,
 } from '../utils/publishLinter';
+import { SLIDE_AI_MAX_INSTRUCTION_CHARS } from '../utils/slideAiHelpers';
+import type { SlideRevisionMode } from '../services/instaApi';
 import DiagramSlideForm from './DiagramSlideForm';
 import StepCodeSlideForm from './StepCodeSlideForm';
 import VsTableSlideForm from './VsTableSlideForm';
@@ -63,6 +65,12 @@ interface TabbedSlideEditorProps {
   headerActions?: ReactNode;
   copyError?: string | null;
   lintWarnings?: readonly LintWarning[];
+  onReviseActiveSlide?: (mode: SlideRevisionMode, instruction?: string) => Promise<void>;
+  isRevisingSlide?: boolean;
+  slideRevisionMode?: SlideRevisionMode | null;
+  slideRevisionError?: string | null;
+  slideRevisionWarnings?: readonly string[];
+  onDismissSlideRevisionError?: () => void;
 }
 
 interface StringListEditorProps {
@@ -150,7 +158,14 @@ export default function TabbedSlideEditor({
   headerActions,
   copyError,
   lintWarnings = [],
+  onReviseActiveSlide,
+  isRevisingSlide = false,
+  slideRevisionMode = null,
+  slideRevisionError = null,
+  slideRevisionWarnings = [],
+  onDismissSlideRevisionError,
 }: TabbedSlideEditorProps) {
+  const [aiInstruction, setAiInstruction] = useState('');
   const [blockedSnapshot, setBlockedSnapshot] = useState<{
     input: string;
     error: string | null;
@@ -1191,6 +1206,84 @@ export default function TabbedSlideEditor({
                     </li>
                   ))}
                 </ul>
+              </div>
+            )}
+            {onReviseActiveSlide && (
+              <div className="slide-ai-toolbar" data-testid="slide-ai-toolbar">
+                <input
+                  id={fieldId('slide-ai-instruction')}
+                  type="text"
+                  className="channel-handle-input form-input-compact"
+                  value={aiInstruction}
+                  maxLength={SLIDE_AI_MAX_INSTRUCTION_CHARS}
+                  onChange={(e) => setAiInstruction(e.target.value)}
+                  placeholder="Optional guidance (e.g. sharper hook, fewer lines)…"
+                  aria-label="Optional slide revision instruction"
+                  disabled={isRevisingSlide || Boolean(effectiveError)}
+                />
+                <div className="slide-ai-actions">
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    data-testid="btn-regenerate-slide"
+                    disabled={isRevisingSlide || Boolean(effectiveError) || (isVariableDeck ? !activeBlock : false)}
+                    onClick={() => void onReviseActiveSlide('REGENERATE', aiInstruction.trim() || undefined)}
+                  >
+                    {isRevisingSlide && slideRevisionMode === 'REGENERATE' ? (
+                      <Loader2 size={12} className="spin" aria-hidden="true" />
+                    ) : (
+                      <RefreshCw size={12} aria-hidden="true" />
+                    )}
+                    Regenerate this slide
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    data-testid="btn-shorten-slide"
+                    disabled={isRevisingSlide || Boolean(effectiveError) || (isVariableDeck ? !activeBlock : false)}
+                    onClick={() => void onReviseActiveSlide('SHORTEN', aiInstruction.trim() || undefined)}
+                  >
+                    {isRevisingSlide && slideRevisionMode === 'SHORTEN' ? (
+                      <Loader2 size={12} className="spin" aria-hidden="true" />
+                    ) : (
+                      <Minimize2 size={12} aria-hidden="true" />
+                    )}
+                    Shorten to fit
+                  </button>
+                </div>
+                {slideRevisionError && (
+                  <div
+                    role="alert"
+                    className="slide-ai-error-banner"
+                    data-testid="slide-ai-error"
+                  >
+                    <span>{slideRevisionError}</span>
+                    {onDismissSlideRevisionError && (
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        onClick={onDismissSlideRevisionError}
+                        aria-label="Dismiss slide revision error"
+                      >
+                        ✕
+                      </button>
+                    )}
+                  </div>
+                )}
+                {slideRevisionWarnings.length > 0 && (
+                  <div
+                    role="status"
+                    className="editor-lint-warning-box"
+                    data-testid="slide-ai-warnings"
+                  >
+                    <Sparkles size={13} aria-hidden="true" />
+                    <ul className="editor-lint-warning-list">
+                      {slideRevisionWarnings.map((warning, idx) => (
+                        <li key={idx}>{warning}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
               </div>
             )}
             {rawData === null && (

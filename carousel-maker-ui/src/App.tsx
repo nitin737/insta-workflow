@@ -34,6 +34,20 @@ import {
   type AspectRatio,
 } from './utils/slideHelpers';
 import { lintCarouselBeforePublish } from './utils/publishLinter';
+import {
+  createCaptionVariants,
+  createSlideRevision,
+  type CaptionVariant,
+  type SlideRevisionMode,
+} from './services/instaApi';
+import {
+  applyRevisedSlideBlock,
+  formatVariantHashtagsInput,
+  mergeRevisedSlideFields,
+  resolveActiveSlideTarget,
+  resolveNeighborContext,
+  resolveSlideTopic,
+} from './utils/slideAiHelpers';
 
 // Subcomponents
 import Header from './components/Header';
@@ -193,6 +207,30 @@ export default function App() {
   const [isSingleExporting, setIsSingleExporting] = useState(false);
   const [overflowBySlide, setOverflowBySlide] = useState<Record<number, boolean>>({});
   const [isSsrPreviewOpen, setIsSsrPreviewOpen] = useState(false);
+  const [isRevisingSlide, setIsRevisingSlide] = useState(false);
+  const [slideRevisionMode, setSlideRevisionMode] = useState<SlideRevisionMode | null>(null);
+  const [slideRevisionError, setSlideRevisionError] = useState<string | null>(null);
+  const [slideRevisionWarnings, setSlideRevisionWarnings] = useState<string[]>([]);
+  const [isGeneratingCaptionVariants, setIsGeneratingCaptionVariants] = useState(false);
+  const [captionVariants, setCaptionVariants] = useState<CaptionVariant[]>([]);
+  const [captionVariantsError, setCaptionVariantsError] = useState<string | null>(null);
+  const slideRevisionReqIdRef = useRef(0);
+  const captionVariantsReqIdRef = useRef(0);
+
+  const invalidateSlideRevision = useCallback(() => {
+    slideRevisionReqIdRef.current += 1;
+    setIsRevisingSlide(false);
+    setSlideRevisionMode(null);
+    setSlideRevisionError(null);
+    setSlideRevisionWarnings([]);
+  }, []);
+
+  const invalidateCaptionVariants = useCallback(() => {
+    captionVariantsReqIdRef.current += 1;
+    setIsGeneratingCaptionVariants(false);
+    setCaptionVariants([]);
+    setCaptionVariantsError(null);
+  }, []);
 
   const handleOverflowChange = useCallback((slideNumber: number, isOverflowing: boolean) => {
     setOverflowBySlide((prev) => {
@@ -295,6 +333,7 @@ export default function App() {
 
   const applyDeckMutation = (nextData: CarouselData, nextIndex: number) => {
     if (jsonError) return;
+    invalidateSlideRevision();
     setData(nextData);
     setJsonInput(JSON.stringify(nextData, null, 2));
     setJsonError(null);
@@ -303,6 +342,7 @@ export default function App() {
   };
 
   const handleSelectStripSlide = (slideNumber: number) => {
+    invalidateSlideRevision();
     setActiveSlide(slideNumber);
     setActiveSlideTab(slideNumber);
   };
@@ -355,6 +395,7 @@ export default function App() {
   };
 
   const handleDataChange = (nextData: CarouselData) => {
+    invalidateSlideRevision();
     setData(nextData);
     setJsonInput(JSON.stringify(nextData, null, 2));
     setHashtagsText(formatHashtags(nextData.hashtags));
@@ -362,6 +403,7 @@ export default function App() {
   };
 
   const handleJsonInputChange = (e: ChangeEvent<HTMLTextAreaElement>) => {
+    invalidateSlideRevision();
     const value = e.target.value;
     setJsonInput(value);
     try {
@@ -378,6 +420,7 @@ export default function App() {
   };
 
   const handleRepairJson = () => {
+    invalidateSlideRevision();
     try {
       const repaired = jsonrepair(jsonInput);
       const parsed = parseStrictCarouselObject(repaired);
@@ -397,6 +440,8 @@ export default function App() {
   const applyPreset = (presetKey: string) => {
     const presetData = typedPresets[presetKey];
     if (!presetData) return;
+    invalidateSlideRevision();
+    invalidateCaptionVariants();
     setSelectedPreset(presetKey);
     setJsonInput(JSON.stringify(presetData, null, 2));
     setData(presetData);
@@ -452,6 +497,8 @@ export default function App() {
     }
     const loaded = await draftLibrary.openDraftById(draft.id);
     if (!loaded) return false;
+    invalidateSlideRevision();
+    invalidateCaptionVariants();
     const formatted = JSON.stringify(loaded.data, null, 2);
     latestJsonInputRef.current = formatted;
     writeStorage(STORAGE_KEYS.jsonInput, formatted);
@@ -503,6 +550,7 @@ export default function App() {
 
   const handleCaptionChange = (value: string) => {
     if (jsonError) return;
+    invalidateSlideRevision();
     const nextData: CarouselData = { ...data };
     if (value.length > 0) {
       nextData.caption = value;
@@ -515,6 +563,7 @@ export default function App() {
 
   const handleHashtagsChange = (value: string) => {
     if (jsonError) return;
+    invalidateSlideRevision();
     setHashtagsText(value);
     const parsedTags = parseHashtagsInput(value);
     const nextData: CarouselData = { ...data };
@@ -525,6 +574,112 @@ export default function App() {
     }
     setData(nextData);
     setJsonInput(JSON.stringify(nextData, null, 2));
+  };
+
+  const handleActiveSlideTabChange = (nextTab: number) => {
+    invalidateSlideRevision();
+    setActiveSlideTab(nextTab);
+  };
+
+  const handleReviseActiveSlide = async (mode: SlideRevisionMode, instruction?: string) => {
+    if (jsonError) return;
+    const target = resolveActiveSlideTarget(data, activeSlideTab);
+    if (!target) {
+      setSlideRevisionError('No active slide is available to revise.');
+      return;
+    }
+    const reqId = ++slideRevisionReqIdRef.current;
+    const targetIndex = target.index;
+    const targetType = target.block.type;
+    const topic = resolveSlideTopic(data, repoLink);
+    const neighborContext = resolveNeighborContext(target.slides, targetIndex);
+
+    setIsRevisingSlide(true);
+    setSlideRevisionMode(mode);
+    setSlideRevisionError(null);
+    setSlideRevisionWarnings([]);
+
+    try {
+      const response = await createSlideRevision({
+        mode,
+        slide: target.block,
+        topic,
+        instruction,
+        neighborContext,
+      });
+      if (slideRevisionReqIdRef.current !== reqId) return;
+      if (response.slide.type !== targetType) {
+        setSlideRevisionError(
+          `Revision returned mismatched slide type '${response.slide.type}' (expected '${targetType}'). Current slide left unchanged.`,
+        );
+        return;
+      }
+      const mergedSlide = mergeRevisedSlideFields(target.block, response.slide);
+      const nextData = applyRevisedSlideBlock(data, targetIndex, mergedSlide);
+      setData(nextData);
+      setJsonInput(JSON.stringify(nextData, null, 2));
+      setSlideRevisionWarnings(response.warnings);
+    } catch (err: unknown) {
+      if (slideRevisionReqIdRef.current !== reqId) return;
+      const message = err instanceof Error ? err.message : 'Failed to revise slide.';
+      setSlideRevisionError(message);
+    } finally {
+      if (slideRevisionReqIdRef.current === reqId) {
+        setIsRevisingSlide(false);
+        setSlideRevisionMode(null);
+      }
+    }
+  };
+
+  const handleGenerateCaptionVariants = async () => {
+    if (jsonError) return;
+    if (stripSlides.length === 0) {
+      setCaptionVariantsError('Add at least one slide before generating caption variants.');
+      return;
+    }
+    const reqId = ++captionVariantsReqIdRef.current;
+    const topic = resolveSlideTopic(data, repoLink);
+    const currentCaption = typeof data.caption === 'string' && data.caption.trim()
+      ? data.caption.trim().slice(0, 2200)
+      : undefined;
+
+    setIsGeneratingCaptionVariants(true);
+    setCaptionVariantsError(null);
+
+    try {
+      const response = await createCaptionVariants({
+        topic,
+        slides: stripSlides.slice(0, 10),
+        currentCaption,
+      });
+      if (captionVariantsReqIdRef.current !== reqId) return;
+      setCaptionVariants(response.variants);
+    } catch (err: unknown) {
+      if (captionVariantsReqIdRef.current !== reqId) return;
+      const message = err instanceof Error ? err.message : 'Failed to generate caption variants.';
+      setCaptionVariantsError(message);
+    } finally {
+      if (captionVariantsReqIdRef.current === reqId) {
+        setIsGeneratingCaptionVariants(false);
+      }
+    }
+  };
+
+  const handleApplyCaptionVariant = (variant: CaptionVariant) => {
+    if (jsonError) return;
+    invalidateSlideRevision();
+    const formattedTags = formatVariantHashtagsInput(variant.hashtags);
+    const parsedTags = parseHashtagsInput(formattedTags);
+    const nextData: CarouselData = { ...data, caption: variant.caption };
+    if (parsedTags.length > 0) {
+      nextData.hashtags = parsedTags;
+    } else {
+      delete nextData.hashtags;
+    }
+    setHashtagsText(formattedTags);
+    setData(nextData);
+    setJsonInput(JSON.stringify(nextData, null, 2));
+    setCaptionVariantsError(null);
   };
 
   const captionText = typeof data.caption === 'string' ? data.caption : '';
@@ -825,7 +980,7 @@ export default function App() {
           editorMode={editorMode}
           onEditorModeChange={handleEditorModeChange}
           activeSlideTab={activeSlideTab}
-          onActiveSlideTabChange={setActiveSlideTab}
+          onActiveSlideTabChange={handleActiveSlideTabChange}
           data={data}
           onDataChange={handleDataChange}
           jsonInput={jsonInput}
@@ -843,6 +998,19 @@ export default function App() {
           captionCopyError={captionCopyError}
           hasCaptionContent={Boolean(combinedPostText)}
           lintWarnings={lintWarnings}
+          onReviseActiveSlide={handleReviseActiveSlide}
+          isRevisingSlide={isRevisingSlide}
+          slideRevisionMode={slideRevisionMode}
+          slideRevisionError={slideRevisionError}
+          slideRevisionWarnings={slideRevisionWarnings}
+          onDismissSlideRevisionError={() => setSlideRevisionError(null)}
+          onGenerateCaptionVariants={handleGenerateCaptionVariants}
+          isGeneratingCaptionVariants={isGeneratingCaptionVariants}
+          captionVariants={captionVariants}
+          captionVariantsError={captionVariantsError}
+          onApplyCaptionVariant={handleApplyCaptionVariant}
+          onDismissCaptionVariants={() => setCaptionVariants([])}
+          onDismissCaptionVariantsError={() => setCaptionVariantsError(null)}
           draftLibrarySlot={
             <DraftLibraryBar
               drafts={draftLibrary.drafts}
