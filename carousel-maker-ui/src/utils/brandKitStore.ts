@@ -9,6 +9,76 @@ export const MAX_CTA_FOOTER_LENGTH = 80;
 
 export type BrandBgStyle = 'solid' | 'grid' | 'radial';
 export type BrandFontPair = 'space-jetbrains' | 'system-mono' | 'editorial-mono';
+export type BrandThemePreset = 'obsidian-bento' | 'matte-dark' | 'editorial-paper';
+
+export interface BrandThemePresetOption {
+  value: BrandThemePreset;
+  label: string;
+  description: string;
+  bgHex: string;
+  surfaceHex: string;
+  accent: string;
+  secondaryAccent: string;
+  inkHex: string;
+  mutedInkHex: string;
+  borderHex: string;
+  bgStyle: BrandBgStyle;
+  fontPair: BrandFontPair;
+  accentSuggestions?: ReadonlyArray<{ label: string; hex: string }>;
+}
+
+export const THEME_PRESET_OPTIONS: ReadonlyArray<BrandThemePresetOption> = [
+  {
+    value: 'obsidian-bento',
+    label: 'Refined Obsidian Bento',
+    description: 'Go-AI cyan identity with crisp 1px hairlines and subtle grid.',
+    bgHex: '#0B0F19',
+    surfaceHex: '#111827',
+    accent: '#22D3EE',
+    secondaryAccent: '#8B5CF6',
+    inkHex: '#F8FAFC',
+    mutedInkHex: '#94A3B8',
+    borderHex: '#222D40',
+    bgStyle: 'grid',
+    fontPair: 'space-jetbrains',
+  },
+  {
+    value: 'matte-dark',
+    label: 'Matte Precision Dark',
+    description: 'Linear/Raycast monochrome matte dark, 6–8px radii, zero glow.',
+    bgHex: '#0C0E12',
+    surfaceHex: '#13161C',
+    accent: '#5E6AD2',
+    secondaryAccent: '#5E6AD2',
+    inkHex: '#F3F4F6',
+    mutedInkHex: '#9CA3AF',
+    borderHex: '#232730',
+    bgStyle: 'solid',
+    fontPair: 'space-jetbrains',
+  },
+  {
+    value: 'editorial-paper',
+    label: 'Editorial Paper Light',
+    description: 'Warm off-white paper, dark ink, Lora headings + JetBrains Mono.',
+    bgHex: '#F5F3EE',
+    surfaceHex: '#FFFFFF',
+    accent: '#C2410C',
+    secondaryAccent: '#0F766E',
+    inkHex: '#111318',
+    mutedInkHex: '#4B5563',
+    borderHex: '#D6D0C4',
+    bgStyle: 'solid',
+    fontPair: 'editorial-mono',
+    accentSuggestions: [
+      { label: 'Vermilion', hex: '#C2410C' },
+      { label: 'Cobalt', hex: '#1D4ED8' },
+      { label: 'Teal', hex: '#0F766E' },
+    ],
+  },
+];
+
+export const getThemePresetOption = (preset?: BrandThemePreset): BrandThemePresetOption =>
+  THEME_PRESET_OPTIONS.find((opt) => opt.value === preset) ?? THEME_PRESET_OPTIONS[0];
 
 export interface BrandKit {
   version: typeof BRAND_KIT_SCHEMA_VERSION;
@@ -23,6 +93,7 @@ export interface BrandKit {
   surfaceHex: string;
   bgStyle: BrandBgStyle;
   fontPair: BrandFontPair;
+  themePreset?: BrandThemePreset;
   ctaFooter: string;
   instagramAccountId?: string | null;
   isDefault: boolean;
@@ -41,6 +112,7 @@ export interface BrandKitTokens {
   secondaryAccent: string;
   bgStyle: BrandBgStyle;
   fontPair: BrandFontPair;
+  themePreset?: BrandThemePreset;
   handle: string;
   ctaFooter: string;
   initials?: string;
@@ -58,6 +130,7 @@ export interface CreateBrandKitInput {
   surfaceHex?: string;
   bgStyle?: BrandBgStyle;
   fontPair?: BrandFontPair;
+  themePreset?: BrandThemePreset;
   ctaFooter?: string;
   instagramAccountId?: string | null;
   isDefault?: boolean;
@@ -74,6 +147,7 @@ export interface UpdateBrandKitInput {
   surfaceHex?: string;
   bgStyle?: BrandBgStyle;
   fontPair?: BrandFontPair;
+  themePreset?: BrandThemePreset;
   ctaFooter?: string;
   instagramAccountId?: string | null;
   isDefault?: boolean;
@@ -167,6 +241,7 @@ export const evaluateContrastAa = (
 const HEX_COLOR_RE = /^#[0-9A-Fa-f]{6}$/;
 const VALID_BG_STYLES = new Set<BrandBgStyle>(['solid', 'grid', 'radial']);
 const VALID_FONT_PAIRS = new Set<BrandFontPair>(['space-jetbrains', 'system-mono', 'editorial-mono']);
+const VALID_THEME_PRESETS = new Set<BrandThemePreset>(['obsidian-bento', 'matte-dark', 'editorial-paper']);
 const SAFE_LOGO_DATA_URL_RE = /^data:image\/(?:png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/i;
 const LEGACY_GIF_DATA_URL_RE = /^data:image\/gif;base64,/i;
 const UTF8_ENCODER = new TextEncoder();
@@ -226,6 +301,7 @@ export const DEFAULT_BRAND_KIT: BrandKit = {
   surfaceHex: '#1E293B',
   bgStyle: 'radial',
   fontPair: 'space-jetbrains',
+  themePreset: 'obsidian-bento',
   ctaFooter: 'Swipe →',
   isDefault: true,
   createdAt: '2026-12-25T00:00:00.000Z',
@@ -341,6 +417,10 @@ export const buildNewBrandKitRecord = (
   if (!VALID_FONT_PAIRS.has(fontPair)) {
     throw new BrandKitStoreError('VALIDATION', `Unsupported font pair: ${String(fontPair)}.`);
   }
+  const themePreset: BrandThemePreset = input.themePreset ?? 'obsidian-bento';
+  if (!VALID_THEME_PRESETS.has(themePreset)) {
+    throw new BrandKitStoreError('VALIDATION', `Unsupported theme preset: ${String(themePreset)}.`);
+  }
   const logoDataUrl = validateLogoDataUrl(input.logoDataUrl);
   const initials =
     typeof input.initials === 'string' && input.initials.trim()
@@ -362,6 +442,7 @@ export const buildNewBrandKitRecord = (
     surfaceHex,
     bgStyle,
     fontPair,
+    themePreset,
     ctaFooter,
     isDefault: Boolean(input.isDefault),
     createdAt: now,
@@ -398,6 +479,7 @@ export const buildDuplicateBrandKitRecord = (
     surfaceHex: source.surfaceHex,
     bgStyle: source.bgStyle,
     fontPair: source.fontPair,
+    themePreset: source.themePreset ?? 'obsidian-bento',
     ctaFooter: source.ctaFooter,
     isDefault: false,
     createdAt: now,
@@ -446,6 +528,10 @@ export const applyBrandKitUpdate = (
   if (!VALID_FONT_PAIRS.has(fontPair)) {
     throw new BrandKitStoreError('VALIDATION', `Unsupported font pair: ${String(fontPair)}.`);
   }
+  const themePreset: BrandThemePreset = input.themePreset ?? existing.themePreset ?? 'obsidian-bento';
+  if (!VALID_THEME_PRESETS.has(themePreset)) {
+    throw new BrandKitStoreError('VALIDATION', `Unsupported theme preset: ${String(themePreset)}.`);
+  }
   const logoDataUrl =
     input.logoDataUrl !== undefined ? validateLogoDataUrl(input.logoDataUrl) : existing.logoDataUrl;
   const initials =
@@ -470,6 +556,7 @@ export const applyBrandKitUpdate = (
     surfaceHex,
     bgStyle,
     fontPair,
+    themePreset,
     ctaFooter,
     isDefault: input.isDefault !== undefined ? Boolean(input.isDefault) : existing.isDefault,
     updatedAt: now,
@@ -519,6 +606,9 @@ export const validateBrandKitRecord = (raw: unknown): BrandKit => {
   if (!VALID_FONT_PAIRS.has(raw.fontPair as BrandFontPair)) {
     throw new BrandKitStoreError('CORRUPT', 'Saved Brand Kit record contains an invalid fontPair.');
   }
+  if (raw.themePreset !== undefined && raw.themePreset !== null && !VALID_THEME_PRESETS.has(raw.themePreset as BrandThemePreset)) {
+    throw new BrandKitStoreError('CORRUPT', 'Saved Brand Kit record contains an invalid themePreset.');
+  }
   if (typeof raw.isDefault !== 'boolean') {
     throw new BrandKitStoreError('CORRUPT', 'Saved Brand Kit record is missing isDefault boolean.');
   }
@@ -557,6 +647,7 @@ export const validateBrandKitRecord = (raw: unknown): BrandKit => {
     surfaceHex: raw.surfaceHex.toUpperCase(),
     bgStyle: raw.bgStyle as BrandBgStyle,
     fontPair: raw.fontPair as BrandFontPair,
+    themePreset: (raw.themePreset as BrandThemePreset | undefined) ?? 'obsidian-bento',
     ctaFooter: raw.ctaFooter.trim(),
     isDefault: raw.isDefault,
     createdAt: raw.createdAt,
@@ -594,6 +685,7 @@ export const extractBrandKitTokens = (kit: BrandKit): BrandKitTokens => {
     secondaryAccent: kit.secondaryAccent,
     bgStyle: kit.bgStyle,
     fontPair: kit.fontPair,
+    themePreset: kit.themePreset ?? 'obsidian-bento',
     handle: kit.handle,
     ctaFooter: kit.ctaFooter,
     initials: kit.initials,
@@ -637,16 +729,44 @@ const hexToRgba = (hex: string, alpha: number): string => {
  */
 export const buildBrandKitSlideCssVars = (tokens: BrandKitTokens): Record<string, string> => {
   const font = getFontPairMeta(tokens.fontPair);
+  const preset = getThemePresetOption(tokens.themePreset);
+  const isLight = preset.value === 'editorial-paper';
+  const isMatte = preset.value === 'matte-dark';
   return {
     '--color-primary': tokens.bgHex,
     '--color-secondary': tokens.surfaceHex,
     '--color-tertiary': tokens.accent,
     '--color-neon-ai': tokens.secondaryAccent,
+    '--color-neutral-bright': preset.inkHex,
+    '--color-neutral-muted': preset.mutedInkHex,
+    '--surface-canvas': tokens.bgHex,
+    '--surface-card': tokens.surfaceHex,
+    '--surface-card-accent': isLight ? '#EFECE4' : isMatte ? '#181C24' : '#0F1C2E',
+    '--surface-code': isLight ? '#FBFAF7' : isMatte ? '#0F1218' : '#0F141F',
+    '--surface-code-bar': isLight ? '#EDEAE2' : isMatte ? '#161A22' : '#111827',
+    '--border-hairline': preset.borderHex,
+    '--ink-primary': preset.inkHex,
+    '--ink-body': isLight ? '#1F2937' : isMatte ? '#D1D5DB' : '#E2E8F0',
+    '--ink-muted': preset.mutedInkHex,
+    '--radius-card': isMatte ? '8px' : isLight ? '10px' : '14px',
+    '--radius-sm': isMatte || isLight ? '6px' : '8px',
+    '--grid-line-color': isLight ? 'rgba(17, 19, 24, 0.055)' : 'rgba(255, 255, 255, 0.036)',
+    '--diagram-node-fill': tokens.surfaceHex,
+    '--diagram-node-stroke': isLight ? '#BFB8A8' : isMatte ? '#2E3440' : '#334155',
+    '--diagram-edge': tokens.accent,
+    '--diagram-pill-bg': tokens.bgHex,
+    '--diagram-ink': preset.inkHex,
+    '--diagram-muted': preset.mutedInkHex,
+    '--diff-add-bg': isLight ? 'rgba(22, 163, 74, 0.12)' : 'rgba(52, 211, 153, 0.14)',
+    '--diff-add-accent': isLight ? '#15803D' : '#34D399',
+    '--diff-del-bg': isLight ? 'rgba(220, 38, 38, 0.10)' : 'rgba(248, 113, 113, 0.14)',
+    '--diff-del-accent': isLight ? '#B91C1C' : '#F87171',
+    '--focus-line-bg': hexToRgba(tokens.accent, isLight ? 0.09 : 0.11),
     '--font-headings': font.headingFamily,
     '--font-body': font.headingFamily,
     '--font-mono': font.monoFamily,
-    '--brand-radial-primary': hexToRgba(tokens.accent, 0.24),
-    '--brand-radial-secondary': hexToRgba(tokens.secondaryAccent, 0.22),
+    '--brand-radial-primary': hexToRgba(tokens.accent, isLight ? 0.14 : 0.24),
+    '--brand-radial-secondary': hexToRgba(tokens.secondaryAccent, isLight ? 0.1 : 0.22),
   };
 };
 

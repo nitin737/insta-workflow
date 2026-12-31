@@ -59,6 +59,9 @@ public class BrandKitEntity {
     @Column(name = "font_pair", nullable = false, length = 32)
     private String fontPair;
 
+    @Column(name = "theme_preset", nullable = false, length = 32)
+    private String themePreset = "obsidian-bento";
+
     @Column(name = "cta_footer", columnDefinition = "TEXT", nullable = false)
     private String ctaFooter = "";
 
@@ -114,6 +117,9 @@ public class BrandKitEntity {
 
     public String getFontPair() { return fontPair; }
     public void setFontPair(String fontPair) { this.fontPair = fontPair; }
+
+    public String getThemePreset() { return themePreset; }
+    public void setThemePreset(String themePreset) { this.themePreset = themePreset; }
 
     public String getCtaFooter() { return ctaFooter; }
     public void setCtaFooter(String ctaFooter) { this.ctaFooter = ctaFooter; }

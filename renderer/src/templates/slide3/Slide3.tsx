@@ -1,8 +1,7 @@
 import React from 'react';
 import SlideWrapper from '../slide1/components/SlideWrapper';
-import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
-import vscDarkPlus from 'react-syntax-highlighter/dist/esm/styles/prism/vsc-dark-plus.js';
-import type { BgStyle } from '../../themes';
+import ShikiCodeDiff from '../shared/ShikiCodeDiff';
+import type { BgStyle, ThemePreset } from '../../themes';
 
 export interface Slide3Props {
   slideNumber?: number;
@@ -12,11 +11,14 @@ export interface Slide3Props {
   afterCode?: string;
   takeaway?: string;
   language?: string;
+  showLineNumbers?: boolean;
+  highlightedHtml?: string;
   backgroundImage?: string;
   handle?: string;
   footerAction?: string;
   logoDataUrl?: string;
   bgStyle?: BgStyle;
+  themePreset?: ThemePreset;
   isCustomBrandKit?: boolean;
   isTemplate?: boolean;
 }
@@ -29,11 +31,14 @@ export default function Slide3({
   afterCode = "",
   takeaway = "",
   language = "go",
+  showLineNumbers = true,
+  highlightedHtml,
   backgroundImage = "../assets/other-slide-bg.jpg",
   handle = "@golang_verse",
   footerAction = "Swipe →",
   logoDataUrl,
   bgStyle,
+  themePreset,
   isCustomBrandKit = false,
   isTemplate = false,
 }: Slide3Props) {
@@ -48,9 +53,10 @@ export default function Slide3({
       footerAction={footerAction}
       logoDataUrl={logoDataUrl}
       bgStyle={bgStyle}
+      themePreset={themePreset}
       isCustomBrandKit={isCustomBrandKit}
     >
-      <div className="s3-content" style={{ display: 'flex', flexDirection: 'column', gap: '24px', flex: 1, justifyContent: 'center' }}>
+      <div className="s3-content">
         <div className="s3-header">
           <div className="accent-line"></div>
           <h2 className="s3-title">
@@ -58,36 +64,39 @@ export default function Slide3({
           </h2>
         </div>
 
-        {beforeCode && (
-          <div className="code-block" style={{ opacity: 0.8, border: '1px dashed #ef4444' }}>
-            <div className="code-block-header">
-              <div className="code-tab" style={{ color: '#ef4444' }}>BEFORE (Manual)</div>
+        {isTemplate ? (
+          <>
+            <div className="code-block">
+              <div className="code-block-header">
+                <div className="code-tab code-tab--danger">BEFORE</div>
+              </div>
+              <pre className="shiki-code-body">[[${slide.beforeCode}]]</pre>
             </div>
-            <SyntaxHighlighter language={language} style={vscDarkPlus} customStyle={{ margin: 0, background: 'transparent', padding: '16px', fontSize: 'var(--code-font-size, 0.9rem)' }}>
-              {isTemplate ? "[[${slide.beforeCode}]]" : beforeCode}
-            </SyntaxHighlighter>
-          </div>
-        )}
-
-        {afterCode && (
-          <div className="code-block" style={{ border: '1px solid #00ADD8', boxShadow: '0 0 20px rgba(0, 173, 216, 0.2)' }}>
-            <div className="code-block-header">
-              <div className="code-tab" style={{ color: '#00ADD8' }}>AFTER (With Library)</div>
+            <div className="code-block">
+              <div className="code-block-header">
+                <div className="code-tab code-tab--cyan">AFTER</div>
+              </div>
+              <pre className="shiki-code-body">[[${slide.afterCode}]]</pre>
             </div>
-            <SyntaxHighlighter language={language} style={vscDarkPlus} customStyle={{ margin: 0, background: 'transparent', padding: '16px', fontSize: 'var(--code-font-size, 0.9rem)' }}>
-              {isTemplate ? "[[${slide.afterCode}]]" : afterCode}
-            </SyntaxHighlighter>
-          </div>
+          </>
+        ) : (
+          (beforeCode || afterCode) && (
+            <ShikiCodeDiff
+              beforeCode={beforeCode}
+              afterCode={afterCode}
+              language={language}
+              showLineNumbers={showLineNumbers}
+              highlightedHtml={highlightedHtml}
+            />
+          )
         )}
 
         {takeaway && (
           <div className="s3-takeaway">
-            <div className="s3-takeaway-inner">
-              <span className="s3-takeaway-icon">💡</span>
-              <p className="s3-takeaway-text">
-                {isTemplate ? "[[${slide.takeaway}]]" : takeaway}
-              </p>
-            </div>
+            <span className="takeaway-pill">KEY</span>
+            <p className="s3-takeaway-text">
+              {isTemplate ? "[[${slide.takeaway}]]" : takeaway}
+            </p>
           </div>
         )}
       </div>

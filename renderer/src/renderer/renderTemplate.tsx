@@ -10,21 +10,25 @@ import Slide1 from '../templates/slide1/Slide1';
 import Slide2 from '../templates/slide2/Slide2';
 import Slide3 from '../templates/slide3/Slide3';
 import Slide4 from '../templates/slide4/Slide4';
-import Slide5 from '../templates/slide5/Slide5';
+import Slide5, { resolveCodeMeta } from '../templates/slide5/Slide5';
 import DiagramSlide from '../templates/diagram/DiagramSlide';
 import StepCodeSlide from '../templates/step-code/StepCodeSlide';
 import VsTableSlide from '../templates/vs-table/VsTableSlide';
 import HookStatSlide from '../templates/hook-stat/HookStatSlide';
+import BentoGridSlide from '../templates/bento-grid/BentoGridSlide';
 import {
   resolveBgStyle,
   resolveFontPair,
   resolveTheme,
+  resolveThemePreset,
   sanitizeLogoDataUrl,
+  shikiThemeForPreset,
   themeToCss,
   type BrandPayload,
   type FontPair,
   type ThemeTokens,
 } from '../themes';
+import { highlightCodeHtml, highlightDiffHtml } from '../utils/shikiHighlighter';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -67,6 +71,7 @@ const templates: Record<string, React.FC<any>> = {
   'step-code': StepCodeSlide,
   'vs-table': VsTableSlide,
   'hook-stat': HookStatSlide,
+  'bento-grid': BentoGridSlide,
 };
 
 const TYPE_TO_TEMPLATE: Record<string, string> = {
@@ -79,6 +84,7 @@ const TYPE_TO_TEMPLATE: Record<string, string> = {
   STEP_CODE: 'step-code',
   VS_TABLE: 'vs-table',
   HOOK_STAT: 'hook-stat',
+  BENTO_GRID: 'bento-grid',
   MODERN: 'modern',
 };
 
@@ -250,6 +256,8 @@ const ASPECT_DIMENSIONS: Record<string, { width: number; height: number }> = {
 };
 const STORY_SAFE_ZONE_PX = 260;
 
+const DEFAULT_CAROUSEL_ASPECT = '4:5';
+
 function resolveStaticAspect(
   format: string,
   rawAspectRatio?: unknown
@@ -257,17 +265,23 @@ function resolveStaticAspect(
   if (rawAspectRatio !== undefined && rawAspectRatio !== null && typeof rawAspectRatio !== 'string') {
     throw new Error(`Invalid 'aspectRatio' value: expected string.`);
   }
+  const trimmed = (rawAspectRatio || '').trim();
+  if (format === 'carousel' || format === 'pdf') {
+    const ratio = trimmed || DEFAULT_CAROUSEL_ASPECT;
+    if (ratio !== '1:1' && ratio !== '4:5') {
+      throw new Error(`Invalid 'aspectRatio' value '${ratio}' for format '${format}'. Supported values: 1:1, 4:5.`);
+    }
+    return { aspectRatio: ratio, ...ASPECT_DIMENSIONS[ratio] };
+  }
   if (format !== 'single' && format !== 'story') {
-    if (rawAspectRatio !== undefined && rawAspectRatio !== null && rawAspectRatio.trim() !== '') {
-      const ratio = rawAspectRatio.trim();
+    if (trimmed !== '') {
       throw new Error(
-        `Invalid 'aspectRatio' value '${ratio}' for format '${format}'. Aspect ratio presets apply only to 'single' and 'story'.`
+        `Invalid 'aspectRatio' value '${trimmed}' for format '${format}'. Aspect ratio presets apply only to 'carousel', 'pdf', 'single', and 'story'.`
       );
     }
     return null;
   }
 
-  const trimmed = (rawAspectRatio || '').trim();
   if (format === 'story') {
     const ratio = trimmed || '9:16';
     if (ratio !== '9:16') {
@@ -285,13 +299,16 @@ function resolveStaticAspect(
 
 export async function renderCarouselHtml(payload: CarouselRenderRequest): Promise<CarouselRenderResult> {
   const brand = payload.brand;
-  const effectiveBgStyle = resolveBgStyle(brand?.bgStyle ?? payload.theme?.bgStyle, 'radial');
-  const effectiveFontPair = resolveFontPair(brand?.fontPair ?? payload.theme?.fontPair, 'space-jetbrains');
+  const effectiveThemePreset = resolveThemePreset(brand?.themePreset ?? payload.theme?.themePreset, 'obsidian-bento');
+  const effectiveBgStyle = resolveBgStyle(brand?.bgStyle ?? payload.theme?.bgStyle, effectiveThemePreset === 'obsidian-bento' ? 'grid' : 'solid');
+  const effectiveFontPair = resolveFontPair(brand?.fontPair ?? payload.theme?.fontPair, effectiveThemePreset === 'editorial-paper' ? 'editorial-mono' : 'space-jetbrains');
   const theme = resolveTheme(payload.pillar, payload.tone, {
     ...payload.theme,
     bgStyle: effectiveBgStyle,
     fontPair: effectiveFontPair,
+    themePreset: effectiveThemePreset,
   });
+  const shikiTheme = shikiThemeForPreset(theme.themePreset);
   const isCustomBrandKit = brand?.isCustom === true;
   const safeLogoDataUrl = sanitizeLogoDataUrl(brand?.logoDataUrl);
   const brandCtaFooter = typeof brand?.ctaFooter === 'string' ? brand.ctaFooter.trim() : '';
@@ -343,6 +360,55 @@ export async function renderCarouselHtml(payload: CarouselRenderRequest): Promis
   const defaultHandle =
     brandHandle || payloadHandle || (payload.slide1?.owner ? `@${payload.slide1.owner}` : '@golang_verse');
 
+  // Pre-highlight all code blocks asynchronously via SSR Shiki before synchronous renderToStaticMarkup
+  const highlightedPropsList: Array<Record<string, any>> = await Promise.all(
+    slidesToRender.map(async (item) => {
+      const lang = item.props.language || theme.language || 'go';
+      if (item.templateKey === 'slide3') {
+        const beforeCode = typeof item.props.beforeCode === 'string' ? item.props.beforeCode : '';
+        const afterCode = typeof item.props.afterCode === 'string' ? item.props.afterCode : '';
+        const highlightedHtml = (beforeCode || afterCode)
+          ? await highlightDiffHtml({ beforeCode, afterCode, language: lang, theme: shikiTheme })
+          : undefined;
+        return highlightedHtml ? { highlightedHtml } : {};
+      }
+      if (item.templateKey === 'slide5') {
+        const minimalSetup = typeof item.props.minimalSetup === 'string' ? item.props.minimalSetup : '';
+        if (!minimalSetup) return {};
+        const meta = resolveCodeMeta(item.props.language || theme.language, minimalSetup, item.props.fileName);
+        const highlightedHtml = await highlightCodeHtml({
+          code: minimalSetup,
+          language: meta.highlight,
+          theme: shikiTheme,
+        });
+        return { highlightedHtml };
+      }
+      if (item.templateKey === 'step-code') {
+        const code = typeof item.props.code === 'string' ? item.props.code : '';
+        if (!code) return {};
+        const highlightedHtml = await highlightCodeHtml({ code, language: lang, theme: shikiTheme });
+        return { highlightedHtml };
+      }
+      if (item.templateKey === 'bento-grid' && Array.isArray(item.props.cells)) {
+        const cells = await Promise.all(
+          item.props.cells.map(async (cell: any) => {
+            if (cell?.kind === 'snippet' && typeof cell.code === 'string' && cell.code) {
+              const highlightedHtml = await highlightCodeHtml({
+                code: cell.code,
+                language: cell.language || lang,
+                theme: shikiTheme,
+              });
+              return { ...cell, highlightedHtml };
+            }
+            return cell;
+          })
+        );
+        return { cells };
+      }
+      return {};
+    })
+  );
+
   slidesToRender.forEach((item, index) => {
     const slideNumber = index + 1;
     const Component = templates[item.templateKey];
@@ -352,7 +418,9 @@ export async function renderCarouselHtml(payload: CarouselRenderRequest): Promis
     usedTemplates.add(item.templateKey);
 
     const isFirst = slideNumber === 1 || item.templateKey === 'slide1';
-    const backgroundImage = isCustomBrandKit ? '' : resolveBackgroundAsset(item.props.backgroundImage, isFirst);
+    const backgroundImage = isCustomBrandKit || theme.themePreset !== 'obsidian-bento'
+      ? ''
+      : resolveBackgroundAsset(item.props.backgroundImage, isFirst);
 
     const slideFooterAction =
       typeof item.props.footerAction === 'string' && item.props.footerAction.trim().length > 0
@@ -377,6 +445,7 @@ export async function renderCarouselHtml(payload: CarouselRenderRequest): Promis
     const element = (
       <Component
         {...item.props}
+        {...highlightedPropsList[index]}
         slideNumber={slideNumber}
         totalSlides={totalSlides}
         language={item.props.language || theme.language}
@@ -384,6 +453,7 @@ export async function renderCarouselHtml(payload: CarouselRenderRequest): Promis
         handle={brandHandle || item.props.handle || defaultHandle}
         {...(safeLogoDataUrl ? { logoDataUrl: safeLogoDataUrl } : {})}
         bgStyle={theme.bgStyle}
+        themePreset={theme.themePreset}
         isCustomBrandKit={isCustomBrandKit}
         {...(footerActionProp !== undefined ? { footerAction: footerActionProp } : {})}
         qrCodeDataUri={item.props.qrCodeDataUri || (item.templateKey === 'slide5' ? qrCodeDataUri : undefined)}
@@ -401,24 +471,34 @@ export async function renderCarouselHtml(payload: CarouselRenderRequest): Promis
     cssParts.push(fontFaceCss);
   }
   // Base contrast fallbacks emitted before template CSS (via :where so template/variant/theme rules win)
-  cssParts.push(`:where(body, .slide-inner) { color: var(--color-neutral-bright, #F8FAFC); }
-:where(.slide-inner h1, .slide-inner h2, .slide-inner h3, .slide-inner p) { color: var(--color-neutral-bright, #F8FAFC); }
-:where(.s2-card) { background: rgba(15, 23, 42, 0.86); border: 1px solid rgba(148, 163, 184, 0.22); }
-:where(.s5-resources) { background: rgba(15, 23, 42, 0.84); border: 1px solid rgba(148, 163, 184, 0.22); }
+  cssParts.push(`:where(body, .slide-inner) { color: var(--ink-primary, var(--color-neutral-bright, #F8FAFC)); }
+:where(.slide-inner h1, .slide-inner h2, .slide-inner h3, .slide-inner p) { color: var(--ink-primary, var(--color-neutral-bright, #F8FAFC)); }
+:where(.s2-card) { background: var(--surface-card, rgba(15, 23, 42, 0.86)); border: 1px solid var(--border-hairline, rgba(148, 163, 184, 0.22)); }
+:where(.s5-resources) { background: var(--surface-card, rgba(15, 23, 42, 0.84)); border: 1px solid var(--border-hairline, rgba(148, 163, 184, 0.22)); }
 :where(.s5-resource-url) { color: var(--color-tertiary, #38BDF8); }
-:where(.code-block) { background-color: var(--color-secondary, #0F172A); color: #E2E8F0; border: 1px solid rgba(148, 163, 184, 0.24); }
-:where(.code-block pre, .code-block code) { color: #E2E8F0; background: transparent; }
-:where(.slide-badge) { background: rgba(15, 23, 42, 0.78); border: 1px solid rgba(56, 189, 248, 0.45); color: var(--color-tertiary, #38BDF8); }`);
+:where(.code-block) { background-color: var(--surface-code, #0F172A); color: var(--ink-body, #E2E8F0); border: 1px solid var(--border-hairline, rgba(148, 163, 184, 0.24)); }
+:where(.code-block pre, .code-block code) { color: var(--ink-body, #E2E8F0); background: transparent; }
+:where(.slide-badge) { background: var(--badge-bg, rgba(15, 23, 42, 0.78)); border: 1px solid var(--badge-border, rgba(56, 189, 248, 0.45)); color: var(--badge-fg, var(--color-tertiary, #38BDF8)); }`);
   for (const tpl of usedTemplates) {
     const css = loadTemplateCss(tpl);
     if (css) cssParts.push(css);
   }
+  const bentoCssPath = path.join(SRC_ROOT, 'templates', 'shared', 'obsidian-bento.css');
+  if (fs.existsSync(bentoCssPath)) {
+    cssParts.push(fs.readFileSync(bentoCssPath, 'utf8'));
+  }
   cssParts.push(themeToCss(theme));
+  const frameWidth = staticSpec?.width ?? 1080;
+  const frameHeight = staticSpec?.height ?? 1350;
   cssParts.push(`.carousel-sheet { display: flex; flex-direction: column; gap: 0; background: ${theme.primary}; }`);
 
-  if (format === 'pdf') {
-    cssParts.push(`@page { size: 1080px 1080px; margin: 0; }
-.slide-wrapper { page-break-after: always; break-after: page; }
+  if (format === 'carousel') {
+    cssParts.push(`.carousel-sheet .slide-wrapper { width: ${frameWidth}px; height: ${frameHeight}px; min-width: ${frameWidth}px; min-height: ${frameHeight}px; transform: none !important; margin: 0 !important; border-radius: 0 !important; border: none !important; box-shadow: none !important; }
+.carousel-sheet .slide-inner { width: ${frameWidth}px; height: ${frameHeight}px; min-width: ${frameWidth}px; min-height: ${frameHeight}px; box-sizing: border-box; }`);
+  } else if (format === 'pdf') {
+    cssParts.push(`@page { size: ${frameWidth}px ${frameHeight}px; margin: 0; }
+.slide-wrapper { width: ${frameWidth}px; height: ${frameHeight}px; min-width: ${frameWidth}px; min-height: ${frameHeight}px; transform: none !important; margin: 0 !important; border-radius: 0 !important; border: none !important; box-shadow: none !important; page-break-after: always; break-after: page; }
+.slide-inner { width: ${frameWidth}px; height: ${frameHeight}px; min-width: ${frameWidth}px; min-height: ${frameHeight}px; box-sizing: border-box; }
 .slide-wrapper:last-child { page-break-after: auto; break-after: auto; }`);
   } else if (format === 'reel') {
     cssParts.push(`.reel-stage { width: 1080px; min-height: 1920px; background: ${theme.primary}; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 36px; padding: 60px 0; }
@@ -449,7 +529,7 @@ export async function renderCarouselHtml(payload: CarouselRenderRequest): Promis
     cssParts.join('\n')
   );
 
-  if (isSingleFrame && staticSpec) {
+  if ((isSingleFrame || format === 'carousel' || format === 'pdf') && staticSpec) {
     return {
       html,
       slideCount: totalSlides,

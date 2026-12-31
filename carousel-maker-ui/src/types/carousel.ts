@@ -50,11 +50,16 @@ export interface Slide4Data {
   backgroundImage?: string;
 }
 
+export type DiagramRole = 'db' | 'cache' | 'queue' | 'api' | 'client';
+export type DiagramDirection = 'LR' | 'TB';
+
 export interface DiagramNode {
   id: string;
   label: string;
   sublabel?: string;
   kind?: string;
+  role?: DiagramRole;
+  layer?: number;
 }
 
 export interface DiagramEdge {
@@ -68,6 +73,7 @@ export interface DiagramSlideData {
   nodes?: DiagramNode[];
   edges?: DiagramEdge[];
   caption?: string;
+  direction?: DiagramDirection;
   backgroundImage?: string;
 }
 
@@ -175,6 +181,33 @@ export interface HookStatSlideBlock extends HookStatSlideData {
   type: 'HOOK_STAT';
 }
 
+export type BentoCellKind = 'stat' | 'checklist' | 'snippet';
+
+export interface BentoCell {
+  kind: BentoCellKind;
+  label?: string;
+  title?: string;
+  value?: string;
+  detail?: string;
+  items?: string[];
+  code?: string;
+  language?: string;
+  fileName?: string;
+  showLineNumbers?: boolean;
+}
+
+export interface BentoGridSlideData {
+  headline?: string;
+  cells?: BentoCell[];
+  caption?: string;
+  backgroundImage?: string;
+}
+
+export interface BentoGridSlideBlock extends BentoGridSlideData {
+  id?: string;
+  type: 'BENTO_GRID';
+}
+
 /**
  * Discriminated union matching `insta-api`'s `SlideBlock.java` sealed interface.
  */
@@ -187,7 +220,8 @@ export type SlideBlock =
   | QuickstartCtaSlideBlock
   | StepCodeSlideBlock
   | VsTableSlideBlock
-  | HookStatSlideBlock;
+  | HookStatSlideBlock
+  | BentoGridSlideBlock;
 
 export type SlideBlockType = SlideBlock['type'];
 

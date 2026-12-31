@@ -7,6 +7,7 @@ import DiagramSlide from './DiagramSlide';
 import StepCodeSlide from './StepCodeSlide';
 import VsTableSlide from './VsTableSlide';
 import HookStatSlide from './HookStatSlide';
+import BentoGridSlide from './BentoGridSlide';
 import type { SlideBlock } from '../../types/carousel';
 import type { AspectRatio } from '../../utils/slideHelpers';
 import type { BrandKitTokens } from '../../utils/brandKitStore';
@@ -62,6 +63,8 @@ export default function SlideBlockRenderer({
       return <Slide3 slideData={block} {...shared} />;
     case 'DEEP_DIVE_GRID':
       return <Slide4 slideData={block} {...shared} />;
+    case 'BENTO_GRID':
+      return <BentoGridSlide slideData={block} {...shared} />;
     case 'DIAGRAM':
       return <DiagramSlide slideData={block} {...shared} />;
     case 'QUICKSTART_CTA':

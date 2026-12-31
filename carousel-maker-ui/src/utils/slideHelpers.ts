@@ -26,7 +26,7 @@ export interface SlideDimensions {
   height: number;
 }
 
-export const DEFAULT_ASPECT_RATIO: AspectRatio = '1:1';
+export const DEFAULT_ASPECT_RATIO: AspectRatio = '4:5';
 
 export const SLIDE_DIMENSIONS: Record<AspectRatio, SlideDimensions> = {
   '1:1': { width: 1080, height: 1080 },
@@ -45,7 +45,7 @@ export const ASPECT_RATIO_OPTIONS: ReadonlyArray<{
 ];
 
 export const parseAspectRatio = (value: unknown): AspectRatio =>
-  value === '4:5' || value === '9:16' ? value : DEFAULT_ASPECT_RATIO;
+  value === '1:1' || value === '9:16' ? value : DEFAULT_ASPECT_RATIO;
 
 export const parseMediaFormat = (value: unknown): MediaFormat =>
   value === 'SINGLE_IMAGE' || value === 'STORY' || value === 'REEL'
@@ -70,7 +70,7 @@ export const resolveMediaFormatAspect = (
   if (format === 'SINGLE_IMAGE') {
     return currentAspect === '1:1' || currentAspect === '4:5' ? currentAspect : '4:5';
   }
-  return currentAspect === '4:5' ? '4:5' : '1:1';
+  return currentAspect === '1:1' ? '1:1' : '4:5';
 };
 
 export const getSlideDimensions = (ratio: AspectRatio): SlideDimensions =>

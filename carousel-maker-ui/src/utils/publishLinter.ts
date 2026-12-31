@@ -27,7 +27,7 @@ export interface PublishLintInput {
 
 export const CAPTION_MAX_CHARS = 2200;
 export const HASHTAG_MAX_COUNT = 30;
-export const CODE_MAX_LINES = 14;
+export const CODE_MAX_LINES = 10;
 export const CODE_MAX_LINE_WIDTH = 52;
 
 const CTA_ACTION_RE =
@@ -93,6 +93,12 @@ const extractCodeSnippets = (slide: SlideBlock): CodeSnippetEntry[] => {
     if (typeof slide.code === 'string' && slide.code.trim().length > 0) {
       snippets.push({ label: 'code', code: slide.code });
     }
+  } else if (slide.type === 'BENTO_GRID' && Array.isArray(slide.cells)) {
+    slide.cells.forEach((cell, idx) => {
+      if (cell?.kind === 'snippet' && typeof cell.code === 'string' && cell.code.trim().length > 0) {
+        snippets.push({ label: `cell ${idx + 1} snippet`, code: cell.code });
+      }
+    });
   }
   return snippets;
 };

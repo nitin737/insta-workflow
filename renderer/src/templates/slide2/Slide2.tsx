@@ -2,7 +2,7 @@ import React from 'react';
 import SlideWrapper from '../slide1/components/SlideWrapper';
 import Slide2PainCard from './components/Slide2PainCard';
 import Slide2CureCard from './components/Slide2CureCard';
-import type { BgStyle } from '../../themes';
+import type { BgStyle, ThemePreset } from '../../themes';
 
 export interface Slide2Props {
   slideNumber?: number;
@@ -16,6 +16,7 @@ export interface Slide2Props {
   footerAction?: string;
   logoDataUrl?: string;
   bgStyle?: BgStyle;
+  themePreset?: ThemePreset;
   isCustomBrandKit?: boolean;
   isTemplate?: boolean;
 }
@@ -32,6 +33,7 @@ export default function Slide2({
   footerAction = "Swipe →",
   logoDataUrl,
   bgStyle,
+  themePreset,
   isCustomBrandKit = false,
   isTemplate = false,
 }: Slide2Props) {
@@ -46,6 +48,7 @@ export default function Slide2({
       footerAction={footerAction}
       logoDataUrl={logoDataUrl}
       bgStyle={bgStyle}
+      themePreset={themePreset}
       isCustomBrandKit={isCustomBrandKit}
     >
       <div className="s2-glow-red" />

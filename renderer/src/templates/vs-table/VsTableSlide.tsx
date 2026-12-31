@@ -1,6 +1,6 @@
 import React from 'react';
 import SlideWrapper from '../slide1/components/SlideWrapper';
-import type { BgStyle } from '../../themes';
+import type { BgStyle, ThemePreset } from '../../themes';
 
 export interface ComparisonRow {
   criterion?: string;
@@ -22,6 +22,7 @@ export interface VsTableSlideProps {
   footerAction?: string;
   logoDataUrl?: string;
   bgStyle?: BgStyle;
+  themePreset?: ThemePreset;
   isCustomBrandKit?: boolean;
 }
 
@@ -38,6 +39,7 @@ export default function VsTableSlide({
   footerAction = 'Swipe →',
   logoDataUrl,
   bgStyle,
+  themePreset,
   isCustomBrandKit = false,
 }: VsTableSlideProps) {
   const safeHeadline = typeof headline === 'string' ? headline : '';
@@ -57,6 +59,7 @@ export default function VsTableSlide({
       footerAction={footerAction}
       logoDataUrl={logoDataUrl}
       bgStyle={bgStyle}
+      themePreset={themePreset}
       isCustomBrandKit={isCustomBrandKit}
     >
       <div className="slide-content vs-table-content">

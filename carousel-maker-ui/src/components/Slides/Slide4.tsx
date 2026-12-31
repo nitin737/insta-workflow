@@ -38,15 +38,26 @@ export default function Slide4({
       footerAction="Swipe →"
     >
       <div className="slide-content">
+        <div className="accent-line"></div>
         <h2 className="slide-subtitle">{headline}</h2>
 
-        <div className="s4-points-grid">
-          {points.map((pt, i) => (
-            <div key={i} className="s4-point-card">
-              <div className="s4-point-title">{pt?.title}</div>
-              <div className="s4-point-desc">{pt?.desc}</div>
-            </div>
-          ))}
+        <div className="bento-grid">
+          {points.map((pt, i) => {
+            const isFeatured = i === 0 && points.length >= 3;
+            const isTrailingSpan = i === points.length - 1 && points.length >= 2 && (points.length - (points.length >= 3 ? 1 : 0)) % 2 === 1;
+            const cellClass = isFeatured
+              ? 'bento-cell bento-cell--featured'
+              : isTrailingSpan
+                ? 'bento-cell bento-cell--span'
+                : 'bento-cell';
+            return (
+              <div key={i} className={cellClass}>
+                <div className="bento-cell-index">{String(i + 1).padStart(2, '0')}</div>
+                <div className="bento-cell-title">{pt?.title}</div>
+                <div className="bento-cell-desc">{pt?.desc}</div>
+              </div>
+            );
+          })}
         </div>
       </div>
     </SlideWrapper>

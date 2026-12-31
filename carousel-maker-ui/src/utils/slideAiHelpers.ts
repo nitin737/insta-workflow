@@ -38,6 +38,7 @@ export const extractSlideHeadline = (block: SlideBlock): string => {
     case 'PAIN_CURE':
     case 'CODE_DIFF':
     case 'DEEP_DIVE_GRID':
+    case 'BENTO_GRID':
     case 'DIAGRAM':
     case 'QUICKSTART_CTA':
     case 'STEP_CODE':

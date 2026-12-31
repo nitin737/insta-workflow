@@ -36,7 +36,7 @@ export function createRendererServer() {
       return sendJson(res, 200, {
         status: 'ok',
         service: 'insta-renderer',
-        templates: ['slide1', 'slide2', 'slide3', 'slide4', 'slide5', 'diagram', 'modern'],
+        templates: ['slide1', 'slide2', 'slide3', 'slide4', 'slide5', 'diagram', 'step-code', 'vs-table', 'hook-stat', 'bento-grid', 'modern'],
       });
     }
 

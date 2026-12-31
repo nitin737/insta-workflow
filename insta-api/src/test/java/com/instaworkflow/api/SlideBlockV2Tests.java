@@ -102,7 +102,7 @@ class SlideBlockV2Tests {
                 .anyMatch(w -> w.contains("stepNumber") && w.contains("clamped"))
                 .anyMatch(w -> w.contains("instruction"))
                 .anyMatch(w -> w.contains("unbalanced"))
-                .anyMatch(w -> w.contains("14 lines"));
+                .anyMatch(w -> w.contains("10 lines"));
 
         // Missing/null stepNumber deserializes to null (not 0) and defaults cleanly to 1
         SlideBlock missingStep = objectMapper.readValue(
@@ -112,6 +112,45 @@ class SlideBlockV2Tests {
         CodeValidationService.BlockSanitizeResult missingStepRes = validationService.sanitizeBlock(missingStep, true);
         assertThat(((SlideBlock.StepCodeSlide) missingStepRes.block()).stepNumber()).isEqualTo(1);
         assertThat(missingStepRes.warnings()).anyMatch(w -> w.contains("defaulting to 1"));
+    }
+
+    @Test
+    void sanitizeBlockHandlesBentoGridAndDiagramRoleDirection() {
+        SlideBlock.BentoGridSlide bento = new SlideBlock.BentoGridSlide(
+                "Cheat Sheet",
+                java.util.List.of(
+                        new SlideBlock.BentoGridSlide.BentoCell("stat", "WIN", "Faster", "3.4x", "p99", null, null, null, null, null),
+                        new SlideBlock.BentoGridSlide.BentoCell("checklist", "CHECKS", "Rules", null, null, java.util.List.of("a", "b", "c", "d", "e"), null, null, null, null),
+                        new SlideBlock.BentoGridSlide.BentoCell("snippet", "GO", "Code", null, null, null, "x := 1\n".repeat(11), "go", "main.go", true),
+                        new SlideBlock.BentoGridSlide.BentoCell("stat", "EXTRA", "Drop", "0", "", null, null, null, null, null)),
+                "Save this",
+                null);
+        CodeValidationService.BlockSanitizeResult bentoRes = validationService.sanitizeBlock(bento, true);
+        SlideBlock.BentoGridSlide cleanedBento = (SlideBlock.BentoGridSlide) bentoRes.block();
+        assertThat(cleanedBento.cells()).hasSize(3);
+        assertThat(cleanedBento.cells().get(1).items()).hasSize(4);
+        assertThat(bentoRes.warnings())
+                .anyMatch(w -> w.contains("exceeds 3 cells"))
+                .anyMatch(w -> w.contains("exceeds 4 items"))
+                .anyMatch(w -> w.contains("exceeds 10 lines"));
+
+        SlideBlock.DiagramSlide diagram = new SlideBlock.DiagramSlide(
+                "Flow",
+                java.util.List.of(
+                        new SlideBlock.DiagramSlide.DiagramNode("a", "API", "Go", "primary", "api", 0),
+                        new SlideBlock.DiagramSlide.DiagramNode("b", "Bad", "Node", "neutral", "invalid-role", 1)),
+                java.util.List.of(new SlideBlock.DiagramSlide.DiagramEdge("a", "b", "call")),
+                "Cap",
+                "diag",
+                null);
+        CodeValidationService.BlockSanitizeResult diagRes = validationService.sanitizeBlock(diagram, true);
+        SlideBlock.DiagramSlide cleanedDiag = (SlideBlock.DiagramSlide) diagRes.block();
+        assertThat(cleanedDiag.direction()).isEqualTo("LR");
+        assertThat(cleanedDiag.nodes().get(0).role()).isEqualTo("api");
+        assertThat(cleanedDiag.nodes().get(1).role()).isNull();
+        assertThat(diagRes.warnings())
+                .anyMatch(w -> w.contains("direction should be LR or TB"))
+                .anyMatch(w -> w.contains("role should be db, cache, queue, api, or client"));
     }
 
     @Test

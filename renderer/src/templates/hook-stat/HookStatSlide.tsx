@@ -1,6 +1,6 @@
 import React from 'react';
 import SlideWrapper from '../slide1/components/SlideWrapper';
-import type { BgStyle } from '../../themes';
+import type { BgStyle, ThemePreset } from '../../themes';
 
 export interface HookStatSlideProps {
   slideNumber?: number;
@@ -15,6 +15,7 @@ export interface HookStatSlideProps {
   footerAction?: string;
   logoDataUrl?: string;
   bgStyle?: BgStyle;
+  themePreset?: ThemePreset;
   isCustomBrandKit?: boolean;
 }
 
@@ -31,6 +32,7 @@ export default function HookStatSlide({
   footerAction = 'Swipe →',
   logoDataUrl,
   bgStyle,
+  themePreset,
   isCustomBrandKit = false,
 }: HookStatSlideProps) {
   const safeVariant =
@@ -51,6 +53,7 @@ export default function HookStatSlide({
       footerAction={footerAction}
       logoDataUrl={logoDataUrl}
       bgStyle={bgStyle}
+      themePreset={themePreset}
       isCustomBrandKit={isCustomBrandKit}
     >
       <div className={`slide-content hook-stat-content hook-stat-content--${safeVariant}`}>

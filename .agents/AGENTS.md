@@ -1,4 +1,4 @@
-<!-- Verified 2026-12-30 against b60db33. -->
+<!-- Verified 2026-12-31 against c842293. -->
 
 # insta-workflow
 
@@ -6,7 +6,7 @@ Monorepo for Instagram carousel/reel generation, resume PDF generation, and cent
 
 ## Policy
 
-- Always use the matching installed BMad agent or workflow skill in `.agents/skills/` based on the use case (see `## BMad agent routing` below) instead of improvising a generalist approach.
+- Compulsory on every prompt: select and load a matching BMad agent or workflow skill in `.agents/skills/` (read its `SKILL.md` before acting; see `## BMad agent routing` below). Never handle a prompt with a generic/generalist approach.
 - Always validate the relevant spec file (such as `docs/specs/automation_spec.md`) against the current code and check that it is in sync before proceeding with related tasks.
 - For any new integration, create a setup doc at `docs/<integration-name>-setup.md` (following `docs/cloudinary-setup.md` and `docs/auth-service-setup.md`) detailing the high-level changes made.
 - Never commit `.env` or real credentials — document variables in `.env.example` (or `carousel-maker-ui/.env.example` for Vite client vars).
@@ -22,7 +22,7 @@ Monorepo for Instagram carousel/reel generation, resume PDF generation, and cent
 - Test strategy (`bmad-tea-test-design`), test framework/CI (`bmad-tea-framework`), ATDD/test expansion (`bmad-tea-automate`), test review (`bmad-tea-test-review`), traceability (`bmad-tea-trace`), NFR audits (`bmad-tea-nfr`), or agent evals (`bmad-tea-evaluate`): `bmad-tea` (Murat).
 - Creative direction, narrative scripts, talks, or explainer visuals: `bmad-creative-agent-director` (Clio).
 - Creating/editing BMad skills, templates, or overrides: `bmad-toolsmith` (Smithy), `bmad-customize`, `bmad-eval`.
-- Code/PR/diff reviews: `bmad-code-review` or `bmad-review`; guided walkthroughs: `bmad-walkthrough`; deep codebase/git recon: `bmad-deep-recon`; summarizing docs/transcripts: `bmad-distill`; retrospectives: `bmad-retrospective`; ideation/stress-testing/roundtable: `bmad-brainstorming`, `bmad-forge-idea`, `bmad-party-mode`; BMad help/setup: `bmad`.
+- Code/PR/diff reviews: `bmad-code-review` or `bmad-review`; guided walkthroughs: `bmad-walkthrough`; deep codebase/git recon: `bmad-deep-recon`; summarizing docs/transcripts: `bmad-distill`; retrospectives: `bmad-retrospective`; ideation/stress-testing/roundtable: `bmad-brainstorming`, `bmad-forge-idea`, `bmad-party-mode`; BMad help/setup or any prompt without a specialized match above: `bmad`.
 
 ## Where things are
 

@@ -506,3 +506,125 @@
   color: var(--color-tertiary);
   word-break: break-word;
 }
+
+/* Bento Reference Grid Archetype (BENTO_GRID) */
+.bento-ref-content {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  flex: 1;
+  justify-content: center;
+}
+
+.bento-ref-header {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.bento-ref-title {
+  margin: 0;
+  font-family: var(--font-headings);
+  font-size: 3rem;
+  font-weight: 700;
+  line-height: 1.12;
+  letter-spacing: -0.03em;
+  color: var(--ink-primary, var(--color-neutral-bright, #f8fafc));
+}
+
+.bento-ref-grid {
+  display: grid;
+  gap: 18px;
+  width: 100%;
+}
+
+.bento-ref-grid--2,
+.bento-ref-grid--3 {
+  grid-template-columns: 0.92fr 1.2fr;
+  align-items: stretch;
+}
+
+.bento-ref-card {
+  background: var(--surface-card, #111827);
+  border: 1px solid var(--border-hairline, #222d40);
+  border-radius: var(--radius-card, 14px);
+  padding: 26px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.bento-ref-card--hero {
+  grid-column: 1 / -1;
+  background: var(--surface-card-accent, #0f1c2e);
+  border-color: var(--color-tertiary, #22d3ee);
+}
+
+.bento-ref-label {
+  font-family: var(--font-mono);
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-tertiary, #22d3ee);
+}
+
+.bento-ref-card-title,
+.bento-ref-stat-title {
+  font-family: var(--font-headings);
+  font-size: 1.65rem;
+  font-weight: 700;
+  color: var(--ink-primary, #f8fafc);
+}
+
+.bento-ref-stat-value {
+  font-family: var(--font-headings);
+  font-size: 4.5rem;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  color: var(--color-tertiary, #22d3ee);
+  font-variant-numeric: tabular-nums;
+}
+
+.bento-ref-stat-detail {
+  font-size: 1.35rem;
+  line-height: 1.4;
+  color: var(--ink-muted, #cbd5e1);
+}
+
+.bento-ref-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.bento-ref-list-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 1.38rem;
+  line-height: 1.38;
+  color: var(--ink-body, #e2e8f0);
+}
+
+.bento-ref-check {
+  color: var(--color-tertiary, #22d3ee);
+  font-family: var(--font-mono);
+  font-weight: 700;
+}
+
+.bento-ref-caption {
+  padding: 20px 24px;
+  border-radius: var(--radius-card, 12px);
+  background: var(--surface-card, #111827);
+  border: 1px solid var(--border-hairline, #222d40);
+  border-left: 4px solid var(--color-tertiary, #22d3ee);
+  font-size: 1.45rem;
+  line-height: 1.4;
+  color: var(--ink-body, #e2e8f0);
+}

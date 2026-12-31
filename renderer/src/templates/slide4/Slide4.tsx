@@ -1,7 +1,7 @@
 import React from 'react';
 import SlideWrapper from '../slide1/components/SlideWrapper';
 import { TemplateArray } from '../../components/TemplateArray';
-import type { BgStyle } from '../../themes';
+import type { BgStyle, ThemePreset } from '../../themes';
 
 export interface Slide4Props {
   slideNumber?: number;
@@ -13,6 +13,7 @@ export interface Slide4Props {
   footerAction?: string;
   logoDataUrl?: string;
   bgStyle?: BgStyle;
+  themePreset?: ThemePreset;
   isCustomBrandKit?: boolean;
   isTemplate?: boolean;
 }
@@ -27,6 +28,7 @@ export default function Slide4({
   footerAction = "Swipe →",
   logoDataUrl,
   bgStyle,
+  themePreset,
   isCustomBrandKit = false,
   isTemplate = false,
 }: Slide4Props) {
@@ -41,25 +43,37 @@ export default function Slide4({
       footerAction={footerAction}
       logoDataUrl={logoDataUrl}
       bgStyle={bgStyle}
+      themePreset={themePreset}
       isCustomBrandKit={isCustomBrandKit}
     >
-      <div className="slide-content" style={{ display: 'flex', flexDirection: 'column', gap: '32px', justifyContent: 'center', flex: 1 }}>
-        <h2 className="slide-subtitle" style={{ fontSize: '2.8rem', color: '#f8fafc', marginBottom: '10px' }}>
+      <div className="slide-content">
+        <div className="accent-line"></div>
+        <h2 className="slide-subtitle">
           {isTemplate ? "[[${slide.headline}]]" : headline}
         </h2>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '20px' }}>
+        <div className="bento-grid">
           <TemplateArray name="points" items={points} isTemplate={isTemplate}>
-            {(pt, i) => (
-              <div key={i} style={{ background: 'rgba(30, 41, 59, 0.5)', border: '1px solid rgba(0, 173, 216, 0.2)', borderRadius: '12px', padding: '24px', display: 'flex', flexDirection: 'column', gap: '8px', backdropFilter: 'blur(10px)' }}>
-                <div style={{ color: '#00ADD8', fontSize: '1.4rem', fontWeight: 700, fontFamily: 'var(--font-mono)' }}>
-                  {isTemplate ? "[[${pointsItem.title}]]" : pt.title}
+            {(pt, i) => {
+              const isFeatured = i === 0 && points.length >= 3;
+              const isTrailingSpan = i === points.length - 1 && points.length >= 2 && (points.length - (points.length >= 3 ? 1 : 0)) % 2 === 1;
+              const cellClass = isFeatured
+                ? 'bento-cell bento-cell--featured'
+                : isTrailingSpan
+                  ? 'bento-cell bento-cell--span'
+                  : 'bento-cell';
+              return (
+                <div key={i} className={cellClass}>
+                  <div className="bento-cell-index">{String(i + 1).padStart(2, '0')}</div>
+                  <div className="bento-cell-title">
+                    {isTemplate ? "[[${pointsItem.title}]]" : pt.title}
+                  </div>
+                  <div className="bento-cell-desc">
+                    {isTemplate ? "[[${pointsItem.desc}]]" : pt.desc}
+                  </div>
                 </div>
-                <div style={{ color: '#cbd5e1', fontSize: '1.2rem', lineHeight: '1.5' }}>
-                  {isTemplate ? "[[${pointsItem.desc}]]" : pt.desc}
-                </div>
-              </div>
-            )}
+              );
+            }}
           </TemplateArray>
         </div>
       </div>

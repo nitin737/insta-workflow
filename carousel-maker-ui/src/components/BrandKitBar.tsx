@@ -30,13 +30,16 @@ import {
   DEFAULT_BRAND_KIT_ID,
   FONT_PAIR_OPTIONS,
   MAX_BRAND_LOGO_DATA_URL_BYTES,
+  THEME_PRESET_OPTIONS,
   deriveBrandInitials,
   computeContrastRatio,
   evaluateContrastAa,
+  getThemePresetOption,
   validateLogoDataUrl,
   type BrandBgStyle,
   type BrandFontPair,
   type BrandKit,
+  type BrandThemePreset,
   type CreateBrandKitInput,
   type UpdateBrandKitInput,
 } from '../utils/brandKitStore';
@@ -82,6 +85,7 @@ interface KitFormState {
   surfaceHex: string;
   bgStyle: BrandBgStyle;
   fontPair: BrandFontPair;
+  themePreset: BrandThemePreset;
   ctaFooter: string;
   instagramAccountId: string;
   isDefault: boolean;
@@ -98,6 +102,7 @@ const toFormState = (kit: BrandKit): KitFormState => ({
   surfaceHex: kit.surfaceHex,
   bgStyle: kit.bgStyle,
   fontPair: kit.fontPair,
+  themePreset: kit.themePreset ?? 'obsidian-bento',
   ctaFooter: kit.ctaFooter,
   instagramAccountId: kit.instagramAccountId ?? '',
   isDefault: kit.isDefault,
@@ -281,6 +286,7 @@ export default function BrandKitBar({
       surfaceHex: form.surfaceHex.trim(),
       bgStyle: form.bgStyle,
       fontPair: form.fontPair,
+      themePreset: form.themePreset,
       ctaFooter: form.ctaFooter.trim() || DEFAULT_BRAND_KIT.ctaFooter,
       instagramAccountId: form.instagramAccountId.trim() ? form.instagramAccountId.trim() : null,
       isDefault: form.isDefault,
@@ -1029,6 +1035,80 @@ export default function BrandKitBar({
                       disabled={isSaving}
                     />
                   </div>
+                </div>
+
+                <div className="publish-field">
+                  <span className="publish-label">Editorial Theme Preset</span>
+                  <div className="brand-kit-preset-grid" role="radiogroup" aria-label="Editorial Theme Preset">
+                    {THEME_PRESET_OPTIONS.map((preset) => {
+                      const isSelected = form.themePreset === preset.value;
+                      return (
+                        <button
+                          key={preset.value}
+                          type="button"
+                          role="radio"
+                          aria-checked={isSelected}
+                          className={`brand-kit-preset-card ${isSelected ? 'is-selected' : ''}`}
+                          onClick={() =>
+                            setForm((prev) => ({
+                              ...prev,
+                              themePreset: preset.value,
+                              bgHex: preset.bgHex,
+                              surfaceHex: preset.surfaceHex,
+                              accent: preset.accent,
+                              secondaryAccent: preset.secondaryAccent,
+                              bgStyle: preset.bgStyle,
+                              fontPair: preset.fontPair,
+                            }))
+                          }
+                          disabled={isSaving}
+                        >
+                          <span
+                            className="brand-kit-preset-preview"
+                            style={{
+                              backgroundColor: preset.bgHex,
+                              borderColor: preset.borderHex,
+                              color: preset.inkHex,
+                            }}
+                            aria-hidden="true"
+                          >
+                            <span
+                              className="brand-kit-preset-bar"
+                              style={{ backgroundColor: preset.accent }}
+                            />
+                            Aa
+                          </span>
+                          <span className="brand-kit-preset-name">{preset.label}</span>
+                          <span className="brand-kit-preset-desc">{preset.description}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {(() => {
+                    const activePreset = getThemePresetOption(form.themePreset);
+                    if (!activePreset.accentSuggestions) return null;
+                    return (
+                      <div className="brand-kit-accent-chips" role="group" aria-label="Suggested paper accents">
+                        <span className="brand-kit-accent-chips-label">Paper accent:</span>
+                        {activePreset.accentSuggestions.map((chip) => (
+                          <button
+                            key={chip.hex}
+                            type="button"
+                            className={`brand-kit-accent-chip ${form.accent.toUpperCase() === chip.hex ? 'is-selected' : ''}`}
+                            onClick={() => setForm((prev) => ({ ...prev, accent: chip.hex }))}
+                            disabled={isSaving}
+                          >
+                            <span
+                              className="brand-swatch-dot"
+                              style={{ backgroundColor: chip.hex }}
+                              aria-hidden="true"
+                            />
+                            {chip.label}
+                          </button>
+                        ))}
+                      </div>
+                    );
+                  })()}
                 </div>
 
                 <div className="brand-kit-color-grid">

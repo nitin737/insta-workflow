@@ -65,12 +65,13 @@ const LEGACY_PRESET: CarouselData = {
 };
 
 describe('SlideBlock schema & legacy 5-slide adapter (E03-REQ-01, E03-REQ-02, REQ-11)', () => {
-  it('supports all 9 SlideBlock.java types with valid starter defaults', () => {
+  it('supports all 10 SlideBlock.java types with valid starter defaults', () => {
     assert.deepEqual(SLIDE_BLOCK_TYPES, [
       'REPO_HERO',
       'PAIN_CURE',
       'CODE_DIFF',
       'DEEP_DIVE_GRID',
+      'BENTO_GRID',
       'DIAGRAM',
       'QUICKSTART_CTA',
       'STEP_CODE',

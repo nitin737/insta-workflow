@@ -258,6 +258,7 @@ public class SlideAiService {
                                     ? vs.optionALabel() + " vs " + vs.optionBLabel()
                                     : null));
             case SlideBlock.HookStatSlide hook -> joinParts("HOOK_STAT", hook.value(), hook.headline());
+            case SlideBlock.BentoGridSlide bento -> joinParts("BENTO_GRID", bento.headline(), bento.caption());
         };
     }
 
@@ -294,6 +295,7 @@ public class SlideAiService {
             case SlideBlock.StepCodeSlide ignored -> "STEP_CODE";
             case SlideBlock.VsTableSlide ignored -> "VS_TABLE";
             case SlideBlock.HookStatSlide ignored -> "HOOK_STAT";
+            case SlideBlock.BentoGridSlide ignored -> "BENTO_GRID";
         };
     }
 
@@ -431,6 +433,10 @@ public class SlideAiService {
         if (block instanceof SlideBlock.VsTableSlide vs) {
             if (vs.rows() == null || vs.rows().isEmpty()) {
                 return "VS_TABLE slide must contain between 1 and 6 non-null rows.";
+            }
+        } else if (block instanceof SlideBlock.BentoGridSlide bento) {
+            if (bento.cells() == null || bento.cells().size() < 2 || bento.cells().size() > 3) {
+                return "BENTO_GRID slide must contain between 2 and 3 cells.";
             }
         } else if (block instanceof SlideBlock.DiagramSlide diag) {
             if (diag.nodes() != null) {

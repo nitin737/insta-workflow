@@ -1,5 +1,5 @@
 import React, { ReactNode } from 'react';
-import { resolveBgStyle, sanitizeLogoDataUrl, type BgStyle } from '../../../themes';
+import { resolveBgStyle, resolveThemePreset, sanitizeLogoDataUrl, type BgStyle, type ThemePreset } from '../../../themes';
 
 interface SlideWrapperProps {
   slideNumber: number;
@@ -12,6 +12,7 @@ interface SlideWrapperProps {
   totalSlides?: number;
   logoDataUrl?: string;
   bgStyle?: BgStyle;
+  themePreset?: ThemePreset;
   isCustomBrandKit?: boolean;
   children?: ReactNode;
 }
@@ -35,16 +36,19 @@ export default function SlideWrapper({
   totalSlides = 5,
   logoDataUrl,
   bgStyle,
+  themePreset,
   isCustomBrandKit = false,
   children
 }: SlideWrapperProps) {
   const safeBg = sanitizeCssUrl(backgroundImage);
   const safeLogoDataUrl = sanitizeLogoDataUrl(logoDataUrl);
   const resolvedBgStyle = resolveBgStyle(bgStyle, 'radial');
-  const innerClassName = isCustomBrandKit
+  const resolvedPreset = resolveThemePreset(themePreset, 'obsidian-bento');
+  const usePlainPresetCanvas = isCustomBrandKit || resolvedPreset !== 'obsidian-bento';
+  const innerClassName = usePlainPresetCanvas
     ? `slide-inner slide-inner--bg-${resolvedBgStyle}`
     : 'slide-inner';
-  const innerStyle = isCustomBrandKit
+  const innerStyle = usePlainPresetCanvas
     ? { backgroundColor: 'var(--color-primary)' }
     : safeBg
       ? {
@@ -62,7 +66,8 @@ export default function SlideWrapper({
     >
       <div 
         className={innerClassName}
-        id={`slide-${slideNumber}`} 
+        id={`slide-${slideNumber}`}
+        data-theme-preset={resolvedPreset}
         style={innerStyle}
       >
         {showHeader && (
@@ -77,7 +82,15 @@ export default function SlideWrapper({
               )}
               <div className={`slide-badge ${badgeClass}`}>{badgeText}</div>
             </div>
-            <div className="footer-page">{slideNumber} / {totalSlides}</div>
+            <div className="slide-header-right">
+              <div className="slide-progress-track" aria-hidden="true">
+                <div
+                  className="slide-progress-fill"
+                  style={{ width: `${Math.min(100, Math.max(10, Math.round((slideNumber / Math.max(1, totalSlides)) * 100)))}%` }}
+                />
+              </div>
+              <div className="footer-page">{slideNumber} / {totalSlides}</div>
+            </div>
           </div>
         )}
         

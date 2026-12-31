@@ -1,0 +1,141 @@
+.bento-ref-content {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  flex: 1;
+  justify-content: center;
+}
+
+.bento-ref-header {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.bento-ref-grid {
+  display: grid;
+  gap: 18px;
+  width: 100%;
+}
+
+.bento-ref-grid--2 {
+  grid-template-columns: 0.9fr 1.25fr;
+  align-items: stretch;
+}
+
+.bento-ref-grid--3 {
+  grid-template-columns: 0.95fr 1.15fr;
+  align-items: stretch;
+}
+
+.bento-ref-card {
+  background: var(--surface-card, #111827);
+  border: 1px solid var(--border-hairline, #222D40);
+  border-radius: var(--radius-card, 14px);
+  padding: 26px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.bento-ref-card--hero {
+  grid-column: 1 / -1;
+  background: var(--surface-card-accent, #0F1C2E);
+  border-color: var(--badge-border, rgba(34, 211, 238, 0.36));
+}
+
+.bento-ref-card--snippet {
+  padding: 22px;
+}
+
+.bento-ref-label {
+  font-family: var(--font-mono, monospace);
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-tertiary, #22D3EE);
+}
+
+.bento-ref-card-title,
+.bento-ref-stat-title {
+  font-family: var(--font-headings, 'Space Grotesk', sans-serif);
+  font-size: calc(1.7rem * var(--body-font-scale, 1));
+  font-weight: 700;
+  line-height: 1.22;
+  color: var(--ink-primary, #F8FAFC);
+}
+
+.bento-ref-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  justify-content: center;
+  flex: 1;
+}
+
+.bento-ref-stat-value {
+  font-family: var(--font-headings, 'Space Grotesk', sans-serif);
+  font-size: calc(4.8rem * var(--body-font-scale, 1));
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  color: var(--color-tertiary, #22D3EE);
+  font-variant-numeric: tabular-nums;
+}
+
+.bento-ref-stat-detail {
+  font-family: var(--font-body, 'Space Grotesk', sans-serif);
+  font-size: calc(1.35rem * var(--body-font-scale, 1));
+  line-height: 1.4;
+  color: var(--ink-muted, #CBD5E1);
+}
+
+.bento-ref-checklist {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.bento-ref-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.bento-ref-list-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  font-family: var(--font-body, 'Space Grotesk', sans-serif);
+  font-size: calc(1.42rem * var(--body-font-scale, 1));
+  line-height: 1.38;
+  color: var(--ink-body, #E2E8F0);
+}
+
+.bento-ref-check {
+  flex-shrink: 0;
+  font-family: var(--font-mono, monospace);
+  font-weight: 700;
+  color: var(--color-tertiary, #22D3EE);
+  margin-top: 2px;
+}
+
+.bento-ref-snippet {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.bento-ref-card .shiki-container pre.shiki {
+  font-size: var(--code-font-size, 1.32rem) !important;
+  padding: 16px 0 !important;
+}
+
+.bento-ref-card .shiki-window-bar {
+  padding: 12px 18px;
+}

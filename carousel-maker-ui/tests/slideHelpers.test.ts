@@ -173,14 +173,14 @@ describe('hasElementOverflow', () => {
 });
 
 describe('aspect ratio helpers', () => {
-  it('defaults to 1:1 and only accepts exact supported aspect ratio values', () => {
-    assert.equal(DEFAULT_ASPECT_RATIO, '1:1');
+  it('defaults to 4:5 and only accepts exact supported aspect ratio values', () => {
+    assert.equal(DEFAULT_ASPECT_RATIO, '4:5');
     assert.equal(parseAspectRatio('1:1'), '1:1');
     assert.equal(parseAspectRatio('4:5'), '4:5');
 
-    const rejectedValues = [' 4:5 ', '4:5\n', '16:9', '0.8', 'portrait', '', null, undefined, 45];
+    const rejectedValues = [' 1:1 ', '1:1\n', '16:9', '0.8', 'portrait', '', null, undefined, 45];
     for (const value of rejectedValues) {
-      assert.equal(parseAspectRatio(value), '1:1', `expected fallback to 1:1 for ${String(value)}`);
+      assert.equal(parseAspectRatio(value), '4:5', `expected fallback to 4:5 for ${String(value)}`);
     }
   });
 

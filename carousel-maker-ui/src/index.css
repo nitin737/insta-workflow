@@ -2406,3 +2406,321 @@ h1.app-title {
     scroll-behavior: auto !important;
   }
 }
+
+/* ═══════════════════════════════════════════════════════════════
+   OPTION C — REFINED OBSIDIAN BENTO OVERRIDES (v0.4.0)
+   Slide 1 layout preserved — color & typography upgraded only
+═══════════════════════════════════════════════════════════════ */
+.slide-inner {
+  --surface-card: #111827;
+  --surface-card-accent: #0F1C2E;
+  --border-hairline: #222D40;
+  background-color: var(--color-primary, #0B0F19);
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.032) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.032) 1px, transparent 1px);
+  background-size: 54px 54px;
+  padding: 72px 68px 68px;
+}
+
+.s2-glow-red,
+.s2-glow-cyan,
+.glow-accent-1,
+.glow-accent-2 {
+  display: none;
+}
+
+.slide-header-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 16px;
+  flex-shrink: 0;
+}
+
+.slide-progress-track {
+  width: 128px;
+  height: 6px;
+  border-radius: 999px;
+  background: #1A2333;
+  overflow: hidden;
+}
+
+.slide-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--color-tertiary, #22D3EE);
+}
+
+.slide-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 1.25rem;
+  padding: 8px 16px;
+  border-radius: 8px;
+  background: var(--surface-card, #111827);
+  border: 1px solid var(--border-hairline, #222D40);
+}
+
+.slide-badge::before {
+  content: '';
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--color-tertiary, #22D3EE);
+}
+
+.slide-badge.badge-ai::before {
+  background: #A78BFA;
+}
+
+.footer-page {
+  font-size: 1.25rem;
+  color: #CBD5E1;
+  background: transparent;
+  padding: 0;
+}
+
+.slide-footer {
+  border-top: 1px solid #1E293B;
+  padding-top: 22px;
+}
+
+.footer-handle {
+  font-size: 1.375rem;
+  color: #CBD5E1;
+  text-shadow: none;
+}
+
+.footer-action {
+  font-family: var(--font-mono);
+  font-size: 1.375rem;
+  color: var(--color-tertiary, #22D3EE);
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  padding: 0;
+  letter-spacing: 0.02em;
+  text-transform: none;
+}
+
+.footer-action::before {
+  display: none;
+}
+
+.accent-line {
+  width: 56px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--color-tertiary, #22D3EE);
+}
+
+/* Slide 1 color & typography polish (layout untouched) */
+.github-pill-left,
+.github-pill-right,
+.github-stat-card,
+.github-contributors-container {
+  background: var(--surface-card, #111827);
+  border-color: var(--border-hairline, #222D40);
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+.github-pill-slash {
+  color: #94A3B8;
+}
+
+.github-pill-public-badge {
+  font-size: 1.1rem;
+  color: #CBD5E1;
+}
+
+.github-stat-card {
+  font-size: 1.2rem;
+  padding: 10px 16px;
+}
+
+.github-description-highlight {
+  color: #22D3EE;
+  text-shadow: none;
+}
+
+/* Shiki-style Code Diff Window */
+.code-block,
+.shiki-window {
+  background: #0F141F;
+  border: 1px solid var(--border-hairline, #222D40);
+  border-radius: 12px;
+  box-shadow: none;
+  overflow: hidden;
+}
+
+.code-block::before {
+  display: none;
+}
+
+.code-block-header,
+.shiki-window-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 24px;
+  background: var(--surface-card, #111827);
+  border-bottom: 1px solid var(--border-hairline, #222D40);
+}
+
+.shiki-dots {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.shiki-dot {
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: #303A4F;
+}
+
+.shiki-code-body {
+  font-family: var(--font-mono);
+  font-size: 1.5rem;
+  line-height: 1.56;
+  padding: 20px 0;
+  color: #E2E8F0;
+}
+
+.shiki-line {
+  display: flex;
+  align-items: baseline;
+  gap: 18px;
+  padding: 2px 24px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.shiki-ln {
+  width: 34px;
+  flex-shrink: 0;
+  text-align: right;
+  font-size: 1.2rem;
+  color: #64748B;
+  user-select: none;
+}
+
+.shiki-gutter {
+  width: 20px;
+  flex-shrink: 0;
+  font-weight: 700;
+}
+
+.shiki-line--add {
+  background: rgba(52, 211, 153, 0.13);
+  box-shadow: inset 4px 0 0 #34D399;
+}
+
+.shiki-line--add .shiki-gutter { color: #34D399; }
+
+.shiki-line--del {
+  background: rgba(248, 113, 113, 0.13);
+  box-shadow: inset 4px 0 0 #F87171;
+}
+
+.shiki-line--del .shiki-gutter { color: #F87171; }
+.shiki-line--dim { opacity: 0.45; }
+.shiki-line--focus { background: rgba(34, 211, 238, 0.09); }
+
+.shiki-kw { color: #C4B5FD; font-weight: 600; }
+.shiki-st { color: #86EFAC; }
+.shiki-fn { color: #38BDF8; }
+.shiki-ty { color: #FCD34D; }
+.shiki-cm { color: #94A3B8; font-style: italic; }
+.shiki-nu { color: #FDBA74; }
+
+.s3-dev-experience {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  background: var(--surface-card, #111827);
+  border: 1px solid var(--border-hairline, #222D40);
+  border-left: 4px solid var(--color-tertiary, #22D3EE);
+  padding: 20px 24px;
+  border-radius: 12px;
+}
+
+.takeaway-pill {
+  flex-shrink: 0;
+  font-family: var(--font-mono);
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: #0B0F19;
+  background: var(--color-tertiary, #22D3EE);
+  padding: 6px 14px;
+  border-radius: 6px;
+}
+
+.s3-dev-exp-text {
+  font-size: 1.65rem;
+  line-height: 1.4;
+  font-style: normal;
+  color: #F1F5F9;
+}
+
+/* Asymmetric Bento Grid (Slide 4) */
+.bento-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+  width: 100%;
+}
+
+.bento-cell {
+  background: var(--surface-card, #111827);
+  border: 1px solid var(--border-hairline, #222D40);
+  border-radius: 14px;
+  padding: 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.bento-cell--featured {
+  grid-column: 1 / -1;
+  background: var(--surface-card-accent, #0F1C2E);
+  border-color: rgba(34, 211, 238, 0.4);
+}
+
+.bento-cell--span {
+  grid-column: 1 / -1;
+}
+
+.bento-cell-index {
+  font-family: var(--font-mono);
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--color-tertiary, #22D3EE);
+}
+
+.bento-cell-title {
+  font-family: var(--font-headings);
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--color-neutral-bright, #F8FAFC);
+}
+
+.bento-cell-desc {
+  font-family: var(--font-body);
+  font-size: 1.55rem;
+  line-height: 1.42;
+  color: #CBD5E1;
+}
+
+.s5-quickstart {
+  font-size: 1.5rem;
+  padding: 20px 24px;
+  border-color: rgba(34, 211, 238, 0.36);
+}

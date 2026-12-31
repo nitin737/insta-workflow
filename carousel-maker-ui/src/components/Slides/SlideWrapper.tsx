@@ -162,7 +162,8 @@ export default function SlideWrapper({
     '--slide-height': `${slideHeight}px`,
   } as CSSProperties;
 
-  const useBrandBackground = Boolean(brandTokens && isCustomBrandKit);
+  const effectivePreset = brandTokens?.themePreset ?? 'obsidian-bento';
+  const useBrandBackground = Boolean(brandTokens && (isCustomBrandKit || effectivePreset !== 'obsidian-bento'));
   const slideInnerStyle = {
     ...(resolvedBackground && !useBrandBackground ? { backgroundImage: `url('${resolvedBackground}')` } : {}),
     ...(brandTokens
@@ -198,6 +199,7 @@ export default function SlideWrapper({
             className={`slide-inner ${bgStyleClass}`}
             id={`slide-${slideNumber}`}
             data-brand-bg={brandTokens?.bgHex}
+            data-theme-preset={effectivePreset}
             style={slideInnerStyle}
           >
             {showHeader && (
@@ -212,7 +214,15 @@ export default function SlideWrapper({
                   )}
                   <div className={`slide-badge ${badgeClass}`}>{badgeText}</div>
                 </div>
-                <div className="footer-page">{slideNumber} / {totalSlides}</div>
+                <div className="slide-header-right">
+                  <div className="slide-progress-track" aria-hidden="true">
+                    <div
+                      className="slide-progress-fill"
+                      style={{ width: `${Math.min(100, Math.max(10, Math.round((slideNumber / Math.max(1, totalSlides)) * 100)))}%` }}
+                    />
+                  </div>
+                  <div className="footer-page">{slideNumber} / {totalSlides}</div>
+                </div>
               </div>
             )}
 

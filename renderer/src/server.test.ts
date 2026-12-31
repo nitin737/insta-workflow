@@ -82,7 +82,7 @@ test('renders polymorphic slides including DiagramSlide, Rust theme, PDF and Ree
 
   const pdfResult = await renderCarouselHtml({ ...payload, format: 'pdf' });
   assert.equal(pdfResult.format, 'pdf');
-  assert.ok(pdfResult.html.includes('@page { size: 1080px 1080px; margin: 0; }'));
+  assert.ok(pdfResult.html.includes('@page { size: 1080px 1350px; margin: 0; }'));
   assert.ok(pdfResult.html.includes('<svg'));
 
   const reelResult = await renderCarouselHtml({ ...payload, format: 'reel' });
@@ -231,7 +231,7 @@ test('renders story 9:16 format with >= 250px top and bottom safe zones and no v
   assert.ok(!result.html.includes('Reply bar'));
 });
 
-test('preserves legacy carousel output shape without new single/story fields or CSS', async () => {
+test('defaults carousel format to 4:5 (1080x1350) while allowing explicit 1:1', async () => {
   const result = await renderCarouselHtml({
     topic: 'spf13/cobra',
     slide1: {
@@ -245,13 +245,30 @@ test('preserves legacy carousel output shape without new single/story fields or 
   });
 
   assert.equal(result.format, 'carousel');
-  assert.equal('aspectRatio' in result, false);
-  assert.equal('width' in result, false);
-  assert.equal('height' in result, false);
+  assert.equal(result.aspectRatio, '4:5');
+  assert.equal(result.width, 1080);
+  assert.equal(result.height, 1350);
   assert.ok(result.html.includes('class="carousel-sheet"'));
+  assert.ok(result.html.includes('width: 1080px; height: 1350px;'));
   assert.ok(!result.html.includes('single-frame-stage'));
   assert.ok(!result.html.includes('story-stage'));
   assert.ok(!result.html.includes('padding-top: 260px'));
+
+  const squareResult = await renderCarouselHtml({
+    topic: 'spf13/cobra',
+    aspectRatio: '1:1',
+    slide1: {
+      owner: 'spf13',
+      repo: 'cobra',
+      stars: '39k',
+      bigTitle: 'Cobra',
+      highlightedText: 'Go',
+      description: 'CLI lib',
+    },
+  });
+  assert.equal(squareResult.aspectRatio, '1:1');
+  assert.equal(squareResult.width, 1080);
+  assert.equal(squareResult.height, 1080);
 });
 
 test('POST /render returns 400 on invalid format/aspectRatio combos and 200 for valid story', async () => {
@@ -311,11 +328,11 @@ test('POST /render returns 400 on invalid format/aspectRatio combos and 200 for 
     const carouselWithAspect = await fetch(`${baseUrl}/render`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ format: 'carousel', aspectRatio: '4:5', slide1: { bigTitle: 'Bad' } }),
+      body: JSON.stringify({ format: 'carousel', aspectRatio: '9:16', slide1: { bigTitle: 'Bad' } }),
     });
     assert.equal(carouselWithAspect.status, 400);
     const body5 = await carouselWithAspect.json() as { error: string };
-    assert.match(body5.error, /only to 'single' and 'story'/);
+    assert.match(body5.error, /1:1, 4:5/);
 
     const nonStringAspect = await fetch(`${baseUrl}/render`, {
       method: 'POST',
@@ -420,8 +437,8 @@ test('DiagramSlide clips arrows to box edges and Slide5 infers non-Go code tab l
     ],
   });
 
-  // Edge labels render inside dark pill rects AFTER node rects so labels are never occluded
-  assert.ok(result.html.includes('fill="#0B0F19"'));
+  // Edge labels render inside theme-aware pill rects AFTER node rects so labels are never occluded
+  assert.ok(result.html.includes('fill="var(--diagram-pill-bg, #0B0F19)"'));
   assert.ok(result.html.includes('>Request</text>'));
   assert.ok(result.html.includes('>Allow</text>'));
   const nodeIdx = result.html.indexOf('rx="14"');
@@ -432,15 +449,15 @@ test('DiagramSlide clips arrows to box edges and Slide5 infers non-Go code tab l
   assert.ok(result.html.includes('<div class="code-tab">query.sql</div>'));
   assert.ok(result.html.includes('<div class="code-tab">snippet</div>'));
   assert.ok(!result.html.includes('<div class="code-tab">main.go</div>'));
-  // Horizontal edge a -> b stops cleanly outside box rects (a right=393.33, b left=466.67) and diagonal edge b -> c is present
+  // Layered LR edges progress cleanly left-to-right (a -> b -> c) with clipped endpoints
   const lines = [...result.html.matchAll(/<line[^>]*x1="([^"]+)" y1="([^"]+)" x2="([^"]+)" y2="([^"]+)"/g)];
   assert.equal(lines.length, 2, 'Expected 2 SVG edge lines');
-  const x1 = Number(lines[0][1]);
-  const x2 = Number(lines[0][3]);
-  assert.ok(x1 > 393.34 && x2 < 466.66, `Expected horizontal edge clipped outside boxes, got x1=${x1}, x2=${x2}`);
-  const bToCY1 = Number(lines[1][2]);
-  const bToCY2 = Number(lines[1][4]);
-  assert.ok(bToCY2 > bToCY1, `Expected cross-row edge b -> c moving downward, got y1=${bToCY1}, y2=${bToCY2}`);
+  const aToBX1 = Number(lines[0][1]);
+  const aToBX2 = Number(lines[0][3]);
+  const bToCX1 = Number(lines[1][1]);
+  const bToCX2 = Number(lines[1][3]);
+  assert.ok(aToBX2 > aToBX1, `Expected LR edge a -> b moving right, got x1=${aToBX1}, x2=${aToBX2}`);
+  assert.ok(bToCX2 > bToCX1 && bToCX1 > aToBX2, `Expected LR edge b -> c in next lane, got bToCX1=${bToCX1}, bToCX2=${bToCX2}`);
 });
 
 test('Slide5 respects explicit language, avoids Dockerfile/terminal collisions, handles fileName and non-string props, and sanitizes CSS', async () => {
@@ -797,7 +814,7 @@ test('renders STEP_CODE, VS_TABLE, and HOOK_STAT across carousel, single, and st
     assert.ok(storyRes.html.includes('slide-inner--bg-grid'));
   }
 
-  // Standalone STEP_CODE must ship its own code header/dot CSS and wrap long lines
+  // Standalone STEP_CODE must ship its own code header/dot CSS and wrap long lines via Shiki
   const standaloneStep = await renderCarouselHtml({
     topic: 'Standalone Step',
     format: 'single',
@@ -806,8 +823,9 @@ test('renders STEP_CODE, VS_TABLE, and HOOK_STAT across carousel, single, and st
   assert.ok(standaloneStep.html.includes('.step-code-block .code-block-header'));
   assert.ok(standaloneStep.html.includes('.step-code-block .code-dots'));
   assert.ok(standaloneStep.html.includes('.step-code-block .dot-red'));
-  assert.ok(standaloneStep.html.includes('overflow-x:hidden'));
-  assert.ok(standaloneStep.html.includes('white-space:pre-wrap'));
+  assert.ok(standaloneStep.html.includes('overflow-x: hidden;'));
+  assert.ok(standaloneStep.html.includes('white-space: pre-wrap;'));
+  assert.ok(standaloneStep.html.includes('class="shiki'));
 
   // Standalone VS_TABLE must ship .accent-line, header word wrapping, and WIN/TIE badges
   const standaloneVs = await renderCarouselHtml({
@@ -819,4 +837,141 @@ test('renders STEP_CODE, VS_TABLE, and HOOK_STAT across carousel, single, and st
   assert.ok(standaloneVs.html.includes('overflow-wrap: break-word'));
   assert.ok(standaloneVs.html.includes('>WIN</span>'));
   assert.ok(standaloneVs.html.includes('>TIE</span>'));
+});
+
+test('renders Option C Refined Obsidian Bento with Shiki-style diff, Bento grid, >=24px code, and preserved Slide1', async () => {
+  const result = await renderCarouselHtml({
+    topic: 'spf13/cobra',
+    pillar: 'Go Bites',
+    slides: [
+      {
+        type: 'REPO_HERO',
+        owner: 'spf13',
+        repo: 'cobra',
+        stars: '39k',
+        bigTitle: 'Cobra',
+        highlightedText: 'Go (golang)',
+        description: 'Modern Go CLI library',
+      },
+      {
+        type: 'CODE_DIFF',
+        headline: 'Replace manual flags',
+        beforeCode: 'package main\nfunc main() {\n  flag.Parse()\n}',
+        afterCode: 'package main\nfunc main() {\n  rootCmd.Execute()\n}',
+        takeaway: 'Scales cleanly.',
+      },
+      {
+        type: 'DEEP_DIVE_GRID',
+        headline: 'Built for production CLIs',
+        points: [
+          { title: 'Viper', desc: 'Config integration' },
+          { title: 'Suggestions', desc: 'Typo hints' },
+          { title: 'Autocomplete', desc: '4 shells' },
+        ],
+      },
+    ],
+  });
+
+  // Slide 1 layout preserved
+  assert.ok(result.html.includes('github-pill-header'));
+  assert.ok(result.html.includes('github-hero-center'));
+  assert.ok(result.html.includes('github-contributors-container'));
+  // Option C tokens & >=24px code floor
+  assert.ok(result.html.includes('--code-font-size: 1.5rem;'));
+  assert.ok(result.html.includes('--border-hairline: #222D40;'));
+  assert.ok(result.html.includes('slide-progress-track'));
+  // Real SSR Shiki diff window with line numbers
+  assert.ok(result.html.includes('shiki-window shiki-window--line-numbers'));
+  assert.ok(result.html.includes('class="shiki'));
+  assert.ok(result.html.includes('diff remove'));
+  assert.ok(result.html.includes('diff add'));
+  assert.ok(result.html.includes('class="takeaway-pill"'));
+  // Asymmetric Bento grid
+  assert.ok(result.html.includes('class="bento-grid"'));
+  assert.ok(result.html.includes('bento-cell--featured'));
+});
+
+test('supports Editorial Theme System presets (obsidian-bento, matte-dark, editorial-paper) and Shiki themes', async () => {
+  const sampleSlides = [
+    {
+      type: 'STEP_CODE',
+      stepNumber: 1,
+      headline: 'Focus & Diff',
+      code: 'ctx := context.Background() // [!code focus]\nclient := &http.Client{} // [!code ++]',
+      language: 'go',
+    },
+  ];
+
+  const paper = await renderCarouselHtml({
+    topic: 'Paper Light',
+    brand: { themePreset: 'editorial-paper', isCustom: true },
+    slides: sampleSlides,
+  });
+  assert.equal(paper.theme.themePreset, 'editorial-paper');
+  assert.ok(paper.html.includes('data-theme-preset="editorial-paper"'));
+  assert.ok(paper.html.includes('#F5F3EE'));
+  assert.ok(paper.html.includes('#111318'));
+  assert.ok(paper.html.includes("font-family: 'Lora'"));
+  assert.ok(paper.html.includes('github-light'));
+  assert.ok(paper.html.includes('has-focused'));
+  assert.ok(paper.html.includes('diff add'));
+
+  const matte = await renderCarouselHtml({
+    topic: 'Matte Dark',
+    brand: { themePreset: 'matte-dark', isCustom: true },
+    slides: sampleSlides,
+  });
+  assert.equal(matte.theme.themePreset, 'matte-dark');
+  assert.ok(matte.html.includes('data-theme-preset="matte-dark"'));
+  assert.ok(matte.html.includes('#0C0E12'));
+  assert.ok(matte.html.includes('#232730'));
+  assert.ok(matte.html.includes('github-dark'));
+  assert.ok(matte.html.includes('--radius-card: 8px;'));
+});
+
+test('renders BENTO_GRID asymmetric archetype (stat, checklist, snippet) and layered DiagramSlide with role icons', async () => {
+  const res = await renderCarouselHtml({
+    topic: 'System Blueprint',
+    slides: [
+      {
+        type: 'BENTO_GRID',
+        headline: 'High-Save Reference',
+        cells: [
+          { kind: 'stat', label: 'P99 WIN', value: '3.4×', title: 'Faster tail', detail: 'With pooling' },
+          { kind: 'checklist', label: 'RULES', title: 'Ship Checks', items: ['Timeouts', 'Retries'] },
+          { kind: 'snippet', label: 'GO', title: 'Client', language: 'go', code: 'c := &http.Client{Timeout: 5 * time.Second}', showLineNumbers: true },
+        ],
+        caption: 'Save this card.',
+      },
+      {
+        type: 'DIAGRAM',
+        headline: 'Top-Bottom Layered Flow',
+        direction: 'TB',
+        nodes: [
+          { id: 'u', label: 'Browser', role: 'client' },
+          { id: 'a', label: 'Gateway', role: 'api' },
+          { id: 'c', label: 'Redis', role: 'cache' },
+          { id: 'q', label: 'Kafka', role: 'queue' },
+          { id: 'd', label: 'Postgres', role: 'db' },
+        ],
+        edges: [
+          { from: 'u', to: 'a', label: 'HTTPS' },
+          { from: 'a', to: 'c', label: 'GET' },
+          { from: 'a', to: 'q', label: 'PUB' },
+          { from: 'q', to: 'd', label: 'WRITE' },
+          { from: 'd', to: 'a', label: 'SYNC' }, // cycle safety check
+        ],
+      },
+    ],
+  });
+
+  assert.ok(res.html.includes('bento-ref-grid--3'));
+  assert.ok(res.html.includes('bento-ref-card--stat'));
+  assert.ok(res.html.includes('bento-ref-card--checklist'));
+  assert.ok(res.html.includes('bento-ref-card--snippet'));
+  assert.ok(res.html.includes('data-direction="TB"'));
+  for (const role of ['client', 'api', 'cache', 'queue', 'db']) {
+    assert.ok(res.html.includes(`data-role-icon="${role}"`), `Missing icon for ${role}`);
+  }
+  assert.ok(res.html.includes('font-size="19"') || res.html.includes('font-size="18"'));
 });

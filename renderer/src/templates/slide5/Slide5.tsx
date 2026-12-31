@@ -1,9 +1,8 @@
 import React from 'react';
 import SlideWrapper from '../slide1/components/SlideWrapper';
-import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
-import vscDarkPlus from 'react-syntax-highlighter/dist/esm/styles/prism/vsc-dark-plus.js';
+import ShikiCodeBlock from '../shared/ShikiCodeBlock';
 import { TemplateArray } from '../../components/TemplateArray';
-import type { BgStyle } from '../../themes';
+import type { BgStyle, ThemePreset } from '../../themes';
 
 export interface Slide5Props {
   slideNumber?: number;
@@ -13,6 +12,8 @@ export interface Slide5Props {
   minimalSetup?: string;
   language?: string;
   fileName?: string;
+  showLineNumbers?: boolean;
+  highlightedHtml?: string;
   resources?: any[];
   ctas?: any[];
   qrCodeDataUri?: string;
@@ -21,6 +22,7 @@ export interface Slide5Props {
   footerAction?: string;
   logoDataUrl?: string;
   bgStyle?: BgStyle;
+  themePreset?: ThemePreset;
   isCustomBrandKit?: boolean;
   isTemplate?: boolean;
 }
@@ -61,7 +63,7 @@ function tabForLanguage(rawLang: string): { tab: string; highlight: string } | n
   }
 }
 
-function resolveCodeMeta(language: unknown, minimalSetup: unknown, fileName?: unknown): { tab: string; highlight: string } {
+export function resolveCodeMeta(language: unknown, minimalSetup: unknown, fileName?: unknown): { tab: string; highlight: string } {
   const rawLang = normalizeLang(language);
   const code = typeof minimalSetup === 'string' ? minimalSetup.trim() : '';
   const safeFile = typeof fileName === 'string' ? fileName.trim() : '';
@@ -108,6 +110,8 @@ export default function Slide5({
   minimalSetup = "",
   language = "go",
   fileName,
+  showLineNumbers = false,
+  highlightedHtml,
   resources = [],
   ctas = [],
   qrCodeDataUri = "",
@@ -116,6 +120,7 @@ export default function Slide5({
   footerAction = "Save Post 🔖",
   logoDataUrl,
   bgStyle,
+  themePreset,
   isCustomBrandKit = false,
   isTemplate = false,
 }: Slide5Props) {
@@ -134,45 +139,60 @@ export default function Slide5({
       footerAction={footerAction}
       logoDataUrl={logoDataUrl}
       bgStyle={bgStyle}
+      themePreset={themePreset}
       isCustomBrandKit={isCustomBrandKit}
     >
       <div className="glow-accent-1"></div>
       <div className="glow-accent-2"></div>
 
-      <div className="slide-content" style={{ gap: '20px', justifyContent: 'center' }}>
-        <h2 className="slide-title-h1" style={{ fontSize: '3.2rem', textAlign: 'center', marginBottom: '10px' }}>
+      <div className="slide-content">
+        <div className="accent-line"></div>
+        <h2 className="slide-title-h1">
           {isTemplate ? "[[${slide.headline}]]" : headline}
         </h2>
 
         {/* Quickstart */}
         {(isTemplate || quickstart) && (
-          <div className="code-block" style={{ padding: '16px', borderRadius: '8px' }}>
-            <code style={{ color: '#58a6ff', fontFamily: 'var(--font-mono)' }}>$ {isTemplate ? "[[${slide.quickstart}]]" : quickstart}</code>
+          <div className="s5-quickstart-bar">
+            <code>$ {isTemplate ? "[[${slide.quickstart}]]" : quickstart}</code>
           </div>
         )}
 
         {/* Minimal Setup Code Block */}
-        {(isTemplate || safeMinimalSetup) && (
-          <div className="code-block" style={{ marginTop: '10px' }}>
+        {isTemplate ? (
+          <div className="code-block">
             <div className="code-block-header">
-              <div className="code-tab">{isTemplate ? templateTab : codeMeta.tab}</div>
+              <div className="code-dots" aria-hidden="true">
+                <span className="code-dot"></span>
+                <span className="code-dot"></span>
+                <span className="code-dot"></span>
+              </div>
+              <div className="code-tab">{templateTab}</div>
             </div>
-            <SyntaxHighlighter language={isTemplate ? safeHighlight(normalizedLang || 'go') : codeMeta.highlight} style={vscDarkPlus} customStyle={{ margin: 0, background: 'transparent', padding: '16px', fontSize: 'var(--code-font-size, 0.9rem)' }}>
-              {isTemplate ? "[[${slide.minimalSetup}]]" : safeMinimalSetup}
-            </SyntaxHighlighter>
+            <pre className="shiki-code-body">[[${slide.minimalSetup}]]</pre>
           </div>
+        ) : (
+          safeMinimalSetup && (
+            <ShikiCodeBlock
+              code={safeMinimalSetup}
+              highlightedHtml={highlightedHtml}
+              language={codeMeta.highlight}
+              fileName={codeMeta.tab}
+              showLineNumbers={showLineNumbers}
+            />
+          )
         )}
 
         {/* Resources + QR */}
-        <div style={{ display: 'flex', gap: '24px', marginTop: '20px', alignItems: 'stretch' }}>
+        <div className="s5-resources-row">
           {(isTemplate || resources.length > 0) && (
-            <div className="s5-resources" style={{ flex: 1, padding: '20px', borderRadius: '12px' }}>
-              <div style={{ marginBottom: '12px', color: '#cbd5e1', fontWeight: 600, fontSize: '1.2rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Resources</div>
+            <div className="s5-resources">
+              <div className="s5-resources-heading">Resources</div>
               <TemplateArray name="resources" items={resources} isTemplate={isTemplate}>
                 {(res, i) => (
-                  <div key={i} className="s5-resource-item" style={{ marginBottom: '8px' }}>
-                    <span className="s5-resource-icon">📖</span>
-                    <span className="s5-resource-label" style={{ color: '#f8fafc', fontWeight: 500, marginRight: '8px' }}>
+                  <div key={i} className="s5-resource-item">
+                    <span className="s5-resource-icon" aria-hidden="true">→</span>
+                    <span className="s5-resource-label">
                       {isTemplate ? "[[${resourcesItem.label}]]" : res.label}:
                     </span>
                     <span className="s5-resource-url">
@@ -184,9 +204,9 @@ export default function Slide5({
             </div>
           )}
           {qrCodeDataUri && (
-            <div className="s5-qr-card" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '14px', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(0, 173, 216, 0.3)', borderRadius: '12px', minWidth: '132px' }}>
-              <img src={qrCodeDataUri} alt="Repository QR Code" style={{ width: '92px', height: '92px', borderRadius: '6px' }} />
-              <span style={{ marginTop: '8px', fontSize: '0.75rem', color: '#94a3b8', fontFamily: 'var(--font-mono)' }}>SCAN REPO</span>
+            <div className="s5-qr-card">
+              <img src={qrCodeDataUri} alt="Repository QR Code" style={{ width: '108px', height: '108px', borderRadius: '6px' }} />
+              <span className="s5-qr-label">SCAN REPO</span>
             </div>
           )}
         </div>

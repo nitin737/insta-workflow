@@ -5,7 +5,7 @@ import GithubHero from './components/GithubHero';
 import GithubStats from './components/GithubStats';
 import GithubLanguageBar from './components/GithubLanguageBar';
 import GithubContributors from './components/GithubContributors';
-import type { BgStyle } from '../../themes';
+import type { BgStyle, ThemePreset } from '../../themes';
 
 export interface Slide1Props {
   owner?: string;
@@ -31,6 +31,7 @@ export interface Slide1Props {
   contributorAvatars?: string[];
   logoDataUrl?: string;
   bgStyle?: BgStyle;
+  themePreset?: ThemePreset;
   isCustomBrandKit?: boolean;
   isTemplate?: boolean;
 }
@@ -59,6 +60,7 @@ export default function Slide1({
   contributorAvatars,
   logoDataUrl,
   bgStyle,
+  themePreset,
   isCustomBrandKit = false,
   isTemplate = false,
 }: Slide1Props) {
@@ -76,6 +78,7 @@ export default function Slide1({
       footerAction={footerAction}
       logoDataUrl={logoDataUrl}
       bgStyle={bgStyle}
+      themePreset={themePreset}
       isCustomBrandKit={isCustomBrandKit}
     >
       <div className="glow-accent-1"></div>

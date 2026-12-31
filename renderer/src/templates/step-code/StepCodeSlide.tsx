@@ -1,8 +1,7 @@
 import React from 'react';
-import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
-import vscDarkPlus from 'react-syntax-highlighter/dist/esm/styles/prism/vsc-dark-plus.js';
 import SlideWrapper from '../slide1/components/SlideWrapper';
-import type { BgStyle } from '../../themes';
+import ShikiCodeBlock from '../shared/ShikiCodeBlock';
+import type { BgStyle, ThemePreset } from '../../themes';
 
 export interface StepCodeSlideProps {
   slideNumber?: number;
@@ -12,12 +11,15 @@ export interface StepCodeSlideProps {
   instruction?: string;
   code?: string;
   language?: string;
+  showLineNumbers?: boolean;
+  highlightedHtml?: string;
   note?: string;
   backgroundImage?: string;
   handle?: string;
   footerAction?: string;
   logoDataUrl?: string;
   bgStyle?: BgStyle;
+  themePreset?: ThemePreset;
   isCustomBrandKit?: boolean;
 }
 
@@ -29,12 +31,15 @@ export default function StepCodeSlide({
   instruction = '',
   code = '',
   language = 'go',
+  showLineNumbers = true,
+  highlightedHtml,
   note = '',
   backgroundImage = '../assets/other-slide-bg.jpg',
   handle = '@golang_verse',
   footerAction = 'Swipe →',
   logoDataUrl,
   bgStyle,
+  themePreset,
   isCustomBrandKit = false,
 }: StepCodeSlideProps) {
   const safeStep =
@@ -58,6 +63,7 @@ export default function StepCodeSlide({
       footerAction={footerAction}
       logoDataUrl={logoDataUrl}
       bgStyle={bgStyle}
+      themePreset={themePreset}
       isCustomBrandKit={isCustomBrandKit}
     >
       <div className="slide-content step-code-content">
@@ -71,36 +77,19 @@ export default function StepCodeSlide({
         )}
 
         {safeCode && (
-          <div className="code-block step-code-block">
-            <div className="code-block-header">
-              <div className="code-dots">
-                <span className="code-dot dot-red"></span>
-                <span className="code-dot dot-yellow"></span>
-                <span className="code-dot dot-green"></span>
-              </div>
-              <div className="code-tab">{safeLang}</div>
-            </div>
-            <SyntaxHighlighter
-              language={safeLang}
-              style={vscDarkPlus}
-              wrapLongLines
-              customStyle={{
-                margin: 0,
-                background: 'transparent',
-                padding: '22px 24px',
-                fontSize: 'var(--code-font-size, 0.9rem)',
-                lineHeight: 1.55,
-                overflowX: 'hidden',
-              }}
-            >
-              {safeCode}
-            </SyntaxHighlighter>
-          </div>
+          <ShikiCodeBlock
+            code={safeCode}
+            highlightedHtml={highlightedHtml}
+            language={safeLang}
+            fileName={safeLang}
+            showLineNumbers={showLineNumbers}
+            className="step-code-block"
+          />
         )}
 
         {safeNote && (
           <div className="step-code-note">
-            <span className="step-code-note-icon">💡</span>
+            <span className="step-code-note-icon" aria-hidden="true">KEY</span>
             <p className="step-code-note-text">{safeNote}</p>
           </div>
         )}

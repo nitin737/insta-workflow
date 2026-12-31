@@ -40,6 +40,7 @@ public class BrandKitController {
     private static final int MAX_ID_LENGTH = 128;
     private static final Set<String> VALID_BG_STYLES = BrandThemePayload.VALID_BG_STYLES;
     private static final Set<String> VALID_FONT_PAIRS = BrandThemePayload.VALID_FONT_PAIRS;
+    private static final Set<String> VALID_THEME_PRESETS = BrandThemePayload.VALID_THEME_PRESETS;
 
     private final BrandKitRepository brandKitRepository;
     private final InstagramAccountRepository instagramAccountRepository;
@@ -97,6 +98,7 @@ public class BrandKitController {
         final String rawSurfaceHex;
         final String rawBgStyle;
         final String rawFontPair;
+        final String rawThemePreset;
         final String rawLogoDataUrl;
         final String rawInitials;
         final String rawCtaFooter;
@@ -113,6 +115,7 @@ public class BrandKitController {
             rawSurfaceHex = readOptionalString(root, "surfaceHex");
             rawBgStyle = readOptionalString(root, "bgStyle");
             rawFontPair = readOptionalString(root, "fontPair");
+            rawThemePreset = readOptionalString(root, "themePreset");
             rawLogoDataUrl = readOptionalString(root, "logoDataUrl");
             rawInitials = readOptionalString(root, "initials");
             rawCtaFooter = readOptionalString(root, "ctaFooter");
@@ -147,6 +150,10 @@ public class BrandKitController {
         String fontPair = rawFontPair == null || rawFontPair.isBlank() ? "space-jetbrains" : rawFontPair.trim();
         if (!VALID_FONT_PAIRS.contains(fontPair)) {
             return badRequest("Brand Kit 'fontPair' must be one of: space-jetbrains, system-mono, editorial-mono.");
+        }
+        String themePreset = rawThemePreset == null || rawThemePreset.isBlank() ? "obsidian-bento" : rawThemePreset.trim();
+        if (!VALID_THEME_PRESETS.contains(themePreset)) {
+            return badRequest("Brand Kit 'themePreset' must be one of: obsidian-bento, matte-dark, editorial-paper.");
         }
 
         String logoDataUrl = normalizeOptional(rawLogoDataUrl);
@@ -224,6 +231,7 @@ public class BrandKitController {
         entity.setSurfaceHex(surfaceHex.toUpperCase(Locale.ROOT));
         entity.setBgStyle(bgStyle);
         entity.setFontPair(fontPair);
+        entity.setThemePreset(themePreset);
         entity.setCtaFooter(ctaFooter);
         entity.setDefault(Boolean.TRUE.equals(isDefault));
         entity.setCreatedAt(createdAt);
@@ -330,6 +338,7 @@ public class BrandKitController {
             String surfaceHex,
             String bgStyle,
             String fontPair,
+            String themePreset,
             String ctaFooter,
             boolean isDefault,
             UUID instagramAccountId,
@@ -350,6 +359,7 @@ public class BrandKitController {
                     entity.getSurfaceHex(),
                     entity.getBgStyle(),
                     entity.getFontPair(),
+                    entity.getThemePreset(),
                     entity.getCtaFooter(),
                     entity.isDefault(),
                     entity.getInstagramAccountId(),

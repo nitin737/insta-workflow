@@ -1,4 +1,5 @@
 import type {
+  BentoGridSlideBlock,
   CarouselData,
   CodeDiffSlideBlock,
   DeepDiveGridSlideBlock,
@@ -26,12 +27,15 @@ export const STEP_CODE_MAX_INSTRUCTION_CHARS = 220;
 export const VS_TABLE_MIN_ROWS = 1;
 export const VS_TABLE_MAX_ROWS = 6;
 export const HOOK_STAT_MAX_VALUE_CHARS = 140;
+export const BENTO_GRID_MIN_CELLS = 2;
+export const BENTO_GRID_MAX_CELLS = 3;
 
 export const SLIDE_BLOCK_TYPES: readonly SlideBlockType[] = [
   'REPO_HERO',
   'PAIN_CURE',
   'CODE_DIFF',
   'DEEP_DIVE_GRID',
+  'BENTO_GRID',
   'DIAGRAM',
   'QUICKSTART_CTA',
   'STEP_CODE',
@@ -82,6 +86,14 @@ export const SLIDE_BLOCK_META: Record<SlideBlockType, SlideBlockMeta> = {
     badgeText: 'INTEGRATION',
     badgeClass: 'badge-go',
     description: 'Structured grid of architectural highlights and feature cards.',
+  },
+  BENTO_GRID: {
+    type: 'BENTO_GRID',
+    label: 'Bento Reference Grid',
+    shortLabel: 'Bento',
+    badgeText: 'CHEAT SHEET',
+    badgeClass: 'badge-go',
+    description: '2–3 asymmetric cells mixing stat, short checklist, and <=10-line code snippet.',
   },
   DIAGRAM: {
     type: 'DIAGRAM',
@@ -152,7 +164,27 @@ export const isValidDiagramNode = (item: Record<string, unknown>): boolean =>
   item.id.trim().length > 0 &&
   typeof item.label === 'string' &&
   isOptionalNullableString(item.sublabel) &&
-  isOptionalNullableString(item.kind);
+  isOptionalNullableString(item.kind) &&
+  (item.role === undefined ||
+    item.role === null ||
+    item.role === 'db' ||
+    item.role === 'cache' ||
+    item.role === 'queue' ||
+    item.role === 'api' ||
+    item.role === 'client') &&
+  isOptionalNullableNumber(item.layer);
+
+export const isValidBentoCell = (item: Record<string, unknown>): boolean =>
+  (item.kind === 'stat' || item.kind === 'checklist' || item.kind === 'snippet') &&
+  isOptionalNullableString(item.label) &&
+  isOptionalNullableString(item.title) &&
+  isOptionalNullableString(item.value) &&
+  isOptionalNullableString(item.detail) &&
+  isOptionalNullableStringArray(item.items) &&
+  isOptionalNullableString(item.code) &&
+  isOptionalNullableString(item.language) &&
+  isOptionalNullableString(item.fileName) &&
+  (item.showLineNumbers === undefined || item.showLineNumbers === null || typeof item.showLineNumbers === 'boolean');
 
 export const isValidDiagramEdge = (item: Record<string, unknown>): boolean =>
   typeof item.from === 'string' &&
@@ -226,7 +258,19 @@ export const isValidSlideBlock = (raw: unknown): raw is SlideBlock => {
         isOptionalNullableString(raw.headline) &&
         isOptionalNullableObjectArray(raw.nodes, isValidDiagramNode) &&
         isOptionalNullableObjectArray(raw.edges, isValidDiagramEdge) &&
-        isOptionalNullableString(raw.caption)
+        isOptionalNullableString(raw.caption) &&
+        (raw.direction === undefined || raw.direction === null || raw.direction === 'LR' || raw.direction === 'TB')
+      );
+    case 'BENTO_GRID':
+      return (
+        isOptionalNullableString(raw.headline) &&
+        isOptionalNullableString(raw.caption) &&
+        (raw.cells === undefined ||
+          raw.cells === null ||
+          (Array.isArray(raw.cells) &&
+            raw.cells.length >= BENTO_GRID_MIN_CELLS &&
+            raw.cells.length <= BENTO_GRID_MAX_CELLS &&
+            raw.cells.every((cell) => isPlainObject(cell) && isValidBentoCell(cell))))
       );
     case 'QUICKSTART_CTA':
       return (
@@ -442,6 +486,40 @@ export const createDefaultSlideBlock = (type: SlideBlockType): SlideBlock => {
           { title: 'Extensible', desc: 'Preserves legacy 5-slide JSON automatically.' },
         ],
       } satisfies DeepDiveGridSlideBlock;
+    case 'BENTO_GRID':
+      return {
+        type: 'BENTO_GRID',
+        headline: 'Production Cheat Sheet',
+        cells: [
+          {
+            kind: 'stat',
+            label: 'LATENCY WIN',
+            value: '3.4×',
+            title: 'Lower p99 tail latency',
+            detail: 'Measured with bounded connection pools under burst traffic.',
+          },
+          {
+            kind: 'checklist',
+            label: 'CHECKLIST',
+            title: 'Before Shipping',
+            items: [
+              'Set explicit read/write timeouts',
+              'Bound max idle connections',
+              'Emit structured error codes',
+            ],
+          },
+          {
+            kind: 'snippet',
+            label: 'SNIPPET',
+            title: 'Safe Client Defaults',
+            language: 'go',
+            fileName: 'client.go',
+            showLineNumbers: true,
+            code: 'client := &http.Client{\n  Timeout: 5 * time.Second, // [!code focus]\n}',
+          },
+        ],
+        caption: 'Save this slide as a pre-deploy checklist.',
+      } satisfies BentoGridSlideBlock;
     case 'DIAGRAM':
       return {
         type: 'DIAGRAM',

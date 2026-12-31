@@ -24,7 +24,13 @@ public class CodeValidationService {
     public static final int STEP_CODE_MIN_STEP = 1;
     public static final int STEP_CODE_MAX_STEP = 10;
     public static final int STEP_CODE_MAX_INSTRUCTION_CHARS = 220;
-    public static final int CODE_MAX_LINES = 14;
+    public static final int CODE_MAX_LINES = 10;
+    public static final int BENTO_GRID_MIN_CELLS = 2;
+    public static final int BENTO_GRID_MAX_CELLS = 3;
+    public static final int BENTO_CHECKLIST_MAX_ITEMS = 4;
+    public static final java.util.Set<String> VALID_BENTO_KINDS = java.util.Set.of("stat", "checklist", "snippet");
+    public static final java.util.Set<String> VALID_DIAGRAM_ROLES = java.util.Set.of("db", "cache", "queue", "api", "client");
+    public static final java.util.Set<String> VALID_DIAGRAM_DIRECTIONS = java.util.Set.of("LR", "TB");
     public static final int VS_TABLE_MIN_ROWS = 1;
     public static final int VS_TABLE_MAX_ROWS = 6;
     public static final int HOOK_STAT_MAX_VALUE_CHARS = 140;
@@ -119,15 +125,97 @@ public class CodeValidationService {
             boolean blockIsGo = resolveIsGo(diff.language(), defaultIsGo);
             String before = cleanAndFormat(diff.beforeCode(), blockIsGo, fieldPrefix + ".beforeCode", warnings);
             String after = cleanAndFormat(diff.afterCode(), blockIsGo, fieldPrefix + ".afterCode", warnings);
+            warnIfOverLineLimit(before, fieldPrefix + ".beforeCode", warnings);
+            warnIfOverLineLimit(after, fieldPrefix + ".afterCode", warnings);
             return new SlideBlock.CodeDiffSlide(
                     diff.headline(), before, after, diff.takeaway(), diff.language(), diff.backgroundImage());
         }
         if (block instanceof SlideBlock.QuickstartCtaSlide cta) {
             boolean blockIsGo = resolveIsGo(cta.language(), defaultIsGo);
             String setup = cleanAndFormat(cta.minimalSetup(), blockIsGo, fieldPrefix + ".minimalSetup", warnings);
+            warnIfOverLineLimit(setup, fieldPrefix + ".minimalSetup", warnings);
             return new SlideBlock.QuickstartCtaSlide(
                     cta.headline(), cta.quickstart(), setup, cta.language(),
                     cta.resources(), cta.ctas(), cta.backgroundImage());
+        }
+        if (block instanceof SlideBlock.DiagramSlide diag) {
+            String dir = diag.direction();
+            String normalizedDir = "LR";
+            if (dir != null && !dir.isBlank()) {
+                String upper = dir.trim().toUpperCase(Locale.ROOT);
+                if (VALID_DIAGRAM_DIRECTIONS.contains(upper)) {
+                    normalizedDir = upper;
+                } else {
+                    warnAndLog(warnings, fieldPrefix + ".direction should be LR or TB (got '" + dir + "'; defaulted to LR)");
+                }
+            }
+            List<SlideBlock.DiagramSlide.DiagramNode> updatedNodes = diag.nodes();
+            if (diag.nodes() != null) {
+                updatedNodes = new ArrayList<>(diag.nodes().size());
+                for (int n = 0; n < diag.nodes().size(); n++) {
+                    SlideBlock.DiagramSlide.DiagramNode node = diag.nodes().get(n);
+                    if (node == null) {
+                        updatedNodes.add(null);
+                        continue;
+                    }
+                    String role = node.role();
+                    if (role != null && !role.isBlank()) {
+                        String lower = role.trim().toLowerCase(Locale.ROOT);
+                        if (VALID_DIAGRAM_ROLES.contains(lower)) {
+                            role = lower;
+                        } else {
+                            warnAndLog(warnings, fieldPrefix + ".nodes[" + n + "].role should be db, cache, queue, api, or client (got '" + role + "'; cleared)");
+                            role = null;
+                        }
+                    }
+                    updatedNodes.add(new SlideBlock.DiagramSlide.DiagramNode(
+                            node.id(), node.label(), node.sublabel(), node.kind(), role, node.layer()));
+                }
+            }
+            return new SlideBlock.DiagramSlide(
+                    diag.headline(), updatedNodes, diag.edges(), diag.caption(), normalizedDir, diag.backgroundImage());
+        }
+        if (block instanceof SlideBlock.BentoGridSlide bento) {
+            List<SlideBlock.BentoGridSlide.BentoCell> cells = bento.cells();
+            if (cells == null || cells.size() < BENTO_GRID_MIN_CELLS) {
+                warnAndLog(warnings, fieldPrefix + ".cells should contain "
+                        + BENTO_GRID_MIN_CELLS + " to " + BENTO_GRID_MAX_CELLS + " cells");
+            }
+            List<SlideBlock.BentoGridSlide.BentoCell> updatedCells = new ArrayList<>();
+            if (cells != null) {
+                if (cells.size() > BENTO_GRID_MAX_CELLS) {
+                    warnAndLog(warnings, fieldPrefix + ".cells exceeds " + BENTO_GRID_MAX_CELLS
+                            + " cells (got " + cells.size() + ", truncated to " + BENTO_GRID_MAX_CELLS + ")");
+                    cells = cells.subList(0, BENTO_GRID_MAX_CELLS);
+                }
+                for (int c = 0; c < cells.size(); c++) {
+                    SlideBlock.BentoGridSlide.BentoCell cell = cells.get(c);
+                    if (cell == null) {
+                        continue;
+                    }
+                    String kind = cell.kind() != null ? cell.kind().trim().toLowerCase(Locale.ROOT) : "checklist";
+                    if (!VALID_BENTO_KINDS.contains(kind)) {
+                        warnAndLog(warnings, fieldPrefix + ".cells[" + c + "].kind should be stat, checklist, or snippet (got '" + cell.kind() + "'; defaulted to checklist)");
+                        kind = "checklist";
+                    }
+                    List<String> items = cell.items();
+                    if ("checklist".equals(kind) && items != null && items.size() > BENTO_CHECKLIST_MAX_ITEMS) {
+                        warnAndLog(warnings, fieldPrefix + ".cells[" + c + "].items exceeds " + BENTO_CHECKLIST_MAX_ITEMS + " items; truncated");
+                        items = items.subList(0, BENTO_CHECKLIST_MAX_ITEMS);
+                    }
+                    String code = cell.code();
+                    if ("snippet".equals(kind) && code != null && !code.isBlank()) {
+                        boolean cellIsGo = resolveIsGo(cell.language(), defaultIsGo);
+                        code = cleanAndFormat(code, cellIsGo, fieldPrefix + ".cells[" + c + "].code", warnings);
+                        warnIfOverLineLimit(code, fieldPrefix + ".cells[" + c + "].code", warnings);
+                    }
+                    updatedCells.add(new SlideBlock.BentoGridSlide.BentoCell(
+                            kind, cell.label(), cell.title(), cell.value(), cell.detail(),
+                            items, code, cell.language(), cell.fileName(), cell.showLineNumbers()));
+                }
+            }
+            return new SlideBlock.BentoGridSlide(
+                    bento.headline(), updatedCells, bento.caption(), bento.backgroundImage());
         }
         if (block instanceof SlideBlock.StepCodeSlide step) {
             int rawStep = step.stepNumber() == null ? STEP_CODE_MIN_STEP : step.stepNumber();
@@ -219,6 +307,12 @@ public class CodeValidationService {
                     hook.headline(), hook.attribution(), hook.backgroundImage());
         }
         return block;
+    }
+
+    private void warnIfOverLineLimit(String code, String fieldName, List<String> warnings) {
+        if (code != null && countCodeLines(code) > CODE_MAX_LINES) {
+            warnAndLog(warnings, fieldName + " exceeds " + CODE_MAX_LINES + " lines (got " + countCodeLines(code) + ")");
+        }
     }
 
     private void warnAndLog(List<String> warnings, String message) {

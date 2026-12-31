@@ -272,7 +272,7 @@ describe('createInMemoryDraftRepository (E01-REQ-01, 02, 08, 09, 11, 12)', () =>
     assert.equal(imported.id, 'imported-1');
     assert.equal(imported.source, 'imported');
     assert.equal(imported.name, 'rs/tokio');
-    assert.equal(imported.aspectRatio, '1:1');
+    assert.equal(imported.aspectRatio, '4:5');
     assert.equal(imported.handle, DEFAULT_DRAFT_HANDLE);
     assert.equal(imported.headerTheme, DEFAULT_DRAFT_HEADER_THEME);
     assert.equal(imported.brandKitId, null);

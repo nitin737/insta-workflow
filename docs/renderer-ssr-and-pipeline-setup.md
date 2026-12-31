@@ -4,9 +4,10 @@ This document details the high-level changes made to modernize `renderer` and `i
 
 ## 1. Live React SSR Sidecar (`renderer`)
 - **HTTP Server (`renderer/src/server.ts`)**: Exposes `GET /health` and `POST /render` on port `3001` (`PORT` env var).
-- **Live Syntax Highlighting**: `Slide3.tsx` and `Slide5.tsx` now render real code snippets with `react-syntax-highlighter` at request time instead of baking Thymeleaf placeholders.
-- **Theme Tokens (`renderer/src/themes.ts`)**: Maps `pillar` and `tone` (e.g., `Go Bites`, `Rust Systems`, `AI`, `DevOps`, `Java`) to CSS custom properties (`--color-primary`, `--color-tertiary`, `--color-neon-ai`, etc.).
-- **SVG Architecture Diagrams (`renderer/src/templates/diagram/DiagramSlide.tsx`)**: Renders node-and-edge architecture diagrams as crisp inline SVGs.
+- **Live SSR Shiki Syntax Highlighting (`@shikijs/transformers`)**: `Slide3.tsx`, `Slide5.tsx`, `StepCodeSlide.tsx`, and `BentoGridSlide.tsx` pre-highlight code snippets asynchronously via a cached Shiki singleton (`renderer/src/utils/shikiHighlighter.ts`, themes `vesper`, `github-dark`, `github-light`) supporting `[!code focus]`, `[!code ++]`/`[!code --]`, and optional CSS line numbers before synchronous `ReactDOMServer.renderToStaticMarkup`. Prism (`react-syntax-highlighter`) has been removed from `renderer/`.
+- **Editorial Theme System (`renderer/src/themes.ts` + `obsidian-bento.css`)**: Three Brand Kit–selectable presets (`obsidian-bento`, `matte-dark`, `editorial-paper`) drive semantic CSS custom properties (`--surface-*`, `--ink-*`, `--border-hairline`, `--radius-*`, `--diagram-*`) with zero neon glow orbs or backdrop blur.
+- **Layered SVG Architecture Diagrams (`renderer/src/templates/diagram/DiagramSlide.tsx` + `layout.ts`)**: Renders strict `LR` (default) or `TB` topological layered lanes with cycle safety, optional subsystem role icons (`db`, `cache`, `queue`, `api`, `client`), theme-aware SVG variables, and `18px–19px` edge labels above nodes.
+- **Asymmetric Reference Bento Slide (`renderer/src/templates/bento-grid/BentoGridSlide.tsx`)**: Dedicated `BENTO_GRID` archetype with 2–3 asymmetric cells mixing `stat`, `checklist`, and `snippet` (`<= 10` lines).
 - **Self-Contained Output**: Background images (`slide1-bg.jpg`, `other-slide-bg.jpg`) are inlined as base64 data URIs and all slides are rendered in a single HTML sheet (`#slide-1`..`#slide-N`).
 
 ## 2. `insta-api` Pipeline Upgrades

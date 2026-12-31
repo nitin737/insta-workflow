@@ -25,6 +25,7 @@ public record BrandThemePayload(
         String surfaceHex,
         String bgStyle,
         String fontPair,
+        String themePreset,
         String ctaFooter,
         Boolean isCustom) {
 
@@ -40,6 +41,7 @@ public record BrandThemePayload(
             Pattern.CASE_INSENSITIVE);
     public static final Set<String> VALID_BG_STYLES = Set.of("solid", "grid", "radial");
     public static final Set<String> VALID_FONT_PAIRS = Set.of("space-jetbrains", "system-mono", "editorial-mono");
+    public static final Set<String> VALID_THEME_PRESETS = Set.of("obsidian-bento", "matte-dark", "editorial-paper");
 
     public static boolean isValidHexColor(String value) {
         return value != null && HEX_COLOR_PATTERN.matcher(value).matches();
@@ -59,6 +61,7 @@ public record BrandThemePayload(
         boolean isCustom = defaultBrandKitId == null || !defaultBrandKitId.equals(entity.getId());
         String bgStyle = normalizeEnum(entity.getBgStyle(), VALID_BG_STYLES, "radial");
         String fontPair = normalizeEnum(entity.getFontPair(), VALID_FONT_PAIRS, "space-jetbrains");
+        String themePreset = normalizeEnum(entity.getThemePreset(), VALID_THEME_PRESETS, "obsidian-bento");
 
         Map<String, Object> theme = new LinkedHashMap<>();
         putIfValidHex(theme, "primary", entity.getBgHex());
@@ -67,6 +70,7 @@ public record BrandThemePayload(
         putIfValidHex(theme, "neon", entity.getSecondaryAccent());
         theme.put("bgStyle", bgStyle);
         theme.put("fontPair", fontPair);
+        theme.put("themePreset", themePreset);
 
         Map<String, Object> brand = new LinkedHashMap<>();
         if (entity.getName() != null && !entity.getName().isBlank()) {
@@ -87,6 +91,7 @@ public record BrandThemePayload(
         }
         brand.put("bgStyle", bgStyle);
         brand.put("fontPair", fontPair);
+        brand.put("themePreset", themePreset);
         brand.put("ctaFooter", entity.getCtaFooter() != null ? entity.getCtaFooter().trim() : "");
         brand.put("isCustom", isCustom);
 
@@ -125,6 +130,7 @@ public record BrandThemePayload(
 
         String bgStyle = readOptionalEnum(node, "bgStyle", VALID_BG_STYLES);
         String fontPair = readOptionalEnum(node, "fontPair", VALID_FONT_PAIRS);
+        String themePreset = readOptionalEnum(node, "themePreset", VALID_THEME_PRESETS);
         String ctaFooter = readOptionalString(node, "ctaFooter", MAX_CTA_FOOTER_LENGTH);
 
         Boolean isCustom = null;
@@ -147,6 +153,7 @@ public record BrandThemePayload(
                 surfaceHex,
                 bgStyle,
                 fontPair,
+                themePreset,
                 ctaFooter != null ? ctaFooter.trim() : null,
                 isCustom);
     }
@@ -162,6 +169,9 @@ public record BrandThemePayload(
         }
         if (fontPair != null) {
             theme.put("fontPair", fontPair);
+        }
+        if (themePreset != null) {
+            theme.put("themePreset", themePreset);
         }
 
         Map<String, Object> brand = new LinkedHashMap<>();
@@ -182,6 +192,9 @@ public record BrandThemePayload(
         }
         if (fontPair != null) {
             brand.put("fontPair", fontPair);
+        }
+        if (themePreset != null) {
+            brand.put("themePreset", themePreset);
         }
         if (ctaFooter != null) {
             brand.put("ctaFooter", ctaFooter);

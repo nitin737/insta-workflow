@@ -1,6 +1,7 @@
 import { useState, type ChangeEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { AlertTriangle, Code2, Loader2, Minimize2, Plus, RefreshCw, SlidersHorizontal, Sparkles, Trash2, Wrench } from 'lucide-react';
 import type {
+  BentoGridSlideBlock,
   CarouselData,
   DiagramSlideBlock,
   HookStatSlideBlock,
@@ -29,6 +30,7 @@ import DiagramSlideForm from './DiagramSlideForm';
 import StepCodeSlideForm from './StepCodeSlideForm';
 import VsTableSlideForm from './VsTableSlideForm';
 import HookStatSlideForm from './HookStatSlideForm';
+import BentoGridSlideForm from './BentoGridSlideForm';
 import {
   SLIDE_TABS,
   addSlideListItem,
@@ -1005,6 +1007,16 @@ export default function TabbedSlideEditor({
           return renderSlide3Form();
         case 'DEEP_DIVE_GRID':
           return renderSlide4Form();
+        case 'BENTO_GRID':
+          return (
+            <BentoGridSlideForm
+              idPrefix={idPrefix}
+              block={activeBlock as BentoGridSlideBlock}
+              onChange={(nextBlock) =>
+                onRawDataChange(updateSlideBlockAt(rawData, safeVariableIndex, nextBlock))
+              }
+            />
+          );
         case 'DIAGRAM':
           return (
             <DiagramSlideForm

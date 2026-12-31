@@ -82,10 +82,10 @@ const createMockCanvas = (opts?: {
   }) as unknown as HTMLCanvasElement;
 
 describe('E03-REQ-09: 9:16 aspect ratio, safe-zone constants, and JPEG export', () => {
-  it('supports 9:16 (1080x1920) while keeping 1:1 default and safe-zone 250px', () => {
+  it('supports 9:16 (1080x1920) while keeping 4:5 default and safe-zone 250px', () => {
     assert.equal(STORY_SAFE_ZONE_PX, 250);
     assert.equal(parseAspectRatio('9:16'), '9:16');
-    assert.equal(parseAspectRatio(' 9:16 '), '1:1');
+    assert.equal(parseAspectRatio(' 9:16 '), '4:5');
     assert.deepEqual(getSlideDimensions('9:16'), { width: 1080, height: 1920 });
     assert.equal(formatSlideDimensions('9:16'), '1080×1920');
 
@@ -98,7 +98,7 @@ describe('E03-REQ-09: 9:16 aspect ratio, safe-zone constants, and JPEG export', 
     assert.equal(resolveMediaFormatAspect('STORY', '1:1'), '9:16');
     assert.equal(resolveMediaFormatAspect('SINGLE_IMAGE', '9:16'), '4:5');
     assert.equal(resolveMediaFormatAspect('SINGLE_IMAGE', '1:1'), '1:1');
-    assert.equal(resolveMediaFormatAspect('CAROUSEL', '9:16'), '1:1');
+    assert.equal(resolveMediaFormatAspect('CAROUSEL', '9:16'), '4:5');
   });
 
   it('exports single-frame JPEG at quality 0.9 with .jpg filename without changing PNG naming', async () => {

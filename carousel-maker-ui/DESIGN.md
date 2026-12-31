@@ -1,7 +1,7 @@
 ---
-name: Go-AI Tech Neon
-version: 0.3.0
-description: "Carousel frame and Studio workspace design system combining deep obsidian surfaces with Go Cyan and Neural Violet accents."
+name: Go-AI Tech Neon (Refined Obsidian Bento)
+version: 0.4.0
+description: "Carousel frame (4:5 default, Option C Refined Obsidian Bento) and Studio workspace design system combining #0B0F19 obsidian surfaces with #111827 cards, #222D40 1px hairlines, and Go Cyan / Neural Violet accents."
 colors:
   # Exported Carousel Frame Tokens (unchanged baseline)
   primary: "#0B0F19"        # Deep Matte Tech Obsidian (Background)
@@ -80,13 +80,14 @@ components:
   carousel-frame:
     backgroundColor: "{colors.primary}"
     width: "1080px"
-    height: "1080px" # 1:1 Square (default) or 1350px for 4:5 Portrait mode
-    padding: "{spacing.lg}"
+    height: "1350px" # 4:5 Portrait (default, Graph API max) or 1080px for 1:1 Square mode
+    padding: "72px 68px 68px"
   code-block:
-    backgroundColor: "{colors.secondary}"
-    rounded: "{rounded.md}"
-    padding: "{spacing.md}"
-    border: "1px solid {colors.neutral-muted}"
+    backgroundColor: "#0F141F"
+    rounded: "12px"
+    padding: "20px 0"
+    border: "1px solid #222D40"
+    fontSize: "1.5rem" # 24px minimum mobile-legible floor on 1080px canvas
   badge-go:
     backgroundColor: "rgba(0, 173, 216, 0.1)"
     textColor: "{colors.tertiary}"
@@ -155,6 +156,23 @@ High-retention tech blogging meets architectural minimalism. The interface repli
 The system now spans two coupled layers anchored in the approved interactive prototypes (`_bmad-output/initiative-carousel-studio-mvp/mockups/carousel-studio-mvp-prototype.html` and `insights-e06-prototype.html`) and synced against shipped `carousel-maker-ui` (`v0.3.0`, 2026-12-30):
 1. **Exported Media Frames** — renderable `CAROUSEL` (`1080×1080` 1:1 or `1080×1350` 4:5), `SINGLE_IMAGE` (`1:1`/`4:5` JPEG), `STORY` (`1080×1920` 9:16 JPEG with 250px top/bottom chrome safe zones), and `REEL` (`9:16` MP4 + cover), customizable per Brand Kit.
 2. **Studio Workspace Shell** — four routed views (`Classic Studio`, `Auto-Generate (API)`, `Publish Queue`, `Insights`) plus shared modals (`Accounts`, `Brand Kits`, `Draft Library`, `Publish / Schedule`, `Repurpose`, `QueueJobDrawer`).
+
+> **Option C — Refined Obsidian Bento (`v0.4.0`, 2026-12-31):**
+> - Default `CAROUSEL` & `PDF` export ratio upgraded from `1:1` (`1080×1080`) to **`4:5` (`1080×1350`)** (`1:1` remains explicitly selectable).
+> - Inner slides use crisp `#111827` cards, `#222D40` `1px` hairlines, `54px` subtle grid background, zero dual neon blur orbs, top progress bar + brand chip, and clean bottom rail (no heavy glass pill button).
+> - Code slides (`CODE_DIFF` / `Slide3`, `STEP_CODE`, `QUICKSTART_CTA`) enforce **`>=24px` (`1.5rem`)** monospace typography; `CODE_DIFF` renders a unified offline Shiki-style diff window with line numbers, `+`/`−` diff gutter bands, and dimmed boilerplate.
+> - `DEEP_DIVE_GRID` (`Slide4`) renders an **asymmetric Bento grid** (`.bento-grid`, featured full-width hero cell when `points.length >= 3`).
+> - **Slide 1 (`REPO_HERO`) layout is intentionally preserved** (`GithubHeader`, `GithubHero`, `GithubStats`, `GithubLanguageBar`, `GithubContributors`) with Option C color, contrast, and typography polish only.
+> - Mockup reference: `_bmad-output/design-direction-carousel-templates/mockups/carousel-template-comparison.html`.
+
+> **Editorial Theme System, SSR Shiki & Bento Reference (`v0.5.0`, 2026-12-31):**
+> - **3 Brand Kit Theme Presets** (selectable in Brand Kit modal; scoped to `#slide-N` / `.slide-inner`, never mutating shell `:root`):
+>   - `obsidian-bento`: `#0B0F19` canvas, `#111827` cards, `#222D40` 1px hairlines, `#22D3EE` cyan accent, subtle 54px grid, Shiki `vesper`.
+>   - `matte-dark`: `#0C0E12` canvas, `#13161C` cards, `#232730` 1px hairlines, `6px–8px` radii, single accent `#5E6AD2`, solid matte, zero glow/blur, Shiki `github-dark`.
+>   - `editorial-paper`: `#F5F3EE` warm off-white paper, `#FFFFFF` cards, `#D6D0C4` hairlines, `#111318` ink, `Lora` serif headings + `JetBrains Mono` code, muted vermilion (`#C2410C`), cobalt (`#1D4ED8`), or teal (`#0F766E`) accent chips, Shiki `github-light`.
+> - **SSR Shiki (`@shikijs/transformers`):** `renderer/` replaces Prism with cached async Shiki supporting `[!code focus]`, `[!code ++]`/`[!code --]`, optional CSS line numbers, and a strict **`<= 10` lines** rule across validator, linter, and prompts.
+> - **`BENTO_GRID` Archetype (10th `SlideBlock`):** 2–3 asymmetric cells mixing `stat`, `checklist`, and `snippet` (`<= 10` lines).
+> - **`DiagramSlide` v2:** Strict topological `LR`/`TB` layered lanes, optional subsystem role icons (`db`, `cache`, `queue`, `api`, `client`), `18px–19px` edge labels above nodes, and theme-aware SVG variables.
 
 > **Note (`epic-studio-parity-and-ai`):** `SlideBlock` v2 (`STEP_CODE`, `VS_TABLE`, `HOOK_STAT`), pre-publish linting, sandboxed SSR HTML preview, and Classic Studio per-slide AI revisions / 3 caption variants (`Story 4`) are implemented across Studio, `insta-api`, and `renderer`.
 

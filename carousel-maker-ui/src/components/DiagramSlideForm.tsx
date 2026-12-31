@@ -1,5 +1,5 @@
 import { Plus, Trash2 } from 'lucide-react';
-import type { DiagramEdge, DiagramNode, DiagramSlideBlock } from '../types/carousel';
+import type { DiagramDirection, DiagramEdge, DiagramNode, DiagramRole, DiagramSlideBlock } from '../types/carousel';
 import { updateDiagramEdgeList, updateDiagramNodeList } from '../utils/slideBlockAdapter';
 
 export interface DiagramSlideFormProps {
@@ -9,6 +9,14 @@ export interface DiagramSlideFormProps {
 }
 
 const NODE_KIND_OPTIONS = ['client', 'service', 'queue', 'db'] as const;
+const NODE_ROLE_OPTIONS: ReadonlyArray<{ value: '' | DiagramRole; label: string }> = [
+  { value: '', label: 'Auto icon' },
+  { value: 'db', label: 'Database (db)' },
+  { value: 'cache', label: 'Cache' },
+  { value: 'queue', label: 'Queue' },
+  { value: 'api', label: 'API' },
+  { value: 'client', label: 'Client' },
+];
 
 export default function DiagramSlideForm({ idPrefix, block, onChange }: DiagramSlideFormProps) {
   const nodes: DiagramNode[] = Array.isArray(block.nodes) ? block.nodes : [];
@@ -44,6 +52,21 @@ export default function DiagramSlideForm({ idPrefix, block, onChange }: DiagramS
           onChange={(e) => onChange({ ...block, caption: e.target.value })}
           placeholder="Explain how data flows across the nodes…"
         />
+      </div>
+
+      <div className="form-field">
+        <label className="caption-field-label" htmlFor={fieldId('direction')}>
+          Lane Direction
+        </label>
+        <select
+          id={fieldId('direction')}
+          className="channel-handle-input channel-handle-input--select form-input-compact"
+          value={block.direction ?? 'LR'}
+          onChange={(e) => onChange({ ...block, direction: e.target.value as DiagramDirection })}
+        >
+          <option value="LR">Left → Right (LR)</option>
+          <option value="TB">Top → Bottom (TB)</option>
+        </select>
       </div>
 
       <div className="form-list-section">
@@ -162,10 +185,70 @@ export default function DiagramSlideForm({ idPrefix, block, onChange }: DiagramS
                     placeholder="Sublabel"
                   />
                 </div>
+                <div className="form-row-2">
+                  <select
+                    aria-label={`Node ${idx + 1} role icon`}
+                    className="channel-handle-input channel-handle-input--select form-input-compact"
+                    value={node.role ?? ''}
+                    onChange={(e) =>
+                      onChange(
+                        updateDiagramNodeList(block, (prev) =>
+                          prev.map((item, i) =>
+                            i === idx
+                              ? { ...item, role: (e.target.value || undefined) as DiagramRole | undefined }
+                              : item,
+                          ),
+                        ),
+                      )
+                    }
+                  >
+                    {NODE_ROLE_OPTIONS.map((opt) => (
+                      <option key={opt.label} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    type="number"
+                    min={0}
+                    max={3}
+                    aria-label={`Node ${idx + 1} layer`}
+                    className="channel-handle-input form-input-compact"
+                    value={node.layer ?? ''}
+                    onChange={(e) => {
+                      const raw = e.target.value;
+                      onChange(
+                        updateDiagramNodeList(block, (prev) =>
+                          prev.map((item, i) =>
+                            i === idx
+                              ? { ...item, layer: raw === '' ? undefined : Number(raw) }
+                              : item,
+                          ),
+                        ),
+                      );
+                    }}
+                    placeholder="Lane (auto 0–3)"
+                  />
+                </div>
               </div>
             ))}
           </div>
         )}
+      </div>
+
+      <div className="form-field">
+        <label className="caption-field-label" htmlFor={fieldId('direction')}>
+          Lane Direction
+        </label>
+        <select
+          id={fieldId('direction')}
+          className="channel-handle-input channel-handle-input--select form-input-compact"
+          value={block.direction ?? 'LR'}
+          onChange={(e) => onChange({ ...block, direction: e.target.value as DiagramDirection })}
+        >
+          <option value="LR">Left → Right (LR)</option>
+          <option value="TB">Top → Bottom (TB)</option>
+        </select>
       </div>
 
       <div className="form-list-section">

@@ -16,7 +16,8 @@ import java.util.List;
         @JsonSubTypes.Type(value = SlideBlock.QuickstartCtaSlide.class, name = "QUICKSTART_CTA"),
         @JsonSubTypes.Type(value = SlideBlock.StepCodeSlide.class, name = "STEP_CODE"),
         @JsonSubTypes.Type(value = SlideBlock.VsTableSlide.class, name = "VS_TABLE"),
-        @JsonSubTypes.Type(value = SlideBlock.HookStatSlide.class, name = "HOOK_STAT")
+        @JsonSubTypes.Type(value = SlideBlock.HookStatSlide.class, name = "HOOK_STAT"),
+        @JsonSubTypes.Type(value = SlideBlock.BentoGridSlide.class, name = "BENTO_GRID")
 })
 public sealed interface SlideBlock permits
         SlideBlock.RepoHeroSlide,
@@ -27,7 +28,8 @@ public sealed interface SlideBlock permits
         SlideBlock.QuickstartCtaSlide,
         SlideBlock.StepCodeSlide,
         SlideBlock.VsTableSlide,
-        SlideBlock.HookStatSlide {
+        SlideBlock.HookStatSlide,
+        SlideBlock.BentoGridSlide {
 
     record RepoHeroSlide(
             String owner,
@@ -77,8 +79,27 @@ public sealed interface SlideBlock permits
             List<DiagramNode> nodes,
             List<DiagramEdge> edges,
             String caption,
+            @JsonPropertyDescription("Flow direction: 'LR' (left-to-right, default) or 'TB' (top-to-bottom)") String direction,
             String backgroundImage) implements SlideBlock {
-        public record DiagramNode(String id, String label, String sublabel, String kind) {
+        public DiagramSlide(
+                String headline,
+                List<DiagramNode> nodes,
+                List<DiagramEdge> edges,
+                String caption,
+                String backgroundImage) {
+            this(headline, nodes, edges, caption, "LR", backgroundImage);
+        }
+
+        public record DiagramNode(
+                String id,
+                String label,
+                String sublabel,
+                String kind,
+                @JsonPropertyDescription("Optional subsystem icon role: db, cache, queue, api, or client") String role,
+                @JsonPropertyDescription("Optional explicit lane index (0..3)") Integer layer) {
+            public DiagramNode(String id, String label, String sublabel, String kind) {
+                this(id, label, sublabel, kind, null, null);
+            }
         }
 
         public record DiagramEdge(String from, String to, String label) {
@@ -127,5 +148,24 @@ public sealed interface SlideBlock permits
             @JsonPropertyDescription("Supporting headline or takeaway beneath the metric/quote") String headline,
             @JsonPropertyDescription("Optional source, benchmark note, or quote attribution") String attribution,
             String backgroundImage) implements SlideBlock {
+    }
+
+    record BentoGridSlide(
+            @JsonPropertyDescription("Headline for the asymmetric Bento reference slide") String headline,
+            @JsonPropertyDescription("2 to 3 asymmetric cells mixing 'stat', 'checklist', and 'snippet'") List<BentoCell> cells,
+            @JsonPropertyDescription("Optional short bottom takeaway caption") String caption,
+            String backgroundImage) implements SlideBlock {
+        public record BentoCell(
+                @JsonPropertyDescription("Cell variant: 'stat', 'checklist', or 'snippet'") String kind,
+                @JsonPropertyDescription("Optional uppercase micro-label") String label,
+                @JsonPropertyDescription("Optional cell heading") String title,
+                @JsonPropertyDescription("Stat hero value when kind='stat'") String value,
+                @JsonPropertyDescription("Supporting stat detail when kind='stat'") String detail,
+                @JsonPropertyDescription("1 to 4 concise bullet strings when kind='checklist'") List<String> items,
+                @JsonPropertyDescription("Code snippet without markdown fences (<= 10 lines) when kind='snippet'") String code,
+                @JsonPropertyDescription("Language when kind='snippet'") String language,
+                @JsonPropertyDescription("Optional tab filename when kind='snippet'") String fileName,
+                @JsonPropertyDescription("Optional line-number toggle when kind='snippet'") Boolean showLineNumbers) {
+        }
     }
 }

@@ -55,7 +55,7 @@ public class RenderingService {
     private static final Logger log = LoggerFactory.getLogger(RenderingService.class);
 
     private static final int VIEWPORT_WIDTH = 1080;
-    private static final int VIEWPORT_HEIGHT = 1080;
+    private static final int VIEWPORT_HEIGHT = 1350;
     public static final int MAX_JPEG_BYTES = 8 * 1024 * 1024;
     static final int[] JPEG_QUALITY_STEPS = {90, 80, 70, 60, 50, 40, 30};
     private static final String DEFAULT_TEMPLATE = "v1";
@@ -291,7 +291,7 @@ public class RenderingService {
                         page.waitForLoadState();
                         pdfBytes = page.pdf(new Page.PdfOptions()
                                 .setWidth("1080px")
-                                .setHeight("1080px")
+                                .setHeight("1350px")
                                 .setPrintBackground(true));
                     }
                 }
@@ -658,8 +658,8 @@ public class RenderingService {
 
     private void applyOverflowQa(Page page, String selector, int slideNumber) {
         String[][] scaleSteps = {
-                {"0.82rem", "0.94"},
-                {"0.72rem", "0.86"}
+                {"1.35rem", "0.94"},
+                {"1.2rem", "0.86"}
         };
 
         for (String[] step : scaleSteps) {
