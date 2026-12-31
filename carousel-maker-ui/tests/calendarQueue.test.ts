@@ -238,10 +238,14 @@ describe('Story 5.1 — fetchCarouselJobs range params & createdAt parsing (E05-
       baseUrl: 'http://api.test',
       from: '2026-12-01',
       to: '2027-01-01',
+      tz: 'Asia/Kolkata',
       fetchImpl: mockFetch,
     });
 
-    assert.equal(capturedUrl, 'http://api.test/api/v1/carousels?from=2026-12-01&to=2027-01-01');
+    assert.equal(
+      capturedUrl,
+      'http://api.test/api/v1/carousels?from=2026-12-01&to=2027-01-01&tz=Asia%2FKolkata',
+    );
     assert.equal(result[0].createdAt, '2026-12-03T10:00:00');
   });
 

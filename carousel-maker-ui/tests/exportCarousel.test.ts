@@ -48,10 +48,10 @@ const createMockCanvas = (opts?: {
 
 describe('export filenames and caption formatting', () => {
   it('preserves single-slide PNG naming contract and sanitizes filenames', () => {
-    assert.equal(buildSlideFileName('cobra', 1, FIXED_DATE), 'cobra_slide_1_25-12-2026.png');
-    assert.equal(buildSlideFileName('My / Cool Repo', 5, FIXED_DATE), 'my_cool_repo_slide_5_25-12-2026.png');
-    assert.equal(buildBundleFileName('cobra', 'zip', FIXED_DATE), 'cobra_25-12-2026.zip');
-    assert.equal(buildBundleFileName('cobra', 'pdf', FIXED_DATE), 'cobra_25-12-2026.pdf');
+    assert.equal(buildSlideFileName('cobra', 1, FIXED_DATE), 'cobra_slide_1_2026-12-25.png');
+    assert.equal(buildSlideFileName('My / Cool Repo', 5, FIXED_DATE), 'my_cool_repo_slide_5_2026-12-25.png');
+    assert.equal(buildBundleFileName('cobra', 'zip', FIXED_DATE), 'cobra_2026-12-25.zip');
+    assert.equal(buildBundleFileName('cobra', 'pdf', FIXED_DATE), 'cobra_2026-12-25.pdf');
     assert.equal(resolveExportBaseName('   ///   '), 'carousel');
     assert.equal(resolveExportBaseName(''), 'carousel');
   });
@@ -99,7 +99,7 @@ describe('exportCarouselAsZip', () => {
 
     assert.equal(capturedSizes.length, 5);
     assert.equal(downloads.length, 1);
-    assert.equal(downloads[0].fileName, 'spf13_cobra_25-12-2026.zip');
+    assert.equal(downloads[0].fileName, 'spf13_cobra_2026-12-25.zip');
 
     const zipBytes = await downloads[0].blob.arrayBuffer();
     const archive = await JSZip.loadAsync(zipBytes);
@@ -107,14 +107,14 @@ describe('exportCarouselAsZip', () => {
 
     assert.deepEqual(entryNames, [
       'caption.txt',
-      'spf13_cobra_slide_1_25-12-2026.png',
-      'spf13_cobra_slide_2_25-12-2026.png',
-      'spf13_cobra_slide_3_25-12-2026.png',
-      'spf13_cobra_slide_4_25-12-2026.png',
-      'spf13_cobra_slide_5_25-12-2026.png',
+      'spf13_cobra_slide_1_2026-12-25.png',
+      'spf13_cobra_slide_2_2026-12-25.png',
+      'spf13_cobra_slide_3_2026-12-25.png',
+      'spf13_cobra_slide_4_2026-12-25.png',
+      'spf13_cobra_slide_5_2026-12-25.png',
     ]);
 
-    const firstPng = await archive.file('spf13_cobra_slide_1_25-12-2026.png')!.async('uint8array');
+    const firstPng = await archive.file('spf13_cobra_slide_1_2026-12-25.png')!.async('uint8array');
     assert.deepEqual(firstPng.slice(0, PNG_SIGNATURE.length), PNG_SIGNATURE);
 
     const captionContent = await archive.file('caption.txt')!.async('string');
@@ -252,7 +252,7 @@ describe('createPdfDocument and exportCarouselAsPdf', () => {
     });
 
     assert.equal(downloads.length, 1);
-    assert.equal(downloads[0].fileName, 'cobra_25-12-2026.pdf');
+    assert.equal(downloads[0].fileName, 'cobra_2026-12-25.pdf');
 
     const pdfBytes = await downloads[0].blob.text();
     assert.ok(pdfBytes.startsWith('%PDF-'));

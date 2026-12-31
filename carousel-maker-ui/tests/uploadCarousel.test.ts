@@ -81,8 +81,8 @@ describe('captureSlidePngBlobs', () => {
         [5, 1080, 1350],
       ],
     );
-    assert.equal(slides[0].fileName, 'spf13_cobra_slide_1_25-12-2026.png');
-    assert.equal(slides[4].fileName, 'spf13_cobra_slide_5_25-12-2026.png');
+    assert.equal(slides[0].fileName, 'spf13_cobra_slide_1_2026-12-25.png');
+    assert.equal(slides[4].fileName, 'spf13_cobra_slide_5_2026-12-25.png');
     for (const slide of slides) {
       assert.equal(slide.blob.type, 'image/png');
       assert.ok(slide.blob.size > 0);
@@ -185,7 +185,7 @@ describe('uploadCarouselSlides', () => {
     assert.equal(form.get('topic'), 'spf13/cobra');
     assert.equal(form.get('caption'), 'Build clean Go CLIs');
     assert.equal(form.get('hashtags'), '#golang #cli');
-    assert.equal(form.get('scheduledAt'), '2026-12-28T09:30:00');
+    assert.equal(form.get('scheduledAt'), new Date(2026, 11, 28, 9, 30, 0, 0).toISOString());
     assert.equal(form.get('approveImmediately'), 'true');
 
     assert.equal(result.status, 'APPROVED');
@@ -249,7 +249,7 @@ describe('uploadCarouselSlides', () => {
           {
             files: [{ blob: pngBlob() }],
             topic: 'cobra',
-            scheduledAt: '2026-12-28T09:30:00Z',
+            scheduledAt: '2026-12-28 09:30',
           },
           { fetchImpl: guardFetch },
         ),

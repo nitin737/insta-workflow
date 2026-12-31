@@ -29,7 +29,8 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
-import java.time.LocalDateTime;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -166,7 +167,7 @@ class PublishingAndUploadBoundaryE2eTests {
         Job job = new Job(topic, JobStatus.APPROVED);
         job.setImageUrls(List.of("https://res.cloudinary.com/demo/image/upload/slide1.png"));
         job.setCaption("E2E retry test");
-        job.setScheduledAt(LocalDateTime.now().minusMinutes(1));
+        job.setScheduledAt(Instant.now().minus(1, ChronoUnit.MINUTES));
         return jobRepository.save(job);
     }
 

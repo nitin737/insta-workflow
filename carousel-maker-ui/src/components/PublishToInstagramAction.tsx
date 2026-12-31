@@ -43,6 +43,7 @@ import {
   lintCarouselBeforePublish,
   type LintWarning,
 } from '../utils/publishLinter';
+import { getBrowserTimeZoneShortLabel } from '../utils/dateTime';
 import {
   getFormatChipVariant,
   getStatusLabel,
@@ -603,7 +604,7 @@ export default function PublishToInstagramAction({
                   <div className="publish-field publish-field--grow">
                     <label htmlFor={scheduleInputId} className="publish-label">
                       <Calendar size={13} aria-hidden="true" />
-                      Schedule At (optional)
+                      Schedule At ({getBrowserTimeZoneShortLabel()}, optional)
                     </label>
                     <input
                       id={scheduleInputId}

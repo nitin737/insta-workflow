@@ -1,3 +1,4 @@
+import { getBrowserTimeZone } from '../utils/dateTime.ts';
 import type { CarouselData, SlideBlock } from '../types/carousel';
 import type { AspectRatio, MediaFormat } from '../utils/slideHelpers.ts';
 import {
@@ -376,12 +377,23 @@ export const fetchGeneratedCarouselJson = async (
     repo = normalizeGitHubTopic(params.repoInput);
   }
   const baseUrl = getInstaApiBaseUrl(options.baseUrl);
+  let normalizedTargetDate: string | undefined;
+  if (typeof params.targetDate === 'string' && params.targetDate.trim()) {
+    try {
+      normalizedTargetDate = normalizeScheduledAtInput(params.targetDate) ?? undefined;
+    } catch (err: unknown) {
+      throw new InstaApiError(
+        err instanceof Error ? err.message : 'Invalid targetDate value.',
+        'VALIDATION',
+      );
+    }
+  }
   const requestUrl = buildCarouselJsonUrl(
     baseUrl,
     repo.topic,
     params.pillar ?? DEFAULT_PILLAR,
     params.tone ?? DEFAULT_TONE,
-    params.targetDate,
+    normalizedTargetDate,
     params.deckFormat,
     nonRepo ? params.slideCount : undefined,
   );
@@ -687,6 +699,7 @@ const requireJobId = (jobId: string): string => {
 export interface FetchCarouselJobsOptions extends QueueRequestOptions {
   from?: string | null;
   to?: string | null;
+  tz?: string | null;
   instagramAccountId?: string | null;
 }
 
@@ -710,6 +723,10 @@ export const fetchCarouselJobs = async (
   if (from && to) {
     params.set('from', from);
     params.set('to', to);
+    const tz = options.tz?.trim() || getBrowserTimeZone();
+    if (tz) {
+      params.set('tz', tz);
+    }
   }
   if (instagramAccountId) {
     params.set('instagramAccountId', instagramAccountId);

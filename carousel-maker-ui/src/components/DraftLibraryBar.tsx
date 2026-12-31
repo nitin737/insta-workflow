@@ -43,16 +43,9 @@ export interface DraftLibraryBarProps {
   onDismissError: () => void;
 }
 
-const formatUpdatedAt = (iso: string): string => {
-  const parsed = new Date(iso);
-  if (Number.isNaN(parsed.getTime())) return iso;
-  return parsed.toLocaleString(undefined, {
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-};
+import { formatLocalDateTimeCompact } from '../utils/dateTime';
+
+const formatUpdatedAt = (iso: string): string => formatLocalDateTimeCompact(iso);
 
 export default function DraftLibraryBar({
   drafts,

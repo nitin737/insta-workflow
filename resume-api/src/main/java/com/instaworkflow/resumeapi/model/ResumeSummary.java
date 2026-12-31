@@ -1,6 +1,6 @@
 package com.instaworkflow.resumeapi.model;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.UUID;
 
 public record ResumeSummary(
@@ -8,6 +8,6 @@ public record ResumeSummary(
     String title,
     Integer version,
     String defaultTemplateId,
-    LocalDateTime createdAt,
-    LocalDateTime updatedAt
+    Instant createdAt,
+    Instant updatedAt
 ) {}

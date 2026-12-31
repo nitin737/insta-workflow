@@ -88,7 +88,7 @@ describe('Story 4.1 — submitCarouselJob & fetchCarouselJobById (E04-REQ-01, E0
       topic: 'Go Channels',
       pillar: 'Go Bites',
       tone: 'punchy',
-      targetDate: '2026-12-30T09:30:00',
+      targetDate: new Date(2026, 11, 30, 9, 30, 0, 0).toISOString(),
       templateName: 'v1',
     });
     assert.equal(created.status, 'PENDING');

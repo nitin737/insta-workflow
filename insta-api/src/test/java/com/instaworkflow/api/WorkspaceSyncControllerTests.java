@@ -315,16 +315,30 @@ class WorkspaceSyncControllerTests {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
-                                  "name": "Offset Draft Fallback",
+                                  "name": "Offset Draft Blank Fallback",
+                                  "source": "classic",
+                                  "data": {},
+                                  "createdAt": "   ",
+                                  "updatedAt": ""
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.createdAt").value("2026-12-27T04:30:00Z"))
+                .andExpect(jsonPath("$.updatedAt").isNotEmpty());
+
+        mockMvc.perform(put("/api/v1/drafts/draft-tz")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "name": "Offset Draft Invalid",
                                   "source": "classic",
                                   "data": {},
                                   "createdAt": "   ",
                                   "updatedAt": "not-a-date"
                                 }
                                 """))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.createdAt").value("2026-12-27T04:30:00Z"))
-                .andExpect(jsonPath("$.updatedAt").isNotEmpty());
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value(org.hamcrest.Matchers.containsString("Invalid 'updatedAt'")));
 
         mockMvc.perform(put("/api/v1/brand-kits/kit-tz")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -344,14 +358,13 @@ class WorkspaceSyncControllerTests {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
-                                  "name": "Offset Kit Neg",
+                                  "name": "Offset Kit Invalid",
                                   "handle": "@tz_test",
                                   "createdAt": "not-a-date",
                                   "updatedAt": "2026-12-27T10:00:00-04:00"
                                 }
                                 """))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.createdAt").value("2026-12-27T04:30:00Z"))
-                .andExpect(jsonPath("$.updatedAt").value("2026-12-27T14:00:00Z"));
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value(org.hamcrest.Matchers.containsString("Invalid 'createdAt'")));
     }
 }

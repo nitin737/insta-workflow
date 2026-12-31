@@ -1,6 +1,6 @@
 package com.instaworkflow.resumeapi.model;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.UUID;
 
 public record JobStatusResponse(
@@ -12,8 +12,8 @@ public record JobStatusResponse(
     int webhookAttempts,
     String errorMessage,
     Long durationMs,
-    LocalDateTime createdAt,
-    LocalDateTime completedAt
+    Instant createdAt,
+    Instant completedAt
 ) {
     public static JobStatusResponse from(GenerationJob job) {
         return new JobStatusResponse(

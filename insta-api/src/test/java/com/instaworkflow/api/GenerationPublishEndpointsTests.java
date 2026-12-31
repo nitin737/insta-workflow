@@ -23,7 +23,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -84,7 +84,7 @@ class GenerationPublishEndpointsTests {
     private Job saveJob(String topic, JobStatus status) {
         Job job = new Job(topic, status);
         job.setImageUrls(List.of("https://res.cloudinary.com/demo/slide1.png"));
-        job.setScheduledAt(LocalDateTime.of(2026, 12, 25, 18, 0));
+        job.setScheduledAt(Instant.parse("2026-12-25T18:00:00Z"));
         return jobRepository.save(job);
     }
 

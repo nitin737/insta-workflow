@@ -14,9 +14,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.instaworkflow.api.util.TimestampParser;
 import java.time.Instant;
-import java.time.OffsetDateTime;
-import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -95,10 +94,18 @@ public class DraftController {
         }
 
         Instant now = Instant.now();
-        Instant createdAt = parseInstantOrFallback(
-                request.createdAt(),
-                existing.map(CarouselDraftEntity::getCreatedAt).orElse(now));
-        Instant updatedAt = parseInstantOrFallback(request.updatedAt(), now);
+        final Instant createdAt;
+        final Instant updatedAt;
+        try {
+            Instant parsedCreatedAt = TimestampParser.parseOptionalInstant(request.createdAt(), "createdAt");
+            createdAt = parsedCreatedAt != null
+                    ? parsedCreatedAt
+                    : existing.map(CarouselDraftEntity::getCreatedAt).orElse(now);
+            Instant parsedUpdatedAt = TimestampParser.parseOptionalInstant(request.updatedAt(), "updatedAt");
+            updatedAt = parsedUpdatedAt != null ? parsedUpdatedAt : now;
+        } catch (IllegalArgumentException ex) {
+            return ResponseEntity.badRequest().body(Map.of("error", ex.getMessage()));
+        }
 
         CarouselDraftEntity entity = existing.orElseGet(CarouselDraftEntity::new);
         entity.setId(id);
@@ -163,15 +170,6 @@ public class DraftController {
         if (value == null) return null;
         String trimmed = value.trim();
         return trimmed.isEmpty() ? null : trimmed;
-    }
-
-    private static Instant parseInstantOrFallback(String raw, Instant fallback) {
-        if (raw == null || raw.isBlank()) return fallback;
-        try {
-            return OffsetDateTime.parse(raw.trim()).toInstant();
-        } catch (DateTimeParseException ignored) {
-            return fallback;
-        }
     }
 
     public record DraftUpsertRequest(

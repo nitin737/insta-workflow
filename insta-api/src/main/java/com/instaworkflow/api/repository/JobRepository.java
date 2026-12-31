@@ -9,7 +9,7 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -37,7 +37,7 @@ public interface JobRepository extends JpaRepository<Job, UUID> {
     java.util.Optional<Job> findByIdAndTenantId(UUID id, Long tenantId);
 
     @Query("SELECT j FROM Job j WHERE j.status = :status AND (j.scheduledAt IS NULL OR j.scheduledAt <= :now)")
-    List<Job> findReadyToPublish(@Param("status") JobStatus status, @Param("now") LocalDateTime now);
+    List<Job> findReadyToPublish(@Param("status") JobStatus status, @Param("now") Instant now);
 
     @Query("""
             SELECT j FROM Job j
@@ -46,8 +46,8 @@ public interface JobRepository extends JpaRepository<Job, UUID> {
             ORDER BY COALESCE(j.scheduledAt, j.createdAt) DESC
             """)
     List<Job> findInDateRange(
-            @Param("from") LocalDateTime from,
-            @Param("to") LocalDateTime to);
+            @Param("from") Instant from,
+            @Param("to") Instant to);
 
     @Query("""
             SELECT j FROM Job j
@@ -58,8 +58,8 @@ public interface JobRepository extends JpaRepository<Job, UUID> {
             """)
     List<Job> findByTenantIdInDateRange(
             @Param("tenantId") Long tenantId,
-            @Param("from") LocalDateTime from,
-            @Param("to") LocalDateTime to);
+            @Param("from") Instant from,
+            @Param("to") Instant to);
 
     @Query("""
             SELECT j FROM Job j
@@ -70,8 +70,8 @@ public interface JobRepository extends JpaRepository<Job, UUID> {
             """)
     List<Job> findByInstagramAccountIdInDateRange(
             @Param("instagramAccountId") UUID instagramAccountId,
-            @Param("from") LocalDateTime from,
-            @Param("to") LocalDateTime to);
+            @Param("from") Instant from,
+            @Param("to") Instant to);
 
     @Query("""
             SELECT j FROM Job j
@@ -84,8 +84,8 @@ public interface JobRepository extends JpaRepository<Job, UUID> {
     List<Job> findByTenantIdAndInstagramAccountIdInDateRange(
             @Param("tenantId") Long tenantId,
             @Param("instagramAccountId") UUID instagramAccountId,
-            @Param("from") LocalDateTime from,
-            @Param("to") LocalDateTime to);
+            @Param("from") Instant from,
+            @Param("to") Instant to);
 
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Transactional

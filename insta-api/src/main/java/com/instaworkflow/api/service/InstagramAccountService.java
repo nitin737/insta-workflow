@@ -14,11 +14,10 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.instaworkflow.api.util.TimestampParser;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.OffsetDateTime;
-import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -297,20 +296,18 @@ public class InstagramAccountService {
     }
 
     private static Instant parseOptionalInstant(String raw, String field) {
-        if (raw == null || raw.isBlank()) {
-            return null;
+        try {
+            return TimestampParser.parseOptionalInstant(raw, field);
+        } catch (IllegalArgumentException ex) {
+            throw new BadRequestException(ex.getMessage());
         }
-        return parseRequiredInstant(raw, field);
     }
 
     private static Instant parseRequiredInstant(String raw, String field) {
-        if (raw == null || raw.isBlank()) {
-            throw new BadRequestException("'" + field + "' must be a valid ISO-8601 instant.");
-        }
         try {
-            return OffsetDateTime.parse(raw.trim()).toInstant();
-        } catch (DateTimeParseException ex) {
-            throw new BadRequestException("'" + field + "' must be a valid ISO-8601 instant.");
+            return TimestampParser.parseRequiredInstant(raw, field);
+        } catch (IllegalArgumentException ex) {
+            throw new BadRequestException(ex.getMessage());
         }
     }
 

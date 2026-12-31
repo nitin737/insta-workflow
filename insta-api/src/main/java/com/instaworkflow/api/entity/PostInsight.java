@@ -3,7 +3,7 @@ package com.instaworkflow.api.entity;
 import jakarta.persistence.*;
 import org.hibernate.annotations.CreationTimestamp;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.UUID;
 
 @Entity
@@ -43,7 +43,7 @@ public class PostInsight {
 
     @CreationTimestamp
     @Column(updatable = false)
-    private LocalDateTime capturedAt;
+    private Instant capturedAt;
 
     public UUID getId() { return id; }
     public void setId(UUID id) { this.id = id; }
@@ -84,6 +84,6 @@ public class PostInsight {
     public double getEngagementScore() { return engagementScore; }
     public void setEngagementScore(double engagementScore) { this.engagementScore = engagementScore; }
 
-    public LocalDateTime getCapturedAt() { return capturedAt; }
-    public void setCapturedAt(LocalDateTime capturedAt) { this.capturedAt = capturedAt; }
+    public Instant getCapturedAt() { return capturedAt; }
+    public void setCapturedAt(Instant capturedAt) { this.capturedAt = capturedAt; }
 }

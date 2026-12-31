@@ -1,3 +1,11 @@
+import {
+  datetimeLocalToUtcIso,
+  formatLocalDateTime,
+  isoToDatetimeLocal,
+  parseDateTimeInput,
+  toIsoDateKey,
+} from './dateTime.ts';
+
 export type JobStatus =
   | 'PENDING'
   | 'GENERATING'
@@ -108,12 +116,6 @@ const HASH_ROUTE_MAP: Readonly<Record<string, string>> = {
   '/insights/': '/#/insights',
 };
 
-const LOCAL_DATETIME_RE = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/;
-const DISPLAY_LOCAL_DATETIME_RE =
-  /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,9})?)?$/;
-const DISPLAY_OFFSET_DATETIME_RE =
-  /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,9})?)?(?:Z|[+-]\d{2}:\d{2})$/;
-
 /**
  * Normalizes direct SPA paths (`/auto`, `/queue` with optional trailing slash)
  * into their `HashRouter` URLs when no hash fragment is already present.
@@ -177,66 +179,22 @@ export const getHttpsThumbnailUrl = (
 };
 
 /**
- * Validates an HTML `datetime-local` value and formats it as an ISO local
- * datetime string (`YYYY-MM-DDTHH:mm:ss`, no timezone suffix) matching
- * `insta-api`'s `LocalDateTime` contract. Returns `null` for blank input.
+ * Validates an HTML `datetime-local` value (browser-local time) or explicit-offset
+ * ISO-8601 string and formats it as UTC ISO-8601 (`...Z`) matching `insta-api`'s
+ * `Instant` contract. Returns `null` for blank input.
  */
-export const normalizeScheduledAtInput = (raw: string): string | null => {
-  const trimmed = raw.trim();
-  if (!trimmed) {
-    return null;
-  }
-
-  const match = LOCAL_DATETIME_RE.exec(trimmed);
-  if (!match) {
-    throw new Error('Schedule time must be a valid date and time (YYYY-MM-DDTHH:mm).');
-  }
-
-  const year = Number(match[1]);
-  const month = Number(match[2]);
-  const day = Number(match[3]);
-  const hour = Number(match[4]);
-  const minute = Number(match[5]);
-  const second = match[6] ? Number(match[6]) : 0;
-
-  if (month < 1 || month > 12 || hour > 23 || minute > 59 || second > 59) {
-    throw new Error('Schedule time contains an out-of-range date or time value.');
-  }
-
-  const calendarCheck = new Date(Date.UTC(year, month - 1, day, hour, minute, second));
-  if (
-    calendarCheck.getUTCFullYear() !== year ||
-    calendarCheck.getUTCMonth() !== month - 1 ||
-    calendarCheck.getUTCDate() !== day
-  ) {
-    throw new Error('Schedule time refers to a calendar date that does not exist.');
-  }
-
-  return `${match[1]}-${match[2]}-${match[3]}T${match[4]}:${match[5]}:${String(second).padStart(2, '0')}`;
-};
+export const normalizeScheduledAtInput = (raw: string): string | null =>
+  datetimeLocalToUtcIso(raw, 'Schedule time');
 
 export const formatScheduledAt = (scheduledAt: string | null | undefined): string => {
   if (!scheduledAt || !scheduledAt.trim()) {
     return 'Immediate (unscheduled)';
   }
-  const trimmed = scheduledAt.trim();
-  const match = DISPLAY_LOCAL_DATETIME_RE.exec(trimmed) ?? DISPLAY_OFFSET_DATETIME_RE.exec(trimmed);
-  if (match) {
-    return `${match[1]}-${match[2]}-${match[3]} ${match[4]}:${match[5]}`;
-  }
-  return trimmed;
+  return formatLocalDateTime(scheduledAt, { includeTimeZone: true });
 };
 
-export const toDatetimeLocalValue = (scheduledAt: string | null | undefined): string => {
-  if (!scheduledAt || !scheduledAt.trim()) {
-    return '';
-  }
-  const match = DISPLAY_LOCAL_DATETIME_RE.exec(scheduledAt.trim());
-  if (!match) {
-    return '';
-  }
-  return `${match[1]}-${match[2]}-${match[3]}T${match[4]}:${match[5]}`;
-};
+export const toDatetimeLocalValue = (scheduledAt: string | null | undefined): string =>
+  isoToDatetimeLocal(scheduledAt);
 
 export interface QueueActionFeedback {
   kind: 'notice' | 'error';
@@ -453,8 +411,7 @@ export const computeQueueFilterCounts = (
   return counts;
 };
 
-export const toLocalDateKey = (date: Date): string =>
-  `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
+export const toLocalDateKey = toIsoDateKey;
 
 export const parseLocalDateKey = (dateKey: string): Date => {
   const match = DATE_KEY_RE.exec(dateKey.trim());
@@ -595,6 +552,8 @@ export const extractJobDateKey = (
 ): string | null => {
   const { value } = extractJobEffectiveTimestamp(job);
   if (!value) return null;
+  const parsed = parseDateTimeInput(value);
+  if (parsed) return toLocalDateKey(parsed);
   const match = DATE_PREFIX_RE.exec(value);
   return match ? `${match[1]}-${match[2]}-${match[3]}` : null;
 };
@@ -644,9 +603,9 @@ export const extractJobTimeLabel = (
 ): { label: string; isScheduledTime: boolean } => {
   const { value, isScheduled } = extractJobEffectiveTimestamp(job);
   if (!value) return { label: '—', isScheduledTime: false };
-  const match = DISPLAY_LOCAL_DATETIME_RE.exec(value);
-  if (!match) return { label: isScheduled ? 'Scheduled' : 'Created', isScheduledTime: isScheduled };
-  const hhmm = `${match[4]}:${match[5]}`;
+  const parsed = parseDateTimeInput(value);
+  if (!parsed) return { label: isScheduled ? 'Scheduled' : 'Created', isScheduledTime: isScheduled };
+  const hhmm = `${pad2(parsed.getHours())}:${pad2(parsed.getMinutes())}`;
   return { label: isScheduled ? hhmm : `${hhmm} · created`, isScheduledTime: isScheduled };
 };
 

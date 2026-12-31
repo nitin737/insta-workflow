@@ -754,10 +754,10 @@ class FormatAwarePublishAndRepurposeTests {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error", containsString("does not match")));
 
-        // Invalid scheduledAt with offset -> 400
+        // Invalid scheduledAt without timezone offset -> 400
         mvc.perform(post("/api/v1/carousels/{jobId}/repurpose", sourceValid.getId())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"targetFormat\":\"STORY\",\"scheduledAt\":\"2026-12-28T09:00:00Z\"}"))
+                        .content("{\"targetFormat\":\"STORY\",\"scheduledAt\":\"2026-12-28T09:00:00\"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error", containsString("scheduledAt")));
 

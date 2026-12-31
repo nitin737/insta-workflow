@@ -30,6 +30,7 @@ import {
   matchesLegacyGlobalFilter,
   resolvePublishRoute,
   splitAlertAccounts,
+  toIsoDatetimeInput,
   type InstagramAccount,
 } from '../src/utils/instagramAccountHelpers.ts';
 import { syncEntitiesLastWriteWins } from '../src/utils/workspaceSync.ts';
@@ -116,12 +117,12 @@ describe('E02-REQ-11: Instagram account helpers & API client', () => {
       tokenExpiresAt: '2027-02-01T00:00:00.000Z',
     });
 
-    // Unchanged fields are omitted
+    // Unchanged fields are omitted (tokenExpiresAt rendered in browser-local time)
     assert.deepEqual(
       buildPatchMetadataPayload(orig, {
         handle: '@go.bites',
         displayName: 'Go Bites',
-        tokenExpiresAt: '2027-02-01T00:00',
+        tokenExpiresAt: toIsoDatetimeInput(orig.tokenExpiresAt),
       }),
       {},
     );
@@ -136,7 +137,7 @@ describe('E02-REQ-11: Instagram account helpers & API client', () => {
       buildPatchMetadataPayload(withSeconds, {
         handle: '@go.bites.v2',
         displayName: 'Go Bites',
-        tokenExpiresAt: '2027-02-01T12:30',
+        tokenExpiresAt: toIsoDatetimeInput(withSeconds.tokenExpiresAt),
       }),
       { handle: '@go.bites.v2' },
     );
@@ -153,7 +154,7 @@ describe('E02-REQ-11: Instagram account helpers & API client', () => {
 
     // Rotate payload sets only accessToken when expiry unchanged
     assert.deepEqual(
-      buildRotateTokenPayload(orig, 'EAAG-NEW-TOKEN', '2027-02-01T00:00'),
+      buildRotateTokenPayload(orig, 'EAAG-NEW-TOKEN', toIsoDatetimeInput(orig.tokenExpiresAt)),
       { accessToken: 'EAAG-NEW-TOKEN' },
     );
 
@@ -422,6 +423,7 @@ describe('E02-REQ-13 & E02-REQ-14: Scoped /queue and /insights filters & job lab
       baseUrl: 'http://test.local',
       from: '2026-12-01',
       to: '2027-01-01',
+      tz: 'UTC',
       instagramAccountId: ACC_A_ID,
       fetchImpl,
     });
@@ -433,7 +435,7 @@ describe('E02-REQ-13 & E02-REQ-14: Scoped /queue and /insights filters & job lab
 
     assert.equal(
       requestedUrls[0],
-      `http://test.local/api/v1/carousels?from=2026-12-01&to=2027-01-01&instagramAccountId=${ACC_A_ID}`,
+      `http://test.local/api/v1/carousels?from=2026-12-01&to=2027-01-01&tz=UTC&instagramAccountId=${ACC_A_ID}`,
     );
     assert.equal(
       requestedUrls[1],

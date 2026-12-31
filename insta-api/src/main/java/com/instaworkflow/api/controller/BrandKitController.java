@@ -21,9 +21,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
+import com.instaworkflow.api.util.TimestampParser;
 import java.time.Instant;
-import java.time.OffsetDateTime;
-import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -184,10 +183,18 @@ public class BrandKitController {
         }
 
         Instant now = Instant.now();
-        Instant createdAt = parseInstantOrFallback(
-                rawCreatedAt,
-                existing.map(BrandKitEntity::getCreatedAt).orElse(now));
-        Instant updatedAt = parseInstantOrFallback(rawUpdatedAt, now);
+        final Instant createdAt;
+        final Instant updatedAt;
+        try {
+            Instant parsedCreatedAt = TimestampParser.parseOptionalInstant(rawCreatedAt, "createdAt");
+            createdAt = parsedCreatedAt != null
+                    ? parsedCreatedAt
+                    : existing.map(BrandKitEntity::getCreatedAt).orElse(now);
+            Instant parsedUpdatedAt = TimestampParser.parseOptionalInstant(rawUpdatedAt, "updatedAt");
+            updatedAt = parsedUpdatedAt != null ? parsedUpdatedAt : now;
+        } catch (IllegalArgumentException ex) {
+            return badRequest(ex.getMessage());
+        }
 
         String initials = normalizeOptional(rawInitials);
         if (initials == null) {
@@ -308,15 +315,6 @@ public class BrandKitController {
         if (value == null) return null;
         String trimmed = value.trim();
         return trimmed.isEmpty() ? null : trimmed;
-    }
-
-    private static Instant parseInstantOrFallback(String raw, Instant fallback) {
-        if (raw == null || raw.isBlank()) return fallback;
-        try {
-            return OffsetDateTime.parse(raw.trim()).toInstant();
-        } catch (DateTimeParseException ignored) {
-            return fallback;
-        }
     }
 
     public record BrandKitResponse(

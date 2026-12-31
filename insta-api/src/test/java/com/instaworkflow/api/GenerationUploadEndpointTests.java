@@ -34,7 +34,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.Base64;
 import java.util.Properties;
 import java.util.UUID;
@@ -155,19 +155,19 @@ class GenerationUploadEndpointTests {
         mockMvc.perform(multipart("/api/v1/carousels/upload")
                         .file(validPng(1))
                         .param("topic", "gin-gonic/gin")
-                        .param("scheduledAt", "2026-12-28T09:30:00")
+                        .param("scheduledAt", "2026-12-28T09:30:00+05:30")
                         .param("approveImmediately", "true"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.status").value("APPROVED"))
                 .andExpect(jsonPath("$.topic").value("gin-gonic/gin"))
-                .andExpect(jsonPath("$.scheduledAt").exists());
+                .andExpect(jsonPath("$.scheduledAt").value("2026-12-28T04:00:00Z"));
 
         Job saved = jobRepository.findTop20ByOrderByCreatedAtDesc().stream()
                 .filter(j -> "gin-gonic/gin".equals(j.getTopic()))
                 .findFirst()
                 .orElseThrow();
         assertThat(saved.getStatus()).isEqualTo(JobStatus.APPROVED);
-        assertThat(saved.getScheduledAt()).isEqualTo(LocalDateTime.of(2026, 12, 28, 9, 30, 0));
+        assertThat(saved.getScheduledAt()).isEqualTo(Instant.parse("2026-12-28T04:00:00Z"));
     }
 
     @Test
@@ -259,10 +259,10 @@ class GenerationUploadEndpointTests {
 
         mockMvc.perform(multipart("/api/v1/carousels/upload")
                         .file(validPng(1))
-                        .param("topic", "offset-topic")
-                        .param("scheduledAt", "2026-12-28T09:30:00Z"))
+                        .param("topic", "naive-topic")
+                        .param("scheduledAt", "2026-12-28T09:30:00"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error").value(org.hamcrest.Matchers.containsString("without timezone offset")));
+                .andExpect(jsonPath("$.error").value(org.hamcrest.Matchers.containsString("with timezone offset")));
 
         assertThat(jobRepository.count()).isEqualTo(countBefore);
         verifyNoInteractions(storageService);

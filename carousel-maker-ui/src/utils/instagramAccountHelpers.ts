@@ -1,6 +1,8 @@
 import { DEFAULT_BRAND_KIT_ID, type BrandKit } from './brandKitStore.ts';
 import type { CarouselJob } from './queueHelpers.ts';
 
+import { datetimeLocalToUtcIso, isoToDatetimeLocal } from './dateTime.ts';
+
 export type InstagramAccountStatus =
   | 'ACTIVE'
   | 'EXPIRING_SOON'
@@ -148,25 +150,11 @@ export const splitAlertAccounts = <T extends Pick<InstagramAccount, 'status'>>(
   return { expired, expiringSoon };
 };
 
-export const toIsoDatetimeInput = (iso: string | null | undefined): string => {
-  if (!iso || !iso.trim()) return '';
-  const ms = Date.parse(iso);
-  if (!Number.isFinite(ms)) return '';
-  return new Date(ms).toISOString().slice(0, 16);
-};
+export const toIsoDatetimeInput = (iso: string | null | undefined): string =>
+  isoToDatetimeLocal(iso);
 
-const NAIVE_DATETIME_LOCAL_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?$/;
-
-export const parseDatetimeInputToIso = (raw: string): string | null => {
-  const trimmed = raw.trim();
-  if (!trimmed) return null;
-  const candidate = NAIVE_DATETIME_LOCAL_RE.test(trimmed) ? `${trimmed}Z` : trimmed;
-  const parsed = Date.parse(candidate);
-  if (!Number.isFinite(parsed)) {
-    throw new Error('Token expiry must be a valid ISO date/time.');
-  }
-  return new Date(parsed).toISOString();
-};
+export const parseDatetimeInputToIso = (raw: string): string | null =>
+  datetimeLocalToUtcIso(raw, 'Token expiry');
 
 const normalizeOptionalText = (raw: string | null | undefined): string | null => {
   if (raw === null || raw === undefined) return null;

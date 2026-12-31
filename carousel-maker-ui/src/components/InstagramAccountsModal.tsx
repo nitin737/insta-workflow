@@ -25,6 +25,10 @@ import {
   type InstagramAccount,
 } from '../services/instaApi';
 import {
+  formatLocalDate,
+  getBrowserTimeZoneShortLabel,
+} from '../utils/dateTime';
+import {
   INSTAGRAM_ACCOUNTS_QUERY_KEY,
   buildPatchMetadataPayload,
   buildRotateTokenPayload,
@@ -632,7 +636,7 @@ export default function InstagramAccountsModal({
                 </div>
                 <div className="publish-field">
                   <label htmlFor={addExpiryInputId} className="publish-label">
-                    Token Expires At (optional)
+                    Token Expires At ({getBrowserTimeZoneShortLabel()}, optional)
                   </label>
                   <input
                     id={addExpiryInputId}
@@ -771,7 +775,7 @@ export default function InstagramAccountsModal({
                           <span>
                             Expires:{' '}
                             {account.tokenExpiresAt
-                              ? account.tokenExpiresAt.slice(0, 10)
+                              ? `${formatLocalDate(account.tokenExpiresAt)} (${getBrowserTimeZoneShortLabel()})`
                               : 'Not set'}
                           </span>
                         </div>
@@ -962,7 +966,7 @@ export default function InstagramAccountsModal({
                         </div>
                         <div className="publish-field">
                           <label className="publish-label" htmlFor={`rotate-exp-${account.id}`}>
-                            Token Expires At (optional)
+                            Token Expires At ({getBrowserTimeZoneShortLabel()}, optional)
                           </label>
                           <input
                             id={`rotate-exp-${account.id}`}
@@ -1032,7 +1036,7 @@ export default function InstagramAccountsModal({
                         </div>
                         <div className="publish-field">
                           <label className="publish-label" htmlFor={`edit-exp-${account.id}`}>
-                            Token Expires At (leave empty to clear)
+                            Token Expires At ({getBrowserTimeZoneShortLabel()}, leave empty to clear)
                           </label>
                           <input
                             id={`edit-exp-${account.id}`}

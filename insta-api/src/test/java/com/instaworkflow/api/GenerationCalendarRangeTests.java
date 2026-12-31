@@ -24,9 +24,11 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import java.sql.Timestamp;
-import java.time.LocalDateTime;
+import java.time.Instant;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
-import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 
 import static org.hamcrest.Matchers.containsInAnyOrder;
@@ -78,24 +80,24 @@ class GenerationCalendarRangeTests {
     private Job saveJobWithTimestamps(
             String topic,
             JobStatus status,
-            LocalDateTime scheduledAt,
-            LocalDateTime createdAt) {
+            Instant scheduledAt,
+            Instant createdAt) {
         Job job = new Job(topic, status);
         job.setImageUrls(List.of("https://res.cloudinary.com/demo/slide1.png"));
         job.setScheduledAt(scheduledAt);
         Job saved = jobRepository.saveAndFlush(job);
         jdbcTemplate.update(
                 "UPDATE jobs SET created_at = ? WHERE id = ?",
-                Timestamp.valueOf(createdAt),
+                Timestamp.from(createdAt),
                 saved.getId());
         return saved;
     }
 
     @Test
     void defaultListReturnsTop20OrderedByCreatedAtDescAndIncludesCreatedAtField() throws Exception {
-        LocalDateTime base = LocalDateTime.of(2026, 12, 1, 8, 0);
+        Instant base = Instant.parse("2026-12-01T08:00:00Z");
         for (int i = 1; i <= 25; i++) {
-            saveJobWithTimestamps("job-" + i, JobStatus.COMPLETED, null, base.plusHours(i));
+            saveJobWithTimestamps("job-" + i, JobStatus.COMPLETED, null, base.plus(i, ChronoUnit.HOURS));
         }
 
         mockMvc.perform(get("/api/v1/carousels"))
@@ -112,41 +114,41 @@ class GenerationCalendarRangeTests {
         saveJobWithTimestamps(
                 "scheduled-in-dec-created-nov",
                 JobStatus.APPROVED,
-                LocalDateTime.of(2026, 12, 15, 10, 0),
-                LocalDateTime.of(2026, 11, 20, 9, 0));
+                Instant.parse("2026-12-15T10:00:00Z"),
+                Instant.parse("2026-11-20T09:00:00Z"));
 
         saveJobWithTimestamps(
                 "unscheduled-created-in-dec",
                 JobStatus.COMPLETED,
                 null,
-                LocalDateTime.of(2026, 12, 10, 12, 0));
+                Instant.parse("2026-12-10T12:00:00Z"));
 
         saveJobWithTimestamps(
                 "scheduled-at-exact-from",
                 JobStatus.PUBLISHED,
-                LocalDateTime.of(2026, 12, 1, 0, 0),
-                LocalDateTime.of(2026, 11, 1, 0, 0));
+                Instant.parse("2026-12-01T00:00:00Z"),
+                Instant.parse("2026-11-01T00:00:00Z"));
 
         // Exclusive `to` boundary — must NOT match
         saveJobWithTimestamps(
                 "scheduled-at-exact-to",
                 JobStatus.APPROVED,
-                LocalDateTime.of(2027, 1, 1, 0, 0),
-                LocalDateTime.of(2026, 12, 20, 0, 0));
+                Instant.parse("2027-01-01T00:00:00Z"),
+                Instant.parse("2026-12-20T00:00:00Z"));
 
         // Created in Dec, but scheduled in Jan — must NOT match Dec range
         saveJobWithTimestamps(
                 "scheduled-in-jan-created-dec",
                 JobStatus.APPROVED,
-                LocalDateTime.of(2027, 1, 5, 9, 0),
-                LocalDateTime.of(2026, 12, 12, 9, 0));
+                Instant.parse("2027-01-05T09:00:00Z"),
+                Instant.parse("2026-12-12T09:00:00Z"));
 
         // Unscheduled created in Nov — must NOT match Dec range
         saveJobWithTimestamps(
                 "unscheduled-created-in-nov",
                 JobStatus.COMPLETED,
                 null,
-                LocalDateTime.of(2026, 11, 29, 23, 59));
+                Instant.parse("2026-11-29T23:59:00Z"));
 
         mockMvc.perform(get("/api/v1/carousels")
                         .param("from", "2026-12-01")
@@ -161,18 +163,18 @@ class GenerationCalendarRangeTests {
 
     @Test
     void rangeQuerySupportsIsoDatetimeBoundsAndLiftsTop20Cap() throws Exception {
-        LocalDateTime base = LocalDateTime.of(2026, 12, 1, 0, 0);
+        Instant base = Instant.parse("2026-12-01T00:00:00Z");
         for (int i = 0; i < 24; i++) {
             saveJobWithTimestamps(
                     "dec-job-" + i,
                     JobStatus.APPROVED,
-                    base.plusDays(i).plusHours(9),
-                    base.minusDays(5));
+                    base.plus(i, ChronoUnit.DAYS).plus(9, ChronoUnit.HOURS),
+                    base.minus(5, ChronoUnit.DAYS));
         }
 
         mockMvc.perform(get("/api/v1/carousels")
-                        .param("from", "2026-12-01T00:00:00")
-                        .param("to", "2026-12-31T23:59:59"))
+                        .param("from", "2026-12-01T00:00:00Z")
+                        .param("to", "2026-12-31T23:59:59Z"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(24)));
     }
@@ -194,6 +196,19 @@ class GenerationCalendarRangeTests {
                 .andExpect(jsonPath("$.error", containsString("Invalid 'from'")));
 
         mockMvc.perform(get("/api/v1/carousels")
+                        .param("from", "2026-12-01T00:00:00")
+                        .param("to", "2027-01-01T00:00:00Z"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error", containsString("Invalid 'from'")));
+
+        mockMvc.perform(get("/api/v1/carousels")
+                        .param("from", "2026-12-01")
+                        .param("to", "2027-01-01")
+                        .param("tz", "Not/AZone"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error", containsString("Invalid 'tz'")));
+
+        mockMvc.perform(get("/api/v1/carousels")
                         .param("from", "2027-01-01")
                         .param("to", "2026-12-01"))
                 .andExpect(status().isBadRequest())
@@ -207,18 +222,39 @@ class GenerationCalendarRangeTests {
     }
 
     @Test
-    void rangeQueryConvertsOffsetDatetimeBoundsToServerZone() throws Exception {
-        // Choose an explicit non-local offset so stripping vs converting produces distinct instants.
-        ZoneId serverZone = ZoneId.systemDefault();
+    void rangeQueryRespectsTzParamForDateOnlyBounds() throws Exception {
+        // 2026-12-31 in Asia/Kolkata (+05:30) is [2026-12-30T18:30:00Z, 2026-12-31T18:30:00Z)
+        saveJobWithTimestamps(
+                "ist-early-morning",
+                JobStatus.APPROVED,
+                Instant.parse("2026-12-30T19:00:00Z"),
+                Instant.parse("2026-12-30T00:00:00Z"));
+        saveJobWithTimestamps(
+                "ist-before-midnight",
+                JobStatus.APPROVED,
+                Instant.parse("2026-12-30T18:00:00Z"),
+                Instant.parse("2026-12-30T00:00:00Z"));
+
+        mockMvc.perform(get("/api/v1/carousels")
+                        .param("from", "2026-12-31")
+                        .param("to", "2027-01-01")
+                        .param("tz", "Asia/Kolkata"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].topic").value("ist-early-morning"));
+    }
+
+    @Test
+    void rangeQueryConvertsOffsetDatetimeBoundsToUtcInstant() throws Exception {
         OffsetDateTime fromUtc = OffsetDateTime.parse("2026-12-10T12:00:00+00:00");
         OffsetDateTime toUtc = OffsetDateTime.parse("2026-12-10T14:00:00+00:00");
-        LocalDateTime insideServerLocal = fromUtc.plusHours(1).atZoneSameInstant(serverZone).toLocalDateTime();
-        LocalDateTime outsideServerLocal = toUtc.plusHours(1).atZoneSameInstant(serverZone).toLocalDateTime();
+        Instant inside = fromUtc.plusHours(1).toInstant();
+        Instant outside = toUtc.plusHours(1).toInstant();
 
-        saveJobWithTimestamps("inside-offset-range", JobStatus.APPROVED, insideServerLocal, insideServerLocal.minusDays(1));
-        saveJobWithTimestamps("outside-offset-range", JobStatus.APPROVED, outsideServerLocal, outsideServerLocal.minusDays(1));
+        saveJobWithTimestamps("inside-offset-range", JobStatus.APPROVED, inside, inside.minus(1, ChronoUnit.DAYS));
+        saveJobWithTimestamps("outside-offset-range", JobStatus.APPROVED, outside, outside.minus(1, ChronoUnit.DAYS));
 
-        // Express the same window with a -05:00 offset so naive toLocalDateTime() would shift the range by 5h.
+        // Express the same window with a -05:00 offset
         String fromMinus5 = "2026-12-10T07:00:00-05:00";
         String toMinus5 = "2026-12-10T09:00:00-05:00";
 

@@ -103,8 +103,8 @@ describe('E03-REQ-09: 9:16 aspect ratio, safe-zone constants, and JPEG export', 
 
   it('exports single-frame JPEG at quality 0.9 with .jpg filename without changing PNG naming', async () => {
     assert.equal(DEFAULT_JPEG_QUALITY, 0.9);
-    assert.equal(buildSlideFileName('cobra', 1, FIXED_DATE), 'cobra_slide_1_27-12-2026.png');
-    assert.equal(buildSlideJpegFileName('cobra', 1, FIXED_DATE), 'cobra_slide_1_27-12-2026.jpg');
+    assert.equal(buildSlideFileName('cobra', 1, FIXED_DATE), 'cobra_slide_1_2026-12-27.png');
+    assert.equal(buildSlideJpegFileName('cobra', 1, FIXED_DATE), 'cobra_slide_1_2026-12-27.jpg');
 
     let capturedMime: string | undefined;
     let capturedQuality: number | undefined;
@@ -130,7 +130,7 @@ describe('E03-REQ-09: 9:16 aspect ratio, safe-zone constants, and JPEG export', 
     assert.equal(capturedQuality, 0.9);
     assert.equal(blob.type, 'image/jpeg');
     assert.equal(downloads.length, 1);
-    assert.equal(downloads[0].fileName, 'go_story_slide_1_27-12-2026.jpg');
+    assert.equal(downloads[0].fileName, 'go_story_slide_1_2026-12-27.jpg');
   });
 
   it('blocks JPEG export cleanly when encoded blob exceeds 8 MB or toBlob fails', async () => {

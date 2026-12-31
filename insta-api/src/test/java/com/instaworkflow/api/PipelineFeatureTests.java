@@ -15,7 +15,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -77,17 +78,17 @@ class PipelineFeatureTests {
     @Test
     void findReadyToPublishRespectsApprovedStatusAndSchedule() {
         Job dueJob = new Job("due-topic", JobStatus.APPROVED);
-        dueJob.setScheduledAt(LocalDateTime.now().minusMinutes(5));
+        dueJob.setScheduledAt(Instant.now().minus(5, ChronoUnit.MINUTES));
         jobRepository.save(dueJob);
 
         Job futureJob = new Job("future-topic", JobStatus.APPROVED);
-        futureJob.setScheduledAt(LocalDateTime.now().plusHours(2));
+        futureJob.setScheduledAt(Instant.now().plus(2, ChronoUnit.HOURS));
         jobRepository.save(futureJob);
 
         Job unapprovedJob = new Job("completed-topic", JobStatus.COMPLETED);
         jobRepository.save(unapprovedJob);
 
-        List<Job> ready = jobRepository.findReadyToPublish(JobStatus.APPROVED, LocalDateTime.now());
+        List<Job> ready = jobRepository.findReadyToPublish(JobStatus.APPROVED, Instant.now());
         assertThat(ready).extracting(Job::getTopic).contains("due-topic");
         assertThat(ready).extracting(Job::getTopic).doesNotContain("future-topic", "completed-topic");
     }

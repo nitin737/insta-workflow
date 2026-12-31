@@ -18,7 +18,7 @@ import org.springframework.web.reactive.function.client.WebClient;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
 
@@ -82,7 +82,7 @@ public class AsyncGenerationService {
             long durationMs = (System.nanoTime() - startNanos) / 1_000_000L;
             job.setStatus(GenerationJobStatus.COMPLETED);
             job.setDurationMs(durationMs);
-            job.setCompletedAt(LocalDateTime.now());
+            job.setCompletedAt(Instant.now());
             generationJobRepository.save(job);
 
             deliverWebhookWithRetry(job, pdfBytes, "success", null);
@@ -92,7 +92,7 @@ public class AsyncGenerationService {
             job.setStatus(GenerationJobStatus.FAILED);
             job.setErrorMessage(truncate(ex.getMessage(), 1900));
             job.setDurationMs(durationMs);
-            job.setCompletedAt(LocalDateTime.now());
+            job.setCompletedAt(Instant.now());
             generationJobRepository.save(job);
 
             deliverWebhookWithRetry(job, null, "failed", ex.getMessage());

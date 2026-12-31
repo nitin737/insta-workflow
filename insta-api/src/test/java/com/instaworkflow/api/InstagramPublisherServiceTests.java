@@ -33,7 +33,8 @@ import java.io.InputStream;
 import java.lang.reflect.Constructor;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.LocalDateTime;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -352,10 +353,10 @@ class InstagramPublisherServiceTests {
         props.getAccess().setToken("");
 
         Job job = createJob(List.of("https://res.cloudinary.com/demo/slide1.png"));
-        job.setScheduledAt(LocalDateTime.now().minusMinutes(1));
+        job.setScheduledAt(Instant.now().minus(1, ChronoUnit.MINUTES));
 
         JobEventService eventService = mock(JobEventService.class);
-        when(jobRepository.findReadyToPublish(eq(JobStatus.APPROVED), any(LocalDateTime.class)))
+        when(jobRepository.findReadyToPublish(eq(JobStatus.APPROVED), any(Instant.class)))
                 .thenReturn(List.of(job));
 
         PublisherScheduler scheduler = new PublisherScheduler(jobRepository, service, eventService);

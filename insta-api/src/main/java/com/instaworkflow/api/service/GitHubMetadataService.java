@@ -12,6 +12,7 @@ import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
 
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -27,9 +28,10 @@ public class GitHubMetadataService {
 
     private final RestClient restClient;
     private final boolean enabled;
+    private final Clock clock;
 
     public GitHubMetadataService(String apiUrl, String token, boolean enabled) {
-        this(apiUrl, token, enabled, 5000);
+        this(apiUrl, token, enabled, 5000, Clock.systemUTC());
     }
 
     @Autowired
@@ -38,7 +40,17 @@ public class GitHubMetadataService {
             @Value("${app.github.token:}") String token,
             @Value("${app.github.grounding-enabled:true}") boolean enabled,
             @Value("${app.github.read-timeout-ms:5000}") int readTimeoutMs) {
+        this(apiUrl, token, enabled, readTimeoutMs, Clock.systemUTC());
+    }
+
+    public GitHubMetadataService(
+            String apiUrl,
+            String token,
+            boolean enabled,
+            int readTimeoutMs,
+            Clock clock) {
         this.enabled = enabled;
+        this.clock = clock != null ? clock : Clock.systemUTC();
         var factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(3000);
         factory.setReadTimeout(readTimeoutMs);
@@ -128,7 +140,7 @@ public class GitHubMetadataService {
             return List.of();
         }
         try {
-            String since = LocalDate.now().minusDays(14).toString();
+            String since = LocalDate.now(clock).minusDays(14).toString();
             String q = "language:" + language + " stars:>" + minStars + " pushed:>=" + since;
             @SuppressWarnings("unchecked")
             Map<String, Object> result = restClient.get()
@@ -162,7 +174,7 @@ public class GitHubMetadataService {
             throw new DiscoveryDisabledException("GitHub discovery is disabled.");
         }
         try {
-            String since = LocalDate.now().minusDays(14).toString();
+            String since = LocalDate.now(clock).minusDays(14).toString();
             String q = "language:" + language + " stars:>" + minStars + " pushed:>=" + since;
             @SuppressWarnings("unchecked")
             Map<String, Object> result = restClient.get()

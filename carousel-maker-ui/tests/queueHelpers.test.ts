@@ -100,18 +100,23 @@ describe('getHttpsThumbnailUrl', () => {
 });
 
 describe('normalizeScheduledAtInput', () => {
-  it('returns null for blank input and appends :00 for minute-precision local datetime strings', () => {
+  it('returns null for blank input and converts browser-local and offset inputs to UTC ISO-8601', () => {
     assert.equal(normalizeScheduledAtInput(''), null);
     assert.equal(normalizeScheduledAtInput('   '), null);
-    assert.equal(normalizeScheduledAtInput('2026-12-25T14:30'), '2026-12-25T14:30:00');
-    assert.equal(normalizeScheduledAtInput('2026-12-25T14:30:45'), '2026-12-25T14:30:45');
+    assert.equal(
+      normalizeScheduledAtInput('2026-12-25T14:30'),
+      new Date(2026, 11, 25, 14, 30, 0, 0).toISOString(),
+    );
+    assert.equal(
+      normalizeScheduledAtInput('2026-12-25T14:30:45'),
+      new Date(2026, 11, 25, 14, 30, 45, 0).toISOString(),
+    );
+    assert.equal(normalizeScheduledAtInput('2026-12-25T14:30Z'), '2026-12-25T14:30:00.000Z');
+    assert.equal(normalizeScheduledAtInput('2026-12-25T14:30+05:30'), '2026-12-25T09:00:00.000Z');
   });
 
-  it('rejects timezone suffixes, malformed formats, and non-existent calendar dates', () => {
+  it('rejects malformed formats and non-existent calendar dates', () => {
     const invalidValues = [
-      '2026-12-25T14:30Z',
-      '2026-12-25T14:30:00Z',
-      '2026-12-25T14:30+05:30',
       '2026-12-25 14:30',
       '2026-12-25',
       '2026-02-29T10:00',
@@ -129,18 +134,17 @@ describe('normalizeScheduledAtInput', () => {
 });
 
 describe('formatting and status helpers', () => {
-  it('formats scheduledAt values including fractional seconds and converts them to datetime-local values', () => {
+  it('formats scheduledAt values in local time with timezone label and converts them to datetime-local values', () => {
     assert.equal(formatScheduledAt(null), 'Immediate (unscheduled)');
     assert.equal(formatScheduledAt('   '), 'Immediate (unscheduled)');
-    assert.equal(formatScheduledAt('2026-12-25T09:15:00'), '2026-12-25 09:15');
-    assert.equal(formatScheduledAt('2026-12-25T09:15:30.123'), '2026-12-25 09:15');
-    assert.equal(formatScheduledAt('2026-12-25T09:15:30.123456789'), '2026-12-25 09:15');
-    assert.equal(formatScheduledAt('2026-12-31T17:18:18.709Z'), '2026-12-31 17:18');
-    assert.equal(formatScheduledAt('2026-12-31T17:18:00+05:30'), '2026-12-31 17:18');
+    assert.match(formatScheduledAt('2026-12-25T09:15:00'), /^2026-12-25 09:15 \S+/);
+    assert.match(formatScheduledAt('2026-12-25T09:15:30.123'), /^2026-12-25 09:15 \S+/);
+    assert.match(formatScheduledAt('2026-12-31T17:18:18.709Z'), /^\d{4}-\d{2}-\d{2} \d{2}:\d{2} \S+/);
     assert.equal(toDatetimeLocalValue('2026-12-25T09:15:30'), '2026-12-25T09:15');
-    assert.equal(toDatetimeLocalValue('2026-12-25T09:15:30.500'), '2026-12-25T09:15');
-    assert.equal(toDatetimeLocalValue('2026-12-31T17:18:18.709Z'), '');
-    assert.equal(toDatetimeLocalValue('2026-12-31T17:18:00+05:30'), '');
+    assert.equal(
+      toDatetimeLocalValue(new Date(2026, 11, 31, 17, 18, 0, 0).toISOString()),
+      '2026-12-31T17:18',
+    );
     assert.equal(toDatetimeLocalValue(null), '');
     assert.equal(toDatetimeLocalValue('not-a-date'), '');
   });
@@ -276,7 +280,9 @@ describe('queue API functions', () => {
     assert.equal(scheduled.status, 'APPROVED');
     assert.equal(calls[0].url, 'http://localhost:8081/api/v1/carousels/job-1/approve');
     assert.equal(calls[0].method, 'POST');
-    assert.deepEqual(JSON.parse(calls[0].body), { scheduledAt: '2026-12-26T10:30:00' });
+    assert.deepEqual(JSON.parse(calls[0].body), {
+      scheduledAt: new Date(2026, 11, 26, 10, 30, 0, 0).toISOString(),
+    });
 
     await approveCarouselJob('job-1', null, {
       baseUrl: 'http://localhost:8081',
@@ -286,7 +292,7 @@ describe('queue API functions', () => {
 
     await assert.rejects(
       () =>
-        approveCarouselJob('job-1', '2026-12-26T10:30Z', {
+        approveCarouselJob('job-1', 'not-a-date', {
           baseUrl: 'http://localhost:8081',
           fetchImpl: mockFetch,
         }),

@@ -39,7 +39,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
 import java.time.Instant;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.Base64;
 import java.util.List;
 import java.util.UUID;
@@ -439,25 +439,25 @@ class MultiAccountRoutingTests {
         Job j1 = new Job("a-in-range", JobStatus.APPROVED);
         j1.setTenantId(1L);
         j1.setInstagramAccountId(accA.getId());
-        j1.setScheduledAt(LocalDateTime.of(2026, 12, 10, 10, 0));
+        j1.setScheduledAt(Instant.parse("2026-12-10T10:00:00Z"));
         jobRepository.saveAndFlush(j1);
 
         Job j2 = new Job("a-out-range", JobStatus.APPROVED);
         j2.setTenantId(1L);
         j2.setInstagramAccountId(accA.getId());
-        j2.setScheduledAt(LocalDateTime.of(2027, 2, 10, 10, 0));
+        j2.setScheduledAt(Instant.parse("2027-02-10T10:00:00Z"));
         jobRepository.saveAndFlush(j2);
 
         Job j3 = new Job("b-in-range", JobStatus.APPROVED);
         j3.setTenantId(1L);
         j3.setInstagramAccountId(accB.getId());
-        j3.setScheduledAt(LocalDateTime.of(2026, 12, 12, 10, 0));
+        j3.setScheduledAt(Instant.parse("2026-12-12T10:00:00Z"));
         jobRepository.saveAndFlush(j3);
 
         // Unlinked legacy job
         Job jLegacy = new Job("legacy", JobStatus.COMPLETED);
         jLegacy.setTenantId(1L);
-        jLegacy.setScheduledAt(LocalDateTime.of(2026, 12, 15, 10, 0));
+        jLegacy.setScheduledAt(Instant.parse("2026-12-15T10:00:00Z"));
         jobRepository.saveAndFlush(jLegacy);
 
         // Filter by account A only

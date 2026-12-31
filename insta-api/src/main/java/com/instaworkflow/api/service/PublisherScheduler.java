@@ -9,7 +9,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
-import java.time.LocalDateTime;
+import java.time.Clock;
+import java.time.Instant;
 import java.util.List;
 
 @Service
@@ -20,12 +21,21 @@ public class PublisherScheduler {
     private final InstagramPublisherService publisherService;
     private final JobEventService jobEventService;
     private final NotificationService notificationService;
+    private final Clock clock;
 
     public PublisherScheduler(
             JobRepository jobRepository,
             InstagramPublisherService publisherService,
             JobEventService jobEventService) {
-        this(jobRepository, publisherService, jobEventService, null);
+        this(jobRepository, publisherService, jobEventService, null, Clock.systemUTC());
+    }
+
+    public PublisherScheduler(
+            JobRepository jobRepository,
+            InstagramPublisherService publisherService,
+            JobEventService jobEventService,
+            NotificationService notificationService) {
+        this(jobRepository, publisherService, jobEventService, notificationService, Clock.systemUTC());
     }
 
     @Autowired
@@ -33,17 +43,19 @@ public class PublisherScheduler {
             JobRepository jobRepository,
             InstagramPublisherService publisherService,
             JobEventService jobEventService,
-            NotificationService notificationService) {
+            NotificationService notificationService,
+            Clock clock) {
         this.jobRepository = jobRepository;
         this.publisherService = publisherService;
         this.jobEventService = jobEventService;
         this.notificationService = notificationService;
+        this.clock = clock != null ? clock : Clock.systemUTC();
     }
 
     @Scheduled(initialDelayString = "${instagram.scheduler.initial-delay-ms:30000}", fixedDelay = 60000)
     public void schedulePublishing() {
         log.debug("Checking for approved jobs ready to publish...");
-        List<Job> readyJobs = jobRepository.findReadyToPublish(JobStatus.APPROVED, LocalDateTime.now());
+        List<Job> readyJobs = jobRepository.findReadyToPublish(JobStatus.APPROVED, Instant.now(clock));
 
         if (readyJobs.isEmpty()) {
             return;

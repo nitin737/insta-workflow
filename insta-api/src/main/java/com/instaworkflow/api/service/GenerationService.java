@@ -34,9 +34,8 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.LocalDateTime;
-import java.time.OffsetDateTime;
-import java.time.ZoneId;
+import com.instaworkflow.api.util.TimestampParser;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -245,32 +244,32 @@ public class GenerationService {
                 tenantId, instagramAccountId);
     }
 
-    public List<Job> listJobsInRange(LocalDateTime from, LocalDateTime to) {
+    public List<Job> listJobsInRange(Instant from, Instant to) {
         return jobRepository.findInDateRange(from, to);
     }
 
-    public List<Job> listJobsInRange(Long tenantId, LocalDateTime from, LocalDateTime to) {
+    public List<Job> listJobsInRange(Long tenantId, Instant from, Instant to) {
         return jobRepository.findByTenantIdInDateRange(tenantId, from, to);
     }
 
-    public List<Job> listJobsInRange(UUID instagramAccountId, LocalDateTime from, LocalDateTime to) {
+    public List<Job> listJobsInRange(UUID instagramAccountId, Instant from, Instant to) {
         return listJobsInRange(DEFAULT_TENANT_ID, instagramAccountId, from, to);
     }
 
-    public List<Job> listJobsInRange(Long tenantId, UUID instagramAccountId, LocalDateTime from, LocalDateTime to) {
+    public List<Job> listJobsInRange(Long tenantId, UUID instagramAccountId, Instant from, Instant to) {
         return jobRepository.findByTenantIdAndInstagramAccountIdInDateRange(
                 tenantId, instagramAccountId, from, to);
     }
 
-    public Job approveJob(UUID jobId, LocalDateTime scheduledAt) {
+    public Job approveJob(UUID jobId, Instant scheduledAt) {
         return approveJob(getJob(jobId), scheduledAt);
     }
 
-    public Job approveJob(UUID jobId, Long tenantId, LocalDateTime scheduledAt) {
+    public Job approveJob(UUID jobId, Long tenantId, Instant scheduledAt) {
         return approveJob(getJob(jobId, tenantId), scheduledAt);
     }
 
-    private Job approveJob(Job job, LocalDateTime scheduledAt) {
+    private Job approveJob(Job job, Instant scheduledAt) {
         if (job.getStatus() != JobStatus.COMPLETED && job.getStatus() != JobStatus.APPROVED) {
             throw new IllegalStateException("Job must be COMPLETED before approval, current status: " + job.getStatus());
         }
@@ -355,7 +354,7 @@ public class GenerationService {
         }
 
         String resolvedAspectRatio = MediaFormat.resolveAspectRatio(targetFormat, request.aspectRatio());
-        LocalDateTime parsedScheduledAt = parseStrictScheduledAt(request.scheduledAt());
+        Instant parsedScheduledAt = TimestampParser.parseOptionalInstant(request.scheduledAt(), "scheduledAt");
 
         if (targetFormat.isReel()) {
             return repurposeToReel(source, request, effectiveTenantId, resolvedAspectRatio, parsedScheduledAt);
@@ -463,7 +462,7 @@ public class GenerationService {
             RepurposeRequest request,
             long effectiveTenantId,
             String resolvedAspectRatio,
-            LocalDateTime parsedScheduledAt) {
+            Instant parsedScheduledAt) {
         if (source.getStatus() != JobStatus.COMPLETED
                 && source.getStatus() != JobStatus.APPROVED
                 && source.getStatus() != JobStatus.PUBLISHED) {
@@ -693,7 +692,7 @@ public class GenerationService {
             validatedImages = validateAndReadPngFiles(files);
         }
 
-        LocalDateTime parsedScheduledAt = parseStrictScheduledAt(scheduledAt);
+        Instant parsedScheduledAt = TimestampParser.parseOptionalInstant(scheduledAt, "scheduledAt");
         String normalizedHashtags = normalizeHashtags(hashtags);
         String cleanCaption = (caption != null && !caption.isBlank()) ? caption.trim() : null;
 
@@ -861,7 +860,7 @@ public class GenerationService {
             }
         }
 
-        LocalDateTime parsedScheduledAt = parseStrictScheduledAt(scheduledAt);
+        Instant parsedScheduledAt = TimestampParser.parseOptionalInstant(scheduledAt, "scheduledAt");
         String normalizedHashtags = normalizeHashtags(hashtags);
         String cleanCaption = (caption != null && !caption.isBlank()) ? caption.trim() : null;
         String normalizedAudioTrackId = (audioTrackId != null && !audioTrackId.isBlank()) ? audioTrackId.trim() : "none";
@@ -1090,21 +1089,6 @@ public class GenerationService {
         return joined.isEmpty() ? null : joined;
     }
 
-    private LocalDateTime parseStrictScheduledAt(String raw) {
-        if (raw == null || raw.isBlank()) {
-            return null;
-        }
-        String trimmed = raw.trim();
-        try {
-            return LocalDateTime.parse(trimmed);
-        } catch (Exception ex) {
-            throw new IllegalArgumentException(
-                    "Invalid scheduledAt timestamp '" + trimmed
-                            + "'. Use local ISO format without timezone offset (YYYY-MM-DDTHH:mm:ss).",
-                    ex);
-        }
-    }
-
     private Job createInitialJob(GenerationRequest request, Long tenantId, ResolvedJobRouting routing) {
         var job = new Job(request.topic(), JobStatus.PENDING);
         job.setTenantId(tenantId);
@@ -1115,7 +1099,7 @@ public class GenerationService {
         job.setPillar(request.pillar());
         job.setTone(request.tone());
         job.setTemplateName(request.templateName());
-        job.setScheduledAt(parseTargetDate(request.targetDate()));
+        job.setScheduledAt(TimestampParser.parseOptionalInstant(request.targetDate(), "targetDate"));
         if (MediaFormat.parseOrDefault(routing.mediaFormat()).isReel()) {
             String audioTrackId = (request.audioTrackId() != null && !request.audioTrackId().isBlank())
                     ? request.audioTrackId().trim()
@@ -1365,24 +1349,6 @@ public class GenerationService {
         jobRepository.save(job);
         jobEventService.publish(job.getId(), status, message);
         log.debug("Updated job {} status to {}", job.getId(), status);
-    }
-
-    private LocalDateTime parseTargetDate(String targetDate) {
-        if (targetDate == null || targetDate.isBlank()) {
-            return null;
-        }
-        try {
-            return OffsetDateTime.parse(targetDate)
-                    .atZoneSameInstant(ZoneId.systemDefault())
-                    .toLocalDateTime();
-        } catch (Exception e) {
-            try {
-                return LocalDateTime.parse(targetDate);
-            } catch (Exception ignored) {
-                log.warn("Invalid targetDate '{}', ignoring schedule", targetDate);
-                return null;
-            }
-        }
     }
 
     record ResolvedJobRouting(String brandKitId, UUID instagramAccountId, String mediaFormat, String aspectRatio) {

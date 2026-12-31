@@ -19,11 +19,9 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
-import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.time.OffsetDateTime;
+import com.instaworkflow.api.util.TimestampParser;
+import java.time.Instant;
 import java.time.ZoneId;
-import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
@@ -53,6 +51,7 @@ public class GenerationController {
     public ResponseEntity<?> listJobs(
             @RequestParam(value = "from", required = false) String from,
             @RequestParam(value = "to", required = false) String to,
+            @RequestParam(value = "tz", required = false) String tz,
             @RequestParam(value = "instagramAccountId", required = false) UUID instagramAccountId) {
         boolean hasFrom = from != null && !from.isBlank();
         boolean hasTo = to != null && !to.isBlank();
@@ -72,50 +71,27 @@ public class GenerationController {
                     .body(Map.of("error", "Both 'from' and 'to' query parameters are required when filtering by date range."));
         }
 
-        final LocalDateTime fromDt;
-        final LocalDateTime toDt;
+        final Instant fromInstant;
+        final Instant toInstant;
         try {
-            fromDt = parseRangeBound(from, "from");
-            toDt = parseRangeBound(to, "to");
+            ZoneId dateZone = TimestampParser.parseZoneIdOrUtc(tz);
+            fromInstant = TimestampParser.parseRangeBound(from, "from", dateZone);
+            toInstant = TimestampParser.parseRangeBound(to, "to", dateZone);
         } catch (IllegalArgumentException ex) {
             return ResponseEntity.badRequest().body(Map.of("error", SecretRedactor.redact(ex.getMessage())));
         }
 
-        if (!fromDt.isBefore(toDt)) {
+        if (!fromInstant.isBefore(toInstant)) {
             return ResponseEntity.badRequest()
                     .body(Map.of("error", "'from' must be strictly before 'to'."));
         }
 
         List<Job> jobs = instagramAccountId != null
-                ? generationService.listJobsInRange(DEFAULT_TENANT_ID, instagramAccountId, fromDt, toDt)
-                : generationService.listJobsInRange(fromDt, toDt);
+                ? generationService.listJobsInRange(DEFAULT_TENANT_ID, instagramAccountId, fromInstant, toInstant)
+                : generationService.listJobsInRange(fromInstant, toInstant);
         return ResponseEntity.ok(jobs.stream()
                 .map(job -> CarouselResponse.from(job, dryRun))
                 .toList());
-    }
-
-    private LocalDateTime parseRangeBound(String raw, String paramName) {
-        String trimmed = raw.trim();
-        try {
-            return LocalDate.parse(trimmed).atStartOfDay();
-        } catch (DateTimeParseException ignored) {
-            // Try datetime formats below
-        }
-        try {
-            return LocalDateTime.parse(trimmed);
-        } catch (DateTimeParseException ignored) {
-            // Try offset datetime format below
-        }
-        try {
-            return OffsetDateTime.parse(trimmed)
-                    .atZoneSameInstant(ZoneId.systemDefault())
-                    .toLocalDateTime();
-        } catch (DateTimeParseException ex) {
-            throw new IllegalArgumentException(
-                    "Invalid '" + paramName + "' timestamp '" + trimmed
-                            + "'. Use ISO date (YYYY-MM-DD) or ISO datetime (YYYY-MM-DDTHH:mm:ss).",
-                    ex);
-        }
     }
 
     @PostMapping("/carousels")
@@ -211,10 +187,17 @@ public class GenerationController {
     }
 
     @PostMapping("/carousels/{jobId}/approve")
-    public ResponseEntity<CarouselResponse> approveJob(
+    public ResponseEntity<?> approveJob(
             @PathVariable UUID jobId,
             @RequestBody(required = false) ApprovalRequest request) {
-        LocalDateTime scheduledAt = request != null ? request.scheduledAt() : null;
+        final Instant scheduledAt;
+        try {
+            scheduledAt = request != null
+                    ? TimestampParser.parseOptionalInstant(request.scheduledAt(), "scheduledAt")
+                    : null;
+        } catch (IllegalArgumentException ex) {
+            return ResponseEntity.badRequest().body(Map.of("error", SecretRedactor.redact(ex.getMessage())));
+        }
         Job job = generationService.approveJob(jobId, scheduledAt);
         return ResponseEntity.ok(CarouselResponse.from(job, instagramProperties.isDryRun()));
     }
@@ -249,7 +232,7 @@ public class GenerationController {
         return jobEventService.subscribe(jobId, job.getStatus());
     }
 
-    public record ApprovalRequest(LocalDateTime scheduledAt) {
+    public record ApprovalRequest(String scheduledAt) {
     }
 
     public record CarouselResponse(
@@ -269,12 +252,12 @@ public class GenerationController {
             String carouselJson,
             Integer qaScore,
             String qaNotes,
-            LocalDateTime scheduledAt,
+            Instant scheduledAt,
             String errorMessage,
             String instagramContainerId,
             String instagramMediaId,
             boolean dryRun,
-            LocalDateTime createdAt,
+            Instant createdAt,
             String videoUrl,
             String coverUrl,
             Double durationSeconds,

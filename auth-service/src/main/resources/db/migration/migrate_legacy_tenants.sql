@@ -3,7 +3,9 @@
 
 -- 1. Ensure new columns exist on `tenants`
 ALTER TABLE tenants ADD COLUMN IF NOT EXISTS active BOOLEAN NOT NULL DEFAULT TRUE;
-ALTER TABLE tenants ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP;
+ALTER TABLE tenants ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP WITH TIME ZONE;
+ALTER TABLE tenants
+    ALTER COLUMN updated_at TYPE TIMESTAMP WITH TIME ZONE USING updated_at AT TIME ZONE 'UTC';
 ALTER TABLE tenants ALTER COLUMN api_key_hash DROP NOT NULL;
 
 -- 2. Backfill default role for any tenant missing roles

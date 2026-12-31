@@ -52,6 +52,7 @@ import { useJobEvents } from '../hooks/useJobEvents';
 import QueueCalendarViews, { QueueCalendarSkeleton } from '../components/QueueCalendarViews';
 import QueueJobDrawer from '../components/QueueJobDrawer';
 import RepurposeModal from '../components/RepurposeModal';
+import { getBrowserTimeZoneShortLabel } from '../utils/dateTime';
 import {
   buildDroppedScheduleValue,
   classifyPublishOutcome,
@@ -865,7 +866,7 @@ export default function QueuePage() {
 
               <div className="queue-form-field">
                 <label htmlFor={targetDateInputId} className="queue-form-label">
-                  Target Date (optional)
+                  Target Date ({getBrowserTimeZoneShortLabel()}, optional)
                 </label>
                 <input
                   id={targetDateInputId}

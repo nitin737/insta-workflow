@@ -4,7 +4,7 @@ import jakarta.persistence.*;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -64,7 +64,7 @@ public class Job {
     @Column(columnDefinition = "TEXT")
     private String hashtags;
 
-    private LocalDateTime scheduledAt;
+    private Instant scheduledAt;
 
     @Column(columnDefinition = "TEXT")
     private String errorMessage;
@@ -100,10 +100,10 @@ public class Job {
 
     @CreationTimestamp
     @Column(updatable = false)
-    private LocalDateTime createdAt;
+    private Instant createdAt;
 
     @UpdateTimestamp
-    private LocalDateTime updatedAt;
+    private Instant updatedAt;
 
     public Job() {}
 
@@ -248,11 +248,11 @@ public class Job {
         this.hashtags = hashtags;
     }
 
-    public LocalDateTime getScheduledAt() {
+    public Instant getScheduledAt() {
         return scheduledAt;
     }
 
-    public void setScheduledAt(LocalDateTime scheduledAt) {
+    public void setScheduledAt(Instant scheduledAt) {
         this.scheduledAt = scheduledAt;
     }
 
@@ -352,19 +352,19 @@ public class Job {
         this.reelSpecJson = reelSpecJson;
     }
 
-    public LocalDateTime getCreatedAt() {
+    public Instant getCreatedAt() {
         return createdAt;
     }
 
-    public void setCreatedAt(LocalDateTime createdAt) {
+    public void setCreatedAt(Instant createdAt) {
         this.createdAt = createdAt;
     }
 
-    public LocalDateTime getUpdatedAt() {
+    public Instant getUpdatedAt() {
         return updatedAt;
     }
 
-    public void setUpdatedAt(LocalDateTime updatedAt) {
+    public void setUpdatedAt(Instant updatedAt) {
         this.updatedAt = updatedAt;
     }
 }

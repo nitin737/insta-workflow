@@ -15,6 +15,7 @@ import {
   Send,
   X,
 } from 'lucide-react';
+import { getBrowserTimeZoneShortLabel } from '../utils/dateTime';
 import {
   buildSchedulePresets,
   canRepurposeJob,
@@ -420,7 +421,7 @@ export default function QueueJobDrawer({
               <div>
                 <dt>
                   <Clock size={11} aria-hidden="true" />
-                  Scheduled At
+                  Scheduled At ({getBrowserTimeZoneShortLabel()})
                 </dt>
                 <dd>{formatScheduledAt(job.scheduledAt)}</dd>
               </div>
