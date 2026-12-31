@@ -74,7 +74,9 @@ test('applyRevisedSlideBlock replaces only the targeted slide on variable and le
     language: 'go',
   });
   assert.equal(updated.slides?.[0], sampleSlides[0]);
-  assert.equal((updated.slides?.[1] as { headline?: string }).headline, 'Revised Timeout');
+  const revisedSlide = updated.slides?.[1];
+  assert.ok(revisedSlide && revisedSlide.type === 'STEP_CODE');
+  assert.equal(revisedSlide.headline, 'Revised Timeout');
   assert.equal(updated.slides?.[2], sampleSlides[2]);
 
   const legacyDeck: CarouselData = {

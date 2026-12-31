@@ -25,9 +25,7 @@ Implemented synchronous per-slide AI revisions (`POST /api/v1/carousels/slide-re
 ## Verification Totals (Post-Review Fix Pass)
 
 - `insta-api`: `.\insta-api\gradlew.bat -p insta-api fastTest --offline` **213/213** tests (`skipped=0 failures=0 errors=0`, `BUILD SUCCESSFUL in 1m`) — includes `SlideAiEndpointsTests` and full-`WebApplicationContext` `SlideAiWebAppTests`.
-- `carousel-maker-ui`: `npm --prefix carousel-maker-ui test` **236/236** tests (67 suites), `node node_modules\typescript\bin\tsc --noEmit` **PASS** (exit `0`).
-- `carousel-maker-ui` `oxlint --deny-warnings`: **NOT VERIFIED** (environment missing `@oxlint/binding-win32-x64-msvc` in `carousel-maker-ui/node_modules`).
-- `carousel-maker-ui` `vite build`: **NOT VERIFIED** (environment missing `@rolldown/binding-win32-x64-msvc` in `carousel-maker-ui/node_modules`).
+- `carousel-maker-ui`: `npm --prefix carousel-maker-ui test` **236/236** tests (67 suites), `npm --prefix carousel-maker-ui run lint` **0 warnings / 0 errors** (86 files), `npm --prefix carousel-maker-ui run typecheck` **PASS**, `npm --prefix carousel-maker-ui run build` **PASS** (after reinstalling `node_modules` via `npm ci` and fixing `no-unsafe-optional-chaining` in `tests/slideAi.test.ts:77`).
 - Live Studio interactive check & live Gemini/Spring AI LLM call: **NOT VERIFIED** (no running stack / live API key in this session).
 
 ## Review
