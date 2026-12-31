@@ -35,10 +35,9 @@ async function main() {
     try {
       const templateName = slideData.template || 'modern';
       const actualData = slideData.data || slideData;
-      let cssPath = cssPathModern;
-      if (templateName.startsWith('slide')) {
-        cssPath = path.join(__dirname, 'templates', templateName, 'styles.css');
-      }
+      const cssPath = templateName.startsWith('slide')
+        ? path.join(__dirname, 'templates', 'shared', 'base-slide.css')
+        : cssPathModern;
 
       const finalHtml = await renderTemplate({
         templateName,

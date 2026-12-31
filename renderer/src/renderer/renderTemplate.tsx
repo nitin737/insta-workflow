@@ -153,17 +153,13 @@ function resolveBackgroundAsset(bg?: string, isSlide1 = false): string {
   return loadAssetDataUri('other-slide-bg.jpg') || loadAssetDataUri('slide1-bg.jpg');
 }
 
-function loadTemplateCss(templateName: string): string {
-  if (cssCache.has(templateName)) {
-    return cssCache.get(templateName)!;
+function loadBaseSlideCss(): string {
+  if (cssCache.has('__base-slide__')) {
+    return cssCache.get('__base-slide__')!;
   }
-  const cssPath = path.join(SRC_ROOT, 'templates', templateName, 'styles.css');
-  if (!fs.existsSync(cssPath)) {
-    return '';
-  }
-  const raw = fs.readFileSync(cssPath, 'utf8')
-    .replace(/@tailwind\s+[^;]+;/g, '');
-  cssCache.set(templateName, raw);
+  const basePath = path.join(SRC_ROOT, 'templates', 'shared', 'base-slide.css');
+  const raw = fs.existsSync(basePath) ? fs.readFileSync(basePath, 'utf8') : '';
+  cssCache.set('__base-slide__', raw);
   return raw;
 }
 
@@ -479,14 +475,7 @@ export async function renderCarouselHtml(payload: CarouselRenderRequest): Promis
 :where(.code-block) { background-color: var(--surface-code, #0F172A); color: var(--ink-body, #E2E8F0); border: 1px solid var(--border-hairline, rgba(148, 163, 184, 0.24)); }
 :where(.code-block pre, .code-block code) { color: var(--ink-body, #E2E8F0); background: transparent; }
 :where(.slide-badge) { background: var(--badge-bg, rgba(15, 23, 42, 0.78)); border: 1px solid var(--badge-border, rgba(56, 189, 248, 0.45)); color: var(--badge-fg, var(--color-tertiary, #38BDF8)); }`);
-  for (const tpl of usedTemplates) {
-    const css = loadTemplateCss(tpl);
-    if (css) cssParts.push(css);
-  }
-  const bentoCssPath = path.join(SRC_ROOT, 'templates', 'shared', 'obsidian-bento.css');
-  if (fs.existsSync(bentoCssPath)) {
-    cssParts.push(fs.readFileSync(bentoCssPath, 'utf8'));
-  }
+  cssParts.push(loadBaseSlideCss());
   cssParts.push(themeToCss(theme));
   const frameWidth = staticSpec?.width ?? 1080;
   const frameHeight = staticSpec?.height ?? 1350;

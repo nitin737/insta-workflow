@@ -1,5 +1,5 @@
 export const DEFAULT_SLIDE_WIDTH = 1080;
-export const DEFAULT_SLIDE_HEIGHT = 1080;
+export const DEFAULT_SLIDE_HEIGHT = 1350;
 export const DEFAULT_SLIDE_BACKGROUND = '#0B0F19';
 export const TOTAL_SLIDES = 5;
 export const DEFAULT_JPEG_QUALITY = 0.9;

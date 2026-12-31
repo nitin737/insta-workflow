@@ -1,7 +1,7 @@
 ---
 name: Go-AI Tech Neon (Refined Obsidian Bento)
-version: 0.4.0
-description: "Carousel frame (4:5 default, Option C Refined Obsidian Bento) and Studio workspace design system combining #0B0F19 obsidian surfaces with #111827 cards, #222D40 1px hairlines, and Go Cyan / Neural Violet accents."
+version: 0.5.0
+description: "Carousel frame (4:5 default 1080×1350, Editorial Theme System presets) and Studio workspace design system backed by shared base-slide.css custom properties (--color-*, --font-*, --type-*, --radius-*)."
 colors:
   # Exported Carousel Frame Tokens (unchanged baseline)
   primary: "#0B0F19"        # Deep Matte Tech Obsidian (Background)
@@ -27,26 +27,39 @@ colors:
   status-danger: "#F87171"     # FAILED / PUBLISH_FAILED & inline error recovery
 
 typography:
+  # Canonical Slide Type Scale (--type-* in base-slide.css, 1080px canvas)
+  slide-hero:
+    fontFamily: "Space Grotesk"
+    fontSize: "6.4rem"      # --type-hero
+    fontWeight: 700
+    lineHeight: 1.04
+    letterSpacing: "-0.03em"
   h1:
     fontFamily: "Space Grotesk"
-    fontSize: "4.5rem"
+    fontSize: "3.2rem"      # --type-h1 (legacy cover override: 4.5rem)
     fontWeight: 700
-    lineHeight: 1.1
+    lineHeight: 1.12
     letterSpacing: "-0.03em"
   h2:
     fontFamily: "Space Grotesk"
-    fontSize: "2.25rem"
+    fontSize: "2.25rem"     # --type-h2
     fontWeight: 600
     lineHeight: 1.2
   body-md:
-    fontFamily: "JetBrains Mono"
-    fontSize: "1rem"
+    fontFamily: "Space Grotesk"
+    fontSize: "1.55rem"     # --type-body (--type-body-lg: 1.65rem)
     fontWeight: 400
-    lineHeight: 1.6
+    lineHeight: 1.42
   code-text:
     fontFamily: "JetBrains Mono"
-    fontSize: "0.9rem"
+    fontSize: "1.5rem"      # --type-code (24px mobile-legible floor)
     fontWeight: 500
+    lineHeight: 1.56
+  slide-label:
+    fontFamily: "JetBrains Mono"
+    fontSize: "1.25rem"     # --type-label (--type-meta: 1.15rem)
+    fontWeight: 700
+    letterSpacing: "0.06em"
   ui-title:
     fontFamily: "Space Grotesk"
     fontSize: "1.05rem"
@@ -65,10 +78,12 @@ typography:
     letterSpacing: "0.08em"
 
 rounded:
-  sm: "6px"
-  md: "16px"
-  lg: "32px"
-  full: "9999px"
+  sm: "8px"      # --radius-sm (6px in matte-dark / editorial-paper & shell controls)
+  code: "12px"   # --radius-code (8px in matte-dark, 10px in editorial-paper)
+  card: "14px"   # --radius-card (8px in matte-dark, 10px in editorial-paper)
+  md: "16px"     # shell panels (--rounded-md)
+  lg: "32px"     # shell large (--rounded-lg)
+  full: "9999px" # --radius-full / --rounded-full
 
 spacing:
   xs: "8px"
@@ -166,6 +181,7 @@ The system now spans two coupled layers anchored in the approved interactive pro
 > - Mockup reference: `_bmad-output/design-direction-carousel-templates/mockups/carousel-template-comparison.html`.
 
 > **Editorial Theme System, SSR Shiki & Bento Reference (`v0.5.0`, 2026-12-31):**
+> - **Shared `base-slide.css` Contract (`v0.5.0`, 2026-12-31):** All 10 slide archetypes consume a single shared stylesheet (`renderer/src/templates/shared/base-slide.css`, mirrored byte-identically to `carousel-maker-ui/src/styles/base-slide.css` and enforced by `carousel-maker-ui/tests/baseSlideCssParity.test.ts`). Redesigns flow atomically via `--color-*`, `--font-*`, `--type-*`, `--radius-*`, `--surface-*`, `--ink-*`, and `--border-hairline` custom properties across both services without widening isolated Docker build contexts.
 > - **3 Brand Kit Theme Presets** (selectable in Brand Kit modal; scoped to `#slide-N` / `.slide-inner`, never mutating shell `:root`):
 >   - `obsidian-bento`: `#0B0F19` canvas, `#111827` cards, `#222D40` 1px hairlines, `#22D3EE` cyan accent, subtle 54px grid, Shiki `vesper`.
 >   - `matte-dark`: `#0C0E12` canvas, `#13161C` cards, `#232730` 1px hairlines, `6px–8px` radii, single accent `#5E6AD2`, solid matte, zero glow/blur, Shiki `github-dark`.
@@ -201,7 +217,7 @@ Monospace font pairing (`JetBrains Mono` and `Space Grotesk`) creates a high-aut
 ## Components
 - **Route Nav (`route-nav`):** Top workspace bar linking `Classic Studio` (`/`), `Auto-Generate (API)` (`/auto`), `Publish Queue` (`/queue`), and `Insights` (`/insights`), plus the right-aligned **`Accounts` button** (`accounts-nav-btn`) showing a worst-case account health status dot (`ACTIVE` green, `EXPIRING_SOON` amber, `EXPIRED`/`REVOKED` red). On `<= 768px`, wrap links cleanly so the `Accounts` control never crowds narrow (`390px`) viewports.
 - **Brand Kit Card (`brand-kit-card`):** Displays gradient initials avatar, handle, linked Instagram account indicator, color swatch bars, background style (`solid`, `grid`, `radial`), font pair, and inline confirm Delete (never browser `window.confirm`). Pair custom accent pickers with a live AA contrast ratio indicator.
-- **Slide Strip Card (`slide-strip-card`):** Represents each slide in a variable-length deck (`1..N`) with drag handle (`⋮⋮`), layout-type pill (currently 6 shipped types: `REPO_HERO`, `PAIN_CURE`, `CODE_DIFF`, `DEEP_DIVE_GRID`, `DIAGRAM`, `QUICKSTART_CTA`), optional overflow icon, accessible `‹ / ›` reorder buttons, `Duplicate`, and guarded `Delete` (disabled when 1 slide remains).
+- **Slide Strip Card (`slide-strip-card`):** Represents each slide in a variable-length deck (`1..N`) with drag handle (`⋮⋮`), layout-type pill (10 shipped archetypes: `REPO_HERO`, `PAIN_CURE`, `CODE_DIFF`, `DEEP_DIVE_GRID`, `QUICKSTART_CTA`, `DIAGRAM`, `STEP_CODE`, `VS_TABLE`, `HOOK_STAT`, `BENTO_GRID`), optional overflow icon, accessible `‹ / ›` reorder buttons, `Duplicate`, and guarded `Delete` (disabled when 1 slide remains).
 - **Calendar & Range Toolbar (`calendar-cell`):** Supports `Month`, `Week`, `Timeline`, and `List` view modes alongside status filter pills (`All`, `Awaiting`, `Approved`, derived `Scheduled*`, `Published`, `Failed`), account filter pills (`All`, `Legacy`, connected handles), `‹ Prev` / `Next ›` / `Today` date-range controls, and drag-and-drop event rescheduling into the slide-over `drawer-panel`.
 - **Date & Time Contract:** All `datetime-local` inputs (Publish, Queue, and Instagram Accounts) operate in the browser's local timezone and display the active timezone label; wire/persisted timestamps are UTC ISO-8601 (`...Z`), `GET /api/v1/carousels?from=&to=` passes `&tz=<IANA>` for date-only windows, and exported PNG/JPEG/ZIP/PDF filenames use sortable `YYYY-MM-DD`.
 - **Queue Drawer & Repurpose Modal:** Slide-over `drawer-panel` handles scheduling with rollback safety, retry with optional container reset, lineage links (`sourceJobId`), reopen-in-Studio, and launching `RepurposeModal` (`STORY`, `SINGLE_IMAGE`, `REEL` fan-out from an existing carousel).

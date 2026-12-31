@@ -297,23 +297,6 @@
   cursor: pointer;
 }
 
-/* Brand Kit Slide Frame Background Variants (applied strictly to .slide-inner / #slide-N) */
-.slide-inner.slide-inner--bg-solid {
-  background-image: none !important;
-}
-
-.slide-inner.slide-inner--bg-grid {
-  background-image:
-    linear-gradient(var(--grid-line-color, rgba(255, 255, 255, 0.045)) 1px, transparent 1px),
-    linear-gradient(90deg, var(--grid-line-color, rgba(255, 255, 255, 0.045)) 1px, transparent 1px) !important;
-  background-size: 48px 48px !important;
-}
-
-.slide-inner.slide-inner--bg-radial {
-  background-image:
-    radial-gradient(circle at 18% 12%, var(--brand-radial-primary, rgba(0, 173, 216, 0.24)), transparent 48%),
-    radial-gradient(circle at 86% 88%, var(--brand-radial-secondary, rgba(139, 92, 246, 0.22)), transparent 50%) !important;
-}
 
 /* Editorial Theme Preset Picker */
 .brand-kit-preset-grid {
@@ -417,70 +400,3 @@
   color: var(--color-neutral-bright);
 }
 
-/* Scoped Slide Theme Parity (Editorial Paper Light & Matte Dark — never leaks to shell :root) */
-.slide-inner[data-theme-preset='matte-dark'],
-.slide-inner[data-theme-preset='editorial-paper'] {
-  color: var(--ink-primary);
-}
-
-.slide-inner[data-theme-preset='editorial-paper'] .slide-badge {
-  background: var(--surface-card);
-  border-color: var(--border-hairline);
-  color: var(--ink-primary);
-}
-
-.slide-inner[data-theme-preset='editorial-paper'] .footer-page,
-.slide-inner[data-theme-preset='editorial-paper'] .footer-handle {
-  color: var(--ink-muted);
-}
-
-.slide-inner[data-theme-preset='editorial-paper'] .slide-footer {
-  border-top-color: var(--border-hairline);
-}
-
-.slide-inner[data-theme-preset='editorial-paper'] .s2-card,
-.slide-inner[data-theme-preset='editorial-paper'] .s3-takeaway,
-.slide-inner[data-theme-preset='editorial-paper'] .step-code-note,
-.slide-inner[data-theme-preset='editorial-paper'] .vs-table-shell,
-.slide-inner[data-theme-preset='editorial-paper'] .vs-table-verdict,
-.slide-inner[data-theme-preset='editorial-paper'] .diagram-stage,
-.slide-inner[data-theme-preset='editorial-paper'] .diagram-caption-card,
-.slide-inner[data-theme-preset='editorial-paper'] .bento-ref-card {
-  background: var(--surface-card);
-  border-color: var(--border-hairline);
-  color: var(--ink-body);
-  box-shadow: none;
-}
-
-.slide-inner[data-theme-preset='editorial-paper'] .code-block,
-.slide-inner[data-theme-preset='editorial-paper'] .shiki-window {
-  background: var(--surface-code);
-  border-color: var(--border-hairline);
-  color: var(--ink-primary);
-  box-shadow: none;
-}
-
-.slide-inner[data-theme-preset='editorial-paper'] .code-block-header,
-.slide-inner[data-theme-preset='editorial-paper'] .shiki-window-bar {
-  background: var(--surface-code-bar);
-  border-bottom-color: var(--border-hairline);
-}
-
-.slide-inner[data-theme-preset='editorial-paper'] h1,
-.slide-inner[data-theme-preset='editorial-paper'] h2,
-.slide-inner[data-theme-preset='editorial-paper'] h3,
-.slide-inner[data-theme-preset='editorial-paper'] .vs-cell-criterion,
-.slide-inner[data-theme-preset='editorial-paper'] .hook-stat-value--quote,
-.slide-inner[data-theme-preset='editorial-paper'] .hook-stat-headline {
-  color: var(--ink-primary);
-}
-
-.slide-inner[data-theme-preset='editorial-paper'] .vs-table thead th {
-  background: var(--surface-code-bar);
-  border-bottom-color: var(--border-hairline);
-}
-
-.slide-inner[data-theme-preset='editorial-paper'] .vs-table tbody td {
-  color: var(--ink-body);
-  border-bottom-color: var(--border-hairline);
-}

@@ -444,7 +444,16 @@ export function themeToCss(theme: ThemeTokens): string {
   --ink-body: ${preset.bodyInk};
   --ink-muted: ${muted};
   --radius-card: ${preset.radiusCard};
+  --radius-code: ${preset.id === 'matte-dark' ? '8px' : preset.id === 'editorial-paper' ? '10px' : '12px'};
   --radius-sm: ${preset.radiusSm};
+  --type-hero: 6.4rem;
+  --type-h1: 3.2rem;
+  --type-h2: 2.25rem;
+  --type-body: 1.55rem;
+  --type-body-lg: 1.65rem;
+  --type-code: 1.5rem;
+  --type-label: 1.25rem;
+  --type-meta: 1.15rem;
   --grid-line-color: ${preset.gridLineColor};
   --progress-track-bg: ${preset.progressTrackBg};
   --edge-cue-color: ${hexToRgba(accent, 0.28, preset.accent)};

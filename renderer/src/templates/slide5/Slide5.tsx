@@ -205,7 +205,7 @@ export default function Slide5({
           )}
           {qrCodeDataUri && (
             <div className="s5-qr-card">
-              <img src={qrCodeDataUri} alt="Repository QR Code" style={{ width: '108px', height: '108px', borderRadius: '6px' }} />
+              <img src={qrCodeDataUri} alt="Repository QR Code" className="s5-qr-img" />
               <span className="s5-qr-label">SCAN REPO</span>
             </div>
           )}

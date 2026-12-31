@@ -12,6 +12,7 @@ import './styles/slide-strip.css';
 import './styles/insights.css';
 import './styles/instagram-accounts.css';
 import './styles/static-formats.css';
+import './styles/base-slide.css';
 import AppRouter from './AppRouter';
 
 const queryClient = new QueryClient({
