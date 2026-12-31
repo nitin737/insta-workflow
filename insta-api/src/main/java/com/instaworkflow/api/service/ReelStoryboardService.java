@@ -85,6 +85,9 @@ public class ReelStoryboardService {
         try {
             response = chatModel.call(prompt).getResult().getOutput().getText();
         } catch (Exception ex) {
+            GeminiErrorParser.parseQuotaExceeded(ex).ifPresent(quotaEx -> {
+                throw quotaEx;
+            });
             throw new IllegalArgumentException(
                     "Failed to generate Reel storyboard from AI model: " + SecretRedactor.redact(ex.getMessage()), ex);
         }

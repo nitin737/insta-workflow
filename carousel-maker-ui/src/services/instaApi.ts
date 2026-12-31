@@ -131,19 +131,31 @@ export interface GenerateCarouselJsonOptions {
   fetchImpl?: typeof fetch;
 }
 
+export interface QuotaErrorDetails {
+  model?: string;
+  limit?: number;
+  retryIn?: string;
+  retryAfterSeconds?: number;
+}
+
 export class InstaApiError extends Error {
   readonly code: 'VALIDATION' | 'HTTP' | 'NETWORK' | 'TIMEOUT' | 'INVALID_RESPONSE';
   readonly status?: number;
+  readonly errorCode?: string;
+  readonly quotaDetails?: QuotaErrorDetails;
 
   constructor(
     message: string,
     code: InstaApiError['code'],
     status?: number,
+    extra?: { errorCode?: string; quotaDetails?: QuotaErrorDetails },
   ) {
     super(message);
     this.name = 'InstaApiError';
     this.code = code;
     this.status = status;
+    this.errorCode = extra?.errorCode;
+    this.quotaDetails = extra?.quotaDetails;
   }
 }
 
@@ -321,17 +333,44 @@ export const validateGeneratedCarouselPayload = (
   return raw as GeneratedCarouselPayload;
 };
 
-const extractErrorMessage = async (response: Response): Promise<string> => {
+export const formatRetryDuration = (totalSeconds: number): string => {
+  const safeSeconds = Math.max(0, Math.ceil(totalSeconds));
+  const hours = Math.floor(safeSeconds / 3600);
+  const minutes = Math.floor((safeSeconds % 3600) / 60);
+  const seconds = safeSeconds % 60;
+  const parts: string[] = [];
+  if (hours > 0) parts.push(`${hours}h`);
+  if (minutes > 0) parts.push(`${minutes}m`);
+  if (seconds > 0 || parts.length === 0) parts.push(`${seconds}s`);
+  return parts.join(' ');
+};
+
+const parseRetryAfterHeader = (response: Response): number | undefined => {
+  const rawHeader = response.headers?.get?.('Retry-After');
+  if (!rawHeader) return undefined;
+  const parsed = Number.parseInt(rawHeader.trim(), 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : undefined;
+};
+
+const buildHttpError = async (response: Response): Promise<InstaApiError> => {
   const fallback = `Request failed with status ${response.status}${response.statusText ? ` ${response.statusText}` : ''}.`;
   let text = '';
   try {
     text = await response.text();
   } catch {
-    return fallback;
+    return new InstaApiError(fallback, 'HTTP', response.status);
   }
 
   if (!text.trim()) {
-    return fallback;
+    const headerRetryAfter = response.status === 429 ? parseRetryAfterHeader(response) : undefined;
+    const quotaDetails =
+      headerRetryAfter !== undefined
+        ? { retryAfterSeconds: headerRetryAfter, retryIn: formatRetryDuration(headerRetryAfter) }
+        : undefined;
+    return new InstaApiError(fallback, 'HTTP', response.status, {
+      errorCode: response.status === 429 ? 'AI_QUOTA_EXCEEDED' : undefined,
+      quotaDetails,
+    });
   }
 
   try {
@@ -342,8 +381,40 @@ const extractErrorMessage = async (response: Response): Promise<string> => {
         (typeof record.message === 'string' && record.message.trim()) ||
         (typeof record.error === 'string' && record.error.trim()) ||
         (typeof record.detail === 'string' && record.detail.trim());
+
+      const errorCode =
+        typeof record.code === 'string' && record.code.trim()
+          ? record.code.trim()
+          : response.status === 429
+            ? 'AI_QUOTA_EXCEEDED'
+            : undefined;
+
+      const model = typeof record.model === 'string' && record.model.trim() ? record.model.trim() : undefined;
+      const limit = typeof record.limit === 'number' && Number.isFinite(record.limit) ? record.limit : undefined;
+      const retryAfterSeconds =
+        typeof record.retryAfterSeconds === 'number' && Number.isFinite(record.retryAfterSeconds)
+          ? record.retryAfterSeconds
+          : response.status === 429
+            ? parseRetryAfterHeader(response)
+            : undefined;
+      const retryIn =
+        typeof record.retryIn === 'string' && record.retryIn.trim()
+          ? record.retryIn.trim()
+          : retryAfterSeconds !== undefined
+            ? formatRetryDuration(retryAfterSeconds)
+            : undefined;
+
+      const hasQuotaDetails =
+        model !== undefined || limit !== undefined || retryIn !== undefined || retryAfterSeconds !== undefined;
+      const quotaDetails: QuotaErrorDetails | undefined = hasQuotaDetails
+        ? { model, limit, retryIn, retryAfterSeconds }
+        : undefined;
+
       if (detail) {
-        return `${detail} (HTTP ${response.status})`;
+        return new InstaApiError(`${detail} (HTTP ${response.status})`, 'HTTP', response.status, {
+          errorCode,
+          quotaDetails,
+        });
       }
     }
   } catch {
@@ -351,7 +422,7 @@ const extractErrorMessage = async (response: Response): Promise<string> => {
   }
 
   const snippet = text.trim().slice(0, 200);
-  return `${snippet} (HTTP ${response.status})`;
+  return new InstaApiError(`${snippet} (HTTP ${response.status})`, 'HTTP', response.status);
 };
 
 export const isAbortError = (err: unknown): boolean =>
@@ -445,8 +516,7 @@ export const fetchGeneratedCarouselJson = async (
     }
 
     if (!response.ok) {
-      const errorMessage = await extractErrorMessage(response);
-      throw new InstaApiError(errorMessage, 'HTTP', response.status);
+      throw await buildHttpError(response);
     }
 
     let rawJson: unknown;
@@ -542,8 +612,7 @@ const requestInstaApiJson = async (
     }
 
     if (!response.ok) {
-      const errorMessage = await extractErrorMessage(response);
-      throw new InstaApiError(errorMessage, 'HTTP', response.status);
+      throw await buildHttpError(response);
     }
 
     try {
@@ -1791,8 +1860,7 @@ export const deleteInstagramAccount = async (
     }
 
     if (!response.ok) {
-      const errorMessage = await extractErrorMessage(response);
-      throw new InstaApiError(errorMessage, 'HTTP', response.status);
+      throw await buildHttpError(response);
     }
   } finally {
     clearTimeout(timer);

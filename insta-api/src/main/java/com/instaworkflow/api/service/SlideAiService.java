@@ -420,6 +420,9 @@ public class SlideAiService {
         try {
             response = chatModel.call(prompt);
         } catch (RuntimeException ex) {
+            GeminiErrorParser.parseQuotaExceeded(ex).ifPresent(quotaEx -> {
+                throw quotaEx;
+            });
             throw new SlideAiUpstreamException(
                     "LLM invocation failed: " + SecretRedactor.redact(ex.getMessage()), ex);
         }

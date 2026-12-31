@@ -71,6 +71,7 @@ import {
   MIN_DECK_SLIDE_COUNT,
   fetchGeneratedCarouselJson,
   fetchReelAudioTracks,
+  formatRetryDuration,
   getInstaApiBaseUrl,
   isAbortError,
   isNonRepoDeckFormat,
@@ -411,6 +412,28 @@ export default function AutoGeneratorPage() {
       : null;
   const apiErrorCode =
     rawMutationError instanceof InstaApiError ? rawMutationError.code : null;
+  const quotaDetails =
+    rawMutationError instanceof InstaApiError ? rawMutationError.quotaDetails ?? null : null;
+  const [retryCountdownSeconds, setRetryCountdownSeconds] = useState<number | null>(null);
+
+  useEffect(() => {
+    const initial = quotaDetails?.retryAfterSeconds;
+    if (initial === undefined || initial <= 0) {
+      setRetryCountdownSeconds(null);
+      return;
+    }
+    setRetryCountdownSeconds(Math.ceil(initial));
+    const intervalId = window.setInterval(() => {
+      setRetryCountdownSeconds((prev) => {
+        if (prev === null || prev <= 1) {
+          window.clearInterval(intervalId);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => window.clearInterval(intervalId);
+  }, [quotaDetails]);
 
   useEffect(() => {
     latestJsonInputRef.current = jsonInput;
@@ -1485,10 +1508,31 @@ export default function AutoGeneratorPage() {
             )}
 
             {apiError && (
-              <div role="alert" className="auto-status-error">
-                {apiError}
-                {(data || draftLibrary.activeDraft) && (
-                  <> Existing drafts, Brand Kits, and slide edits remain intact.</>
+              <div role="alert" className="auto-status-error" data-testid="auto-api-error">
+                <div>
+                  {apiError}
+                  {(data || draftLibrary.activeDraft) && (
+                    <> Existing drafts, Brand Kits, and slide edits remain intact.</>
+                  )}
+                </div>
+                {quotaDetails && (
+                  <div className="auto-quota-meta" data-testid="auto-quota-details">
+                    {quotaDetails.model && (
+                      <span className="auto-quota-chip">Model: {quotaDetails.model}</span>
+                    )}
+                    {quotaDetails.limit !== undefined && (
+                      <span className="auto-quota-chip">Limit: {quotaDetails.limit}</span>
+                    )}
+                    {(retryCountdownSeconds !== null || quotaDetails.retryIn) && (
+                      <span className="auto-quota-chip">
+                        {retryCountdownSeconds !== null
+                          ? retryCountdownSeconds > 0
+                            ? `Retry in: ${formatRetryDuration(retryCountdownSeconds)}`
+                            : 'Ready to retry'
+                          : `Retry in: ${quotaDetails.retryIn}`}
+                      </span>
+                    )}
+                  </div>
                 )}
               </div>
             )}

@@ -72,7 +72,9 @@ public class VisionQaService {
             int score = parseLeadingScore(reply);
             return new QaReport(score, reply != null ? SecretRedactor.redact(reply.trim()) : "OK");
         } catch (Exception e) {
-            String safeMessage = SecretRedactor.redact(e.getMessage());
+            String safeMessage = GeminiErrorParser.parseQuotaExceeded(e)
+                    .map(AiQuotaExceededException::getMessage)
+                    .orElseGet(() -> SecretRedactor.redact(e.getMessage()));
             log.warn("Vision QA failed for slide {}: {}", slideNumber, safeMessage);
             return new QaReport(UNSCORED, "Vision QA unavailable: " + safeMessage);
         }

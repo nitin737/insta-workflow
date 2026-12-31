@@ -1171,12 +1171,16 @@ public class GenerationService {
             return saved;
 
         } catch (Exception e) {
-            String safeMessage = SecretRedactor.redact(e.getMessage());
+            AiQuotaExceededException quotaEx = GeminiErrorParser.parseQuotaExceeded(e).orElse(null);
+            String safeMessage = quotaEx != null ? quotaEx.getMessage() : SecretRedactor.redact(e.getMessage());
             log.error("Error processing generation request for job ID: {}: {}", job.getId(), safeMessage);
             job.setErrorMessage(safeMessage);
             updateJobStatus(job, JobStatus.FAILED, safeMessage);
             if (notificationService != null) {
                 notificationService.notifyJobFailed(job);
+            }
+            if (quotaEx != null) {
+                throw quotaEx;
             }
             throw new RuntimeException("Failed to process generation request", e);
         }
@@ -1210,12 +1214,16 @@ public class GenerationService {
 
             return renderAndCompleteReel(job, storyboard, "FRESH");
         } catch (Exception e) {
-            String safeMessage = SecretRedactor.redact(e.getMessage());
+            AiQuotaExceededException quotaEx = GeminiErrorParser.parseQuotaExceeded(e).orElse(null);
+            String safeMessage = quotaEx != null ? quotaEx.getMessage() : SecretRedactor.redact(e.getMessage());
             log.error("Error processing REEL generation request for job ID: {}: {}", job.getId(), safeMessage);
             job.setErrorMessage(safeMessage);
             updateJobStatus(job, JobStatus.FAILED, safeMessage);
             if (notificationService != null) {
                 notificationService.notifyJobFailed(job);
+            }
+            if (quotaEx != null) {
+                throw quotaEx;
             }
             throw new RuntimeException("Failed to process REEL generation request", e);
         }
@@ -1299,7 +1307,7 @@ public class GenerationService {
                 "format", schemaFormat));
 
         log.debug("Calling chat model for topic");
-        var response = chatModel.call(prompt).getResult().getOutput().getText();
+        var response = callChatModelText(prompt);
 
         log.debug("Successfully received response from chat model, converting to CarouselData");
         CarouselData data = outputConverter.convert(response);
@@ -1329,7 +1337,7 @@ public class GenerationService {
                 "format", schemaFormat));
 
         log.debug("Calling chat model for dynamic deck {}", deckFormat.name());
-        var response = chatModel.call(prompt).getResult().getOutput().getText();
+        var response = callChatModelText(prompt);
 
         DynamicDeckPayload payload;
         try {
@@ -1342,6 +1350,17 @@ public class GenerationService {
         }
         CarouselData rawData = payload != null ? payload.toCarouselData(topic) : null;
         return codeValidationService.sanitizeAndValidate(rawData, pillar, deckFormat).data();
+    }
+
+    private String callChatModelText(org.springframework.ai.chat.prompt.Prompt prompt) {
+        try {
+            return chatModel.call(prompt).getResult().getOutput().getText();
+        } catch (RuntimeException ex) {
+            GeminiErrorParser.parseQuotaExceeded(ex).ifPresent(quotaEx -> {
+                throw quotaEx;
+            });
+            throw ex;
+        }
     }
 
     private void updateJobStatus(Job job, JobStatus status, String message) {

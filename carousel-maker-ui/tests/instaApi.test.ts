@@ -346,4 +346,47 @@ describe('fetchGeneratedCarouselJson', () => {
       (err: unknown) => isAbortError(err),
     );
   });
+
+  it('parses structured 429 AI_QUOTA_EXCEEDED error details and Retry-After header', async () => {
+    const mockFetch: typeof fetch = async () =>
+      new Response(
+        JSON.stringify({
+          error: 'Gemini API quota exceeded for model gemini-3.6-flash (limit: 20). Please retry in 4m 12s.',
+          code: 'AI_QUOTA_EXCEEDED',
+          model: 'gemini-3.6-flash',
+          limit: 20,
+          retryIn: '4m 12s',
+          retryAfterSeconds: 252,
+        }),
+        {
+          status: 429,
+          headers: {
+            'Content-Type': 'application/json',
+            'Retry-After': '252',
+          },
+        },
+      );
+
+    await assert.rejects(
+      () =>
+        fetchGeneratedCarouselJson(
+          { repoInput: 'spf13/cobra' },
+          { fetchImpl: mockFetch },
+        ),
+      (err: unknown) => {
+        assert.ok(err instanceof InstaApiError);
+        assert.equal(err.code, 'HTTP');
+        assert.equal(err.status, 429);
+        assert.equal(err.errorCode, 'AI_QUOTA_EXCEEDED');
+        assert.deepEqual(err.quotaDetails, {
+          model: 'gemini-3.6-flash',
+          limit: 20,
+          retryIn: '4m 12s',
+          retryAfterSeconds: 252,
+        });
+        assert.match(err.message, /gemini-3\.6-flash/);
+        return true;
+      },
+    );
+  });
 });

@@ -88,6 +88,25 @@
   word-break: break-word;
 }
 
+.auto-quota-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.auto-quota-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(239, 68, 68, 0.22);
+  border: 1px solid rgba(254, 202, 202, 0.35);
+  color: #fee2e2;
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
 .auto-status-ok {
   background: rgba(16, 185, 129, 0.12);
   border: 1px solid rgba(16, 185, 129, 0.4);
