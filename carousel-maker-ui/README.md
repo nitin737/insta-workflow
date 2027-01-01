@@ -31,6 +31,22 @@ npm run dev
 - `npm run preview` — Preview production build
 - `npm run lint` — Run `oxlint`
 
+## Workspace UI
+
+The routed workspace shell uses Mantine 9 for layout, navigation, dialogs, and
+responsive controls. Mantine is initialized in `src/main.tsx` with the dark
+workspace theme and TypeScript is checked by `npm run typecheck`.
+
+- Shared shell tokens live in `src/index.css` and follow `DESIGN.md`.
+- Desktop navigation uses a compact persistent sidebar; mobile navigation uses
+  a Mantine drawer.
+- Workspace breakpoints use Mantine's `sm` breakpoint (768px). Primary controls
+  remain at least 44px tall, and routed content must not introduce horizontal
+  page overflow.
+- New workspace controls should prefer Mantine primitives and theme tokens.
+  Exported carousel/template surfaces remain isolated under `src/components/Slides`
+  and retain their existing rendering contracts.
+
 ## Design System Validation
 
 ```bash

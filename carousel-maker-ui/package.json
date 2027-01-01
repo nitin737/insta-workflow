@@ -12,6 +12,8 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@mantine/core": "^9.9.3",
+    "@mantine/hooks": "^9.9.3",
     "@tanstack/react-query": "^5.108.9",
     "html2canvas": "^1.4.1",
     "jsonrepair": "^3.14.1",

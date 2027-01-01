@@ -22,8 +22,9 @@
   - Removed unused legacy 7-slide files (`Slide6.tsx`, `Slide7.tsx`, `carousel-builder.html`, `src/utils/highlighter.js`, `src/constants/index.js`, empty `src/App.css`, and duplicate images in `src/assets/`).
   - Updated `carousel-maker-ui/README.md` to match the 5-slide React/Vite app.
 - **Containerization & Spec**:
-  - Added multi-stage `carousel-maker-ui/Dockerfile` (Node 22 build → Nginx serve on port `80`).
-  - Added `carousel-maker-ui` service to `docker-compose.yml` mapped to `${CAROUSEL_UI_PORT:-3000}:80`.
+  - Added multi-stage `carousel-maker-ui/Dockerfile` (Node 22 development server, Node 22 build, and Nginx production serve).
+  - Added `carousel-maker-ui` service to `docker-compose.yml` mapped to `${CAROUSEL_UI_PORT:-3000}:5173` with a bind mount and Docker-managed `node_modules`.
+  - Vite watches host source changes and serves HMR from the container.
   - Updated `docs/specs/automation_spec.md` to reference `carousel-maker-ui`.
 
 ## Running Locally
@@ -41,3 +42,21 @@ docker compose up --build carousel-maker-ui
 ```
 
 Then open `http://localhost:3000`.
+
+The Compose service runs Vite development mode. Changes under
+`carousel-maker-ui/src/` and `carousel-maker-ui/public/` are detected by the
+running container and delivered to the browser through Vite HMR.
+
+Keep this in a second terminal while developing to rebuild the container when
+dependency manifests or the Dockerfile change:
+
+```bash
+docker compose watch carousel-maker-ui
+```
+
+The production image remains available as a separate Docker target:
+
+```bash
+docker build --target build -t carousel-maker-ui-build ./carousel-maker-ui
+docker build --target final -t carousel-maker-ui ./carousel-maker-ui
+```
