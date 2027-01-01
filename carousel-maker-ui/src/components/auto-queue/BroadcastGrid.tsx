@@ -26,6 +26,7 @@ import {
   formatCountdownSeconds,
   formatShortDeckLabel,
   formatSlotLocalTimeIfDifferent,
+  getBroadcastGridTemplateColumns,
   getAccountHealthDotClass,
   getSlotMutationBlockedReason,
   isErrorAutoQueueSlot,
@@ -319,7 +320,7 @@ export default function BroadcastGrid({
         <div
           className="aq-bcast-grid"
           style={{
-            gridTemplateColumns: `136px repeat(${Math.max(1, visibleAccounts.length)}, minmax(260px, 1fr))`,
+            gridTemplateColumns: getBroadcastGridTemplateColumns(visibleAccounts.length),
           }}
         >
           <div className="aq-bcast-corner">

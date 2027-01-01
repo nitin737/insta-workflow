@@ -131,7 +131,9 @@ public class GenerationController {
             @RequestParam(value = "instagramAccountId", required = false) UUID instagramAccountId,
             @RequestParam(value = "mediaFormat", required = false) String mediaFormat,
             @RequestParam(value = "aspectRatio", required = false) String aspectRatio,
-            @RequestParam(value = "audioTrackId", required = false) String audioTrackId) {
+            @RequestParam(value = "audioTrackId", required = false) String audioTrackId,
+            @RequestParam(value = "pillar", required = false) String pillar,
+            @RequestParam(value = "tone", required = false) String tone) {
         try {
             Job job = generationService.createUploadedJob(
                     files,
@@ -146,7 +148,9 @@ public class GenerationController {
                     instagramAccountId,
                     mediaFormat,
                     aspectRatio,
-                    audioTrackId);
+                    audioTrackId,
+                    pillar,
+                    tone);
             return ResponseEntity.status(HttpStatus.CREATED)
                     .body(CarouselResponse.from(job, instagramProperties.isDryRun()));
         } catch (IllegalArgumentException ex) {

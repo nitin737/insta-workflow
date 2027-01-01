@@ -925,6 +925,27 @@ public class GenerationService {
             String mediaFormat,
             String aspectRatio,
             String audioTrackId) {
+        return createUploadedJob(
+                files, cover, topic, caption, hashtags, scheduledAt, approveImmediately,
+                tenantId, brandKitId, instagramAccountId, mediaFormat, aspectRatio, audioTrackId, null, null);
+    }
+
+    public Job createUploadedJob(
+            List<MultipartFile> files,
+            MultipartFile cover,
+            String topic,
+            String caption,
+            String hashtags,
+            String scheduledAt,
+            boolean approveImmediately,
+            Long tenantId,
+            String brandKitId,
+            UUID instagramAccountId,
+            String mediaFormat,
+            String aspectRatio,
+            String audioTrackId,
+            String pillar,
+            String tone) {
         long effectiveTenantId = tenantId != null ? tenantId : DEFAULT_TENANT_ID;
         // Validate format, aspect ratio, and account routing BEFORE reading/uploading files to avoid orphaned uploads on 400.
         ResolvedJobRouting routing = resolveRouting(brandKitId, instagramAccountId, mediaFormat, aspectRatio, effectiveTenantId);
@@ -934,10 +955,12 @@ public class GenerationService {
         if (cleanTopic.isEmpty()) {
             throw new IllegalArgumentException("Topic is required.");
         }
+        String cleanPillar = (pillar != null && !pillar.isBlank()) ? pillar.trim() : null;
+        String cleanTone = (tone != null && !tone.isBlank()) ? tone.trim() : null;
         if (resolvedMediaFormat.isReel()) {
             return createUploadedReelJob(
                     files, cover, cleanTopic, caption, hashtags, scheduledAt, approveImmediately,
-                    effectiveTenantId, routing, audioTrackId);
+                    effectiveTenantId, routing, audioTrackId, cleanPillar, cleanTone);
         }
         List<byte[]> validatedImages;
         if (resolvedMediaFormat.isStaticSingleFrame()) {
@@ -994,6 +1017,8 @@ public class GenerationService {
         job.setInstagramAccountId(routing.instagramAccountId());
         job.setMediaFormat(routing.mediaFormat());
         job.setAspectRatio(routing.aspectRatio());
+        job.setPillar(cleanPillar);
+        job.setTone(cleanTone);
         job.setCaption(cleanCaption);
         job.setHashtags(normalizedHashtags);
         job.setScheduledAt(parsedScheduledAt);
@@ -1075,7 +1100,9 @@ public class GenerationService {
             boolean approveImmediately,
             long effectiveTenantId,
             ResolvedJobRouting routing,
-            String audioTrackId) {
+            String audioTrackId,
+            String cleanPillar,
+            String cleanTone) {
         if (files == null || files.size() != 1) {
             throw new IllegalArgumentException("Exactly 1 MP4 file is required for REEL uploads.");
         }
@@ -1182,6 +1209,8 @@ public class GenerationService {
             job.setInstagramAccountId(routing.instagramAccountId());
             job.setMediaFormat(MediaFormat.REEL.name());
             job.setAspectRatio(routing.aspectRatio());
+            job.setPillar(cleanPillar);
+            job.setTone(cleanTone);
             job.setCaption(cleanCaption);
             job.setHashtags(normalizedHashtags);
             job.setScheduledAt(parsedScheduledAt);

@@ -1300,6 +1300,8 @@ export const MAX_STATIC_JPEG_BYTES = 8 * 1024 * 1024;
 export interface UploadCarouselParams {
   files: ReadonlyArray<{ blob: Blob; fileName?: string }>;
   topic: string;
+  pillar?: string;
+  tone?: string;
   caption?: string;
   hashtags?: string;
   scheduledAt?: string | null;
@@ -1397,6 +1399,12 @@ export const uploadCarouselSlides = async (
   });
   formData.append('topic', cleanTopic);
 
+  if (params.pillar && params.pillar.trim()) {
+    formData.append('pillar', params.pillar.trim());
+  }
+  if (params.tone && params.tone.trim()) {
+    formData.append('tone', params.tone.trim());
+  }
   if (!isStory && params.caption && params.caption.trim()) {
     formData.append('caption', params.caption.trim());
   }

@@ -662,6 +662,12 @@
   align-items: end;
 }
 
+.queue-new-job-grid .mantine-Input-input,
+.queue-new-job-grid select {
+  min-height: 36px;
+  height: 36px;
+}
+
 .queue-form-field {
   display: flex;
   flex-direction: column;

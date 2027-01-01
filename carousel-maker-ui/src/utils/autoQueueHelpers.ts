@@ -366,6 +366,12 @@ export type AutoQueueInboxLayout = 'desk' | 'grid';
 
 export const AUTO_QUEUE_LAYOUT_STORAGE_KEY = 'carousel-maker-ui:auto-queue:layout';
 
+export const getBroadcastGridTemplateColumns = (accountCount: number): string => {
+  const safeCount = Math.max(1, Math.floor(accountCount));
+  const accountColumn = safeCount === 1 ? 'minmax(260px, 360px)' : 'minmax(260px, 1fr)';
+  return `136px repeat(${safeCount}, ${accountColumn})`;
+};
+
 export const parseAutoQueueInboxLayout = (raw: string | null | undefined): AutoQueueInboxLayout =>
   raw === 'grid' ? 'grid' : 'desk';
 

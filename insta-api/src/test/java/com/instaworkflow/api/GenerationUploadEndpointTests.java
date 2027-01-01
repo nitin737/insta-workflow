@@ -120,6 +120,8 @@ class GenerationUploadEndpointTests {
 
         String body = mockMvc.perform(req
                         .param("topic", "spf13/cobra")
+                        .param("pillar", "  Go CLI  ")
+                        .param("tone", "  educational  ")
                         .param("caption", "  Build clean Go CLIs  ")
                         .param("hashtags", "#golang #cli, cobra"))
                 .andExpect(status().isCreated())
@@ -141,6 +143,8 @@ class GenerationUploadEndpointTests {
                 .readTree(body).get("jobId").asText();
         Job saved = jobRepository.findById(UUID.fromString(jobId)).orElseThrow();
         assertThat(saved.getStatus()).isEqualTo(JobStatus.COMPLETED);
+        assertThat(saved.getPillar()).isEqualTo("Go CLI");
+        assertThat(saved.getTone()).isEqualTo("educational");
         assertThat(saved.getImageUrls()).hasSize(5);
         assertThat(saved.getImageUrls()).allMatch(url -> url.startsWith("https://res.cloudinary.com/demo/image/upload/"));
         assertThat(saved.getScheduledAt()).isNull();

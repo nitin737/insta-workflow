@@ -11,12 +11,19 @@ import {
   X,
 } from 'lucide-react';
 import {
+  DEFAULT_PILLAR,
+  DEFAULT_TONE,
   InstaApiError,
   MAX_UPLOAD_SLIDES,
   getInstaApiBaseUrl,
   uploadCarouselSlides,
   type CarouselJob,
 } from '../services/instaApi';
+import PillarCombobox from './PillarCombobox';
+import {
+  DISCOVERY_PILLAR_SUGGESTIONS,
+  buildToneSelectOptions,
+} from '../utils/insightsHelpers';
 import { useInstagramAccounts } from '../context/InstagramAccountsContext';
 import type { BrandKit } from '../utils/brandKitStore';
 import {
@@ -60,6 +67,8 @@ export interface PublishToInstagramActionProps {
   defaultTopic: string;
   defaultCaption: string;
   defaultHashtags: string;
+  defaultPillar?: string;
+  defaultTone?: string;
   aspectRatio: AspectRatio;
   mediaFormat?: MediaFormat;
   slideIndex?: number;
@@ -86,6 +95,8 @@ export default function PublishToInstagramAction({
   defaultTopic,
   defaultCaption,
   defaultHashtags,
+  defaultPillar = DEFAULT_PILLAR,
+  defaultTone = DEFAULT_TONE,
   aspectRatio,
   mediaFormat = 'CAROUSEL',
   slideIndex = 1,
@@ -105,6 +116,8 @@ export default function PublishToInstagramAction({
   const queryClient = useQueryClient();
   const { accounts, openAccountsModal } = useInstagramAccounts();
   const topicInputId = useId();
+  const pillarInputId = useId();
+  const toneSelectId = useId();
   const captionInputId = useId();
   const hashtagsInputId = useId();
   const scheduleInputId = useId();
@@ -113,6 +126,8 @@ export default function PublishToInstagramAction({
 
   const [isOpen, setIsOpen] = useState(false);
   const [topic, setTopic] = useState(defaultTopic);
+  const [pillar, setPillar] = useState(defaultPillar);
+  const [tone, setTone] = useState(defaultTone);
   const [caption, setCaption] = useState(defaultCaption);
   const [hashtags, setHashtags] = useState(defaultHashtags);
   const [scheduledAt, setScheduledAt] = useState('');
@@ -149,6 +164,8 @@ export default function PublishToInstagramAction({
 
   const openModal = () => {
     setTopic(defaultTopic.trim());
+    setPillar(defaultPillar.trim() || DEFAULT_PILLAR);
+    setTone(defaultTone.trim() || DEFAULT_TONE);
     setCaption(defaultCaption);
     setHashtags(defaultHashtags);
     setScheduledAt('');
@@ -216,6 +233,8 @@ export default function PublishToInstagramAction({
             },
           ],
           topic: cleanTopic,
+          pillar: pillar.trim() || undefined,
+          tone: tone.trim() || undefined,
           caption: isStory ? undefined : caption,
           hashtags: isStory ? undefined : hashtags,
           scheduledAt: normalizedSchedule,
@@ -241,6 +260,8 @@ export default function PublishToInstagramAction({
             fileName: slide.fileName,
           })),
           topic: cleanTopic,
+          pillar: pillar.trim() || undefined,
+          tone: tone.trim() || undefined,
           caption,
           hashtags,
           scheduledAt: normalizedSchedule,
@@ -539,6 +560,43 @@ export default function PublishToInstagramAction({
                     disabled={isBusy}
                     placeholder="e.g. spf13/cobra"
                   />
+                </div>
+
+                <div className="publish-row">
+                  <div className="publish-field publish-field--grow">
+                    <label
+                      htmlFor={pillarInputId}
+                      style={{
+                        display: 'block',
+                        fontSize: 'var(--mantine-font-size-xs)',
+                        fontWeight: 500,
+                        marginBottom: 4,
+                      }}
+                    >
+                      Pillar
+                    </label>
+                    <PillarCombobox
+                      id={pillarInputId}
+                      value={pillar}
+                      options={DISCOVERY_PILLAR_SUGGESTIONS}
+                      onChange={setPillar}
+                      placeholder={DEFAULT_PILLAR}
+                      className=""
+                      disabled={isBusy}
+                      zIndex={1200}
+                    />
+                  </div>
+                  <div className="publish-field publish-field--grow">
+                    <NativeSelect
+                      id={toneSelectId}
+                      label="Tone"
+                      size="xs"
+                      value={tone}
+                      onChange={(e) => setTone(e.target.value)}
+                      disabled={isBusy}
+                      data={buildToneSelectOptions(tone)}
+                    />
+                  </div>
                 </div>
 
                 {isStory && (

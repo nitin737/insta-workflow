@@ -20,6 +20,7 @@ import {
   formatUtcClock,
   getAccountHealthDotClass,
   getAutoQueueSlotBadgeTone,
+  getBroadcastGridTemplateColumns,
   getSlotMutationBlockedReason,
   isDerivedScheduledJob,
   isErrorAutoQueueSlot,
@@ -37,6 +38,11 @@ import {
 } from '../src/utils/autoQueueHelpers.ts';
 
 describe('autoQueueHelpers', () => {
+  it('keeps a single broadcast account column compact on desktop', () => {
+    assert.equal(getBroadcastGridTemplateColumns(1), '136px repeat(1, minmax(260px, 360px))');
+    assert.equal(getBroadcastGridTemplateColumns(2), '136px repeat(2, minmax(260px, 1fr))');
+  });
+
   it('validates 24-hour HH:mm slot times and sorts unique entries', () => {
     assert.equal(isValidSlotTime('09:00'), true);
     assert.equal(isValidSlotTime('18:00'), true);

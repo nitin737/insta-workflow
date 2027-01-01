@@ -439,6 +439,14 @@ class MultiAccountPublishingIsolationTests {
                           ]
                         }
                         """, MediaType.APPLICATION_JSON));
+        server.expect(requestTo(org.hamcrest.Matchers.allOf(
+                        containsString("/media-a?"),
+                        containsString("fields=like_count,comments_count"),
+                        containsString("access_token=" + TOKEN_A))))
+                .andExpect(method(HttpMethod.GET))
+                .andRespond(withSuccess("""
+                        {"like_count": 12, "comments_count": 3}
+                        """, MediaType.APPLICATION_JSON));
 
         InstagramCredentialResolver resolver = new InstagramCredentialResolver(
                 accountRepository, brandKitRepository, cryptoService, props);

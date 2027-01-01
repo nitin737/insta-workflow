@@ -151,6 +151,8 @@ describe('uploadCarouselSlides', () => {
       {
         files,
         topic: '  spf13/cobra  ',
+        pillar: '  Go CLI  ',
+        tone: '  educational  ',
         caption: '  Build clean Go CLIs  ',
         hashtags: ' #golang #cli ',
         scheduledAt: '2026-12-28T09:30',
@@ -183,6 +185,8 @@ describe('uploadCarouselSlides', () => {
     const form = capturedInit.body as FormData;
     assert.equal(form.getAll('files').length, 5);
     assert.equal(form.get('topic'), 'spf13/cobra');
+    assert.equal(form.get('pillar'), 'Go CLI');
+    assert.equal(form.get('tone'), 'educational');
     assert.equal(form.get('caption'), 'Build clean Go CLIs');
     assert.equal(form.get('hashtags'), '#golang #cli');
     assert.equal(form.get('scheduledAt'), new Date(2026, 11, 28, 9, 30, 0, 0).toISOString());

@@ -15,6 +15,7 @@ export interface PillarComboboxProps {
   className?: string;
   disabled?: boolean;
   showLanguageHint?: boolean;
+  zIndex?: number;
 }
 
 export default function PillarCombobox({
@@ -26,6 +27,7 @@ export default function PillarCombobox({
   className = 'channel-handle-input',
   disabled = false,
   showLanguageHint = false,
+  zIndex,
 }: PillarComboboxProps) {
   const [isFiltering, setIsFiltering] = useState(false);
 
@@ -47,6 +49,7 @@ export default function PillarCombobox({
     <Combobox
       store={combobox}
       withinPortal
+      zIndex={zIndex}
       onOptionSubmit={(val) => {
         onChange(val);
         combobox.closeDropdown();
@@ -55,11 +58,12 @@ export default function PillarCombobox({
       <Combobox.Target>
         <InputBase
           id={id}
+          size="xs"
           value={value}
           placeholder={placeholder}
           disabled={disabled}
           autoComplete="off"
-          className={className}
+          classNames={{ input: className }}
           rightSection={<Combobox.Chevron />}
           rightSectionPointerEvents="none"
           onClick={() => {

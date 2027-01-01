@@ -5,7 +5,10 @@ import {
   useAutoQueueController,
   type UseAutoQueueControllerOptions,
 } from '../hooks/useAutoQueueController';
-import { formatCountdownSeconds } from '../utils/autoQueueHelpers';
+import {
+  formatCountdownSeconds,
+  getBroadcastGridTemplateColumns,
+} from '../utils/autoQueueHelpers';
 import AutoQueueToolbar, {
   AUTO_QUEUE_PANEL_IDS,
   AUTO_QUEUE_TAB_IDS,
@@ -278,14 +281,14 @@ export default function AutoQueuePanel(props: AutoQueuePanelProps = {}) {
                 <div
                   className="aq-bcast-grid"
                   style={{
-                    gridTemplateColumns: `136px repeat(${Math.max(2, c.visibleAccounts.length || 2)}, minmax(260px, 1fr))`,
+                    gridTemplateColumns: getBroadcastGridTemplateColumns(c.visibleAccounts.length),
                   }}
                   aria-hidden="true"
                 >
                   <div className="aq-bcast-corner">
                     <Skeleton height={12} width="70%" radius="sm" />
                   </div>
-                  {Array.from({ length: Math.max(2, c.visibleAccounts.length || 2) }).map(
+                  {Array.from({ length: Math.max(1, c.visibleAccounts.length) }).map(
                     (_, colIdx) => (
                       <div key={`skel-head-${colIdx}`} className="aq-bcast-col-head">
                         <Stack gap={6}>
@@ -302,7 +305,7 @@ export default function AutoQueuePanel(props: AutoQueuePanelProps = {}) {
                         <Skeleton height={10} width="40%" radius="sm" />
                       </Stack>
                     </div>,
-                    ...Array.from({ length: Math.max(2, c.visibleAccounts.length || 2) }).map(
+                    ...Array.from({ length: Math.max(1, c.visibleAccounts.length) }).map(
                       (__, colIdx) => (
                         <div
                           key={`skel-cell-${rowIdx}-${colIdx}`}

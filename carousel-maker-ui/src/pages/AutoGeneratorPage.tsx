@@ -1282,6 +1282,8 @@ export default function AutoGeneratorPage() {
             defaultTopic={defaultPublishTopic}
             defaultCaption={mediaFormat === 'STORY' ? '' : safeCaption}
             defaultHashtags={mediaFormat === 'STORY' ? '' : formattedHashtags}
+            defaultPillar={pillar}
+            defaultTone={tone}
             aspectRatio={aspectRatio}
             mediaFormat={mediaFormat === 'REEL' ? 'CAROUSEL' : mediaFormat}
             slideIndex={effectiveActiveSlide}

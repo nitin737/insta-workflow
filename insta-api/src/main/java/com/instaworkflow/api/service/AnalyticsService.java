@@ -116,6 +116,12 @@ public class AnalyticsService {
                 skipped++;
                 continue;
             }
+            if (isBlank(job.getPillar())) {
+                log.warn("Skipping insights collection for job {} (media {}): missing pillar metadata",
+                        job.getId(), job.getInstagramMediaId());
+                skipped++;
+                continue;
+            }
             try {
                 InstagramCredentialResolver.ResolvedCredentials credentials =
                         credentialResolver.resolveForJob(job, false);
@@ -343,6 +349,7 @@ public class AnalyticsService {
                     }
                 }
             }
+            fetchMediaEngagementCounts(job.getInstagramMediaId(), credentials, insight);
             recordManualInsight(insight);
             return true;
         } catch (Exception e) {
@@ -352,6 +359,40 @@ public class AnalyticsService {
             log.warn("Failed to fetch insights for media {} (account={}): {}",
                     job.getInstagramMediaId(), accountLabel, SecretRedactor.redact(e.getMessage()));
             return false;
+        }
+    }
+
+    private void fetchMediaEngagementCounts(
+            String mediaId,
+            InstagramCredentialResolver.ResolvedCredentials credentials,
+            PostInsight insight) {
+        try {
+            @SuppressWarnings("unchecked")
+            Map<String, Object> mediaResp = restClient.get()
+                    .uri(uriBuilder -> uriBuilder
+                            .path("/{mediaId}")
+                            .queryParam("fields", "like_count,comments_count")
+                            .queryParam("access_token", "{accessToken}")
+                            .build(Map.of(
+                                    "mediaId", mediaId,
+                                    "accessToken", credentials.accessToken())))
+                    .retrieve()
+                    .body(Map.class);
+            if (mediaResp == null) {
+                return;
+            }
+            if (mediaResp.get("like_count") instanceof Number likes) {
+                insight.setLikes(Math.max(likes.intValue(), 0));
+            }
+            if (mediaResp.get("comments_count") instanceof Number comments) {
+                insight.setComments(Math.max(comments.intValue(), 0));
+            }
+        } catch (Exception e) {
+            String accountLabel = credentials.isGlobalFallback()
+                    ? InstagramCredentialResolver.GLOBAL_CREDENTIAL_LABEL
+                    : credentials.handleOrLabel();
+            log.warn("Could not fetch like/comment counts for media {} (account={}): {}",
+                    mediaId, accountLabel, SecretRedactor.redact(e.getMessage()));
         }
     }
 
