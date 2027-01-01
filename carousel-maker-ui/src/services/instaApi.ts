@@ -615,6 +615,10 @@ const requestInstaApiJson = async (
       throw await buildHttpError(response);
     }
 
+    if (response.status === 204) {
+      return { data: undefined, status: response.status };
+    }
+
     try {
       const data: unknown = await response.json();
       return { data, status: response.status };
@@ -1039,6 +1043,7 @@ export const parseJobStatusEvent = (raw: string): JobStatusEvent | null => {
 
 export interface SubscribeToJobEventsCallbacks {
   onStatus: (event: JobStatusEvent) => void;
+  onDeleted?: (jobId: string) => void;
   onError?: (err: Event) => void;
   onClose?: () => void;
 }
@@ -1080,6 +1085,7 @@ export const subscribeToJobEvents = (
     if (closed) return;
     closed = true;
     source.removeEventListener?.('status', handleStatus);
+    source.removeEventListener?.('deleted', handleDeleted);
     source.onerror = null;
     try {
       source.close();
@@ -1099,7 +1105,26 @@ export const subscribeToJobEvents = (
     }
   };
 
+  const handleDeleted = (event: MessageEvent<string>) => {
+    if (closed) return;
+    let deletedJobId = expectedJobId;
+    if (typeof event.data === 'string' && event.data.trim()) {
+      try {
+        const parsed = JSON.parse(event.data) as { jobId?: unknown };
+        if (typeof parsed.jobId === 'string' && parsed.jobId.trim()) {
+          deletedJobId = parsed.jobId.trim();
+        }
+      } catch {
+        // Fall back to expectedJobId
+      }
+    }
+    if (deletedJobId !== expectedJobId) return;
+    callbacks.onDeleted?.(deletedJobId);
+    cleanup();
+  };
+
   source.addEventListener('status', handleStatus);
+  source.addEventListener('deleted', handleDeleted);
   source.onerror = (err: Event) => {
     if (closed) return;
     cleanup();
@@ -1174,6 +1199,99 @@ export const retryCarouselJob = async (
     DEFAULT_QUEUE_TIMEOUT_MS,
   );
   return validateCarouselJob(data);
+};
+
+export const unapproveCarouselJob = async (
+  jobId: string,
+  unapproveOptions: { clearSchedule?: boolean } = {},
+  options: QueueRequestOptions = {},
+): Promise<CarouselJob> => {
+  const encodedId = requireJobId(jobId);
+  const baseUrl = getInstaApiBaseUrl(options.baseUrl);
+  const clearSchedule = unapproveOptions.clearSchedule ?? true;
+  const { data } = await requestInstaApiJson(
+    `${baseUrl}/api/v1/carousels/${encodedId}/unapprove`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ clearSchedule }),
+    },
+    options,
+    DEFAULT_QUEUE_TIMEOUT_MS,
+  );
+  return validateCarouselJob(data);
+};
+
+export const deleteCarouselJob = async (
+  jobId: string,
+  options: QueueRequestOptions & { cleanupAssets?: boolean } = {},
+): Promise<void> => {
+  const encodedId = requireJobId(jobId);
+  const baseUrl = getInstaApiBaseUrl(options.baseUrl);
+  const url = new URL(`${baseUrl}/api/v1/carousels/${encodedId}`);
+  if (options.cleanupAssets === false) {
+    url.searchParams.set('cleanupAssets', 'false');
+  }
+  await requestInstaApiJson(
+    url.toString(),
+    { method: 'DELETE' },
+    options,
+    DEFAULT_QUEUE_TIMEOUT_MS,
+  );
+};
+
+export interface BulkDeleteSkippedJob {
+  jobId: string;
+  reason: string;
+  status: string | null;
+}
+
+export interface BulkDeleteJobsResponse {
+  deletedIds: string[];
+  skipped: BulkDeleteSkippedJob[];
+}
+
+export const bulkDeleteCarouselJobs = async (
+  jobIds: readonly string[],
+  options: QueueRequestOptions & { cleanupAssets?: boolean } = {},
+): Promise<BulkDeleteJobsResponse> => {
+  const uniqueIds = Array.from(new Set(jobIds.map((id) => id.trim()).filter(Boolean)));
+  if (uniqueIds.length === 0) {
+    throw new InstaApiError('Select at least 1 job to delete.', 'VALIDATION');
+  }
+  if (uniqueIds.length > 50) {
+    throw new InstaApiError('Cannot bulk delete more than 50 jobs at once.', 'VALIDATION');
+  }
+  const baseUrl = getInstaApiBaseUrl(options.baseUrl);
+  const { data } = await requestInstaApiJson(
+    `${baseUrl}/api/v1/carousels/bulk-delete`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        jobIds: uniqueIds,
+        cleanupAssets: options.cleanupAssets ?? true,
+      }),
+    },
+    options,
+    DEFAULT_QUEUE_TIMEOUT_MS,
+  );
+  if (!isPlainObject(data)) {
+    throw new InstaApiError('Invalid bulk-delete response payload.', 'INVALID_RESPONSE');
+  }
+  const deletedIds = Array.isArray(data.deletedIds)
+    ? data.deletedIds.filter((id): id is string => typeof id === 'string')
+    : [];
+  const skipped = Array.isArray(data.skipped)
+    ? data.skipped
+        .filter((entry): entry is Record<string, unknown> => isPlainObject(entry))
+        .map((entry) => ({
+          jobId: typeof entry.jobId === 'string' ? entry.jobId : '',
+          reason: typeof entry.reason === 'string' ? entry.reason : 'Skipped',
+          status: typeof entry.status === 'string' ? entry.status : null,
+        }))
+    : [];
+  return { deletedIds, skipped };
 };
 
 export const MAX_UPLOAD_SLIDES = 10;

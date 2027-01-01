@@ -447,6 +447,18 @@ class SingleImageAndStoryFormatsTests {
             UUID id = inv.getArgument(0);
             return store.stream().filter(j -> j.getId().equals(id)).findFirst();
         });
+        when(repo.existsById(any(UUID.class))).thenAnswer(inv -> {
+            UUID id = inv.getArgument(0);
+            return store.stream().anyMatch(j -> j.getId().equals(id));
+        });
+        when(repo.updateStatusIfPresent(any(UUID.class), any(JobStatus.class))).thenAnswer(inv -> {
+            UUID id = inv.getArgument(0);
+            JobStatus status = inv.getArgument(1);
+            return store.stream().filter(j -> j.getId().equals(id)).findFirst().map(j -> {
+                j.setStatus(status);
+                return 1;
+            }).orElse(0);
+        });
 
         GitHubMetadataService gh = mock(GitHubMetadataService.class);
         when(gh.fetchRepoStats(anyString())).thenReturn(Optional.empty());

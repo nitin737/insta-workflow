@@ -1,4 +1,5 @@
-import { AlertTriangle, CheckCircle2, Loader2, Sparkles } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { AlertTriangle, CheckCircle2, ExternalLink, Loader2, Sparkles } from 'lucide-react';
 import {
   useAutoQueueController,
   type UseAutoQueueControllerOptions,
@@ -182,9 +183,21 @@ export default function AutoQueuePanel(props: AutoQueuePanelProps = {}) {
               </div>
             )}
           </div>
-          <button type="button" className="aq-btn aq-btn--sm aq-btn--ghost" onClick={c.dismissError}>
-            Dismiss
-          </button>
+          <div className="aq-banner-actions">
+            {c.feedbackError.includes('Publish Queue') && c.selectedSlot?.jobId && (
+              <Link
+                to={`/queue?jobId=${encodeURIComponent(c.selectedSlot.jobId)}`}
+                className="aq-btn aq-btn--sm"
+                data-testid="aq-error-open-queue"
+              >
+                <ExternalLink size={12} aria-hidden="true" />
+                Open in Queue
+              </Link>
+            )}
+            <button type="button" className="aq-btn aq-btn--sm aq-btn--ghost" onClick={c.dismissError}>
+              Dismiss
+            </button>
+          </div>
         </div>
       )}
 

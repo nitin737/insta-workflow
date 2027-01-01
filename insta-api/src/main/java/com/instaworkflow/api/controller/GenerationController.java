@@ -8,6 +8,7 @@ import com.instaworkflow.api.dto.MediaFormat;
 import com.instaworkflow.api.dto.RepurposeRequest;
 import com.instaworkflow.api.entity.Job;
 import com.instaworkflow.api.service.GenerationService;
+import com.instaworkflow.api.service.JobConflictException;
 import com.instaworkflow.api.service.JobEventService;
 import com.instaworkflow.api.service.SecretRedactor;
 import com.instaworkflow.api.service.VideoRendererUnavailableException;
@@ -22,6 +23,8 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import com.instaworkflow.api.util.TimestampParser;
 import java.time.Instant;
 import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
@@ -226,6 +229,93 @@ public class GenerationController {
         }
     }
 
+    @PostMapping("/carousels/{jobId}/unapprove")
+    public ResponseEntity<?> unapproveJob(
+            @PathVariable UUID jobId,
+            @RequestBody(required = false) UnapproveRequest request) {
+        boolean clearSchedule = request == null || request.clearSchedule() == null || request.clearSchedule();
+        try {
+            Job job = generationService.unapproveJob(jobId, DEFAULT_TENANT_ID, clearSchedule);
+            return ResponseEntity.ok(CarouselResponse.from(job, instagramProperties.isDryRun()));
+        } catch (NoSuchElementException ex) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(Map.of("error", SecretRedactor.redact(ex.getMessage())));
+        } catch (JobConflictException ex) {
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(Map.of(
+                            "error", SecretRedactor.redact(ex.getMessage()),
+                            "code", ex.getCode(),
+                            "status", ex.getCurrentStatus().name()));
+        }
+    }
+
+    @DeleteMapping("/carousels/{jobId}")
+    public ResponseEntity<?> deleteJob(
+            @PathVariable UUID jobId,
+            @RequestParam(defaultValue = "true") boolean cleanupAssets) {
+        try {
+            generationService.deleteJob(jobId, DEFAULT_TENANT_ID, cleanupAssets);
+            return ResponseEntity.noContent().build();
+        } catch (NoSuchElementException ex) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(Map.of("error", SecretRedactor.redact(ex.getMessage())));
+        } catch (JobConflictException ex) {
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(Map.of(
+                            "error", SecretRedactor.redact(ex.getMessage()),
+                            "code", ex.getCode(),
+                            "status", ex.getCurrentStatus().name()));
+        }
+    }
+
+    @PostMapping("/carousels/bulk-delete")
+    public ResponseEntity<?> bulkDeleteJobs(@RequestBody(required = false) BulkDeleteJobsRequest request) {
+        if (request == null || request.jobIds() == null || request.jobIds().isEmpty()) {
+            return ResponseEntity.badRequest()
+                    .body(Map.of("error", "'jobIds' must contain at least 1 job ID."));
+        }
+        LinkedHashSet<UUID> uniqueIds = new LinkedHashSet<>();
+        for (UUID id : request.jobIds()) {
+            if (id != null) {
+                uniqueIds.add(id);
+            }
+        }
+        if (uniqueIds.isEmpty()) {
+            return ResponseEntity.badRequest()
+                    .body(Map.of("error", "'jobIds' must contain at least 1 valid UUID."));
+        }
+        if (uniqueIds.size() > 50) {
+            return ResponseEntity.badRequest()
+                    .body(Map.of("error", "'jobIds' cannot exceed 50 unique jobs per bulk delete request."));
+        }
+        boolean cleanupAssets = request.cleanupAssets() == null || request.cleanupAssets();
+        List<String> deletedIds = new ArrayList<>();
+        List<SkippedJob> skipped = new ArrayList<>();
+        for (UUID jobId : uniqueIds) {
+            try {
+                generationService.deleteJob(jobId, DEFAULT_TENANT_ID, cleanupAssets);
+                deletedIds.add(jobId.toString());
+            } catch (NoSuchElementException ex) {
+                skipped.add(new SkippedJob(jobId.toString(), "Job not found.", null));
+            } catch (JobConflictException ex) {
+                skipped.add(new SkippedJob(
+                        jobId.toString(),
+                        SecretRedactor.redact(ex.getMessage()),
+                        ex.getCurrentStatus().name()));
+            }
+        }
+        return ResponseEntity.ok(new BulkDeleteJobsResponse(deletedIds, skipped));
+    }
+
+    public record BulkDeleteJobsRequest(List<UUID> jobIds, Boolean cleanupAssets) {
+    }
+
+    public record SkippedJob(String jobId, String reason, String status) {
+    }
+
+    public record BulkDeleteJobsResponse(List<String> deletedIds, List<SkippedJob> skipped) {
+    }
+
     @GetMapping(value = "/carousels/{jobId}/events", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter streamJobEvents(@PathVariable UUID jobId) {
         Job job = generationService.getJob(jobId);
@@ -233,6 +323,9 @@ public class GenerationController {
     }
 
     public record ApprovalRequest(String scheduledAt) {
+    }
+
+    public record UnapproveRequest(Boolean clearSchedule) {
     }
 
     public record CarouselResponse(

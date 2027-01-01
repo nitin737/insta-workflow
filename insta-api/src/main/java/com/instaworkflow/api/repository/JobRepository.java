@@ -10,6 +10,7 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 
@@ -106,4 +107,50 @@ public interface JobRepository extends JpaRepository<Job, UUID> {
             @Param("expected") JobStatus expected,
             @Param("next") JobStatus next,
             @Param("errorMessage") String errorMessage);
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Transactional
+    @Query("""
+            UPDATE Job j
+               SET j.status = :next,
+                   j.scheduledAt = CASE WHEN :clearSchedule = true THEN NULL ELSE j.scheduledAt END
+             WHERE j.id = :id
+               AND (j.tenantId = :tenantId OR (:allowNullTenant = true AND j.tenantId IS NULL))
+               AND j.status = :expected
+            """)
+    int unapproveIfStatusMatches(
+            @Param("id") UUID id,
+            @Param("tenantId") Long tenantId,
+            @Param("allowNullTenant") boolean allowNullTenant,
+            @Param("expected") JobStatus expected,
+            @Param("next") JobStatus next,
+            @Param("clearSchedule") boolean clearSchedule);
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Transactional
+    @Query("""
+            DELETE FROM Job j
+             WHERE j.id = :id
+               AND (j.tenantId = :tenantId OR (:allowNullTenant = true AND j.tenantId IS NULL))
+               AND j.status IN :allowedStatuses
+            """)
+    int deleteIfStatusIn(
+            @Param("id") UUID id,
+            @Param("tenantId") Long tenantId,
+            @Param("allowNullTenant") boolean allowNullTenant,
+            @Param("allowedStatuses") Collection<JobStatus> allowedStatuses);
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Transactional
+    @Query("UPDATE Job j SET j.status = :status WHERE j.id = :id")
+    int updateStatusIfPresent(@Param("id") UUID id, @Param("status") JobStatus status);
+
+    @Query("SELECT COUNT(j) FROM Job j WHERE :url MEMBER OF j.imageUrls")
+    long countJobsWithImageUrl(@Param("url") String url);
+
+    long countByPdfUrl(String pdfUrl);
+
+    long countByVideoUrl(String videoUrl);
+
+    long countByCoverUrl(String coverUrl);
 }

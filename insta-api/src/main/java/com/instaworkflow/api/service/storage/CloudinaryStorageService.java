@@ -46,6 +46,11 @@ public class CloudinaryStorageService implements StorageService {
     }
 
     @Override
+    public void deletePdf(String fileName) throws Exception {
+        cloudinary.uploader().destroy(fileName + ".pdf", ObjectUtils.asMap("resource_type", "raw"));
+    }
+
+    @Override
     public void deleteVideo(String fileName) throws Exception {
         cloudinary.uploader().destroy(fileName, ObjectUtils.asMap("resource_type", "video"));
     }

@@ -10,13 +10,20 @@ import com.instaworkflow.api.dto.ReelSpecSnapshot;
 import com.instaworkflow.api.dto.ReelStoryboard;
 import com.instaworkflow.api.dto.RepurposeRequest;
 import com.instaworkflow.api.dto.VideoProbe;
+import com.instaworkflow.api.entity.AutoQueueSlotState;
 import com.instaworkflow.api.entity.BrandKitEntity;
 import com.instaworkflow.api.entity.Job;
 import com.instaworkflow.api.entity.JobStatus;
+import com.instaworkflow.api.repository.AutoQueueSlotRepository;
 import com.instaworkflow.api.repository.BrandKitRepository;
 import com.instaworkflow.api.repository.InstagramAccountRepository;
 import com.instaworkflow.api.repository.JobRepository;
+import org.springframework.transaction.annotation.Transactional;
+import com.instaworkflow.api.service.storage.StorageAssetKeyExtractor;
 import com.instaworkflow.api.service.storage.StorageService;
+import jakarta.annotation.PreDestroy;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.model.ChatModel;
@@ -38,13 +45,19 @@ import com.instaworkflow.api.util.TimestampParser;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.stream.Collectors;
 
 @Service
@@ -54,6 +67,14 @@ public class GenerationService {
     public static final long DEFAULT_TENANT_ID = 1L;
     public static final int MAX_UPLOAD_SLIDES = 10;
     public static final int MAX_STATIC_JPEG_BYTES = 8 * 1024 * 1024;
+    public static final Set<JobStatus> DELETABLE_JOB_STATUSES = Set.copyOf(EnumSet.of(
+            JobStatus.PENDING,
+            JobStatus.GENERATING,
+            JobStatus.RENDERING,
+            JobStatus.COMPLETED,
+            JobStatus.APPROVED,
+            JobStatus.FAILED,
+            JobStatus.PUBLISH_FAILED));
     private static final byte[] PNG_SIGNATURE = new byte[]{
             (byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A
     };
@@ -81,12 +102,54 @@ public class GenerationService {
     private final PublisherScheduler publisherScheduler;
     private final BrandKitRepository brandKitRepository;
     private final InstagramAccountRepository instagramAccountRepository;
+    private final AutoQueueSlotRepository autoQueueSlotRepository;
     private final ReelStoryboardService reelStoryboardService;
     private final ReelRenderingService reelRenderingService;
     private final VideoRendererClient videoRendererClient;
     private final ObjectMapper objectMapper = new ObjectMapper();
+    private final ExecutorService asyncExecutor = Executors.newVirtualThreadPerTaskExecutor();
+    private final ConcurrentHashMap<UUID, Future<?>> activeTasks = new ConcurrentHashMap<>();
+    private final Set<UUID> cancelledJobs = ConcurrentHashMap.newKeySet();
+
+    @PreDestroy
+    public void shutdownAsyncExecutor() {
+        asyncExecutor.shutdownNow();
+    }
 
     @Autowired
+    public GenerationService(
+            ChatModel chatModel,
+            RenderingService renderingService,
+            StorageService storageService,
+            JobRepository jobRepository,
+            GitHubMetadataService gitHubMetadataService,
+            JobEventService jobEventService,
+            CodeValidationService codeValidationService,
+            NotificationService notificationService,
+            PublisherScheduler publisherScheduler,
+            BrandKitRepository brandKitRepository,
+            InstagramAccountRepository instagramAccountRepository,
+            AutoQueueSlotRepository autoQueueSlotRepository,
+            ReelStoryboardService reelStoryboardService,
+            ReelRenderingService reelRenderingService,
+            VideoRendererClient videoRendererClient) {
+        this.chatModel = chatModel;
+        this.renderingService = renderingService;
+        this.storageService = storageService;
+        this.jobRepository = jobRepository;
+        this.gitHubMetadataService = gitHubMetadataService;
+        this.jobEventService = jobEventService;
+        this.codeValidationService = codeValidationService;
+        this.notificationService = notificationService;
+        this.publisherScheduler = publisherScheduler;
+        this.brandKitRepository = brandKitRepository;
+        this.instagramAccountRepository = instagramAccountRepository;
+        this.autoQueueSlotRepository = autoQueueSlotRepository;
+        this.reelStoryboardService = reelStoryboardService;
+        this.reelRenderingService = reelRenderingService;
+        this.videoRendererClient = videoRendererClient;
+    }
+
     public GenerationService(
             ChatModel chatModel,
             RenderingService renderingService,
@@ -102,20 +165,22 @@ public class GenerationService {
             ReelStoryboardService reelStoryboardService,
             ReelRenderingService reelRenderingService,
             VideoRendererClient videoRendererClient) {
-        this.chatModel = chatModel;
-        this.renderingService = renderingService;
-        this.storageService = storageService;
-        this.jobRepository = jobRepository;
-        this.gitHubMetadataService = gitHubMetadataService;
-        this.jobEventService = jobEventService;
-        this.codeValidationService = codeValidationService;
-        this.notificationService = notificationService;
-        this.publisherScheduler = publisherScheduler;
-        this.brandKitRepository = brandKitRepository;
-        this.instagramAccountRepository = instagramAccountRepository;
-        this.reelStoryboardService = reelStoryboardService;
-        this.reelRenderingService = reelRenderingService;
-        this.videoRendererClient = videoRendererClient;
+        this(
+                chatModel,
+                renderingService,
+                storageService,
+                jobRepository,
+                gitHubMetadataService,
+                jobEventService,
+                codeValidationService,
+                notificationService,
+                publisherScheduler,
+                brandKitRepository,
+                instagramAccountRepository,
+                null,
+                reelStoryboardService,
+                reelRenderingService,
+                videoRendererClient);
     }
 
     public GenerationService(
@@ -191,8 +256,24 @@ public class GenerationService {
         }
         Job job = createInitialJob(request, effectiveTenantId, routing);
         UUID jobId = job.getId();
-        CompletableFuture.runAsync(() -> executeJobPipeline(jobId, request), Executors.newVirtualThreadPerTaskExecutor());
+        submitTrackedTask(jobId, () -> executeJobPipeline(jobId, request));
         return job;
+    }
+
+    private void submitTrackedTask(UUID jobId, Runnable task) {
+        Future<?> future = asyncExecutor.submit(() -> {
+            try {
+                task.run();
+            } finally {
+                activeTasks.remove(jobId);
+                cancelledJobs.remove(jobId);
+            }
+        });
+        activeTasks.put(jobId, future);
+    }
+
+    public boolean isJobStillActive(UUID jobId) {
+        return !cancelledJobs.contains(jobId) && !Thread.currentThread().isInterrupted() && jobRepository.existsById(jobId);
     }
 
     public Job processGeneration(final GenerationRequest request) {
@@ -322,6 +403,191 @@ public class GenerationService {
                         ? "Job reset for publish retry (container cleared)"
                         : "Job queued for publish retry");
         return saved;
+    }
+
+    @Transactional
+    public Job unapproveJob(UUID jobId, Long tenantId, boolean clearSchedule) {
+        long effectiveTenantId = tenantId != null ? tenantId : DEFAULT_TENANT_ID;
+        boolean allowNullTenant = effectiveTenantId == DEFAULT_TENANT_ID;
+
+        Job existing = findJobForTenantOrThrow(jobId, effectiveTenantId, allowNullTenant);
+        if (existing.getStatus() != JobStatus.APPROVED) {
+            throw new JobConflictException(
+                    "JOB_NOT_APPROVED",
+                    existing.getStatus(),
+                    "Only APPROVED jobs can be unscheduled, current status: " + existing.getStatus() + ".");
+        }
+
+        int updated = jobRepository.unapproveIfStatusMatches(
+                jobId,
+                effectiveTenantId,
+                allowNullTenant,
+                JobStatus.APPROVED,
+                JobStatus.COMPLETED,
+                clearSchedule);
+        if (updated == 0) {
+            Job fresh = findJobForTenantOrThrow(jobId, effectiveTenantId, allowNullTenant);
+            throw new JobConflictException(
+                    "JOB_NOT_APPROVED",
+                    fresh.getStatus(),
+                    "Job is no longer APPROVED (current status: " + fresh.getStatus() + ").");
+        }
+
+        Job saved = findJobForTenantOrThrow(jobId, effectiveTenantId, allowNullTenant);
+        jobEventService.publish(
+                saved.getId(),
+                JobStatus.COMPLETED,
+                clearSchedule
+                        ? "Job unscheduled and moved back to COMPLETED"
+                        : "Job unapproved and moved back to COMPLETED");
+        log.info("Unapproved job {} (tenantId={}, clearSchedule={})", saved.getId(), effectiveTenantId, clearSchedule);
+        return saved;
+    }
+
+    @Transactional
+    public void deleteJob(UUID jobId, Long tenantId) {
+        deleteJob(jobId, tenantId, true);
+    }
+
+    @Transactional
+    public void deleteJob(UUID jobId, Long tenantId, boolean cleanupAssets) {
+        long effectiveTenantId = tenantId != null ? tenantId : DEFAULT_TENANT_ID;
+        boolean allowNullTenant = effectiveTenantId == DEFAULT_TENANT_ID;
+
+        Job existing = findJobForTenantOrThrow(jobId, effectiveTenantId, allowNullTenant);
+        JobStatus statusSnapshot = existing.getStatus();
+        if (!DELETABLE_JOB_STATUSES.contains(statusSnapshot)) {
+            throw new JobConflictException(
+                    "JOB_NOT_DELETABLE",
+                    statusSnapshot,
+                    buildNonDeletableMessage(statusSnapshot));
+        }
+
+        AssetSnapshot assets = new AssetSnapshot(
+                existing.getImageUrls() != null ? List.copyOf(existing.getImageUrls()) : List.of(),
+                existing.getPdfUrl(),
+                existing.getVideoUrl(),
+                existing.getCoverUrl());
+
+        if (autoQueueSlotRepository != null) {
+            autoQueueSlotRepository.markJobDeleted(
+                    jobId,
+                    effectiveTenantId,
+                    AutoQueueSlotState.SKIPPED,
+                    "JOB_DELETED",
+                    "Linked job deleted from Publish Queue",
+                    Instant.now());
+        }
+
+        int deleted = jobRepository.deleteIfStatusIn(
+                jobId, effectiveTenantId, allowNullTenant, DELETABLE_JOB_STATUSES);
+        if (deleted == 0) {
+            Job fresh = findJobForTenantOrThrow(jobId, effectiveTenantId, allowNullTenant);
+            throw new JobConflictException(
+                    "JOB_NOT_DELETABLE",
+                    fresh.getStatus(),
+                    buildNonDeletableMessage(fresh.getStatus()));
+        }
+
+        boolean wasRunning = activeTasks.containsKey(jobId);
+        if (wasRunning) {
+            cancelledJobs.add(jobId);
+            Future<?> running = activeTasks.remove(jobId);
+            if (running != null) {
+                running.cancel(true);
+            }
+        }
+
+        Runnable afterCommit = () -> {
+            if (jobEventService != null) {
+                jobEventService.publishDeleted(jobId);
+            }
+            if (cleanupAssets) {
+                asyncExecutor.submit(() -> cleanupDeletedJobAssets(jobId, assets));
+            }
+        };
+
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    afterCommit.run();
+                }
+            });
+        } else {
+            afterCommit.run();
+        }
+
+        log.info("Deleted job {} (previousStatus={}, tenantId={}, cleanupAssets={})",
+                jobId, statusSnapshot, effectiveTenantId, cleanupAssets);
+    }
+
+    private void cleanupDeletedJobAssets(UUID jobId, AssetSnapshot assets) {
+        for (String imageUrl : assets.imageUrls()) {
+            cleanupSingleImageUrl(jobId, imageUrl);
+        }
+        cleanupSingleImageUrl(jobId, assets.coverUrl());
+        if (assets.pdfUrl() != null && !assets.pdfUrl().isBlank() && jobRepository.countByPdfUrl(assets.pdfUrl()) == 0) {
+            StorageAssetKeyExtractor.extractPdfKey(assets.pdfUrl()).ifPresent(key -> {
+                try {
+                    storageService.deletePdf(key);
+                } catch (Exception ex) {
+                    log.warn("Best-effort PDF cleanup failed for deleted job {} (key='{}'): {}",
+                            jobId, key, SecretRedactor.redact(ex.getMessage()));
+                }
+            });
+        }
+        if (assets.videoUrl() != null && !assets.videoUrl().isBlank() && jobRepository.countByVideoUrl(assets.videoUrl()) == 0) {
+            StorageAssetKeyExtractor.extractVideoKey(assets.videoUrl()).ifPresent(key -> {
+                try {
+                    storageService.deleteVideo(key);
+                } catch (Exception ex) {
+                    log.warn("Best-effort video cleanup failed for deleted job {} (key='{}'): {}",
+                            jobId, key, SecretRedactor.redact(ex.getMessage()));
+                }
+            });
+        }
+    }
+
+    private void cleanupSingleImageUrl(UUID jobId, String url) {
+        if (url == null || url.isBlank()) {
+            return;
+        }
+        if (jobRepository.countJobsWithImageUrl(url) > 0 || jobRepository.countByCoverUrl(url) > 0) {
+            return;
+        }
+        StorageAssetKeyExtractor.extractImageKey(url).ifPresent(key -> {
+            try {
+                storageService.deleteImage(key);
+            } catch (Exception ex) {
+                log.warn("Best-effort image cleanup failed for deleted job {} (key='{}'): {}",
+                        jobId, key, SecretRedactor.redact(ex.getMessage()));
+            }
+        });
+    }
+
+    private record AssetSnapshot(List<String> imageUrls, String pdfUrl, String videoUrl, String coverUrl) {
+    }
+
+    private Job findJobForTenantOrThrow(UUID jobId, long effectiveTenantId, boolean allowNullTenant) {
+        Job job = jobRepository.findById(jobId)
+                .orElseThrow(() -> new NoSuchElementException("Job not found: " + jobId));
+        boolean matchesTenant = Objects.equals(job.getTenantId(), effectiveTenantId)
+                || (allowNullTenant && job.getTenantId() == null);
+        if (!matchesTenant) {
+            throw new NoSuchElementException("Job not found: " + jobId);
+        }
+        return job;
+    }
+
+    private static String buildNonDeletableMessage(JobStatus status) {
+        if (status == JobStatus.PUBLISHED) {
+            return "Cannot delete a PUBLISHED job. Published posts are preserved for Insights analytics.";
+        }
+        if (status == JobStatus.PUBLISHING) {
+            return "Cannot delete a job while it is actively PUBLISHING to Instagram.";
+        }
+        return "Cannot delete job in status " + status + ". Wait for processing to finish.";
     }
 
     public Job repurposeJob(UUID sourceJobId, RepurposeRequest request, Long tenantId) {
@@ -525,9 +791,7 @@ public class GenerationService {
                 JobStatus.PENDING,
                 "Queued REEL repurpose from job " + source.getId());
         UUID derivedId = saved.getId();
-        CompletableFuture.runAsync(
-                () -> executeReelRenderPipeline(derivedId, storyboard, "REPURPOSED"),
-                Executors.newVirtualThreadPerTaskExecutor());
+        submitTrackedTask(derivedId, () -> executeReelRenderPipeline(derivedId, storyboard, "REPURPOSED"));
         log.info("Queued repurposed REEL job {} (sourceJobId={}, tenantId={}, accountId={}, audioTrackId={}, scenes={})",
                 derivedId, source.getId(), effectiveTenantId, routing.instagramAccountId(),
                 audioTrackId, storyboard.scenes().size());
@@ -1116,17 +1380,32 @@ public class GenerationService {
     }
 
     private Job executeJobPipeline(UUID jobId, GenerationRequest request) {
-        Job job = getJob(jobId);
+        if (!isJobStillActive(jobId)) {
+            log.info("Skipping cancelled/deleted job {} before pipeline start", jobId);
+            return null;
+        }
+        Optional<Job> maybeJob = jobRepository.findById(jobId);
+        if (maybeJob.isEmpty()) {
+            log.info("Skipping deleted job {} before pipeline start", jobId);
+            return null;
+        }
+        Job job = maybeJob.get();
         MediaFormat requestedMediaFormat = MediaFormat.parseOrDefault(job.getMediaFormat());
         if (requestedMediaFormat.isReel()) {
             return executeFreshReelPipeline(job, request);
         }
         try {
             DeckFormat format = DeckFormat.parseOrDefault(request.deckFormat());
-            updateJobStatus(job, JobStatus.GENERATING, format.isLegacy()
+            if (!updateJobStatusIfActive(job, JobStatus.GENERATING, format.isLegacy()
                     ? "Generating carousel content with AI + GitHub grounding"
-                    : "Generating " + format.name() + " deck content with AI");
+                    : "Generating " + format.name() + " deck content with AI")) {
+                return null;
+            }
             var rawData = generateCarouselJSON(request);
+            if (!isJobStillActive(jobId)) {
+                log.info("Job {} was cancelled/deleted after AI generation; skipping render", jobId);
+                return null;
+            }
             var data = format.isLegacy()
                     ? codeValidationService.sanitizeAndValidate(rawData, request.pillar(), format).data()
                     : rawData;
@@ -1141,7 +1420,9 @@ public class GenerationService {
                 log.warn("Could not serialize carouselJson for job {}: {}", jobId, ex.getMessage());
             }
 
-            updateJobStatus(job, JobStatus.RENDERING, "Rendering slides and running visual QA");
+            if (!updateJobStatusIfActive(job, JobStatus.RENDERING, "Rendering slides and running visual QA")) {
+                return null;
+            }
             MediaFormat mediaFormat = MediaFormat.parseOrDefault(job.getMediaFormat());
             boolean hasBrandKit = job.getBrandKitId() != null && !job.getBrandKitId().isBlank();
             var artifacts = mediaFormat.isStaticSingleFrame()
@@ -1159,23 +1440,43 @@ public class GenerationService {
                             : renderingService.renderCarouselWithArtifacts(
                                     data, request.templateName(), request.pillar(), request.tone(), exportPdfEnabled));
 
+            if (!isJobStillActive(jobId)) {
+                log.info("Job {} was cancelled/deleted during render; cleaning up uploaded artifacts", jobId);
+                cleanupDeletedJobAssets(jobId, new AssetSnapshot(
+                        artifacts.imageUrls() != null ? artifacts.imageUrls() : List.of(),
+                        artifacts.pdfUrl(),
+                        null,
+                        null));
+                return null;
+            }
+
             job.setImageUrls(artifacts.imageUrls());
             job.setPdfUrl(artifacts.pdfUrl());
             job.setQaScore(artifacts.qaScore());
             job.setQaNotes(artifacts.qaNotes());
-            updateJobStatus(job, JobStatus.COMPLETED, "Carousel rendered successfully");
-            Job saved = jobRepository.save(job);
-            if (notificationService != null) {
-                notificationService.notifyJobReady(saved);
+            if (!saveJobIfActive(job, JobStatus.COMPLETED, "Carousel rendered successfully")) {
+                cleanupDeletedJobAssets(jobId, new AssetSnapshot(
+                        artifacts.imageUrls() != null ? artifacts.imageUrls() : List.of(),
+                        artifacts.pdfUrl(),
+                        null,
+                        null));
+                return null;
             }
-            return saved;
+            if (notificationService != null) {
+                notificationService.notifyJobReady(job);
+            }
+            return job;
 
         } catch (Exception e) {
+            if (cancelledJobs.contains(jobId) || Thread.currentThread().isInterrupted() || !jobRepository.existsById(jobId)) {
+                log.info("Aborting error handling for cancelled/deleted job {}", jobId);
+                return null;
+            }
             AiQuotaExceededException quotaEx = GeminiErrorParser.parseQuotaExceeded(e).orElse(null);
             String safeMessage = quotaEx != null ? quotaEx.getMessage() : SecretRedactor.redact(e.getMessage());
             log.error("Error processing generation request for job ID: {}: {}", job.getId(), safeMessage);
             job.setErrorMessage(safeMessage);
-            updateJobStatus(job, JobStatus.FAILED, safeMessage);
+            updateJobStatusIfActive(job, JobStatus.FAILED, safeMessage);
             if (notificationService != null) {
                 notificationService.notifyJobFailed(job);
             }
@@ -1187,11 +1488,14 @@ public class GenerationService {
     }
 
     private Job executeFreshReelPipeline(Job job, GenerationRequest request) {
+        UUID jobId = job.getId();
         try {
             if (reelStoryboardService == null) {
                 throw new IllegalStateException("ReelStoryboardService is not configured.");
             }
-            updateJobStatus(job, JobStatus.GENERATING, "Generating REEL storyboard with AI");
+            if (!updateJobStatusIfActive(job, JobStatus.GENERATING, "Generating REEL storyboard with AI")) {
+                return null;
+            }
             double targetDuration = ReelStoryboardService.resolveTargetDurationSeconds(request.targetDurationSeconds());
             String audioTrackId = (request.audioTrackId() != null && !request.audioTrackId().isBlank())
                     ? request.audioTrackId().trim()
@@ -1204,21 +1508,34 @@ public class GenerationService {
                     audioTrackId,
                     true);
 
+            if (!isJobStillActive(jobId)) {
+                log.info("REEL job {} cancelled/deleted after storyboard generation; skipping render", jobId);
+                return null;
+            }
+
             job.setCaption(storyboard.caption());
             if (storyboard.hashtags() != null && !storyboard.hashtags().isEmpty()) {
                 job.setHashtags(String.join(",", storyboard.hashtags()));
             }
             job.setAudioTrackId(audioTrackId);
             job.setDurationSeconds(storyboard.totalDurationSeconds());
-            jobRepository.save(job);
+            if (jobRepository.existsById(jobId)) {
+                jobRepository.save(job);
+            } else {
+                return null;
+            }
 
             return renderAndCompleteReel(job, storyboard, "FRESH");
         } catch (Exception e) {
+            if (cancelledJobs.contains(jobId) || Thread.currentThread().isInterrupted() || !jobRepository.existsById(jobId)) {
+                log.info("Aborting error handling for cancelled/deleted REEL job {}", jobId);
+                return null;
+            }
             AiQuotaExceededException quotaEx = GeminiErrorParser.parseQuotaExceeded(e).orElse(null);
             String safeMessage = quotaEx != null ? quotaEx.getMessage() : SecretRedactor.redact(e.getMessage());
             log.error("Error processing REEL generation request for job ID: {}: {}", job.getId(), safeMessage);
             job.setErrorMessage(safeMessage);
-            updateJobStatus(job, JobStatus.FAILED, safeMessage);
+            updateJobStatusIfActive(job, JobStatus.FAILED, safeMessage);
             if (notificationService != null) {
                 notificationService.notifyJobFailed(job);
             }
@@ -1230,14 +1547,25 @@ public class GenerationService {
     }
 
     private Job executeReelRenderPipeline(UUID jobId, ReelStoryboard storyboard, String sourceKind) {
-        Job job = getJob(jobId);
+        if (!isJobStillActive(jobId)) {
+            return null;
+        }
+        Optional<Job> maybeJob = jobRepository.findById(jobId);
+        if (maybeJob.isEmpty()) {
+            return null;
+        }
+        Job job = maybeJob.get();
         try {
             return renderAndCompleteReel(job, storyboard, sourceKind);
         } catch (Exception e) {
+            if (cancelledJobs.contains(jobId) || Thread.currentThread().isInterrupted() || !jobRepository.existsById(jobId)) {
+                log.info("Aborting error handling for cancelled/deleted REEL render job {}", jobId);
+                return null;
+            }
             String safeMessage = SecretRedactor.redact(e.getMessage());
             log.error("Error rendering REEL job ID: {}: {}", job.getId(), safeMessage);
             job.setErrorMessage(safeMessage);
-            updateJobStatus(job, JobStatus.FAILED, safeMessage);
+            updateJobStatusIfActive(job, JobStatus.FAILED, safeMessage);
             if (notificationService != null) {
                 notificationService.notifyJobFailed(job);
             }
@@ -1249,7 +1577,10 @@ public class GenerationService {
         if (reelRenderingService == null) {
             throw new IllegalStateException("ReelRenderingService is not configured.");
         }
-        updateJobStatus(job, JobStatus.RENDERING, "Rendering 9:16 REEL MP4 via video-renderer");
+        UUID jobId = job.getId();
+        if (!updateJobStatusIfActive(job, JobStatus.RENDERING, "Rendering 9:16 REEL MP4 via video-renderer")) {
+            return null;
+        }
         ReelRenderingService.ReelRenderArtifacts artifacts = reelRenderingService.renderReel(
                 storyboard,
                 job.getTemplateName(),
@@ -1258,18 +1589,24 @@ public class GenerationService {
                 job.getBrandKitId(),
                 job.getTenantId(),
                 sourceKind);
+        if (!isJobStillActive(jobId)) {
+            cleanupDeletedJobAssets(jobId, new AssetSnapshot(List.of(), null, artifacts.videoUrl(), artifacts.coverUrl()));
+            return null;
+        }
         job.setVideoUrl(artifacts.videoUrl());
         job.setCoverUrl(artifacts.coverUrl());
         job.setDurationSeconds(artifacts.durationSeconds());
         job.setVideoSizeBytes(artifacts.videoSizeBytes());
         job.setAudioTrackId(artifacts.audioTrackUsed());
         job.setReelSpecJson(artifacts.reelSpecJson());
-        updateJobStatus(job, JobStatus.COMPLETED, "REEL rendered successfully");
-        Job saved = jobRepository.save(job);
-        if (notificationService != null) {
-            notificationService.notifyJobReady(saved);
+        if (!saveJobIfActive(job, JobStatus.COMPLETED, "REEL rendered successfully")) {
+            cleanupDeletedJobAssets(jobId, new AssetSnapshot(List.of(), null, artifacts.videoUrl(), artifacts.coverUrl()));
+            return null;
         }
-        return saved;
+        if (notificationService != null) {
+            notificationService.notifyJobReady(job);
+        }
+        return job;
     }
 
     private DeckFormat validateFormatAndSlideCount(GenerationRequest request) {
@@ -1368,6 +1705,39 @@ public class GenerationService {
         jobRepository.save(job);
         jobEventService.publish(job.getId(), status, message);
         log.debug("Updated job {} status to {}", job.getId(), status);
+    }
+
+    private boolean updateJobStatusIfActive(Job job, JobStatus status, String message) {
+        UUID jobId = job.getId();
+        if (cancelledJobs.contains(jobId) || Thread.currentThread().isInterrupted()) {
+            return false;
+        }
+        int updated = jobRepository.updateStatusIfPresent(jobId, status);
+        if (updated == 0) {
+            log.info("Job {} no longer exists; skipping transition to {}", jobId, status);
+            return false;
+        }
+        job.setStatus(status);
+        jobEventService.publish(jobId, status, message);
+        log.debug("Updated job {} status to {}", jobId, status);
+        return true;
+    }
+
+    private boolean saveJobIfActive(Job job, JobStatus status, String message) {
+        UUID jobId = job.getId();
+        if (cancelledJobs.contains(jobId) || Thread.currentThread().isInterrupted()) {
+            return false;
+        }
+        int updated = jobRepository.updateStatusIfPresent(jobId, status);
+        if (updated == 0) {
+            log.info("Job {} no longer exists; skipping final save for {}", jobId, status);
+            return false;
+        }
+        job.setStatus(status);
+        jobRepository.save(job);
+        jobEventService.publish(jobId, status, message);
+        log.debug("Saved job {} final status {}", jobId, status);
+        return true;
     }
 
     record ResolvedJobRouting(String brandKitId, UUID instagramAccountId, String mediaFormat, String aspectRatio) {

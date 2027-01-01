@@ -19,6 +19,7 @@ export interface UseJobEventsOptions {
   onStatusEvent: (event: JobStatusEvent) => void;
   onJobHydrated: (job: CarouselJob) => void;
   onTerminalStatus?: (event: JobStatusEvent) => void;
+  onJobDeleted?: (jobId: string) => void;
   enabled?: boolean;
 }
 
@@ -27,16 +28,17 @@ export const useJobEvents = ({
   onStatusEvent,
   onJobHydrated,
   onTerminalStatus,
+  onJobDeleted,
   enabled = true,
 }: UseJobEventsOptions) => {
   const subscriptionsRef = useRef<Map<string, () => void>>(new Map());
   const fallbackIdsRef = useRef<Set<string>>(new Set());
   const fallbackControllersRef = useRef<Map<string, AbortController>>(new Map());
-  const callbacksRef = useRef({ onStatusEvent, onJobHydrated, onTerminalStatus });
+  const callbacksRef = useRef({ onStatusEvent, onJobHydrated, onTerminalStatus, onJobDeleted });
 
   useEffect(() => {
-    callbacksRef.current = { onStatusEvent, onJobHydrated, onTerminalStatus };
-  }, [onJobHydrated, onStatusEvent, onTerminalStatus]);
+    callbacksRef.current = { onStatusEvent, onJobHydrated, onTerminalStatus, onJobDeleted };
+  }, [onJobDeleted, onJobHydrated, onStatusEvent, onTerminalStatus]);
 
   const [streamStates, setStreamStates] = useState<Record<string, JobStreamState>>({});
   const [liveMessages, setLiveMessages] = useState<Record<string, LiveJobProgress>>({});
@@ -163,6 +165,19 @@ export const useJobEvents = ({
             });
             callbacksRef.current.onTerminalStatus?.(event);
           }
+        },
+        onDeleted: (deletedJobId) => {
+          subs.delete(deletedJobId);
+          fallbacks.delete(deletedJobId);
+          abortFallbackFetch(deletedJobId);
+          setStreamStates((prev) => ({ ...prev, [deletedJobId]: 'closed' }));
+          setFallbackErrors((prev) => {
+            if (!(deletedJobId in prev)) return prev;
+            const next = { ...prev };
+            delete next[deletedJobId];
+            return next;
+          });
+          callbacksRef.current.onJobDeleted?.(deletedJobId);
         },
         onError: () => {
           subs.delete(jobId);

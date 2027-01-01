@@ -42,6 +42,12 @@ public class LocalStorageService implements StorageService {
     }
 
     @Override
+    public void deletePdf(String fileName) throws Exception {
+        Path outputDir = Paths.get("output");
+        Files.deleteIfExists(outputDir.resolve(fileName + ".pdf"));
+    }
+
+    @Override
     public void deleteVideo(String fileName) throws Exception {
         Path outputDir = Paths.get("output");
         Files.deleteIfExists(outputDir.resolve(fileName + ".mp4"));

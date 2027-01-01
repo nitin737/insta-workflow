@@ -1,6 +1,6 @@
-import { useId, useRef } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { AlertTriangle, X } from 'lucide-react';
+import { AlertTriangle, Loader2, X } from 'lucide-react';
 import { useDialogFocus } from '../hooks/useDialogFocus';
 
 export interface ConfirmDialogProps {
@@ -8,8 +8,12 @@ export interface ConfirmDialogProps {
   title: string;
   message: string;
   confirmLabel?: string;
+  busyConfirmLabel?: string;
   cancelLabel?: string;
   tone?: 'danger' | 'primary';
+  isBusy?: boolean;
+  requireAckLabel?: string;
+  details?: ReactNode;
   onConfirm: () => void;
   onCancel: () => void;
 }
@@ -19,24 +23,44 @@ export default function ConfirmDialog({
   title,
   message,
   confirmLabel = 'Confirm',
+  busyConfirmLabel = 'Working…',
   cancelLabel = 'Cancel',
   tone = 'danger',
+  isBusy = false,
+  requireAckLabel,
+  details,
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
   const titleId = useId();
   const descId = useId();
+  const ackId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
   const cancelBtnRef = useRef<HTMLButtonElement>(null);
+  const [ackChecked, setAckChecked] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen) {
+      setAckChecked(false);
+    }
+  }, [isOpen, requireAckLabel]);
+
+  const handleEscape = () => {
+    if (!isBusy) {
+      onCancel();
+    }
+  };
 
   useDialogFocus({
     isOpen,
     dialogRef,
     initialFocusRef: cancelBtnRef,
-    onEscape: onCancel,
+    onEscape: handleEscape,
   });
 
   if (!isOpen) return null;
+
+  const confirmDisabled = isBusy || (Boolean(requireAckLabel) && !ackChecked);
 
   return createPortal(
     <div
@@ -44,14 +68,14 @@ export default function ConfirmDialog({
       role="presentation"
       style={{ zIndex: 1200 }}
       onClick={(e) => {
-        if (e.target === e.currentTarget) onCancel();
+        if (e.target === e.currentTarget && !isBusy) onCancel();
       }}
     >
       <div
         ref={dialogRef}
         tabIndex={-1}
         className="publish-modal"
-        style={{ maxWidth: 440 }}
+        style={{ maxWidth: 460 }}
         role="alertdialog"
         aria-modal="true"
         aria-labelledby={titleId}
@@ -65,7 +89,7 @@ export default function ConfirmDialog({
               aria-hidden="true"
               style={{
                 color:
-                  tone === 'danger' ? 'var(--color-status-warning)' : 'var(--color-tertiary)',
+                  tone === 'danger' ? 'var(--color-status-danger)' : 'var(--color-tertiary)',
                 flexShrink: 0,
               }}
             />
@@ -76,6 +100,7 @@ export default function ConfirmDialog({
           <button
             type="button"
             className="publish-modal-close"
+            disabled={isBusy}
             onClick={onCancel}
             aria-label="Close confirmation dialog"
           >
@@ -91,11 +116,28 @@ export default function ConfirmDialog({
           {message}
         </p>
 
+        {details && <div className="confirm-dialog-details">{details}</div>}
+
+        {requireAckLabel && (
+          <label htmlFor={ackId} className="confirm-dialog-ack">
+            <input
+              id={ackId}
+              type="checkbox"
+              checked={ackChecked}
+              disabled={isBusy}
+              data-testid="confirm-dialog-ack"
+              onChange={(e) => setAckChecked(e.target.checked)}
+            />
+            <span>{requireAckLabel}</span>
+          </label>
+        )}
+
         <div className="publish-modal-footer">
           <button
             ref={cancelBtnRef}
             type="button"
             className="btn btn-sm"
+            disabled={isBusy}
             onClick={onCancel}
             data-testid="confirm-dialog-cancel"
           >
@@ -104,10 +146,21 @@ export default function ConfirmDialog({
           <button
             type="button"
             className={`btn btn-sm ${tone === 'danger' ? 'btn-danger-outline' : 'btn-primary'}`}
-            onClick={onConfirm}
+            disabled={confirmDisabled}
+            aria-busy={isBusy}
+            onClick={() => {
+              if (!confirmDisabled) onConfirm();
+            }}
             data-testid="confirm-dialog-confirm"
           >
-            {confirmLabel}
+            {isBusy ? (
+              <>
+                <Loader2 size={14} className="auto-icon-spin" aria-hidden="true" />
+                {busyConfirmLabel}
+              </>
+            ) : (
+              confirmLabel
+            )}
           </button>
         </div>
       </div>

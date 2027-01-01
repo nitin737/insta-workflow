@@ -21,6 +21,7 @@ import {
   RotateCcw,
   Send,
   Sparkles,
+  Trash2,
   Users,
   WifiOff,
   X,
@@ -38,17 +39,22 @@ import {
 import {
   DEFAULT_PILLAR,
   DEFAULT_TONE,
+  InstaApiError,
   approveCarouselJob,
+  bulkDeleteCarouselJobs,
+  deleteCarouselJob,
   fetchCarouselJobById,
   fetchCarouselJobs,
   getInstaApiBaseUrl,
   publishCarouselJobNow,
   retryCarouselJob,
   submitCarouselJob,
+  unapproveCarouselJob,
   type CarouselJob,
   type JobStatusEvent,
 } from '../services/instaApi';
 import { useJobEvents } from '../hooks/useJobEvents';
+import ConfirmDialog from '../components/ConfirmDialog';
 import QueueCalendarViews, { QueueCalendarSkeleton } from '../components/QueueCalendarViews';
 import QueueJobDrawer from '../components/QueueJobDrawer';
 import RepurposeModal from '../components/RepurposeModal';
@@ -57,6 +63,7 @@ import { GO_PILLAR_SUGGESTIONS } from '../utils/insightsHelpers';
 import PillarCombobox from '../components/PillarCombobox';
 import {
   buildDroppedScheduleValue,
+  canDeleteJob,
   classifyPublishOutcome,
   computeQueueFilterCounts,
   executeRescheduleWithRollback,
@@ -76,9 +83,11 @@ import {
   getStatusTone,
   getWeekRange,
   getWeekStartKey,
+  isInFlightGenerationStatus,
   isInFlightJobStatus,
   isReelJob,
   matchesQueueFilter,
+  requiresDeleteContainerAck,
   resolveJobCalendarAnchor,
   shiftDateKey,
   shiftMonth,
@@ -91,8 +100,9 @@ import {
 import { reopenJobInStudio } from '../utils/reopenJobInStudio';
 
 const QUEUE_QUERY_KEY_PREFIX = ['carousel-jobs'] as const;
+const AUTO_QUEUE_SLOTS_QUERY_KEY_PREFIX = ['auto-queue-slots'] as const;
 
-type QueueActionKind = 'approve' | 'publish-now' | 'retry';
+type QueueActionKind = 'approve' | 'publish-now' | 'retry' | 'unschedule' | 'delete';
 
 const FILTER_PILLS: ReadonlyArray<{ key: QueueFilterKey; label: string; title?: string }> = [
   { key: 'ALL', label: 'All' },
@@ -118,6 +128,8 @@ const ACTION_PENDING_LABELS: Readonly<Record<QueueActionKind, string>> = {
   approve: 'Approving…',
   'publish-now': 'Publishing…',
   retry: 'Retrying…',
+  unschedule: 'Unscheduling…',
+  delete: 'Deleting…',
 };
 
 const PILLAR_SUGGESTIONS = [
@@ -171,6 +183,12 @@ export default function QueuePage() {
   const [drawerScheduleOverride, setDrawerScheduleOverride] = useState<string | null>(null);
   const [drawerDropTargetDate, setDrawerDropTargetDate] = useState<string | null>(null);
   const [repurposeSourceJob, setRepurposeSourceJob] = useState<CarouselJob | null>(null);
+  const [deleteTargetJob, setDeleteTargetJob] = useState<CarouselJob | null>(null);
+  const [queueBannerNotice, setQueueBannerNotice] = useState<string | null>(null);
+  const [selectedJobIds, setSelectedJobIds] = useState<Set<string>>(() => new Set());
+  const [bulkConfirmOpen, setBulkConfirmOpen] = useState(false);
+  const [isBulkDeleting, setIsBulkDeleting] = useState(false);
+  const [queueBannerError, setQueueBannerError] = useState<string | null>(null);
 
   const monthRange = useMemo(() => getMonthRange(calYear, calMonth), [calYear, calMonth]);
   const monthGridRange = useMemo(() => getMonthGridRange(calYear, calMonth), [calYear, calMonth]);
@@ -345,11 +363,39 @@ export default function QueuePage() {
     void queryClient.invalidateQueries({ queryKey: QUEUE_QUERY_KEY_PREFIX });
   }, [queryClient]);
 
+  const handleJobDeleted = useCallback(
+    (deletedId: string) => {
+      queryClient.setQueryData<CarouselJob[]>(activeQueryKey, (current) =>
+        current ? current.filter((item) => item.jobId !== deletedId) : current,
+      );
+      setDrawerJobId((prev) => {
+        if (prev === deletedId) {
+          setDrawerJobSnapshot(null);
+          setDrawerDropTargetDate(null);
+          setDrawerScheduleOverride(null);
+          return null;
+        }
+        return prev;
+      });
+      setSelectedJobIds((prev) => {
+        if (!prev.has(deletedId)) return prev;
+        const next = new Set(prev);
+        next.delete(deletedId);
+        return next;
+      });
+      setQueueBannerNotice('A queued job was deleted in another session.');
+      void queryClient.invalidateQueries({ queryKey: QUEUE_QUERY_KEY_PREFIX });
+      void queryClient.invalidateQueries({ queryKey: AUTO_QUEUE_SLOTS_QUERY_KEY_PREFIX });
+    },
+    [activeQueryKey, queryClient],
+  );
+
   const { streamStates, liveMessages, fallbackErrors, retryStream } = useJobEvents({
     jobs: jobList,
     onStatusEvent: handleStatusEvent,
     onJobHydrated: handleJobHydrated,
     onTerminalStatus: handleTerminalStatus,
+    onJobDeleted: handleJobDeleted,
   });
 
   const accountScopedJobs = useMemo(
@@ -364,6 +410,83 @@ export default function QueuePage() {
     () => accountScopedJobs.filter((job) => matchesQueueFilter(job, statusFilter)),
     [accountScopedJobs, statusFilter],
   );
+
+  const deletableVisibleFailedIds = useMemo(
+    () =>
+      filteredJobs
+        .filter((job) => job.status === 'FAILED' || job.status === 'PUBLISH_FAILED')
+        .map((job) => job.jobId),
+    [filteredJobs],
+  );
+
+  const selectedVisibleJobs = useMemo(
+    () => filteredJobs.filter((job) => selectedJobIds.has(job.jobId) && canDeleteJob(job)),
+    [filteredJobs, selectedJobIds],
+  );
+
+  const selectedApprovedCount = useMemo(
+    () => selectedVisibleJobs.filter((job) => job.status === 'APPROVED').length,
+    [selectedVisibleJobs],
+  );
+
+  const toggleSelectJob = (jobId: string) => {
+    setSelectedJobIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(jobId)) next.delete(jobId);
+      else next.add(jobId);
+      return next;
+    });
+  };
+
+  const handleSelectFailed = () => {
+    setSelectedJobIds(new Set(deletableVisibleFailedIds));
+  };
+
+  const handleClearSelection = () => {
+    setSelectedJobIds(new Set());
+  };
+
+  const handleConfirmBulkDelete = async () => {
+    if (isBulkDeleting || selectedVisibleJobs.length === 0) return;
+    const ids = selectedVisibleJobs.map((job) => job.jobId).slice(0, 50);
+    setIsBulkDeleting(true);
+    setQueueBannerError(null);
+    setQueueBannerNotice(null);
+    try {
+      const result = await bulkDeleteCarouselJobs(ids);
+      const deletedSet = new Set(result.deletedIds);
+      if (deletedSet.size > 0) {
+        queryClient.setQueryData<CarouselJob[]>(activeQueryKey, (current) =>
+          current ? current.filter((item) => !deletedSet.has(item.jobId)) : current,
+        );
+        if (drawerJobId && deletedSet.has(drawerJobId)) {
+          closeJobDrawer();
+        }
+      }
+      setSelectedJobIds(new Set());
+      setBulkConfirmOpen(false);
+      if (result.skipped.length > 0) {
+        setQueueBannerNotice(
+          `Deleted ${result.deletedIds.length} job(s); skipped ${result.skipped.length} job(s).`,
+        );
+        setQueueBannerError(
+          `Skipped: ${result.skipped
+            .slice(0, 3)
+            .map((s) => `${shortId(s.jobId)} (${s.status ?? 'missing'})`)
+            .join(', ')}${result.skipped.length > 3 ? '…' : ''}`,
+        );
+      } else {
+        setQueueBannerNotice(`Deleted ${result.deletedIds.length} job(s).`);
+      }
+      void queryClient.invalidateQueries({ queryKey: QUEUE_QUERY_KEY_PREFIX });
+      void queryClient.invalidateQueries({ queryKey: AUTO_QUEUE_SLOTS_QUERY_KEY_PREFIX });
+    } catch (err: unknown) {
+      setBulkConfirmOpen(false);
+      setQueueBannerError(err instanceof Error ? err.message : 'Bulk delete failed.');
+    } finally {
+      setIsBulkDeleting(false);
+    }
+  };
 
   const selectedNewBrandKit = useMemo(
     () =>
@@ -691,6 +814,97 @@ export default function QueuePage() {
     );
   };
 
+  const handleUnschedule = (job: CarouselJob) => {
+    void runJobAction(
+      job.jobId,
+      'unschedule',
+      () => unapproveCarouselJob(job.jobId, { clearSchedule: true }),
+      () => ({
+        kind: 'notice',
+        text: 'Unscheduled and moved back to Awaiting (COMPLETED).',
+      }),
+      () => {
+        setScheduleDrafts((prev) => {
+          if (!(job.jobId in prev)) return prev;
+          const next = { ...prev };
+          delete next[job.jobId];
+          return next;
+        });
+        void queryClient.invalidateQueries({ queryKey: AUTO_QUEUE_SLOTS_QUERY_KEY_PREFIX });
+      },
+    );
+  };
+
+  const handleRequestDelete = (job: CarouselJob) => {
+    setDeleteTargetJob(job);
+  };
+
+  const handleCancelDelete = () => {
+    if (deleteTargetJob && pendingActions[deleteTargetJob.jobId] === 'delete') {
+      return;
+    }
+    setDeleteTargetJob(null);
+  };
+
+  const handleConfirmDelete = async () => {
+    const target = deleteTargetJob;
+    if (!target || inFlightJobsRef.current.has(target.jobId)) {
+      return;
+    }
+
+    const targetId = target.jobId;
+    const topicLabel = target.topic || shortId(targetId);
+    inFlightJobsRef.current.add(targetId);
+    setPendingActions((prev) => ({ ...prev, [targetId]: 'delete' }));
+    clearActionError(targetId);
+    clearActionNotice(targetId);
+
+    try {
+      await deleteCarouselJob(targetId);
+      queryClient.setQueryData<CarouselJob[]>(activeQueryKey, (current) =>
+        current ? current.filter((item) => item.jobId !== targetId) : current,
+      );
+      if (drawerJobId === targetId) {
+        closeJobDrawer();
+      }
+      if (focusedJobId === targetId) {
+        setFocusedJobId(null);
+      }
+      setDeleteTargetJob(null);
+      setQueueBannerNotice(`Deleted job "${topicLabel}".`);
+      void queryClient.invalidateQueries({ queryKey: QUEUE_QUERY_KEY_PREFIX });
+      void queryClient.invalidateQueries({ queryKey: AUTO_QUEUE_SLOTS_QUERY_KEY_PREFIX });
+    } catch (err: unknown) {
+      if (err instanceof InstaApiError && err.status === 404) {
+        queryClient.setQueryData<CarouselJob[]>(activeQueryKey, (current) =>
+          current ? current.filter((item) => item.jobId !== targetId) : current,
+        );
+        if (drawerJobId === targetId) {
+          closeJobDrawer();
+        }
+        setDeleteTargetJob(null);
+        setQueueBannerNotice(`Job "${topicLabel}" was already deleted — queue refreshed.`);
+        void queryClient.invalidateQueries({ queryKey: QUEUE_QUERY_KEY_PREFIX });
+        void queryClient.invalidateQueries({ queryKey: AUTO_QUEUE_SLOTS_QUERY_KEY_PREFIX });
+      } else {
+        const message = err instanceof Error ? err.message : 'Failed to delete job.';
+        setActionErrors((prev) => ({ ...prev, [targetId]: message }));
+        setDeleteTargetJob(null);
+        if (err instanceof InstaApiError && err.status === 409) {
+          void queryClient.invalidateQueries({ queryKey: QUEUE_QUERY_KEY_PREFIX });
+        }
+      }
+    } finally {
+      inFlightJobsRef.current.delete(targetId);
+      setPendingActions((prev) => {
+        if (!(targetId in prev)) return prev;
+        const next = { ...prev };
+        delete next[targetId];
+        return next;
+      });
+    }
+  };
+
   const handleReopenInStudio = async (job: CarouselJob) => {
     if (reopeningJobsRef.current.has(job.jobId)) {
       return;
@@ -792,6 +1006,48 @@ export default function QueuePage() {
             </div>
           )}
         </section>
+
+        {queueBannerError && (
+          <div
+            role="alert"
+            className="queue-action-error queue-global-notice"
+            data-testid="queue-banner-error"
+            style={{ width: '100%', maxWidth: 1200 }}
+          >
+            <span>{queueBannerError}</span>
+            <button
+              type="button"
+              className="queue-dismiss-btn"
+              onClick={() => setQueueBannerError(null)}
+              aria-label="Dismiss error"
+              style={{ marginLeft: 'auto' }}
+            >
+              <X size={14} aria-hidden="true" />
+            </button>
+          </div>
+        )}
+
+        {queueBannerNotice && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="queue-action-notice queue-global-notice"
+            data-testid="queue-banner-notice"
+            style={{ width: '100%', maxWidth: 1200 }}
+          >
+            <CheckCircle2 size={14} aria-hidden="true" />
+            <span>{queueBannerNotice}</span>
+            <button
+              type="button"
+              className="queue-dismiss-btn"
+              onClick={() => setQueueBannerNotice(null)}
+              aria-label="Dismiss notification"
+              style={{ marginLeft: 'auto' }}
+            >
+              <X size={14} aria-hidden="true" />
+            </button>
+          </div>
+        )}
 
         <section className="queue-new-job-card" aria-label="New Generation Job">
           <div className="queue-new-job-header">
@@ -1243,6 +1499,47 @@ export default function QueuePage() {
           </div>
         ) : filteredJobs.length > 0 ? (
           <div className="queue-job-list" aria-label="Carousel jobs">
+            <div className="queue-bulk-bar" role="region" aria-label="Bulk job actions" data-testid="queue-bulk-bar">
+              <div className="queue-bulk-meta">
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  disabled={deletableVisibleFailedIds.length === 0 || isBulkDeleting}
+                  data-testid="btn-select-failed"
+                  onClick={handleSelectFailed}
+                >
+                  Select failed ({deletableVisibleFailedIds.length})
+                </button>
+                {selectedVisibleJobs.length > 0 && (
+                  <span className="queue-bulk-count" data-testid="queue-bulk-count">
+                    {selectedVisibleJobs.length} selected
+                  </span>
+                )}
+              </div>
+              {selectedVisibleJobs.length > 0 && (
+                <div className="queue-bulk-actions">
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    disabled={isBulkDeleting}
+                    onClick={handleClearSelection}
+                  >
+                    Clear
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-danger-outline"
+                    disabled={isBulkDeleting}
+                    data-testid="btn-bulk-delete"
+                    onClick={() => setBulkConfirmOpen(true)}
+                  >
+                    <Trash2 size={14} aria-hidden="true" />
+                    Delete Selected ({Math.min(selectedVisibleJobs.length, 50)})
+                  </button>
+                </div>
+              )}
+            </div>
+
             {filteredJobs.map((job) => {
               const isReel = isReelJob(job);
               const reelDurationLabel = isReel ? formatReelDuration(job.durationSeconds) : null;
@@ -1308,6 +1605,23 @@ export default function QueuePage() {
                   <div className="queue-job-body">
                     <div className="queue-job-top">
                       <div className="queue-job-title-block">
+                        <label
+                          className="queue-card-select"
+                          title={
+                            canDeleteJob(job)
+                              ? `Select ${job.topic || job.jobId}`
+                              : `Cannot bulk delete ${job.status} job`
+                          }
+                        >
+                          <input
+                            type="checkbox"
+                            checked={selectedJobIds.has(job.jobId)}
+                            disabled={!canDeleteJob(job) || isBulkDeleting}
+                            aria-label={`Select job ${job.topic || job.jobId}`}
+                            data-testid="checkbox-select-job"
+                            onChange={() => toggleSelectJob(job.jobId)}
+                          />
+                        </label>
                         <button
                           type="button"
                           className="queue-job-title-trigger"
@@ -1667,6 +1981,20 @@ export default function QueuePage() {
                           </>
                         )}
                       </button>
+
+                      {canDeleteJob(job) && job.status !== 'APPROVED' && (
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-danger-outline queue-delete-btn"
+                          disabled={isBusy}
+                          aria-label={`${isInFlightGenerationStatus(job.status) ? 'Cancel and delete' : 'Delete'} job ${job.topic || job.jobId}`}
+                          data-testid="btn-row-delete"
+                          onClick={() => handleRequestDelete(job)}
+                        >
+                          <Trash2 size={14} aria-hidden="true" />
+                          {isInFlightGenerationStatus(job.status) ? 'Cancel & Delete' : 'Delete'}
+                        </button>
+                      )}
                     </div>
                   </div>
                 </article>
@@ -1683,6 +2011,8 @@ export default function QueuePage() {
         isSavingSchedule={Boolean(activeDrawerJob && pendingActions[activeDrawerJob.jobId] === 'approve')}
         isRetrying={Boolean(activeDrawerJob && pendingActions[activeDrawerJob.jobId] === 'retry')}
         isPublishing={Boolean(activeDrawerJob && pendingActions[activeDrawerJob.jobId] === 'publish-now')}
+        isUnscheduling={Boolean(activeDrawerJob && pendingActions[activeDrawerJob.jobId] === 'unschedule')}
+        isDeleting={Boolean(activeDrawerJob && pendingActions[activeDrawerJob.jobId] === 'delete')}
         isReopening={Boolean(activeDrawerJob && reopeningJobs[activeDrawerJob.jobId])}
         resetContainer={Boolean(activeDrawerJob && resetContainerFlags[activeDrawerJob.jobId])}
         errorMessage={activeDrawerJob ? actionErrors[activeDrawerJob.jobId] ?? null : null}
@@ -1701,10 +2031,104 @@ export default function QueuePage() {
         onSaveSchedule={(targetJob, value) => void handleDrawerSaveSchedule(targetJob, value)}
         onRetry={handleRetry}
         onPublishNow={handlePublishNow}
+        onUnschedule={handleUnschedule}
+        onRequestDelete={handleRequestDelete}
         onReopenInStudio={(targetJob) => void handleReopenInStudio(targetJob)}
         onOpenRepurpose={(targetJob) => setRepurposeSourceJob(targetJob)}
         onSelectSourceJob={handleSelectSourceJob}
-        suspendKeyboard={repurposeSourceJob !== null}
+        suspendKeyboard={repurposeSourceJob !== null || deleteTargetJob !== null || bulkConfirmOpen}
+      />
+
+      <ConfirmDialog
+        isOpen={deleteTargetJob !== null}
+        title={
+          deleteTargetJob && isInFlightGenerationStatus(deleteTargetJob.status)
+            ? 'Cancel & delete job?'
+            : 'Delete job?'
+        }
+        message={
+          deleteTargetJob
+            ? deleteTargetJob && isInFlightGenerationStatus(deleteTargetJob.status)
+              ? `Cancel generation and permanently delete "${deleteTargetJob.topic || shortId(deleteTargetJob.jobId)}"?`
+              : `Permanently delete "${deleteTargetJob.topic || shortId(deleteTargetJob.jobId)}" from the Publish Queue?`
+            : ''
+        }
+        confirmLabel={
+          deleteTargetJob && isInFlightGenerationStatus(deleteTargetJob.status)
+            ? 'Cancel & Delete'
+            : 'Delete Job'
+        }
+        busyConfirmLabel={
+          deleteTargetJob && isInFlightGenerationStatus(deleteTargetJob.status)
+            ? 'Cancelling…'
+            : 'Deleting…'
+        }
+        cancelLabel="Cancel"
+        tone="danger"
+        isBusy={Boolean(deleteTargetJob && pendingActions[deleteTargetJob.jobId] === 'delete')}
+        requireAckLabel={
+          deleteTargetJob && requiresDeleteContainerAck(deleteTargetJob)
+            ? 'I verified this post is not live on Instagram'
+            : undefined
+        }
+        details={
+          deleteTargetJob ? (
+            <>
+              <div>
+                <strong>Status:</strong> {getStatusLabel(deleteTargetJob.status)}
+                {deleteTargetJob.scheduledAt
+                  ? ` · Scheduled ${formatScheduledAt(deleteTargetJob.scheduledAt)}`
+                  : ''}
+              </div>
+              {isInFlightGenerationStatus(deleteTargetJob.status) && (
+                <div>In-flight AI/rendering work stops cooperatively and will not publish or create a completed job.</div>
+              )}
+              {deleteTargetJob.status === 'APPROVED' && (
+                <div>Deleting this approved job cancels any pending automatic publish. To pause or edit instead, cancel and click Unschedule.</div>
+              )}
+              {requiresDeleteContainerAck(deleteTargetJob) && (
+                <div>
+                  Saved container ID: <code>{deleteTargetJob.instagramContainerId}</code>. Deleting this record does not remove any post already on Instagram.
+                </div>
+              )}
+              <div>
+                Any repurposed Stories, Single Images, or Reels will be kept. If linked to an Auto-Queue slot, that slot will be marked SKIPPED.
+              </div>
+            </>
+          ) : undefined
+        }
+        onConfirm={() => void handleConfirmDelete()}
+        onCancel={handleCancelDelete}
+      />
+
+      <ConfirmDialog
+        isOpen={bulkConfirmOpen}
+        title={`Delete ${Math.min(selectedVisibleJobs.length, 50)} selected job(s)?`}
+        message="Permanently remove the selected jobs from the Publish Queue. Protected jobs (PUBLISHING, PUBLISHED) are skipped automatically."
+        confirmLabel={`Delete ${Math.min(selectedVisibleJobs.length, 50)} Job(s)`}
+        busyConfirmLabel="Deleting…"
+        cancelLabel="Cancel"
+        tone="danger"
+        isBusy={isBulkDeleting}
+        details={
+          <>
+            {selectedApprovedCount > 0 && (
+              <div>
+                <strong>Warning:</strong> Includes {selectedApprovedCount} APPROVED job(s) — deleting them cancels automatic publishing.
+              </div>
+            )}
+            {selectedVisibleJobs.length > 50 && (
+              <div>Only the first 50 selected jobs will be deleted in this request.</div>
+            )}
+            <div>
+              Linked Auto-Queue slots will be marked SKIPPED. Repurposed child items will be kept.
+            </div>
+          </>
+        }
+        onConfirm={() => void handleConfirmBulkDelete()}
+        onCancel={() => {
+          if (!isBulkDeleting) setBulkConfirmOpen(false);
+        }}
       />
 
       <RepurposeModal

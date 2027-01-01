@@ -1778,6 +1778,104 @@
   border-color: rgba(245, 158, 11, 0.35);
 }
 
+.drawer-danger-zone {
+  border-color: rgba(248, 113, 113, 0.32);
+  background: rgba(127, 29, 29, 0.12);
+}
+
+.drawer-manage-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.drawer-manage-note {
+  margin: 0;
+  font-size: 0.74rem;
+  line-height: 1.45;
+  color: var(--color-neutral-muted);
+}
+
+.confirm-dialog-details {
+  padding: 10px 12px;
+  border-radius: var(--rounded-sm);
+  background: rgba(15, 23, 42, 0.78);
+  border: 1px solid var(--color-border-subtle);
+  font-size: 0.78rem;
+  line-height: 1.45;
+  color: var(--color-text-secondary);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.confirm-dialog-ack {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 0.78rem;
+  line-height: 1.4;
+  color: #fecaca;
+  cursor: pointer;
+}
+
+.confirm-dialog-ack input[type='checkbox'] {
+  margin-top: 2px;
+  flex-shrink: 0;
+}
+
+.queue-delete-btn {
+  margin-left: auto;
+}
+
+.queue-bulk-bar {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: var(--rounded-sm);
+  background: var(--color-shell-card-solid);
+  border: 1px solid var(--color-border-subtle);
+}
+
+.queue-bulk-meta,
+.queue-bulk-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.queue-bulk-count {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--color-text-secondary);
+}
+
+.queue-card-select {
+  display: inline-flex;
+  align-items: center;
+  margin-right: 8px;
+  cursor: pointer;
+}
+
+.queue-card-select input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--color-tertiary);
+  cursor: pointer;
+}
+
+.queue-card-select input[type='checkbox']:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
 .drawer-foot {
   padding: 14px 18px;
   border-top: 1px solid var(--color-border-subtle);
@@ -1787,6 +1885,13 @@
   align-items: center;
   gap: 8px;
   flex-shrink: 0;
+}
+
+@media (max-width: 640px) {
+  .queue-delete-btn,
+  .drawer-manage-actions .btn {
+    min-height: 44px;
+  }
 }
 
 @media (max-width: 520px) {

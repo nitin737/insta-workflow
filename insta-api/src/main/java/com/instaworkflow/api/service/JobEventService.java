@@ -40,9 +40,34 @@ public class JobEventService {
         for (SseEmitter emitter : jobEmitters) {
             sendToEmitter(jobId, emitter, status, message);
         }
-        if (status == JobStatus.COMPLETED || status == JobStatus.FAILED || status == JobStatus.PUBLISHED) {
+        if (status == JobStatus.COMPLETED
+                || status == JobStatus.FAILED
+                || status == JobStatus.PUBLISHED
+                || status == JobStatus.PUBLISH_FAILED) {
             jobEmitters.forEach(SseEmitter::complete);
             emitters.remove(jobId);
+        }
+    }
+
+    public void publishDeleted(UUID jobId) {
+        List<SseEmitter> jobEmitters = emitters.remove(jobId);
+        if (jobEmitters == null || jobEmitters.isEmpty()) {
+            return;
+        }
+        Map<String, String> payload = Map.of(
+                "jobId", jobId.toString(),
+                "timestamp", Instant.now().toString());
+        for (SseEmitter emitter : jobEmitters) {
+            try {
+                emitter.send(SseEmitter.event().name("deleted").data(payload));
+            } catch (IOException e) {
+                log.debug("Ignoring closed SSE emitter during delete event for job {}", jobId);
+            }
+            try {
+                emitter.complete();
+            } catch (Exception e) {
+                log.debug("Ignoring SSE complete error during delete event for job {}", jobId);
+            }
         }
     }
 

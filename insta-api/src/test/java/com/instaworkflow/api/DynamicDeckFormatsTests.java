@@ -565,6 +565,8 @@ class DynamicDeckFormatsTests {
             j.setTenantId(1L);
             return Optional.of(j);
         });
+        when(jobRepository.existsById(jobId)).thenReturn(true);
+        when(jobRepository.updateStatusIfPresent(eq(jobId), any(JobStatus.class))).thenReturn(1);
 
         GenerationService service = buildGenerationService(
                 chatModel, renderingService, jobRepository, mock(GitHubMetadataService.class), false);

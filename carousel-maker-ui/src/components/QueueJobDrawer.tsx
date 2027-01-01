@@ -13,17 +13,22 @@ import {
   RotateCcw,
   Save,
   Send,
+  Trash2,
+  Undo2,
   X,
 } from 'lucide-react';
 import { getBrowserTimeZoneShortLabel } from '../utils/dateTime';
 import {
   buildSchedulePresets,
+  canDeleteJob,
   canRepurposeJob,
   canRescheduleJob,
+  canUnscheduleJob,
   formatReelDuration,
   formatScheduledAt,
   formatShortSourceJobId,
   formatVideoSize,
+  getDeleteDisabledReason,
   getDerivedQueueCategory,
   getDerivedQueueCategoryLabel,
   getFormatChipVariant,
@@ -35,6 +40,7 @@ import {
   getStatusLabel,
   getStatusTone,
   isDerivedScheduled,
+  isInFlightGenerationStatus,
   isInFlightJobStatus,
   isReelJob,
   toDatetimeLocalValue,
@@ -54,6 +60,8 @@ interface QueueJobDrawerProps {
   isRetrying: boolean;
   isPublishing: boolean;
   isReopening: boolean;
+  isUnscheduling?: boolean;
+  isDeleting?: boolean;
   resetContainer: boolean;
   errorMessage: string | null;
   noticeMessage: string | null;
@@ -63,6 +71,8 @@ interface QueueJobDrawerProps {
   onSaveSchedule: (job: CarouselJob, scheduleValue: string) => void;
   onRetry: (job: CarouselJob) => void;
   onPublishNow: (job: CarouselJob) => void;
+  onUnschedule?: (job: CarouselJob) => void;
+  onRequestDelete?: (job: CarouselJob) => void;
   onReopenInStudio: (job: CarouselJob) => void;
   onOpenRepurpose?: (job: CarouselJob) => void;
   onSelectSourceJob?: (sourceJobId: string) => void;
@@ -88,6 +98,8 @@ export default function QueueJobDrawer({
   isRetrying,
   isPublishing,
   isReopening,
+  isUnscheduling = false,
+  isDeleting = false,
   resetContainer,
   errorMessage,
   noticeMessage,
@@ -97,6 +109,8 @@ export default function QueueJobDrawer({
   onSaveSchedule,
   onRetry,
   onPublishNow,
+  onUnschedule,
+  onRequestDelete,
   onReopenInStudio,
   onOpenRepurpose,
   onSelectSourceJob,
@@ -178,8 +192,12 @@ export default function QueueJobDrawer({
   const derivedScheduled = isDerivedScheduled(job);
   const rawTone = getStatusTone(job.status);
   const reschedulable = canRescheduleJob(job);
-  const isBusy = isSavingSchedule || isRetrying || isPublishing;
+  const unschedulable = canUnscheduleJob(job);
+  const deletable = canDeleteJob(job);
+  const deleteDisabledReason = getDeleteDisabledReason(job);
+  const isBusy = isSavingSchedule || isRetrying || isPublishing || isUnscheduling || isDeleting;
   const isInFlight = isInFlightJobStatus(job.status);
+  const isCancelDelete = isInFlightGenerationStatus(job.status);
 
   const isReel = isReelJob(job);
   const safeVideoUrl = isReel ? getHttpsVideoUrl(job.videoUrl) : null;
@@ -624,6 +642,75 @@ export default function QueueJobDrawer({
                   </>
                 )}
               </button>
+            </section>
+          )}
+
+          {(onUnschedule || onRequestDelete) && (
+            <section
+              className="drawer-section drawer-danger-zone"
+              aria-label="Manage and danger zone"
+              data-testid="drawer-danger-zone"
+            >
+              <span className="drawer-section-label">Manage Job</span>
+              <div className="drawer-manage-actions">
+                {onUnschedule && unschedulable && (
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    disabled={isBusy}
+                    aria-busy={isUnscheduling}
+                    data-testid="btn-drawer-unschedule"
+                    onClick={() => onUnschedule(job)}
+                  >
+                    {isUnscheduling ? (
+                      <>
+                        <Loader2 size={14} className="auto-icon-spin" aria-hidden="true" />
+                        Unscheduling…
+                      </>
+                    ) : (
+                      <>
+                        <Undo2 size={14} aria-hidden="true" />
+                        Unschedule
+                      </>
+                    )}
+                  </button>
+                )}
+
+                {onRequestDelete && (
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-danger-outline"
+                    disabled={!deletable || isBusy}
+                    aria-busy={isDeleting}
+                    title={deleteDisabledReason ?? 'Delete this job from the Publish Queue'}
+                    data-testid="btn-drawer-delete"
+                    onClick={() => onRequestDelete(job)}
+                  >
+                    {isDeleting ? (
+                      <>
+                        <Loader2 size={14} className="auto-icon-spin" aria-hidden="true" />
+                        {isCancelDelete ? 'Cancelling…' : 'Deleting…'}
+                      </>
+                    ) : (
+                      <>
+                        <Trash2 size={14} aria-hidden="true" />
+                        {isCancelDelete ? 'Cancel & Delete' : 'Delete Job'}
+                      </>
+                    )}
+                  </button>
+                )}
+              </div>
+              {unschedulable && onUnschedule && (
+                <p className="drawer-manage-note">
+                  Unschedule moves this job back to <code>COMPLETED</code> and clears{' '}
+                  <code>scheduledAt</code> so it will not publish automatically.
+                </p>
+              )}
+              {deleteDisabledReason && onRequestDelete && (
+                <p className="drawer-manage-note" data-testid="drawer-delete-disabled-reason">
+                  {deleteDisabledReason}
+                </p>
+              )}
             </section>
           )}
         </div>

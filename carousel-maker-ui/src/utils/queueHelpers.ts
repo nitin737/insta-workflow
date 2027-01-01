@@ -760,6 +760,46 @@ export const canRepurposeJob = (job: Pick<CarouselJob, 'status' | 'mediaFormat'>
   return job.status === 'COMPLETED' || job.status === 'APPROVED' || job.status === 'PUBLISHED';
 };
 
+/**
+ * Matches GenerationService.DELETABLE_JOB_STATUSES (epic-job-management Stories 1 & 3).
+ * In-flight generation jobs (PENDING/GENERATING/RENDERING) use cooperative cancellation.
+ * PUBLISHING and PUBLISHED are always forbidden.
+ */
+export const isInFlightGenerationStatus = (status: JobStatus): boolean =>
+  status === 'PENDING' || status === 'GENERATING' || status === 'RENDERING';
+
+export const canDeleteJob = (job: Pick<CarouselJob, 'status'>): boolean =>
+  job.status !== 'PUBLISHING' && job.status !== 'PUBLISHED';
+
+/**
+ * Only APPROVED jobs can be pulled back to COMPLETED via POST /unapprove.
+ */
+export const canUnscheduleJob = (job: Pick<CarouselJob, 'status'>): boolean =>
+  job.status === 'APPROVED';
+
+/**
+ * Per OQ-4: deleting a PUBLISH_FAILED job with a persisted Instagram container ID
+ * requires explicit user confirmation that the post is not live on Instagram.
+ */
+export const requiresDeleteContainerAck = (
+  job: Pick<CarouselJob, 'status' | 'instagramContainerId'>,
+): boolean =>
+  job.status === 'PUBLISH_FAILED' &&
+  typeof job.instagramContainerId === 'string' &&
+  job.instagramContainerId.trim().length > 0;
+
+export const getDeleteDisabledReason = (job: Pick<CarouselJob, 'status'>): string | null => {
+  if (canDeleteJob(job)) return null;
+  switch (job.status) {
+    case 'PUBLISHED':
+      return 'Published posts are kept for Insights analytics.';
+    case 'PUBLISHING':
+      return 'Cannot delete while publishing to Instagram.';
+    default:
+      return `Cannot delete job in status ${job.status}.`;
+  }
+};
+
 export const getFormatChipVariant = (mediaFormat?: string | null): 'story' | 'reel' | 'default' => {
   const normalized = (mediaFormat || '').trim().toUpperCase();
   if (normalized === 'STORY') return 'story';

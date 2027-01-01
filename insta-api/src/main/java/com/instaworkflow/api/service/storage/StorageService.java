@@ -18,6 +18,10 @@ public interface StorageService {
         // Optional best-effort cleanup hook for implementations that persist uploaded assets
     }
 
+    default void deletePdf(String fileName) throws Exception {
+        // Optional best-effort cleanup hook for implementations that persist uploaded PDFs
+    }
+
     default void deleteVideo(String fileName) throws Exception {
         // Optional best-effort cleanup hook for implementations that persist uploaded videos
     }
