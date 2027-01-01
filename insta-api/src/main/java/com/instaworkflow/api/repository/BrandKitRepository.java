@@ -14,4 +14,6 @@ public interface BrandKitRepository extends JpaRepository<BrandKitEntity, String
     Optional<BrandKitEntity> findByIdAndTenantId(String id, Long tenantId);
 
     boolean existsByInstagramAccountId(UUID instagramAccountId);
+
+    boolean existsByThreadsAccountId(UUID threadsAccountId);
 }

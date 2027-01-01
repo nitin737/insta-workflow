@@ -12,7 +12,8 @@ import java.util.UUID;
 @Entity
 @Table(name = "brand_kits", indexes = {
         @Index(name = "idx_brand_kits_tenant_updated", columnList = "tenant_id, updated_at"),
-        @Index(name = "idx_brand_kits_ig_account", columnList = "instagram_account_id")
+        @Index(name = "idx_brand_kits_ig_account", columnList = "instagram_account_id"),
+        @Index(name = "idx_brand_kits_threads_account", columnList = "threads_account_id")
 })
 public class BrandKitEntity {
 
@@ -25,6 +26,9 @@ public class BrandKitEntity {
 
     @Column(name = "instagram_account_id")
     private UUID instagramAccountId;
+
+    @Column(name = "threads_account_id")
+    private UUID threadsAccountId;
 
     @Column(nullable = false)
     private Integer version = 1;
@@ -84,6 +88,9 @@ public class BrandKitEntity {
 
     public UUID getInstagramAccountId() { return instagramAccountId; }
     public void setInstagramAccountId(UUID instagramAccountId) { this.instagramAccountId = instagramAccountId; }
+
+    public UUID getThreadsAccountId() { return threadsAccountId; }
+    public void setThreadsAccountId(UUID threadsAccountId) { this.threadsAccountId = threadsAccountId; }
 
     public Integer getVersion() { return version; }
     public void setVersion(Integer version) { this.version = version; }

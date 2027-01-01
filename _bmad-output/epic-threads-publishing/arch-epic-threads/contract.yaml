@@ -1,0 +1,422 @@
+openapi: 3.1.0
+info:
+  title: insta-api Threads Publishing & Text Auto-Queue Contract
+  version: 1.0.0
+  description: >
+    Cross-service contract for Threads account registry, independent media/text publishing,
+    and standalone THREADS_TEXT Auto-Queue scheduling in insta-api.
+servers:
+  - url: http://localhost:8081
+    description: Local insta-api (single-tenant DEFAULT_TENANT_ID = 1L)
+
+paths:
+  /api/v1/threads-accounts:
+    get:
+      summary: List connected Threads accounts (no raw tokens)
+      responses:
+        '200':
+          description: Accounts sorted by handle with derived token health status
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ThreadsAccountResponse'
+    post:
+      summary: Register a Threads account (encrypts accessToken via AES-256-GCM)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateThreadsAccountRequest'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ThreadsAccountResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          description: Duplicate (tenant_id, threads_user_id)
+        '503':
+          description: Encryption key missing or invalid
+
+  /api/v1/threads-accounts/{id}:
+    parameters:
+      - $ref: '#/components/parameters/UuidId'
+    get:
+      summary: Get one Threads account
+      responses:
+        '200':
+          description: Account details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ThreadsAccountResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      summary: Rotate token, update displayName/tokenExpiresAt, or disconnect
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                displayName:
+                  type: [string, 'null']
+                accessToken:
+                  type: string
+                tokenExpiresAt:
+                  type: [string, 'null']
+                  format: date-time
+                disconnected:
+                  type: boolean
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ThreadsAccountResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          description: Encryption key missing or invalid
+    delete:
+      summary: Delete unreferenced Threads account
+      responses:
+        '204':
+          description: Deleted
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Account referenced by a BrandKit, Job, or Auto-Queue schedule
+
+  /api/v1/threads-accounts/{id}/publishing-limit:
+    parameters:
+      - $ref: '#/components/parameters/UuidId'
+    get:
+      summary: Proxy Threads 24h publishing quota usage (Story 4)
+      responses:
+        '200':
+          description: Quota usage
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  quotaUsage:
+                    type: integer
+                  quotaTotal:
+                    type: integer
+                    example: 250
+                  durationSeconds:
+                    type: integer
+                    example: 86400
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '502':
+          description: Upstream Threads API failure
+
+  /api/v1/carousels/{jobId}/publish-threads:
+    parameters:
+      - $ref: '#/components/parameters/JobId'
+    post:
+      summary: Queue or immediately publish an eligible job to Threads
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PublishThreadsRequest'
+      responses:
+        '200':
+          description: Updated job state (including threadsStatus / threadsMediaId)
+        '400':
+          description: STORY format unsupported, text > 500 chars, or > 5 unique URLs
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Job not eligible or already publishing to Threads
+
+  /api/v1/carousels/{jobId}/retry-threads:
+    parameters:
+      - $ref: '#/components/parameters/JobId'
+      - name: resetContainer
+        in: query
+        schema:
+          type: boolean
+          default: false
+    post:
+      summary: Reset a PUBLISH_FAILED Threads publish back to PENDING
+      responses:
+        '200':
+          description: Reset to PENDING
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: threadsStatus is not PUBLISH_FAILED
+
+  /api/v1/threads-auto-queue/schedules:
+    get:
+      summary: List Threads Auto-Queue schedules
+      responses:
+        '200':
+          description: Schedule list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ThreadsAutoQueueSchedule'
+
+  /api/v1/threads-auto-queue/schedules/{threadsAccountId}:
+    parameters:
+      - name: threadsAccountId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    put:
+      summary: Upsert schedule for a Threads account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpsertThreadsScheduleRequest'
+      responses:
+        '200':
+          description: Saved schedule
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ThreadsAutoQueueSchedule'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /api/v1/threads-auto-queue/schedules/{threadsAccountId}/enabled:
+    parameters:
+      - name: threadsAccountId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    patch:
+      summary: Enable or disable scheduled Threads text generation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled]
+              properties:
+                enabled:
+                  type: boolean
+      responses:
+        '200':
+          description: Updated schedule
+
+  /api/v1/threads-auto-queue/slots:
+    get:
+      summary: List Threads Auto-Queue slots in range
+      parameters:
+        - name: from
+          in: query
+          schema: { type: string }
+        - name: to
+          in: query
+          schema: { type: string }
+        - name: tz
+          in: query
+          schema: { type: string, default: Asia/Kolkata }
+        - name: threadsAccountId
+          in: query
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Slot list
+
+  /api/v1/threads-auto-queue/topics:
+    get:
+      summary: List Threads Auto-Queue backlog topics
+      responses:
+        '200':
+          description: Topic list
+    post:
+      summary: Create backlog topics for Threads text posts
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [topics]
+              properties:
+                threadsAccountId:
+                  type: [string, 'null']
+                  format: uuid
+                topics:
+                  type: array
+                  minItems: 1
+                  items:
+                    type: object
+                    required: [topic, postStyle]
+                    properties:
+                      topic: { type: string, maxLength: 255 }
+                      pillar: { type: string }
+                      tone: { type: string }
+                      postStyle:
+                        $ref: '#/components/schemas/ThreadsPostStyle'
+      responses:
+        '201':
+          description: Topics created
+
+  /api/v1/threads-auto-queue/topics/invent:
+    post:
+      summary: Explicit user-triggered Gemini topic invention (never called overnight)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [count]
+              properties:
+                postStyle:
+                  $ref: '#/components/schemas/ThreadsPostStyle'
+                pillar: { type: string }
+                tone: { type: string }
+                count: { type: integer, minimum: 1, maximum: 10 }
+      responses:
+        '200':
+          description: Suggested topic list
+        '429':
+          description: Gemini quota exceeded (AI_QUOTA_EXCEEDED + Retry-After)
+
+components:
+  parameters:
+    UuidId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    JobId:
+      name: jobId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+  responses:
+    BadRequest:
+      description: Validation error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+  schemas:
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+        code:
+          type: string
+
+    ThreadsAccountStatus:
+      type: string
+      enum: [ACTIVE, EXPIRING_SOON, EXPIRED, DISCONNECTED]
+
+    ThreadsPostStyle:
+      type: string
+      enum: [HOT_TAKE, TIP, MINI_STORY, QUESTION, LIST_SHORT, REPO_NOTE]
+
+    ThreadsPublishStatus:
+      type: string
+      enum: [PENDING, PUBLISHING, PUBLISHED, PUBLISH_FAILED]
+
+    CreateThreadsAccountRequest:
+      type: object
+      required: [threadsUserId, handle, accessToken]
+      properties:
+        threadsUserId: { type: string, maxLength: 128 }
+        handle: { type: string, maxLength: 128 }
+        displayName: { type: [string, 'null'], maxLength: 255 }
+        accessToken: { type: string, minLength: 1 }
+        tokenExpiresAt: { type: [string, 'null'], format: date-time }
+
+    ThreadsAccountResponse:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        threadsUserId: { type: string }
+        handle: { type: string }
+        displayName: { type: [string, 'null'] }
+        status: { $ref: '#/components/schemas/ThreadsAccountStatus' }
+        tokenExpiresAt: { type: [string, 'null'], format: date-time }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+
+    PublishThreadsRequest:
+      type: object
+      properties:
+        threadsAccountId: { type: [string, 'null'], format: uuid }
+        text: { type: [string, 'null'], maxLength: 500 }
+
+    ThreadsAutoQueueSchedule:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        threadsAccountId: { type: string, format: uuid }
+        brandKitId: { type: [string, 'null'] }
+        enabled: { type: boolean }
+        timezone: { type: string, example: Asia/Kolkata }
+        slotTimes:
+          type: array
+          items: { type: string, pattern: '^\d{2}:\d{2}$' }
+        generateAtTime: { type: string, pattern: '^\d{2}:\d{2}$' }
+        styleRotation:
+          type: array
+          items:
+            $ref: '#/components/schemas/ThreadsPostStyle'
+        rotationCursor: { type: integer }
+
+    UpsertThreadsScheduleRequest:
+      type: object
+      required: [slotTimes, styleRotation]
+      properties:
+        brandKitId: { type: [string, 'null'] }
+        enabled: { type: boolean }
+        timezone: { type: string, default: Asia/Kolkata }
+        slotTimes:
+          type: array
+          minItems: 1
+          maxItems: 6
+          items: { type: string, pattern: '^\d{2}:\d{2}$' }
+        generateAtTime: { type: string, default: '20:00' }
+        styleRotation:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/ThreadsPostStyle'

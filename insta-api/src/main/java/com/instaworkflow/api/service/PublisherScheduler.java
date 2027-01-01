@@ -2,6 +2,7 @@ package com.instaworkflow.api.service;
 
 import com.instaworkflow.api.entity.Job;
 import com.instaworkflow.api.entity.JobStatus;
+import com.instaworkflow.api.entity.ThreadsPublishStatus;
 import com.instaworkflow.api.repository.JobRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -19,6 +20,7 @@ public class PublisherScheduler {
     private static final Logger log = LoggerFactory.getLogger(PublisherScheduler.class);
     private final JobRepository jobRepository;
     private final InstagramPublisherService publisherService;
+    private final ThreadsPublisherService threadsPublisherService;
     private final JobEventService jobEventService;
     private final NotificationService notificationService;
     private final Clock clock;
@@ -27,7 +29,7 @@ public class PublisherScheduler {
             JobRepository jobRepository,
             InstagramPublisherService publisherService,
             JobEventService jobEventService) {
-        this(jobRepository, publisherService, jobEventService, null, Clock.systemUTC());
+        this(jobRepository, publisherService, null, jobEventService, null, Clock.systemUTC());
     }
 
     public PublisherScheduler(
@@ -35,18 +37,29 @@ public class PublisherScheduler {
             InstagramPublisherService publisherService,
             JobEventService jobEventService,
             NotificationService notificationService) {
-        this(jobRepository, publisherService, jobEventService, notificationService, Clock.systemUTC());
+        this(jobRepository, publisherService, null, jobEventService, notificationService, Clock.systemUTC());
     }
 
-    @Autowired
     public PublisherScheduler(
             JobRepository jobRepository,
             InstagramPublisherService publisherService,
             JobEventService jobEventService,
             NotificationService notificationService,
             Clock clock) {
+        this(jobRepository, publisherService, null, jobEventService, notificationService, clock);
+    }
+
+    @Autowired
+    public PublisherScheduler(
+            JobRepository jobRepository,
+            InstagramPublisherService publisherService,
+            ThreadsPublisherService threadsPublisherService,
+            JobEventService jobEventService,
+            NotificationService notificationService,
+            Clock clock) {
         this.jobRepository = jobRepository;
         this.publisherService = publisherService;
+        this.threadsPublisherService = threadsPublisherService;
         this.jobEventService = jobEventService;
         this.notificationService = notificationService;
         this.clock = clock != null ? clock : Clock.systemUTC();
@@ -55,17 +68,75 @@ public class PublisherScheduler {
     @Scheduled(initialDelayString = "${instagram.scheduler.initial-delay-ms:30000}", fixedDelay = 60000)
     public void schedulePublishing() {
         log.debug("Checking for approved jobs ready to publish...");
-        List<Job> readyJobs = jobRepository.findReadyToPublish(JobStatus.APPROVED, Instant.now(clock));
+        Instant now = Instant.now(clock);
+        List<Job> readyJobs = jobRepository.findReadyToPublish(JobStatus.APPROVED, now);
 
-        if (readyJobs.isEmpty()) {
-            return;
+        if (!readyJobs.isEmpty()) {
+            log.info("Found {} approved jobs ready for publishing", readyJobs.size());
+            for (Job job : readyJobs) {
+                publishJob(job, false);
+            }
         }
 
-        log.info("Found {} approved jobs ready for publishing", readyJobs.size());
-
-        for (Job job : readyJobs) {
-            publishJob(job, false);
+        if (threadsPublisherService != null) {
+            List<Job> readyThreads = jobRepository.findReadyToPublishToThreads(ThreadsPublishStatus.PENDING, now);
+            if (!readyThreads.isEmpty()) {
+                log.info("Found {} jobs ready for Threads publishing", readyThreads.size());
+                for (Job job : readyThreads) {
+                    publishJobToThreads(job, false);
+                }
+            }
         }
+    }
+
+    public Job publishJobToThreads(Job job, boolean throwIfAlreadyClaimed) {
+        if (threadsPublisherService == null) {
+            throw new IllegalStateException("ThreadsPublisherService is not configured.");
+        }
+        try {
+            if (threadsPublisherService.isDryRun()) {
+                threadsPublisherService.publish(job);
+                return job;
+            }
+            int claimed = jobRepository.transitionThreadsStatus(
+                    job.getId(), ThreadsPublishStatus.PENDING, ThreadsPublishStatus.PUBLISHING);
+            if (claimed == 0) {
+                if (throwIfAlreadyClaimed) {
+                    throw new IllegalStateException(
+                            "Job " + job.getId() + " is already publishing to Threads or not PENDING");
+                }
+                log.info("Skipping Threads publish for job {}: already claimed", job.getId());
+                return job;
+            }
+            job.setThreadsStatus(ThreadsPublishStatus.PUBLISHING);
+            threadsPublisherService.publish(job);
+            job.setThreadsStatus(ThreadsPublishStatus.PUBLISHED);
+            job.setThreadsErrorMessage(null);
+            jobRepository.save(job);
+            return job;
+        } catch (AccountCredentialException ex) {
+            String safeMessage = SecretRedactor.redact(ex.getMessage());
+            log.error("Threads credential failure for job {}: {}", job.getId(), safeMessage);
+            markThreadsPublishFailed(job, safeMessage);
+            return job;
+        } catch (Exception ex) {
+            String safeMessage = SecretRedactor.redact(ex.getMessage());
+            if (threadsPublisherService.isDryRun()) {
+                log.warn("Threads dry-run validation failed for job {}: {}", job.getId(), safeMessage);
+                job.setThreadsErrorMessage(safeMessage);
+                jobRepository.save(job);
+                return job;
+            }
+            log.error("Failed to publish job {} to Threads: {}", job.getId(), safeMessage);
+            markThreadsPublishFailed(job, safeMessage);
+            return job;
+        }
+    }
+
+    private void markThreadsPublishFailed(Job job, String safeMessage) {
+        job.setThreadsErrorMessage(safeMessage);
+        job.setThreadsStatus(ThreadsPublishStatus.PUBLISH_FAILED);
+        jobRepository.save(job);
     }
 
     public Job publishJob(Job job) {

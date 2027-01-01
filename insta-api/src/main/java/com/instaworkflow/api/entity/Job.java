@@ -13,6 +13,8 @@ import java.util.UUID;
         @Index(name = "idx_jobs_tenant_id", columnList = "tenant_id"),
         @Index(name = "idx_jobs_brand_kit_id", columnList = "brand_kit_id"),
         @Index(name = "idx_jobs_ig_account_id", columnList = "instagram_account_id"),
+        @Index(name = "idx_jobs_threads_account_id", columnList = "threads_account_id"),
+        @Index(name = "idx_jobs_threads_status", columnList = "threads_status"),
         @Index(name = "idx_jobs_source_job_id", columnList = "source_job_id")
 })
 public class Job {
@@ -29,6 +31,28 @@ public class Job {
 
     @Column(name = "instagram_account_id")
     private UUID instagramAccountId;
+
+    @Column(name = "threads_account_id")
+    private UUID threadsAccountId;
+
+    @Column(name = "publish_to_threads", nullable = false)
+    private boolean publishToThreads = false;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "threads_status", length = 32)
+    private ThreadsPublishStatus threadsStatus;
+
+    @Column(name = "threads_container_id", length = 128)
+    private String threadsContainerId;
+
+    @Column(name = "threads_media_id", length = 128)
+    private String threadsMediaId;
+
+    @Column(name = "threads_text", columnDefinition = "TEXT")
+    private String threadsText;
+
+    @Column(name = "threads_error_message", columnDefinition = "TEXT")
+    private String threadsErrorMessage;
 
     @Column(name = "media_format", length = 32, nullable = false)
     private String mediaFormat = "CAROUSEL";
@@ -150,6 +174,62 @@ public class Job {
 
     public void setInstagramAccountId(UUID instagramAccountId) {
         this.instagramAccountId = instagramAccountId;
+    }
+
+    public UUID getThreadsAccountId() {
+        return threadsAccountId;
+    }
+
+    public void setThreadsAccountId(UUID threadsAccountId) {
+        this.threadsAccountId = threadsAccountId;
+    }
+
+    public boolean isPublishToThreads() {
+        return publishToThreads;
+    }
+
+    public void setPublishToThreads(boolean publishToThreads) {
+        this.publishToThreads = publishToThreads;
+    }
+
+    public ThreadsPublishStatus getThreadsStatus() {
+        return threadsStatus;
+    }
+
+    public void setThreadsStatus(ThreadsPublishStatus threadsStatus) {
+        this.threadsStatus = threadsStatus;
+    }
+
+    public String getThreadsContainerId() {
+        return threadsContainerId;
+    }
+
+    public void setThreadsContainerId(String threadsContainerId) {
+        this.threadsContainerId = threadsContainerId;
+    }
+
+    public String getThreadsMediaId() {
+        return threadsMediaId;
+    }
+
+    public void setThreadsMediaId(String threadsMediaId) {
+        this.threadsMediaId = threadsMediaId;
+    }
+
+    public String getThreadsText() {
+        return threadsText;
+    }
+
+    public void setThreadsText(String threadsText) {
+        this.threadsText = threadsText;
+    }
+
+    public String getThreadsErrorMessage() {
+        return threadsErrorMessage;
+    }
+
+    public void setThreadsErrorMessage(String threadsErrorMessage) {
+        this.threadsErrorMessage = threadsErrorMessage;
     }
 
     public String getMediaFormat() {

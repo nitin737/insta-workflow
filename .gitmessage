@@ -1,0 +1,14 @@
+# <type>(<scope>): <short imperative summary (max 72 chars)>
+#
+# Optional body: explain what changed and why (wrap at 72 chars).
+#
+# Optional footer:
+# BREAKING CHANGE: <description>
+# Closes #<issue>
+#
+# Types:  feat | fix | refactor | perf | test | docs | chore | ci | build | style
+# Scopes: auth-service | insta-api | resume-api | carousel-maker-ui | renderer
+#         video-renderer | docker | supabase | docs | ci | bmad | <story/epic>
+#
+# Example:
+#   feat(carousel-maker-ui): add ZIP and PDF export bundle support

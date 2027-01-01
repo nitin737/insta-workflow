@@ -2,6 +2,7 @@ package com.instaworkflow.api.repository;
 
 import com.instaworkflow.api.entity.Job;
 import com.instaworkflow.api.entity.JobStatus;
+import com.instaworkflow.api.entity.ThreadsPublishStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -26,6 +27,43 @@ public interface JobRepository extends JpaRepository<Job, UUID> {
             Long tenantId, UUID instagramAccountId, String topic, JobStatus excludedStatus);
 
     boolean existsByInstagramAccountId(UUID instagramAccountId);
+
+    boolean existsByThreadsAccountId(UUID threadsAccountId);
+
+    List<Job> findByThreadsStatus(ThreadsPublishStatus threadsStatus);
+
+    @Query("""
+            SELECT j FROM Job j
+            WHERE j.publishToThreads = true
+              AND j.threadsStatus = :threadsStatus
+              AND (j.scheduledAt IS NULL OR j.scheduledAt <= :now)
+            """)
+    List<Job> findReadyToPublishToThreads(
+            @Param("threadsStatus") ThreadsPublishStatus threadsStatus,
+            @Param("now") Instant now);
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Transactional
+    @Query("UPDATE Job j SET j.threadsStatus = :next WHERE j.id = :id AND j.threadsStatus = :expected")
+    int transitionThreadsStatus(
+            @Param("id") UUID id,
+            @Param("expected") ThreadsPublishStatus expected,
+            @Param("next") ThreadsPublishStatus next);
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Transactional
+    @Query("""
+            UPDATE Job j
+               SET j.threadsStatus = :next,
+                   j.threadsErrorMessage = :errorMessage
+             WHERE j.id = :id
+               AND j.threadsStatus = :expected
+            """)
+    int recoverThreadsStatus(
+            @Param("id") UUID id,
+            @Param("expected") ThreadsPublishStatus expected,
+            @Param("next") ThreadsPublishStatus next,
+            @Param("errorMessage") String errorMessage);
 
     long countByMediaFormatAndStatus(String mediaFormat, JobStatus status);
 

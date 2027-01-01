@@ -4,6 +4,7 @@ import com.instaworkflow.api.dto.MediaFormat;
 import com.instaworkflow.api.entity.InstagramAccount;
 import com.instaworkflow.api.entity.InstagramAccountDerivedStatus;
 import com.instaworkflow.api.entity.Job;
+import com.instaworkflow.api.entity.ThreadsAccount;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -251,6 +252,41 @@ public class NotificationService {
         payload.put("tokenExpiresAt", account.getTokenExpiresAt() != null ? expiresAt : null);
         payload.put("timestamp", Instant.now().toString());
         return sendPayload("account " + accountId, payload);
+    }
+
+    public boolean notifyThreadsAccountTokenStatus(ThreadsAccount account, InstagramAccountDerivedStatus status) {
+        if (!isConfigured() || account == null || status == null) {
+            return false;
+        }
+        if (status != InstagramAccountDerivedStatus.EXPIRING_SOON && status != InstagramAccountDerivedStatus.EXPIRED) {
+            return false;
+        }
+        String accountId = account.getId() != null ? account.getId().toString() : "unknown";
+        String handle = sanitizeInline((account.getHandle() != null && !account.getHandle().isBlank()) ? account.getHandle() : accountId);
+        String expiresAt = account.getTokenExpiresAt() != null ? account.getTokenExpiresAt().toString() : "unknown";
+        String event = status == InstagramAccountDerivedStatus.EXPIRED ? "TOKEN_EXPIRED" : "TOKEN_EXPIRING_SOON";
+        String heading = status == InstagramAccountDerivedStatus.EXPIRED
+                ? "Threads Token EXPIRED"
+                : "Threads Token Expiring Soon";
+
+        String text = """
+                %s: `%s`
+                Account ID: `%s` | Expires At: `%s`
+                Rotate token via Studio or `PATCH /api/v1/threads-accounts/%s`
+                """.formatted(heading, handle, accountId, expiresAt, accountId);
+
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("event", event);
+        payload.put("platform", "THREADS");
+        payload.put("text", text);
+        payload.put("content", text);
+        payload.put("accountId", accountId);
+        payload.put("handle", account.getHandle() != null && !account.getHandle().isBlank() ? account.getHandle() : accountId);
+        payload.put("displayName", account.getDisplayName());
+        payload.put("accountStatus", status.name());
+        payload.put("tokenExpiresAt", account.getTokenExpiresAt() != null ? expiresAt : null);
+        payload.put("timestamp", Instant.now().toString());
+        return sendPayload("threads account " + accountId, payload);
     }
 
     public boolean notifyAutoQueueAlert(

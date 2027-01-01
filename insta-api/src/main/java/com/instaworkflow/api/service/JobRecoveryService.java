@@ -2,6 +2,7 @@ package com.instaworkflow.api.service;
 
 import com.instaworkflow.api.entity.Job;
 import com.instaworkflow.api.entity.JobStatus;
+import com.instaworkflow.api.entity.ThreadsPublishStatus;
 import com.instaworkflow.api.repository.JobRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -32,6 +33,11 @@ public class JobRecoveryService {
 
     @EventListener(ApplicationReadyEvent.class)
     public void recoverInterruptedJobs() {
+        recoverInterruptedInstagramJobs();
+        recoverInterruptedThreadsJobs();
+    }
+
+    private void recoverInterruptedInstagramJobs() {
         List<Job> stuck = jobRepository.findByStatusIn(
                 List.of(JobStatus.PENDING, JobStatus.GENERATING, JobStatus.RENDERING, JobStatus.PUBLISHING));
         if (stuck.isEmpty()) {
@@ -68,6 +74,47 @@ public class JobRecoveryService {
                 notifyAsync(job, target);
             }
         }
+    }
+
+    private void recoverInterruptedThreadsJobs() {
+        List<Job> stuckThreads = jobRepository.findByThreadsStatus(ThreadsPublishStatus.PUBLISHING);
+        if (stuckThreads.isEmpty()) {
+            return;
+        }
+        log.warn("Recovering {} interrupted Threads publishes after startup", stuckThreads.size());
+        for (Job job : stuckThreads) {
+            boolean hasMediaId = job.getThreadsMediaId() != null && !job.getThreadsMediaId().isBlank();
+            if (hasMediaId) {
+                int updated = jobRepository.recoverThreadsStatus(
+                        job.getId(), ThreadsPublishStatus.PUBLISHING, ThreadsPublishStatus.PUBLISHED, null);
+                if (updated > 0) {
+                    job.setThreadsStatus(ThreadsPublishStatus.PUBLISHED);
+                    job.setThreadsErrorMessage(null);
+                    log.info("Recovered already-published Threads job {} (threadsMediaId={}) to PUBLISHED",
+                            job.getId(), job.getThreadsMediaId());
+                }
+                continue;
+            }
+            String message = SecretRedactor.redact(buildThreadsRecoveryMessage(job));
+            int updated = jobRepository.recoverThreadsStatus(
+                    job.getId(), ThreadsPublishStatus.PUBLISHING, ThreadsPublishStatus.PUBLISH_FAILED, message);
+            if (updated > 0) {
+                job.setThreadsStatus(ThreadsPublishStatus.PUBLISH_FAILED);
+                job.setThreadsErrorMessage(message);
+            }
+        }
+    }
+
+    private static String buildThreadsRecoveryMessage(Job job) {
+        String containerId = job.getThreadsContainerId();
+        String jobId = job.getId() != null ? job.getId().toString() : "<jobId>";
+        if (containerId != null && !containerId.isBlank()) {
+            return "Interrupted by server restart while publishing to Threads (threadsContainerId=" + containerId
+                    + "). Verify on Threads before retrying. Use POST /api/v1/carousels/"
+                    + jobId + "/retry-threads (keep resetContainer=false) to resume safely.";
+        }
+        return "Interrupted by server restart while publishing to Threads before a container ID was persisted. "
+                + "Retry via POST /api/v1/carousels/" + jobId + "/retry-threads.";
     }
 
     protected void notifyAsync(Job job, JobStatus target) {
