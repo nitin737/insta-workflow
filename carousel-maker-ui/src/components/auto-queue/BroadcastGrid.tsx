@@ -736,6 +736,7 @@ export default function BroadcastGrid({
                     browserTimeZone={browserTimeZone}
                     slideIdx={slideIdx}
                     onChangeSlideIdx={onChangeSlideIdx}
+                    className="aq-review-pane aq-review-pane--drawer"
                     busyLabel={busySlotIds[selectedSlot.id]}
                     copied={copiedSlotId === selectedSlot.id}
                     isQuotaBlocked={isQuotaBlocked}

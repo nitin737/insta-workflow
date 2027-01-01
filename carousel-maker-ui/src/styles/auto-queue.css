@@ -1373,6 +1373,16 @@
   overflow-y: auto;
 }
 
+.aq-review-pane--drawer {
+  position: static;
+  border: 0;
+  border-radius: 0;
+}
+
+.aq-review-pane--drawer .aq-review-body {
+  grid-template-columns: 1fr;
+}
+
 /* Mobile Detail Sheet */
 .aq-mobile-sheet {
   position: fixed;
