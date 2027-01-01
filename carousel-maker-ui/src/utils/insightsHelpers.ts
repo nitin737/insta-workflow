@@ -206,13 +206,57 @@ export const DISCOVERY_QUICK_LANGS = [
   { key: 'java', label: 'Java', pillar: 'Java Systems' },
 ] as const;
 
+export const GO_PILLAR_SUGGESTIONS = [
+  'Go LLM',
+  'Go Agents',
+  'Go MCP',
+  'Go RAG',
+  'Go Vector DB',
+  'Go Inference',
+  'Go Web3',
+  'Go EVM',
+  'Go DeFi',
+  'Go Nodes',
+  'Go P2P',
+  'Go Crypto',
+  'Go Distributed',
+  'Go Consensus',
+  'Go eBPF',
+  'Go K8s',
+  'Go Networking',
+  'Go Concurrency',
+  'Go Perf',
+  'Go CLI',
+] as const;
+
 export const DISCOVERY_PILLAR_SUGGESTIONS = [
   'Go Bites',
   'Rust Systems',
   'AI Systems',
   'Java Systems',
   'DevOps',
+  ...GO_PILLAR_SUGGESTIONS,
 ] as const;
+
+/**
+ * Filters pillar combobox options. Returns the full list when `isFiltering` is
+ * false (e.g., on focus/toggle while pre-filled with `"Go Bites"`) or when the
+ * query is blank.
+ */
+export const filterPillarOptions = (
+  options: readonly string[],
+  query: string,
+  isFiltering: boolean,
+): readonly string[] => {
+  if (!isFiltering) {
+    return options;
+  }
+  const normalized = query.trim().toLowerCase();
+  if (!normalized) {
+    return options;
+  }
+  return options.filter((option) => option.toLowerCase().includes(normalized));
+};
 
 export const DISCOVERY_TONE_OPTIONS = [
   { value: 'educational', label: 'Educational' },

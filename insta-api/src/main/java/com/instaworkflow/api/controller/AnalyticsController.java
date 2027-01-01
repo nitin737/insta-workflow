@@ -42,6 +42,11 @@ public class AnalyticsController {
         return ResponseEntity.ok(analyticsService.recordManualInsight(request));
     }
 
+    @PostMapping("/collect")
+    public ResponseEntity<AnalyticsService.CollectionResult> collectInsights() {
+        return ResponseEntity.ok(analyticsService.collectInsights());
+    }
+
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<Map<String, String>> handleIllegalArgument(IllegalArgumentException ex) {
         return badRequest(ex.getMessage());

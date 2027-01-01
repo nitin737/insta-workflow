@@ -22,6 +22,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.UUID;
 
 @Service
 public class NotificationService {
@@ -250,6 +251,51 @@ public class NotificationService {
         payload.put("tokenExpiresAt", account.getTokenExpiresAt() != null ? expiresAt : null);
         payload.put("timestamp", Instant.now().toString());
         return sendPayload("account " + accountId, payload);
+    }
+
+    public boolean notifyAutoQueueAlert(
+            String accountHandle,
+            String slotLabel,
+            String scheduledAtIso,
+            String errorCode,
+            String errorMessage,
+            UUID slotId) {
+        if (!isConfigured()) {
+            return false;
+        }
+        String safeHandle = sanitizeInline((accountHandle != null && !accountHandle.isBlank()) ? accountHandle : "unknown");
+        String safeSlotLabel = sanitizeInline((slotLabel != null && !slotLabel.isBlank()) ? slotLabel : "slot");
+        String safeScheduled = sanitizeInline((scheduledAtIso != null && !scheduledAtIso.isBlank()) ? scheduledAtIso : "unknown");
+        String safeCode = sanitizeInline((errorCode != null && !errorCode.isBlank()) ? errorCode : "ERROR");
+        String safeError = sanitizeBlock((errorMessage != null && !errorMessage.isBlank()) ? errorMessage : "Auto-Queue slot failed.");
+        String slotIdStr = slotId != null ? slotId.toString() : "unknown";
+
+        String guidance = switch (safeCode) {
+            case "NO_TOPIC" -> "Add topics to the Daily Auto-Queue backlog or click 'Invent Topic & Generate' on this slot.";
+            case "DISCOVERY_FAILED" -> "Check GITHUB_TOKEN / GitHub API availability, or pin a repo topic and click Regenerate.";
+            case "AI_QUOTA_EXCEEDED" -> "Gemini API quota reached; wait for quota reset and click Regenerate.";
+            default -> "Inspect the slot in Daily Auto-Queue and click Regenerate or Invent Topic & Generate.";
+        };
+
+        String text = """
+                Auto-Queue Alert (%s): `%s` — %s (%s)
+                Slot ID: `%s`
+                Error: %s
+                Action: %s
+                """.formatted(safeCode, safeHandle, safeSlotLabel, safeScheduled, slotIdStr, safeError, guidance);
+
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("event", "AUTO_QUEUE_ALERT");
+        payload.put("text", text);
+        payload.put("content", text);
+        payload.put("slotId", slotId != null ? slotIdStr : null);
+        payload.put("accountHandle", accountHandle);
+        payload.put("slotLabel", slotLabel);
+        payload.put("scheduledAt", scheduledAtIso);
+        payload.put("errorCode", errorCode);
+        payload.put("errorMessage", errorMessage);
+        payload.put("timestamp", Instant.now().toString());
+        return sendPayload("auto-queue slot " + slotIdStr, payload);
     }
 
     private Map<String, Object> baseJobPayload(String event, MediaFormat format, Job job, String text) {

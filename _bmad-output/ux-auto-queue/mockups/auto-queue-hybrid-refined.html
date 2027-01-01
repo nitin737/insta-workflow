@@ -1,0 +1,1152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Daily Auto-Queue — Refined Hybrid Mockup</title>
+<style>
+  :root {
+    --shell-void: #05070C;
+    --shell-nav: #070A12;
+    --primary: #0B0F19;
+    --card: #111827;
+    --secondary: #1E293B;
+    --border: #222D40;
+    --border-strong: #334155;
+    --cyan: #00ADD8;
+    --cyan-soft: rgba(0, 173, 216, 0.14);
+    --scheduled: #A78BFA;
+    --scheduled-soft: rgba(167, 139, 250, 0.14);
+    --warn: #FBBF24;
+    --warn-soft: rgba(251, 191, 36, 0.14);
+    --success: #34D399;
+    --success-soft: rgba(52, 211, 153, 0.14);
+    --danger: #F87171;
+    --danger-soft: rgba(248, 113, 113, 0.14);
+    --text: #F8FAFC;
+    --text-2: #CBD5E1;
+    --muted: #94A3B8;
+    --radius-sm: 8px;
+    --radius-md: 12px;
+    --radius-lg: 16px;
+    --font-ui: 'Space Grotesk', 'Segoe UI', system-ui, -apple-system, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, 'Cascadia Code', Menlo, monospace;
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--shell-void); color: var(--text);
+    font-family: var(--font-ui); min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+  }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button {
+    cursor: pointer; border: 1px solid var(--border);
+    background: var(--secondary); color: var(--text);
+    border-radius: var(--radius-sm);
+    transition: background .15s ease, border-color .15s ease;
+  }
+  button:hover:not(:disabled) { border-color: var(--border-strong); background: #263349; }
+  button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+    outline: 2px solid var(--cyan); outline-offset: 2px;
+  }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 7px 12px; font-size: .78rem; font-weight: 600; white-space: nowrap; }
+  .btn-sm { padding: 6px 10px; font-size: .74rem; }
+  .btn-primary { background: var(--cyan); border-color: var(--cyan); color: #04131A; }
+  .btn-primary:hover:not(:disabled) { background: #19BDE5; border-color: #19BDE5; }
+  .btn-warn { background: var(--warn); border-color: var(--warn); color: #1A1302; }
+  .btn-warn:hover:not(:disabled) { background: #FCD34D; border-color: #FCD34D; }
+  .btn-danger { background: #EF4444; border-color: #EF4444; color: #FFFFFF; }
+  .btn-danger-ghost { background: var(--danger-soft); border-color: rgba(248,113,113,.38); color: #FECACA; }
+  .btn-ghost { background: transparent; border-color: var(--border); color: var(--text-2); }
+  .btn-ghost:hover:not(:disabled) { background: rgba(255,255,255,.05); color: var(--text); }
+
+  /* Prototype bar */
+  .proto-bar {
+    position: sticky; top: 0; z-index: 60;
+    background: #04060A; border-bottom: 1px solid var(--border);
+    padding: 9px 16px; display: flex; flex-wrap: wrap;
+    align-items: center; justify-content: space-between; gap: 10px;
+  }
+  .proto-brand { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+  .proto-pill {
+    font-family: var(--font-mono); font-size: .64rem; font-weight: 700;
+    letter-spacing: .08em; padding: 3px 8px; border-radius: 999px;
+    background: var(--cyan-soft); color: var(--cyan); border: 1px solid rgba(0,173,216,.35);
+  }
+  .proto-title { font-size: .84rem; font-weight: 700; }
+  .proto-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .seg { display: inline-flex; background: var(--shell-nav); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 2px; gap: 2px; flex-wrap: wrap; }
+  .seg button { border: none; background: transparent; color: var(--muted); font-size: .72rem; font-weight: 600; padding: 5px 9px; border-radius: 6px; }
+  .seg button:hover:not(:disabled) { color: var(--text); background: rgba(255,255,255,.04); }
+  .seg button.active { background: var(--cyan); color: #04131A; }
+  .seg.state-seg button.active { background: var(--secondary); color: var(--text); box-shadow: inset 0 0 0 1px var(--border-strong); }
+
+  /* Refinement checklist strip */
+  .ref-note {
+    max-width: 1440px; margin: 12px auto 0; padding: 0 16px;
+  }
+  .ref-note-inner {
+    background: var(--shell-nav); border: 1px solid var(--border); border-radius: var(--radius-md);
+    padding: 9px 13px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+    font-size: .73rem; color: var(--text-2);
+  }
+  .ref-chip {
+    font-family: var(--font-mono); font-size: .64rem; padding: 2px 7px; border-radius: 999px;
+    background: var(--success-soft); color: var(--success); border: 1px solid rgba(52,211,153,.28);
+  }
+
+  /* Preview Stage */
+  .stage-wrap { max-width: 1440px; margin: 12px auto 40px; padding: 0 16px; }
+  .stage-frame {
+    background: var(--primary); border: 1px solid var(--border); border-radius: var(--radius-lg);
+    overflow: hidden; margin: 0 auto; transition: max-width .2s ease;
+    box-shadow: 0 18px 50px rgba(0,0,0,.45); position: relative;
+  }
+  .stage-frame.mobile { max-width: 390px; }
+
+  /* Workspace Shell */
+  .app-nav {
+    background: var(--shell-nav); border-bottom: 1px solid var(--border);
+    padding: 0 16px; min-height: 44px; display: flex; align-items: center;
+    justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  }
+  .app-nav-links { display: flex; align-items: center; gap: 4px; overflow-x: auto; }
+  .nav-item { font-size: .74rem; font-weight: 600; color: var(--muted); padding: 12px 10px; border-bottom: 2px solid transparent; white-space: nowrap; }
+  .nav-item.active { color: var(--text); border-bottom-color: var(--cyan); }
+  .acct-btn {
+    display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px;
+    font-size: .73rem; font-weight: 600; background: var(--card);
+    border: 1px solid var(--border-strong); border-radius: var(--radius-sm); margin: 5px 0;
+  }
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+  .dot-green { background: var(--success); }
+  .dot-amber { background: var(--warn); }
+  .dot-red { background: var(--danger); }
+
+  .page-head {
+    padding: 13px 18px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 12px; flex-wrap: wrap; background: rgba(17,24,39,.55);
+  }
+  .page-head-left { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .page-logo { font-family: var(--font-mono); font-size: .64rem; font-weight: 700; letter-spacing: .08em; padding: 4px 8px; border-radius: 6px; background: var(--cyan-soft); color: var(--cyan); border: 1px solid rgba(0,173,216,.3); }
+  .page-title { font-size: .98rem; font-weight: 700; margin: 0; }
+  .page-body { padding: 14px 18px 20px; }
+  .stage-frame.mobile .page-body { padding: 12px; }
+
+  .badge {
+    display: inline-flex; align-items: center; gap: 4px;
+    font-family: var(--font-mono); font-size: .63rem; font-weight: 700;
+    letter-spacing: .04em; text-transform: uppercase;
+    padding: 3px 7px; border-radius: 999px; white-space: nowrap;
+  }
+  .b-warn { background: var(--warn-soft); color: var(--warn); border: 1px solid rgba(251,191,36,.35); }
+  .b-info { background: var(--cyan-soft); color: var(--cyan); border: 1px solid rgba(0,173,216,.35); }
+  .b-sched { background: var(--scheduled-soft); color: var(--scheduled); border: 1px solid rgba(167,139,250,.35); }
+  .b-ok { background: var(--success-soft); color: var(--success); border: 1px solid rgba(52,211,153,.35); }
+  .b-err { background: var(--danger-soft); color: var(--danger); border: 1px solid rgba(248,113,113,.38); }
+  .b-neutral { background: rgba(148,163,184,.12); color: var(--text-2); border: 1px solid rgba(148,163,184,.25); }
+
+  .banner {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    flex-wrap: wrap; padding: 10px 13px; border-radius: var(--radius-sm);
+    font-size: .78rem; margin-bottom: 12px;
+  }
+  .banner-err { background: var(--danger-soft); border: 1px solid rgba(248,113,113,.4); color: #FEE2E2; }
+  .banner-warn { background: var(--warn-soft); border: 1px solid rgba(251,191,36,.4); color: #FEF3C7; }
+  .banner-info { background: var(--cyan-soft); border: 1px solid rgba(0,173,216,.35); color: #E0F2FE; }
+  .banner-body { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  .banner-meta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 3px; }
+
+  .kpi-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
+  .stage-frame.mobile .kpi-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .kpi { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 9px 12px; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+  .kpi-label { font-family: var(--font-mono); font-size: .63rem; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+  .kpi-val { font-size: 1.2rem; font-weight: 700; }
+
+  .subtabs-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    border-bottom: 1px solid var(--border); margin-bottom: 12px; flex-wrap: wrap;
+  }
+  .subtabs { display: flex; align-items: center; gap: 4px; overflow-x: auto; }
+  .subtab {
+    border: none; background: transparent; color: var(--muted);
+    font-size: .79rem; font-weight: 600; padding: 9px 11px;
+    border-bottom: 2px solid transparent; border-radius: 0;
+    display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+  }
+  .subtab:hover { background: transparent; color: var(--text); }
+  .subtab.active { color: var(--text); border-bottom-color: var(--cyan); }
+  .count-chip { font-family: var(--font-mono); font-size: .62rem; padding: 1px 6px; border-radius: 999px; background: var(--secondary); color: var(--text-2); }
+  .count-chip.warn { background: var(--warn-soft); color: var(--warn); }
+  .count-chip.err { background: var(--danger-soft); color: var(--danger); }
+  .window-pill { font-family: var(--font-mono); font-size: .66rem; color: var(--muted); padding: 4px 8px; border-radius: 6px; background: var(--shell-nav); border: 1px solid var(--border); }
+
+  /* Hybrid Stock Strip */
+  .stock-strip {
+    background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-md);
+    padding: 9px 12px; display: flex; align-items: center; justify-content: space-between;
+    flex-wrap: wrap; gap: 8px; margin-bottom: 12px;
+  }
+  .stock-left { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .stock-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+  .stock-pill {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 4px 9px; border-radius: 999px;
+    background: var(--shell-nav); border: 1px solid var(--border);
+    font-size: .69rem; font-family: var(--font-mono); color: var(--text-2);
+  }
+  .stock-pill:hover { border-color: var(--cyan); color: var(--text); }
+  .stock-pill.ok { border-color: rgba(52,211,153,.32); color: #A7F3D0; }
+  .stock-pill.warn { border-color: rgba(251,191,36,.35); color: #FDE68A; }
+  .stock-pill.low { border-color: rgba(248,113,113,.5); background: var(--danger-soft); color: #FECACA; }
+
+  /* Split Review Desk */
+  .desk-grid { display: grid; grid-template-columns: minmax(320px, 410px) minmax(0, 1fr); gap: 14px; align-items: start; }
+  .stage-frame.mobile .desk-grid { grid-template-columns: 1fr; }
+  .day-group-label {
+    font-family: var(--font-mono); font-size: .64rem; font-weight: 700; letter-spacing: .07em;
+    color: var(--muted); text-transform: uppercase; margin: 12px 0 6px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .day-group-label:first-child { margin-top: 0; }
+  .inbox-item {
+    width: 100%; text-align: left; background: var(--card); border: 1px solid var(--border);
+    border-radius: var(--radius-md); padding: 10px 12px; margin-bottom: 8px;
+    display: flex; flex-direction: column; gap: 5px;
+  }
+  .inbox-item.selected { border-color: var(--cyan); background: #141E33; box-shadow: 0 0 0 1px rgba(0,173,216,.24); }
+  .inbox-item.overdue { border-left: 3px solid var(--warn); }
+  .inbox-item.error { border-left: 3px solid var(--danger); }
+  .inbox-item.inflight { border-left: 3px solid var(--cyan); }
+  .inbox-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .inbox-topic { font-size: .83rem; font-weight: 700; color: var(--text); margin: 0; line-height: 1.28; }
+  .inbox-sub { font-size: .71rem; color: var(--muted); display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+
+  .review-pane { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-md); overflow: hidden; display: flex; flex-direction: column; }
+  .review-body { padding: 16px; display: grid; grid-template-columns: minmax(220px, 295px) minmax(0, 1fr); gap: 16px; align-items: start; }
+  .stage-frame.mobile .review-body { grid-template-columns: 1fr; }
+  .review-scrubber { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; gap: 6px; }
+  .review-footer {
+    border-top: 1px solid var(--border); background: var(--shell-nav);
+    padding: 11px 15px; display: flex; align-items: center; justify-content: space-between;
+    gap: 10px; flex-wrap: wrap;
+  }
+  .kbd-hint {
+    font-family: var(--font-mono); font-size: .64rem; color: var(--muted);
+    display: inline-flex; gap: 8px; align-items: center; flex-wrap: wrap;
+    padding: 6px 15px; background: #060911; border-top: 1px solid var(--border);
+  }
+  kbd {
+    background: var(--secondary); border: 1px solid var(--border-strong);
+    border-radius: 4px; padding: 1px 5px; font-size: .62rem; color: var(--text-2);
+  }
+  .caption-box {
+    background: var(--shell-nav); border: 1px solid var(--border); border-radius: var(--radius-sm);
+    padding: 10px 12px; font-size: .8rem; line-height: 1.5; color: var(--text-2); margin: 5px 0 0;
+  }
+  .hash-line { font-family: var(--font-mono); font-size: .71rem; color: var(--cyan); margin-top: 7px; }
+
+  /* Mobile slide-over detail sheet */
+  .mobile-sheet {
+    position: absolute; inset: 0; z-index: 40; background: var(--primary);
+    display: flex; flex-direction: column; overflow-y: auto;
+  }
+  .mobile-sheet-head {
+    position: sticky; top: 0; z-index: 2; background: var(--shell-nav);
+    border-bottom: 1px solid var(--border); padding: 10px 12px;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .mobile-sheet-foot {
+    position: sticky; bottom: 0; z-index: 2; background: var(--shell-nav);
+    border-top: 1px solid var(--border); padding: 10px 12px;
+    display: flex; gap: 8px;
+  }
+
+  /* Slide artwork & shimmer skeleton */
+  .slide-art {
+    aspect-ratio: 4 / 5; border-radius: 10px; border: 1px solid #222D40;
+    background:
+      linear-gradient(rgba(255,255,255,.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,.03) 1px, transparent 1px),
+      #0B0F19;
+    background-size: 18px 18px; padding: 18px;
+    display: flex; flex-direction: column; justify-content: space-between; overflow: hidden;
+  }
+  .slide-art.paper { background: #F5F3EE; border-color: #D6D0C4; color: #111318; }
+  .sa-bar { height: 3px; border-radius: 2px; background: rgba(255,255,255,.08); overflow: hidden; }
+  .sa-bar > span { display: block; height: 100%; background: var(--cyan); }
+  .slide-art.paper .sa-bar > span { background: #C2410C; }
+  .sa-top { display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: .68rem; color: var(--cyan); font-weight: 700; margin-top: 8px; }
+  .slide-art.paper .sa-top { color: #C2410C; }
+  .sa-title { font-size: 1.18rem; font-weight: 700; line-height: 1.14; margin: 10px 0; }
+  .sa-code { background: rgba(15,20,31,.92); border: 1px solid #222D40; border-radius: 8px; padding: 11px; font-family: var(--font-mono); font-size: .74rem; line-height: 1.48; color: #CBD5E1; }
+  .slide-art.paper .sa-code { background: #FFFFFF; border-color: #D6D0C4; color: #1E293B; }
+  .sa-foot { display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: .66rem; color: var(--muted); }
+
+  @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+  .skeleton {
+    background: linear-gradient(90deg, #111827 25%, #1E293B 50%, #111827 75%);
+    background-size: 200% 100%; animation: shimmer 1.6s infinite linear;
+  }
+
+  /* Schedules multi-account pills */
+  .acct-strip { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  .acct-pill {
+    display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px;
+    background: var(--shell-nav); border: 1px solid var(--border); border-radius: var(--radius-sm);
+    font-size: .77rem; font-weight: 600;
+  }
+  .acct-pill.active { border-color: var(--cyan); background: #141E33; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 14px; }
+  .field-label { font-family: var(--font-mono); font-size: .63rem; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); display: block; margin-bottom: 4px; }
+  .input { width: 100%; background: var(--shell-nav); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); padding: 7px 10px; font-size: .8rem; color: var(--text); }
+  textarea.input { resize: vertical; min-height: 76px; font-family: var(--font-mono); font-size: .74rem; }
+  .rot-row { display: grid; grid-template-columns: 28px 1fr 110px 1fr 62px auto; gap: 6px; align-items: center; padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,.06); }
+  .stage-frame.mobile .rot-row { grid-template-columns: 1fr 1fr; }
+  .topic-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 11px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--shell-nav); flex-wrap: wrap; }
+
+  .empty-box {
+    background: var(--card); border: 1px dashed var(--border-strong); border-radius: var(--radius-md);
+    padding: 36px 20px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 10px;
+  }
+
+  .muted { color: var(--muted); font-size: .75rem; }
+  .mono { font-family: var(--font-mono); }
+  .toast { position: fixed; bottom: 20px; right: 20px; z-index: 120; background: #0F172A; border: 1px solid var(--cyan); color: var(--text); padding: 10px 14px; border-radius: var(--radius-sm); font-size: .79rem; box-shadow: 0 12px 32px rgba(0,0,0,.5); max-width: 360px; }
+
+  .stage-frame.mobile .btn, .stage-frame.mobile .subtab, .stage-frame.mobile .acct-btn { min-height: 44px; }
+  @media (prefers-reduced-motion: reduce) {
+    .skeleton { animation: none; }
+    * { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<div class="proto-bar">
+  <div class="proto-brand">
+    <span class="proto-pill">HYBRID REFINED</span>
+    <span class="proto-title">Review Desk + Stock Strip (All 10 Refinements + Keyboard Triage)</span>
+  </div>
+  <div class="proto-controls">
+    <div class="seg state-seg" role="tablist" aria-label="State Preview">
+      <button type="button" data-mode="populated" class="active">Populated</button>
+      <button type="button" data-mode="quota">Gemini 429</button>
+      <button type="button" data-mode="caughtup">All Caught Up</button>
+      <button type="button" data-mode="nosched">No Schedule</button>
+      <button type="button" data-mode="noacct">No Accounts</button>
+      <button type="button" data-mode="filterempty">Filter Empty</button>
+    </div>
+    <div class="seg" role="tablist" aria-label="Viewer Timezone">
+      <button type="button" data-tz="IST" class="active">IST Viewer</button>
+      <button type="button" data-tz="EST">US/EST Viewer</button>
+    </div>
+    <div class="seg" role="tablist" aria-label="Viewport">
+      <button type="button" data-vp="desktop" class="active">Desktop</button>
+      <button type="button" data-vp="mobile">390px</button>
+    </div>
+  </div>
+</div>
+
+<div class="ref-note">
+  <div class="ref-note-inner">
+    <strong style="font-size:.73rem;color:var(--text);">Refinements active in preview:</strong>
+    <span class="ref-chip">Dedicated stock query</span>
+    <span class="ref-chip">FAILED/PUBLISH_FAILED catch</span>
+    <span class="ref-chip">In-flight 10s poll</span>
+    <span class="ref-chip">#hashtags + Copy</span>
+    <span class="ref-chip">EXPIRED acct banner</span>
+    <span class="ref-chip">Unsaved schedule guard</span>
+    <span class="ref-chip">2-click confirm</span>
+    <span class="ref-chip">Live 429 countdown</span>
+    <span class="ref-chip">J/K · ←/→ · A triage</span>
+    <span class="ref-chip">Last 3d → Next 7d</span>
+    <span class="ref-chip">390px detail sheet</span>
+  </div>
+</div>
+
+<main class="stage-wrap">
+  <div id="stage" class="stage-frame"></div>
+</main>
+<div id="toast-root"></div>
+
+<script>
+const ACCOUNTS = [
+  { id: 'acc-go', handle: '@golang_verse', status: 'ACTIVE', enabled: true, genAt: '20:00', slots: ['09:00', '18:00'], kit: 'Go-AI Tech Neon', cursor: 1 },
+  { id: 'acc-rust', handle: '@rust_systems', status: 'EXPIRING_SOON', enabled: false, genAt: '20:00', slots: ['09:00', '18:00'], kit: 'Editorial Paper', cursor: 2 },
+  { id: 'acc-py', handle: '@python_ai', status: 'EXPIRED', enabled: true, genAt: '20:00', slots: ['09:00', '18:00'], kit: 'Go-AI Tech Neon', cursor: 0 },
+];
+
+const INITIAL_ROTATION = [
+  { pillar: 'Go Bites', tone: 'educational', format: 'REPO_CARD_LEGACY', slides: 5 },
+  { pillar: 'Go Bites', tone: 'educational', format: 'TUTORIAL', slides: 6 },
+  { pillar: 'Go Bites', tone: 'punchy', format: 'COMPARISON', slides: 6 },
+  { pillar: 'System Design', tone: 'deep-dive', format: 'DIAGRAM_EXPLAINER', slides: 6 },
+];
+
+const INITIAL_SLOTS = [
+  {
+    id: 's0', day: '2 Days Ago · Wed 30 Dec', time: '09:00 IST', estTime: 'Tue 10:30 PM EST', utc: '03:30Z',
+    accountId: 'acc-go', handle: '@golang_verse', format: 'REPO_CARD_LEGACY', pillar: 'Go Bites',
+    source: 'GITHUB_DISCOVERY', slotState: 'QUEUED', jobStatus: 'COMPLETED', overdue: true, qa: 94,
+    topic: 'spf13/cobra — Build rock-solid CLIs in Go',
+    caption: 'Stop hand-rolling flag parsers in Go. Cobra powers kubectl, hugo, and gh CLI with composable subcommands and shell completions.',
+    hashtagsCsv: 'golang,cli,opensource,devtools,cobra', theme: 'neon',
+    slides: [
+      { tag: 'REPO · 39.2k ★', title: 'spf13/cobra', code: 'go get github.com/spf13/cobra' },
+      { tag: 'PAIN & CURE', title: 'flag.Parse() breaks at 4+ commands', code: '// Before: nested switch os.Args[1]' },
+      { tag: 'CODE DIFF', title: 'Composable subcommand tree', code: '+ root.AddCommand(serveCmd)\n+ serveCmd.Flags().Int("port", 8080, "")' },
+      { tag: 'QUICKSTART', title: 'Ship in 30 seconds', code: 'cobra-cli init && cobra-cli add serve' },
+    ]
+  },
+  {
+    id: 's1', day: 'Today · Fri 01 Jan', time: '09:00 IST', estTime: 'Thu 10:30 PM EST', utc: '03:30Z',
+    accountId: 'acc-py', handle: '@python_ai', format: 'TUTORIAL', pillar: 'AI Systems',
+    source: 'TOPIC_BACKLOG', slotState: 'QUEUED', jobStatus: 'COMPLETED', overdue: false, qa: 91,
+    topic: 'Structured Outputs with Pydantic v2',
+    caption: 'Validate LLM JSON responses deterministically instead of regex-parsing markdown fences.',
+    hashtagsCsv: 'python,ai,pydantic,llmops', theme: 'neon',
+    slides: [
+      { tag: 'TUTORIAL · 1/6', title: 'Structured Outputs in Pydantic v2', code: 'class Deck(BaseModel):\n  slides: list[Slide]' },
+      { tag: 'STEP 1', title: 'Reject extra keys strictly', code: 'model_config = ConfigDict(extra="forbid")' },
+      { tag: 'STEP 2', title: 'Retry once with validation error', code: 'except ValidationError as err: ...' },
+    ]
+  },
+  {
+    id: 's2', day: 'Today · Fri 01 Jan', time: '18:00 IST', estTime: 'Fri 7:30 AM EST', utc: '12:30Z',
+    accountId: 'acc-go', handle: '@golang_verse', format: 'COMPARISON', pillar: 'Go Bites',
+    source: 'TOPIC_BACKLOG', slotState: 'QUEUED', jobStatus: 'RENDERING', overdue: false, qa: null,
+    topic: 'errgroup vs WaitGroup for Concurrent Jobs',
+    caption: '', hashtagsCsv: '', theme: 'neon', slides: []
+  },
+  {
+    id: 's3', day: 'Today · Fri 01 Jan', time: '18:00 IST', estTime: 'Fri 7:30 AM EST', utc: '12:30Z',
+    accountId: 'acc-rust', handle: '@rust_systems', format: 'DIAGRAM_EXPLAINER', pillar: 'System Design',
+    source: null, slotState: 'ERROR', errorCode: 'NO_TOPIC', jobStatus: null, overdue: false, qa: null,
+    topic: 'No PENDING topic in backlog for DIAGRAM_EXPLAINER',
+    errorMessage: 'Overnight run stopped cleanly and sent a webhook alert. Add a topic below or click Invent Topic & Generate.',
+    caption: '', hashtagsCsv: '', theme: 'paper', slides: []
+  },
+  {
+    id: 's4', day: 'Tomorrow · Sat 02 Jan', time: '09:00 IST', estTime: 'Fri 10:30 PM EST', utc: '03:30Z',
+    accountId: 'acc-go', handle: '@golang_verse', format: 'LISTICLE', pillar: 'Go Bites',
+    source: 'TOPIC_BACKLOG', slotState: 'QUEUED', jobStatus: 'FAILED', overdue: false, qa: null,
+    topic: '5 Go HTTP Timeouts You Forgot to Set',
+    errorMessage: 'Interrupted by server restart while in RENDERING (recovered by JobRecoveryService; slotState was still QUEUED).',
+    caption: '', hashtagsCsv: '', theme: 'neon', slides: []
+  },
+  {
+    id: 's5', day: 'Tomorrow · Sat 02 Jan', time: '18:00 IST', estTime: 'Sat 7:30 AM EST', utc: '12:30Z',
+    accountId: 'acc-go', handle: '@golang_verse', format: 'REPO_CARD_LEGACY', pillar: 'Go Bites',
+    source: 'GITHUB_DISCOVERY', slotState: 'QUEUED', jobStatus: 'APPROVED', overdue: false, qa: 96,
+    topic: 'riverqueue/river — Transactional Postgres queues',
+    caption: 'Commit domain data and enqueue background jobs in one ACID transaction — zero Redis required.',
+    hashtagsCsv: 'golang,postgresql,distributedsystems,backend', theme: 'neon',
+    slides: [
+      { tag: 'REPO · 6.4k ★', title: 'riverqueue/river', code: 'river.InsertTx(ctx, tx, args)' },
+      { tag: 'WHY', title: 'Eliminates dual-write bugs', code: 'Uses Postgres SKIP LOCKED' },
+    ]
+  },
+];
+
+const INITIAL_TOPICS = [
+  { id: 't1', topic: 'spf13/viper — Go config patterns', format: 'REPO_CARD_LEGACY', pillar: 'Go Bites', scope: '@golang_verse', source: 'MANUAL', status: 'PENDING' },
+  { id: 't2', topic: 'Go context cancellation & leak debugging', format: 'TUTORIAL', pillar: 'Go Bites', scope: '@golang_verse', source: 'MANUAL', status: 'PENDING' },
+  { id: 't3', topic: 'PostgreSQL B-Tree vs GIN vs BRIN', format: 'COMPARISON', pillar: 'System Design', scope: 'Shared', source: 'MANUAL', status: 'PENDING' },
+  { id: 't4', topic: 'Postgres MVCC internals explained', format: 'COMPARISON', pillar: 'System Design', scope: 'Shared', source: 'MANUAL', status: 'PENDING' },
+  { id: 't5', topic: 'Redis Strings vs Hashes vs Streams', format: 'COMPARISON', pillar: 'System Design', scope: 'Shared', source: 'GEMINI_INVENTED', status: 'PENDING' },
+  { id: 't6', topic: '7 Rust Clippy lints worth enabling', format: 'LISTICLE', pillar: 'Rust Systems', scope: '@rust_systems', source: 'MANUAL', status: 'PENDING' },
+  { id: 't7', topic: '6 Docker layer caching mistakes', format: 'LISTICLE', pillar: 'DevOps', scope: 'Shared', source: 'MANUAL', status: 'PENDING' },
+  { id: 't8', topic: 'Old completed tutorial topic', format: 'TUTORIAL', pillar: 'Go Bites', scope: 'Shared', source: 'MANUAL', status: 'USED' },
+];
+
+const ALL_FORMATS = ['REPO_CARD_LEGACY', 'TUTORIAL', 'COMPARISON', 'DIAGRAM_EXPLAINER', 'LISTICLE'];
+
+let state = {
+  mode: 'populated', // populated | quota | caughtup | nosched | noacct | filterempty
+  tz: 'IST',         // IST | EST
+  vp: 'desktop',     // desktop | mobile
+  subTab: 'inbox',   // inbox | backlog | schedule
+  selectedSlotId: 's0',
+  mobileSheetOpen: false,
+  slideIdx: 0,
+  accountFilter: 'ALL',
+  topicStatusFilter: 'PENDING',
+  topicFormatFilter: '',
+  schedAccountId: 'acc-go',
+  schedDirty: false,
+  pendingNav: null, // { type: 'tab'|'acct', value }
+  confirmSkipId: null,
+  confirmDeleteTopicId: null,
+  quotaSeconds: 0,
+  slots: structuredClone(INITIAL_SLOTS),
+  topics: structuredClone(INITIAL_TOPICS),
+  rotation: structuredClone(INITIAL_ROTATION),
+  toast: null,
+};
+
+let toastTimer = null;
+let quotaTimer = null;
+
+function showToast(msg) {
+  state.toast = msg;
+  renderToast();
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { state.toast = null; renderToast(); }, 3200);
+}
+
+function startQuotaCountdown(secs = 95) {
+  clearInterval(quotaTimer);
+  state.quotaSeconds = secs;
+  quotaTimer = setInterval(() => {
+    if (state.quotaSeconds <= 1) {
+      state.quotaSeconds = 0;
+      clearInterval(quotaTimer);
+    } else {
+      state.quotaSeconds--;
+    }
+    if (state.mode === 'quota') render();
+  }, 1000);
+}
+
+function fmtRetry(sec) {
+  const m = Math.floor(sec / 60), s = sec % 60;
+  return m > 0 ? `${m}m ${s}s` : `${s}s`;
+}
+
+function formatCsvHashtags(csv) {
+  if (!csv) return '';
+  return csv.split(',').map(t => t.trim().replace(/^#+/, '')).filter(Boolean).map(t => '#' + t).join(' ');
+}
+
+function isErrorSlot(s) {
+  return s.slotState === 'ERROR' || s.jobStatus === 'FAILED' || s.jobStatus === 'PUBLISH_FAILED';
+}
+
+function isInFlightSlot(s) {
+  return s.jobStatus === 'PENDING' || s.jobStatus === 'GENERATING' || s.jobStatus === 'RENDERING';
+}
+
+function getVisibleSlots() {
+  if (state.mode === 'caughtup' || state.mode === 'nosched' || state.mode === 'noacct' || state.mode === 'filterempty') {
+    return [];
+  }
+  return state.slots.filter(s => state.accountFilter === 'ALL' || s.accountId === state.accountFilter);
+}
+
+// Dedicated unfiltered PENDING stock calculation (Refinement #1)
+function getStockCounts() {
+  const pending = state.topics.filter(t => t.status === 'PENDING' && (state.accountFilter === 'ALL' || t.scope === 'Shared' || t.scope === ACCOUNTS.find(a => a.id === state.accountFilter)?.handle));
+  return ALL_FORMATS.map(fmt => ({
+    format: fmt,
+    count: pending.filter(t => t.format === fmt).length,
+  }));
+}
+
+function statusBadge(s) {
+  if (s.slotState === 'ERROR') return `<span class="badge b-err">${s.errorCode || 'ERROR'}</span>`;
+  if (s.jobStatus === 'FAILED' || s.jobStatus === 'PUBLISH_FAILED') return `<span class="badge b-err">${s.jobStatus}</span>`;
+  if (s.slotState === 'SKIPPED') return `<span class="badge b-neutral">SKIPPED</span>`;
+  if (isInFlightSlot(s)) return `<span class="badge b-info">${s.jobStatus}…</span>`;
+  if (s.jobStatus === 'PUBLISHED') return `<span class="badge b-ok">PUBLISHED</span>`;
+  if (s.jobStatus === 'APPROVED') return `<span class="badge b-sched">SCHEDULED</span>`;
+  if (s.overdue) return `<span class="badge b-warn">OVERDUE</span>`;
+  if (s.jobStatus === 'COMPLETED') return `<span class="badge b-warn">AWAITING</span>`;
+  return `<span class="badge b-info">${s.slotState}</span>`;
+}
+
+function requestSubTab(nextTab) {
+  if (state.subTab === 'schedule' && state.schedDirty && nextTab !== 'schedule') {
+    state.pendingNav = { type: 'tab', value: nextTab };
+    render();
+    return;
+  }
+  state.pendingNav = null;
+  state.subTab = nextTab;
+  render();
+}
+
+function requestSchedAccount(acctId) {
+  if (state.schedDirty && acctId !== state.schedAccountId) {
+    state.pendingNav = { type: 'acct', value: acctId };
+    render();
+    return;
+  }
+  state.pendingNav = null;
+  state.schedAccountId = acctId;
+  render();
+}
+
+function discardAndProceed() {
+  state.schedDirty = false;
+  const nav = state.pendingNav;
+  state.pendingNav = null;
+  if (nav?.type === 'tab') state.subTab = nav.value;
+  if (nav?.type === 'acct') state.schedAccountId = nav.value;
+  render();
+}
+
+function jumpToBacklog(fmt) {
+  state.topicStatusFilter = 'PENDING';
+  state.topicFormatFilter = fmt;
+  requestSubTab('backlog');
+}
+
+function approveSlot(id) {
+  const s = state.slots.find(x => x.id === id);
+  if (!s || s.jobStatus !== 'COMPLETED') return;
+  const wasOverdue = s.overdue;
+  s.jobStatus = 'APPROVED';
+  s.overdue = false;
+  showToast(wasOverdue ? `Approved overdue slot — publishes immediately on next 60s tick.` : `Approved! Queued for ${s.time}.`);
+  render();
+}
+
+function inventForSlot(id) {
+  if (state.quotaSeconds > 0) return;
+  const s = state.slots.find(x => x.id === id);
+  if (!s) return;
+  s.slotState = 'QUEUED'; s.errorCode = null; s.errorMessage = null;
+  s.source = 'GEMINI_INVENTED'; s.jobStatus = 'COMPLETED'; s.qa = 93;
+  s.topic = 'Event-Driven Retries with DLQ & Backoff';
+  s.caption = 'Prevent retry storms across microservices with exponential backoff, jitter, and dead-letter queues.';
+  s.hashtagsCsv = 'systemdesign,distributedsystems,backend,architecture';
+  s.slides = [
+    { tag: 'DIAGRAM · 1/6', title: 'Retry + DLQ Architecture', code: 'Producer -> Queue -> Worker -> DLQ' },
+    { tag: 'RULE', title: 'Always add jitter to backoff', code: 'delay = min(cap, base * 2^n) + rand()' },
+  ];
+  showToast('Gemini invented a topic and queued generation — ready to approve!');
+  render();
+}
+
+function inventBacklog(fmt, n = 2) {
+  if (state.quotaSeconds > 0) return;
+  state.topics.unshift(
+    { id: 't' + Date.now(), topic: `Consistent hashing rings (${fmt})`, format: fmt, pillar: 'System Design', scope: 'Shared', source: 'GEMINI_INVENTED', status: 'PENDING' },
+    { id: 't' + (Date.now()+1), topic: `Idempotent webhook retries (${fmt})`, format: fmt, pillar: 'System Design', scope: 'Shared', source: 'GEMINI_INVENTED', status: 'PENDING' },
+  );
+  showToast(`Gemini invented ${n} unique ${fmt} topic(s) into PENDING backlog.`);
+  render();
+}
+
+function renderSlideArt(slot) {
+  if (isInFlightSlot(slot)) {
+    return `<div class="slide-art skeleton" style="justify-content:center;align-items:center;text-align:center;">
+      <span class="badge b-info">${slot.jobStatus}…</span>
+      <span class="muted" style="margin-top:8px;font-size:.74rem;">Smart 10s polling active</span>
+    </div>`;
+  }
+  const slide = slot.slides[state.slideIdx];
+  if (!slide) {
+    return `<div class="slide-art" style="justify-content:center;align-items:center;text-align:center;">
+      <span class="badge b-err">NO PREVIEW</span>
+    </div>`;
+  }
+  const pct = ((state.slideIdx + 1) / Math.max(1, slot.slides.length)) * 100;
+  return `<div class="slide-art ${slot.theme==='paper'?'paper':''}">
+    <div>
+      <div class="sa-bar"><span style="width:${pct}%"></span></div>
+      <div class="sa-top"><span>${slide.tag}</span><span>${state.slideIdx+1}/${slot.slides.length}</span></div>
+      <div class="sa-title">${slide.title}</div>
+    </div>
+    <div class="sa-code">${slide.code.replace(/\n/g, '<br/>')}</div>
+    <div class="sa-foot"><span>${slot.handle}</span><span>Swipe →</span></div>
+  </div>`;
+}
+
+function renderStockStrip() {
+  const counts = getStockCounts();
+  const hasLow = counts.some(c => c.format !== 'REPO_CARD_LEGACY' && c.count === 0);
+  return `<div class="stock-strip" aria-label="Format Topic Stock">
+    <div class="stock-left">
+      <span class="kpi-label">Pending Stock</span>
+      <div class="stock-pills">
+        ${counts.map(c => {
+          if (c.format === 'REPO_CARD_LEGACY') {
+            return `<button type="button" class="stock-pill ok" onclick="jumpToBacklog('${c.format}')" title="GitHub discovery automatic + pinned backlog">
+              REPO_CARD: Auto${c.count > 0 ? ` (+${c.count} pinned)` : ''}
+            </button>`;
+          }
+          const cls = c.count === 0 ? 'low' : c.count === 1 ? 'warn' : '';
+          return `<button type="button" class="stock-pill ${cls}" onclick="jumpToBacklog('${c.format}')" title="Jump to Topic Backlog filtered to ${c.format}">
+            ${c.format}: ${c.count}${c.count === 0 ? ' ⚠' : ''}
+          </button>`;
+        }).join('')}
+      </div>
+    </div>
+    ${hasLow ? `<button type="button" class="btn btn-sm btn-primary" ${state.quotaSeconds>0?'disabled':''} onclick="inventBacklog('DIAGRAM_EXPLAINER',2)">
+      ${state.quotaSeconds>0 ? `Retry in ${fmtRetry(state.quotaSeconds)}` : '✦ Invent 2 DIAGRAM_EXPLAINER'}
+    </button>` : ''}
+  </div>`;
+}
+
+function renderReviewContent(sel) {
+  if (!sel) return `<div class="empty-box"><span class="muted">Select a slot to review.</span></div>`;
+  const acct = ACCOUNTS.find(a => a.id === sel.accountId);
+  const expiredWarn = acct && (acct.status === 'EXPIRED' || acct.status === 'DISCONNECTED');
+  const err = isErrorSlot(sel);
+  const inflight = isInFlightSlot(sel);
+  const hashtagsFormatted = formatCsvHashtags(sel.hashtagsCsv);
+  const timeDisplay = state.tz === 'EST' ? `${sel.time} <span class="muted">(your time: ${sel.estTime})</span>` : sel.time;
+
+  return `
+    <div style="padding:13px 16px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;">
+      <div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+          <span class="mono" style="font-size:.82rem;font-weight:700;">${sel.day} · ${timeDisplay}</span>
+          ${statusBadge(sel)}
+        </div>
+        <div class="muted" style="margin-top:3px;">${sel.handle} · ${sel.format} · ${sel.pillar}${sel.source ? ' · ' + sel.source : ''}</div>
+      </div>
+      ${sel.qa ? `<span class="badge b-ok">QA ${sel.qa}/100</span>` : ''}
+    </div>
+
+    ${expiredWarn ? `
+      <div class="banner banner-err" style="margin:12px 16px 0;">
+        <div class="banner-body">
+          <strong>Account token ${acct.status} (${acct.handle})</strong>
+          <span>Rotate token before approving — publishing will fail at ${sel.time}.</span>
+        </div>
+        <button type="button" class="btn btn-sm" onclick="showToast('Opens Manage Accounts modal focused on ${acct.handle}')">Manage Accounts</button>
+      </div>
+    ` : ''}
+
+    ${err ? `
+      <div style="padding:20px 16px;display:flex;flex-direction:column;gap:12px;align-items:flex-start;">
+        <div class="banner banner-err" style="width:100%;margin:0;">
+          <div class="banner-body">
+            <strong>${sel.slotState === 'ERROR' ? sel.errorCode : sel.jobStatus}: ${sel.topic}</strong>
+            <span>${sel.errorMessage}</span>
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-primary" ${state.quotaSeconds>0?'disabled':''} onclick="inventForSlot('${sel.id}')">
+            ${state.quotaSeconds>0 ? `Quota reset in ${fmtRetry(state.quotaSeconds)}` : '✦ Invent Topic & Generate (Gemini)'}
+          </button>
+          <button type="button" class="btn" onclick="showToast('Re-queued regeneration for ${sel.time}')">↻ Regenerate</button>
+          <button type="button" class="btn btn-ghost" onclick="jumpToBacklog('${sel.format}')">Add to Backlog</button>
+        </div>
+      </div>
+    ` : `
+      ${sel.overdue ? `
+        <div class="banner banner-warn" style="margin:12px 16px 0;">
+          <div class="banner-body">
+            <strong>Past slot — approving publishes immediately</strong>
+            <span>This slot (${sel.time}) already passed. The amber button publishes on the next 60s tick.</span>
+          </div>
+        </div>
+      ` : ''}
+      <div class="review-body">
+        <div>
+          ${renderSlideArt(sel)}
+          ${!inflight ? `
+            <div class="review-scrubber">
+              <button type="button" class="btn btn-sm" ${state.slideIdx===0?'disabled':''} onclick="state.slideIdx--; render();">‹ Prev</button>
+              <span class="mono muted">Slide ${state.slideIdx+1} of ${sel.slides.length}</span>
+              <button type="button" class="btn btn-sm" ${state.slideIdx>=sel.slides.length-1?'disabled':''} onclick="state.slideIdx++; render();">Next ›</button>
+            </div>
+          ` : ''}
+        </div>
+        <div>
+          <span class="field-label">Topic</span>
+          <div style="font-size:.98rem;font-weight:700;margin-bottom:12px;">${sel.topic}</div>
+          ${inflight ? `
+            <div class="banner banner-info" style="margin:0;">
+              <div class="banner-body">
+                <strong>Generating slides on sequential worker…</strong>
+                <span>Auto-refreshing every 10s until ready for review (slows to 30s when idle).</span>
+              </div>
+            </div>
+          ` : `
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <span class="field-label" style="margin:0;">Generated Caption (Read-only)</span>
+              <button type="button" class="btn btn-sm btn-ghost" onclick="showToast('Copied caption + formatted #hashtags to clipboard!')">Copy Caption</button>
+            </div>
+            <p class="caption-box">${sel.caption}</p>
+            <div class="hash-line">${hashtagsFormatted}</div>
+            <p class="muted" style="margin-top:10px;font-size:.71rem;">Need caption or slide edits? Use <strong>Open in Queue / Studio</strong> below.</p>
+          `}
+        </div>
+      </div>
+    `}
+  `;
+}
+
+function renderReviewFooter(sel) {
+  if (!sel) return '';
+  const confirmingSkip = state.confirmSkipId === sel.id;
+  return `
+    <div class="review-footer">
+      <div style="display:flex;gap:7px;flex-wrap:wrap;align-items:center;">
+        <button type="button" class="btn btn-ghost btn-sm" onclick="showToast('Opens job inside Publish Queue drawer')">Open in Queue ↗</button>
+        <button type="button" class="btn btn-sm" onclick="showToast('Re-queued ${sel.time}')">↻ Regenerate</button>
+        ${confirmingSkip ? `
+          <span class="muted">Skip slot?</span>
+          <button type="button" class="btn btn-danger btn-sm" onclick="const t=state.slots.find(x=>x.id==='${sel.id}'); if(t) t.slotState='SKIPPED'; state.confirmSkipId=null; showToast('Slot skipped.'); render();">Confirm Skip</button>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="state.confirmSkipId=null; render();">Cancel</button>
+        ` : `<button type="button" class="btn btn-danger-ghost btn-sm" onclick="state.confirmSkipId='${sel.id}'; render();">Skip</button>`}
+      </div>
+      ${sel.jobStatus === 'COMPLETED' ? `
+        <button type="button" class="btn ${sel.overdue?'btn-warn':'btn-primary'}" onclick="approveSlot('${sel.id}')">
+          ✓ ${sel.overdue ? 'Approve & Publish Now' : 'Approve for ' + sel.time}
+        </button>
+      ` : sel.jobStatus === 'APPROVED' ? `<span class="badge b-sched">Ready · Auto-publishes at ${sel.time}</span>` : ''}
+    </div>
+    ${state.vp === 'desktop' ? `
+      <div class="kbd-hint">
+        <span><kbd>J</kbd>/<kbd>K</kbd> or <kbd>↓</kbd>/<kbd>↑</kbd> Next/Prev slot</span>
+        <span><kbd>←</kbd>/<kbd>→</kbd> Scrub slides</span>
+        <span><kbd>A</kbd> Approve selected</span>
+      </div>
+    ` : ''}
+  `;
+}
+
+function renderUnsavedBar() {
+  if (!state.pendingNav) return '';
+  return `<div class="banner banner-warn">
+    <div class="banner-body"><strong>You have unsaved schedule changes.</strong><span>Discard edits and switch?</span></div>
+    <div style="display:flex;gap:6px;">
+      <button type="button" class="btn btn-danger btn-sm" onclick="discardAndProceed()">Discard &amp; Switch</button>
+      <button type="button" class="btn btn-ghost btn-sm" onclick="state.pendingNav=null; render();">Keep Editing</button>
+    </div>
+  </div>`;
+}
+
+function renderSchedulesTab() {
+  const acc = ACCOUNTS.find(a => a.id === state.schedAccountId) || ACCOUNTS[0];
+  return `
+    ${renderUnsavedBar()}
+    <div class="acct-strip" aria-label="Account Schedules">
+      ${ACCOUNTS.map(a => `
+        <button type="button" class="acct-pill ${a.id===acc.id?'active':''}" onclick="requestSchedAccount('${a.id}')">
+          <span class="dot ${a.status==='ACTIVE'?'dot-green':a.status==='EXPIRING_SOON'?'dot-amber':'dot-red'}"></span>
+          <span>${a.handle}</span>
+          <span class="badge ${a.enabled?'b-ok':'b-neutral'}">${a.enabled?'ON · '+a.genAt:'PAUSED'}</span>
+        </button>
+      `).join('')}
+    </div>
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <strong style="font-size:.9rem;">${acc.handle} Schedule</strong>
+          ${state.schedDirty ? `<span class="badge b-warn">● Unsaved changes</span>` : ''}
+        </div>
+        <button type="button" class="btn btn-sm" onclick="showToast('Opens Manage Accounts modal')">Manage Accounts</button>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:12px;">
+        <div><label class="field-label">Timezone</label><input class="input mono" value="Asia/Kolkata" oninput="state.schedDirty=true; render();" /></div>
+        <div><label class="field-label">Generate Night Before</label><input class="input mono" value="${acc.genAt}" oninput="state.schedDirty=true; render();" /></div>
+        <div><label class="field-label">Publish Slots (HH:mm)</label><input class="input mono" value="${acc.slots.join(', ')}" oninput="state.schedDirty=true; render();" /></div>
+        <div><label class="field-label">Brand Kit</label><select class="input" onchange="state.schedDirty=true; render();"><option>${acc.kit}</option><option>Matte Dark</option></select></div>
+      </div>
+      <div style="margin-bottom:12px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+          <span class="field-label" style="margin:0;">Fixed Mixed Rotation (Cursor → Step #${acc.cursor+1})</span>
+          <button type="button" class="btn btn-sm" onclick="state.rotation.push({pillar:'Go Bites',tone:'educational',format:'LISTICLE',slides:6}); state.schedDirty=true; render();">+ Add Step</button>
+        </div>
+        ${state.rotation.map((r, i) => `
+          <div class="rot-row">
+            <span class="mono muted" style="text-align:center;">${i===acc.cursor?'▶':'#'+(i+1)}</span>
+            <input class="input" style="padding:5px 8px;font-size:.75rem;" value="${r.pillar}" oninput="state.schedDirty=true; render();" />
+            <select class="input" style="padding:5px 6px;font-size:.73rem;" onchange="state.schedDirty=true; render();"><option>${r.tone}</option></select>
+            <select class="input" style="padding:5px 6px;font-size:.72rem;" onchange="state.schedDirty=true; render();"><option>${r.format}</option></select>
+            <input class="input mono" style="padding:5px 6px;font-size:.74rem;" value="${r.slides}" ${r.format==='REPO_CARD_LEGACY'?'disabled':''} />
+            <button type="button" class="btn btn-sm btn-ghost" onclick="state.rotation.splice(${i},1); state.schedDirty=true; render();">✕</button>
+          </div>
+        `).join('')}
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button type="button" class="btn btn-primary" onclick="state.schedDirty=false; showToast('Saved schedule for ${acc.handle}.'); render();">Save Schedule</button>
+        <button type="button" class="btn" onclick="showToast('Triggered tomorrow\\'s 09:00 & 18:00 IST slots (idempotent).')">Generate Tomorrow Now</button>
+      </div>
+    </div>
+  `;
+}
+
+function renderBacklogTab() {
+  const filtered = state.topics.filter(t => {
+    if (state.topicStatusFilter && t.status !== state.topicStatusFilter) return false;
+    if (state.topicFormatFilter && t.format !== state.topicFormatFilter) return false;
+    return true;
+  });
+  return `
+    ${renderStockStrip()}
+    <div class="card" style="margin-bottom:12px;">
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;margin-bottom:8px;">
+        <div><label class="field-label">Deck Format</label><select class="input" id="bl-fmt">${ALL_FORMATS.map(f => `<option ${state.topicFormatFilter===f?'selected':''}>${f}</option>`).join('')}</select></div>
+        <div><label class="field-label">Pillar</label><input class="input" value="System Design" /></div>
+        <div><label class="field-label">Account Scope</label><select class="input"><option>Shared (All Accounts)</option>${ACCOUNTS.map(a => `<option>${a.handle}</option>`).join('')}</select></div>
+      </div>
+      <textarea class="input" placeholder="1 topic per line (case-insensitively deduped)..."></textarea>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+        <button type="button" class="btn btn-primary btn-sm" onclick="showToast('Added topics to backlog.')">+ Add to Backlog</button>
+        <button type="button" class="btn btn-sm" ${state.quotaSeconds>0?'disabled':''} onclick="inventBacklog(document.getElementById('bl-fmt').value || 'DIAGRAM_EXPLAINER', 2)">
+          ${state.quotaSeconds>0 ? `Retry in ${fmtRetry(state.quotaSeconds)}` : '✦ Invent 2 Topics (Gemini)'}
+        </button>
+      </div>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;align-items:center;">
+      <select class="input" style="width:auto;" onchange="state.topicStatusFilter=this.value; render();">
+        <option value="PENDING" ${state.topicStatusFilter==='PENDING'?'selected':''}>Status: PENDING</option>
+        <option value="USED" ${state.topicStatusFilter==='USED'?'selected':''}>Status: USED</option>
+        <option value="" ${state.topicStatusFilter===''?'selected':''}>All statuses</option>
+      </select>
+      <select class="input" style="width:auto;" onchange="state.topicFormatFilter=this.value; render();">
+        <option value="" ${state.topicFormatFilter===''?'selected':''}>All formats</option>
+        ${ALL_FORMATS.map(f => `<option value="${f}" ${state.topicFormatFilter===f?'selected':''}>${f}</option>`).join('')}
+      </select>
+      ${(state.topicFormatFilter || state.topicStatusFilter!=='PENDING') ? `<button type="button" class="btn btn-sm btn-ghost" onclick="state.topicFormatFilter=''; state.topicStatusFilter='PENDING'; render();">Clear filters</button>` : ''}
+    </div>
+    <div style="display:flex;flex-direction:column;gap:6px;">
+      ${filtered.length === 0 ? `<div class="empty-box"><span class="muted">No topics match these filters.</span><button type="button" class="btn btn-sm" onclick="state.topicFormatFilter=''; state.topicStatusFilter='PENDING'; render();">Clear filter</button></div>` :
+        filtered.map(t => {
+          const confirmingDel = state.confirmDeleteTopicId === t.id;
+          return `<div class="topic-item">
+            <div style="min-width:0;">
+              <div style="font-size:.82rem;font-weight:600;">${t.topic}</div>
+              <div class="muted" style="font-size:.71rem;">${t.format} · ${t.pillar} · ${t.scope} · ${t.source==='GEMINI_INVENTED'?'Gemini':'Manual'}</div>
+            </div>
+            <div style="display:flex;gap:6px;align-items:center;">
+              <span class="badge ${t.status==='PENDING'?'b-ok':'b-neutral'}">${t.status}</span>
+              ${confirmingDel ? `
+                <button type="button" class="btn btn-danger btn-sm" onclick="state.topics=state.topics.filter(x=>x.id!=='${t.id}'); state.confirmDeleteTopicId=null; showToast('Topic deleted.'); render();">Confirm</button>
+                <button type="button" class="btn btn-ghost btn-sm" onclick="state.confirmDeleteTopicId=null; render();">Cancel</button>
+              ` : `<button type="button" class="btn btn-ghost btn-sm" onclick="state.confirmDeleteTopicId='${t.id}'; render();">Delete</button>`}
+            </div>
+          </div>`;
+        }).join('')}
+    </div>
+  `;
+}
+
+function renderEmptyVariant() {
+  if (state.mode === 'noacct') {
+    return `<div class="empty-box">
+      <span class="badge b-warn">STEP 1 OF 2</span>
+      <h2 style="margin:4px 0;font-size:1.05rem;">Connect an Instagram account first</h2>
+      <p class="muted" style="max-width:420px;margin:0;">Daily Auto-Queue runs per account so each handle gets its own 09:00 &amp; 18:00 IST rotation and Brand Kit.</p>
+      <button type="button" class="btn btn-primary" onclick="showToast('Opens Manage Accounts modal')">Manage Accounts</button>
+    </div>`;
+  }
+  if (state.mode === 'nosched') {
+    return `<div class="empty-box">
+      <span class="badge b-info">STEP 2 OF 2</span>
+      <h2 style="margin:4px 0;font-size:1.05rem;">No daily schedule configured yet</h2>
+      <p class="muted" style="max-width:420px;margin:0;">Save your night-before time (20:00 IST) and mixed rotation to start queuing tomorrow's carousels.</p>
+      <button type="button" class="btn btn-primary" onclick="state.mode='populated'; state.subTab='schedule'; syncBtns(); render();">Configure Schedule</button>
+    </div>`;
+  }
+  if (state.mode === 'filterempty') {
+    return `<div class="empty-box">
+      <span class="badge b-neutral">0 MATCHES</span>
+      <h2 style="margin:4px 0;font-size:1.05rem;">No slots match the active filter</h2>
+      <button type="button" class="btn btn-sm" onclick="state.mode='populated'; state.accountFilter='ALL'; syncBtns(); render();">Clear filter</button>
+    </div>`;
+  }
+  return `<div class="empty-box">
+    <span class="badge b-ok">✓ ALL CAUGHT UP</span>
+    <h2 style="margin:4px 0;font-size:1.05rem;">Every scheduled slot is approved or published</h2>
+    <p class="muted" style="max-width:440px;margin:0;">Next night-before generation runs automatically at <strong>20:00 IST</strong> for tomorrow's 09:00 &amp; 18:00 IST slots.</p>
+    <button type="button" class="btn btn-sm" onclick="state.mode='populated'; syncBtns(); render();">Generate Tomorrow Now</button>
+  </div>`;
+}
+
+function render() {
+  const stage = document.getElementById('stage');
+  stage.classList.toggle('mobile', state.vp === 'mobile');
+  const slots = getVisibleSlots();
+  const awaiting = slots.filter(s => s.jobStatus === 'COMPLETED').length;
+  const overdue = slots.filter(s => s.overdue).length;
+  const scheduled = slots.filter(s => s.jobStatus === 'APPROVED').length;
+  const blocked = slots.filter(s => isErrorSlot(s)).length;
+  const inflightCount = slots.filter(s => isInFlightSlot(s)).length;
+  const sel = slots.find(s => s.id === state.selectedSlotId) || slots[0] || null;
+  if (sel && sel.id !== state.selectedSlotId) { state.selectedSlotId = sel.id; state.slideIdx = 0; }
+
+  const byDay = {};
+  for (const s of slots) (byDay[s.day] ||= []).push(s);
+
+  const stockCounts = getStockCounts();
+  const lowCount = stockCounts.filter(c => c.format !== 'REPO_CARD_LEGACY' && c.count === 0).length;
+
+  stage.innerHTML = `
+    <div class="app-nav">
+      <div class="app-nav-links">
+        <span class="nav-item">Classic Studio</span>
+        <span class="nav-item active">Auto-Generate (API)</span>
+        <span class="nav-item">Publish Queue</span>
+        <span class="nav-item">Insights</span>
+      </div>
+      <button type="button" class="acct-btn" onclick="showToast('Opens Manage Accounts modal')">
+        <span class="dot dot-red"></span> Accounts (3)
+      </button>
+    </div>
+    <div class="page-head">
+      <div class="page-head-left">
+        <span class="page-logo">AUTO-GEN</span>
+        <h1 class="page-title">Auto Carousel Generator</h1>
+        <div class="seg"><button type="button">Manual Generator</button><button type="button" class="active">Daily Auto-Queue</button></div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <select class="input" style="width:auto;padding:6px 10px;font-size:.76rem;" onchange="state.accountFilter=this.value; render();">
+          <option value="ALL" ${state.accountFilter==='ALL'?'selected':''}>All Accounts (3)</option>
+          ${ACCOUNTS.map(a => `<option value="${a.id}" ${state.accountFilter===a.id?'selected':''}>${a.handle}</option>`).join('')}
+        </select>
+        <button type="button" class="btn btn-primary btn-sm" onclick="showToast('Triggered tomorrow\\'s slots sequentially (idempotent).')">✦ Generate Tomorrow Now</button>
+      </div>
+    </div>
+
+    <div class="page-body">
+      ${state.mode === 'quota' ? `
+        <div class="banner banner-err" role="alert">
+          <div class="banner-body">
+            <strong>Gemini API quota exceeded for model gemini-3.5-flash (HTTP 429)</strong>
+            <span>Topic invention disabled until retry countdown completes. Existing queue stays safe.</span>
+            <div class="banner-meta">
+              <span class="badge b-err">AI_QUOTA_EXCEEDED</span>
+              <span class="badge b-neutral">MODEL: gemini-3.5-flash</span>
+              <span class="badge b-neutral">LIMIT: 20</span>
+              <span class="badge b-warn">${state.quotaSeconds > 0 ? 'RETRY IN: ' + fmtRetry(state.quotaSeconds) : 'READY TO RETRY'}</span>
+            </div>
+          </div>
+          <button type="button" class="btn btn-sm btn-ghost" onclick="state.mode='populated'; state.quotaSeconds=0; clearInterval(quotaTimer); syncBtns(); render();">Dismiss</button>
+        </div>
+      ` : ''}
+
+      <div class="subtabs-row">
+        <div class="subtabs" role="tablist">
+          <button type="button" class="subtab ${state.subTab==='inbox'?'active':''}" onclick="requestSubTab('inbox')">
+            Review Inbox <span class="count-chip ${blocked?'err':'warn'}">${awaiting + blocked}</span>
+          </button>
+          <button type="button" class="subtab ${state.subTab==='backlog'?'active':''}" onclick="requestSubTab('backlog')">
+            Topic Backlog ${lowCount ? `<span class="count-chip err">${lowCount} low</span>` : ''}
+          </button>
+          <button type="button" class="subtab ${state.subTab==='schedule'?'active':''}" onclick="requestSubTab('schedule')">
+            Schedules &amp; Rotation ${state.schedDirty ? '<span class="count-chip warn">●</span>' : '<span class="count-chip">2 ON</span>'}
+          </button>
+        </div>
+        <span class="window-pill">${inflightCount ? '● 10s poll · ' : ''}Last 3d → Next 7d</span>
+      </div>
+
+      ${state.subTab === 'schedule' ? renderSchedulesTab() : ''}
+      ${state.subTab === 'backlog' ? renderBacklogTab() : ''}
+      ${state.subTab === 'inbox' ? `
+        ${renderUnsavedBar()}
+        ${renderStockStrip()}
+        ${slots.length === 0 ? renderEmptyVariant() : `
+          <div class="kpi-row">
+            <div class="kpi"><span class="kpi-label">Awaiting Approval</span><span class="kpi-val" style="color:var(--warn)">${awaiting}</span></div>
+            <div class="kpi"><span class="kpi-label">Overdue (Pub Now)</span><span class="kpi-val" style="color:var(--warn)">${overdue}</span></div>
+            <div class="kpi"><span class="kpi-label">Scheduled IST</span><span class="kpi-val" style="color:var(--scheduled)">${scheduled}</span></div>
+            <div class="kpi"><span class="kpi-label">Blocked / Failed</span><span class="kpi-val" style="color:var(--danger)">${blocked}</span></div>
+          </div>
+
+          <div class="desk-grid">
+            <div>
+              ${Object.entries(byDay).map(([day, items]) => `
+                <div class="day-group-label"><span>${day}</span><span>${items.length} slot${items.length===1?'':'s'}</span></div>
+                ${items.map(s => {
+                  const isErr = isErrorSlot(s);
+                  const isInf = isInFlightSlot(s);
+                  const timeTxt = state.tz === 'EST' ? `${s.time} · ${s.estTime}` : s.time;
+                  return `<button type="button" class="inbox-item ${sel && sel.id===s.id?'selected':''} ${s.overdue?'overdue':''} ${isErr?'error':''} ${isInf?'inflight':''}" onclick="state.selectedSlotId='${s.id}'; state.slideIdx=0; state.confirmSkipId=null; if(state.vp==='mobile') state.mobileSheetOpen=true; render();">
+                    <div class="inbox-top">
+                      <span class="mono" style="font-size:.73rem;font-weight:700;">${timeTxt}</span>
+                      ${statusBadge(s)}
+                    </div>
+                    <p class="inbox-topic">${s.topic}</p>
+                    <div class="inbox-sub">
+                      <span>${s.handle}</span>
+                      <span>· ${s.format}</span>
+                      ${s.qa ? `<span>· QA ${s.qa}</span>` : ''}
+                    </div>
+                  </button>`;
+                }).join('')}
+              `).join('')}
+            </div>
+
+            ${state.vp === 'desktop' ? `<div class="review-pane">${renderReviewContent(sel)}${renderReviewFooter(sel)}</div>` : ''}
+          </div>
+        `}
+      ` : ''}
+    </div>
+
+    ${state.vp === 'mobile' && state.mobileSheetOpen && state.subTab === 'inbox' && sel ? `
+      <div class="mobile-sheet" role="dialog" aria-modal="true" aria-label="Slot Review Sheet">
+        <div class="mobile-sheet-head">
+          <button type="button" class="btn btn-sm btn-ghost" onclick="state.mobileSheetOpen=false; render();">← Back to Inbox</button>
+          ${statusBadge(sel)}
+        </div>
+        <div style="flex:1;overflow-y:auto;">${renderReviewContent(sel)}</div>
+        <div class="mobile-sheet-foot">
+          <button type="button" class="btn btn-ghost" style="flex:1;" onclick="state.mobileSheetOpen=false; render();">Close</button>
+          ${sel.jobStatus === 'COMPLETED' ? `<button type="button" class="btn ${sel.overdue?'btn-warn':'btn-primary'}" style="flex:2;" onclick="approveSlot('${sel.id}'); state.mobileSheetOpen=false; render();">✓ ${sel.overdue?'Approve & Pub Now':'Approve'}</button>` : ''}
+        </div>
+      </div>
+    ` : ''}
+  `;
+  syncBtns();
+}
+
+function renderToast() {
+  document.getElementById('toast-root').innerHTML = state.toast ? `<div class="toast" role="status">${state.toast}</div>` : '';
+}
+
+function syncBtns() {
+  document.querySelectorAll('[data-mode]').forEach(el => el.classList.toggle('active', el.dataset.mode === state.mode));
+  document.querySelectorAll('[data-tz]').forEach(el => el.classList.toggle('active', el.dataset.tz === state.tz));
+  document.querySelectorAll('[data-vp]').forEach(el => el.classList.toggle('active', el.dataset.vp === state.vp));
+}
+
+document.querySelectorAll('[data-mode]').forEach(el => el.addEventListener('click', () => {
+  state.mode = el.dataset.mode;
+  state.mobileSheetOpen = false;
+  if (state.mode === 'quota') startQuotaCountdown(95);
+  else { state.quotaSeconds = 0; clearInterval(quotaTimer); }
+  render();
+}));
+document.querySelectorAll('[data-tz]').forEach(el => el.addEventListener('click', () => { state.tz = el.dataset.tz; render(); }));
+document.querySelectorAll('[data-vp]').forEach(el => el.addEventListener('click', () => {
+  state.vp = el.dataset.vp;
+  if (state.vp === 'desktop') state.mobileSheetOpen = false;
+  render();
+}));
+
+// Keyboard triage (J/K, ArrowUp/ArrowDown, ArrowLeft/ArrowRight, A) — guarded against form controls
+document.addEventListener('keydown', (e) => {
+  const tag = e.target?.tagName?.toLowerCase();
+  if (tag === 'input' || tag === 'textarea' || tag === 'select' || e.target?.isContentEditable) return;
+  if (state.subTab !== 'inbox') return;
+  const slots = getVisibleSlots();
+  if (!slots.length) return;
+  const idx = Math.max(0, slots.findIndex(s => s.id === state.selectedSlotId));
+  const cur = slots[idx];
+
+  if (e.key === 'j' || e.key === 'ArrowDown') {
+    e.preventDefault();
+    const next = slots[Math.min(slots.length - 1, idx + 1)];
+    state.selectedSlotId = next.id; state.slideIdx = 0; state.confirmSkipId = null; render();
+  } else if (e.key === 'k' || e.key === 'ArrowUp') {
+    e.preventDefault();
+    const prev = slots[Math.max(0, idx - 1)];
+    state.selectedSlotId = prev.id; state.slideIdx = 0; state.confirmSkipId = null; render();
+  } else if (e.key === 'ArrowRight' && cur.slides?.length) {
+    state.slideIdx = Math.min(cur.slides.length - 1, state.slideIdx + 1); render();
+  } else if (e.key === 'ArrowLeft' && cur.slides?.length) {
+    state.slideIdx = Math.max(0, state.slideIdx - 1); render();
+  } else if (e.key.toLowerCase() === 'a' && cur.jobStatus === 'COMPLETED') {
+    e.preventDefault();
+    approveSlot(cur.id);
+  }
+});
+
+render();
+</script>
+</body>
+</html>

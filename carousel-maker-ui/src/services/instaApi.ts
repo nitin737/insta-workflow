@@ -352,7 +352,7 @@ const parseRetryAfterHeader = (response: Response): number | undefined => {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : undefined;
 };
 
-const buildHttpError = async (response: Response): Promise<InstaApiError> => {
+export const buildHttpError = async (response: Response): Promise<InstaApiError> => {
   const fallback = `Request failed with status ${response.status}${response.statusText ? ` ${response.statusText}` : ''}.`;
   let text = '';
   try {

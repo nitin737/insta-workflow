@@ -1,0 +1,1758 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Daily Auto-Queue — 3 UX Design Options</title>
+<style>
+  :root {
+    --shell-void: #05070C;
+    --shell-nav: #070A12;
+    --primary: #0B0F19;
+    --card: #111827;
+    --card-soft: #151E31;
+    --secondary: #1E293B;
+    --border: #222D40;
+    --border-strong: #334155;
+    --cyan: #00ADD8;
+    --cyan-soft: rgba(0, 173, 216, 0.14);
+    --violet: #8B5CF6;
+    --violet-soft: rgba(139, 92, 246, 0.14);
+    --scheduled: #A78BFA;
+    --scheduled-soft: rgba(167, 139, 250, 0.14);
+    --warn: #FBBF24;
+    --warn-soft: rgba(251, 191, 36, 0.14);
+    --success: #34D399;
+    --success-soft: rgba(52, 211, 153, 0.14);
+    --danger: #F87171;
+    --danger-soft: rgba(248, 113, 113, 0.14);
+    --text: #F8FAFC;
+    --text-2: #CBD5E1;
+    --muted: #94A3B8;
+    --radius-sm: 8px;
+    --radius-md: 12px;
+    --radius-lg: 16px;
+    --font-ui: 'Space Grotesk', 'Segoe UI', system-ui, -apple-system, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, 'Cascadia Code', Menlo, monospace;
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--shell-void);
+    color: var(--text);
+    font-family: var(--font-ui);
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  button, input, select, textarea {
+    font: inherit;
+    color: inherit;
+  }
+
+  button {
+    cursor: pointer;
+    border: 1px solid var(--border);
+    background: var(--secondary);
+    color: var(--text);
+    border-radius: var(--radius-sm);
+    transition: background .15s ease, border-color .15s ease, transform .1s ease;
+  }
+  button:hover { border-color: var(--border-strong); background: #263349; }
+  button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+    outline: 2px solid var(--cyan);
+    outline-offset: 2px;
+  }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 7px 12px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .btn-sm { padding: 6px 10px; font-size: 0.74rem; }
+  .btn-primary {
+    background: var(--cyan);
+    border-color: var(--cyan);
+    color: #04131A;
+  }
+  .btn-primary:hover { background: #19BDE5; border-color: #19BDE5; }
+  .btn-warn {
+    background: var(--warn);
+    border-color: var(--warn);
+    color: #1A1302;
+  }
+  .btn-warn:hover { background: #FCD34D; border-color: #FCD34D; }
+  .btn-danger-ghost {
+    background: var(--danger-soft);
+    border-color: rgba(248, 113, 113, 0.35);
+    color: #FECACA;
+  }
+  .btn-ghost {
+    background: transparent;
+    border-color: var(--border);
+    color: var(--text-2);
+  }
+  .btn-ghost:hover { background: rgba(255,255,255,0.05); color: var(--text); }
+
+  /* Prototype switcher chrome */
+  .proto-bar {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    background: #04060A;
+    border-bottom: 1px solid var(--border);
+    padding: 10px 16px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .proto-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .proto-pill {
+    font-family: var(--font-mono);
+    font-size: 0.66rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: var(--cyan-soft);
+    color: var(--cyan);
+    border: 1px solid rgba(0,173,216,.35);
+  }
+  .proto-title { font-size: 0.86rem; font-weight: 700; }
+  .proto-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .seg {
+    display: inline-flex;
+    background: var(--shell-nav);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 2px;
+    gap: 2px;
+  }
+  .seg button {
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-size: 0.74rem;
+    font-weight: 600;
+    padding: 5px 10px;
+    border-radius: 6px;
+  }
+  .seg button:hover { color: var(--text); background: rgba(255,255,255,0.04); }
+  .seg button.active {
+    background: var(--cyan);
+    color: #04131A;
+  }
+  .seg.state-seg button.active {
+    background: var(--secondary);
+    color: var(--text);
+    box-shadow: inset 0 0 0 1px var(--border-strong);
+  }
+
+  /* Summary comparison strip */
+  .option-meta {
+    max-width: 1440px;
+    margin: 14px auto 0;
+    padding: 0 16px;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+  }
+  @media (max-width: 900px) {
+    .option-meta { grid-template-columns: 1fr; }
+  }
+  .meta-card {
+    background: var(--shell-nav);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 12px 14px;
+    cursor: pointer;
+    text-align: left;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .meta-card.active {
+    background: var(--card);
+    border-color: var(--cyan);
+    box-shadow: 0 0 0 1px rgba(0,173,216,.25);
+  }
+  .meta-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .meta-card-name { font-size: 0.86rem; font-weight: 700; color: var(--text); }
+  .meta-card-desc { font-size: 0.76rem; color: var(--muted); line-height: 1.4; margin: 0; }
+  .meta-card-tag {
+    font-family: var(--font-mono);
+    font-size: 0.62rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: var(--success-soft);
+    color: var(--success);
+    border: 1px solid rgba(52,211,153,.3);
+  }
+
+  /* Preview Stage */
+  .stage-wrap {
+    max-width: 1440px;
+    margin: 14px auto 40px;
+    padding: 0 16px;
+  }
+  .stage-frame {
+    background: var(--primary);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+    margin: 0 auto;
+    transition: max-width .2s ease;
+    box-shadow: 0 18px 50px rgba(0,0,0,.45);
+  }
+  .stage-frame.mobile {
+    max-width: 390px;
+  }
+
+  /* App Header inside mockup */
+  .app-nav {
+    background: var(--shell-nav);
+    border-bottom: 1px solid var(--border);
+    padding: 0 16px;
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .app-nav-links {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    overflow-x: auto;
+  }
+  .nav-item {
+    font-size: 0.74rem;
+    font-weight: 600;
+    color: var(--muted);
+    padding: 12px 10px;
+    border-bottom: 2px solid transparent;
+    white-space: nowrap;
+  }
+  .nav-item.active {
+    color: var(--text);
+    border-bottom-color: var(--cyan);
+  }
+  .acct-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 10px;
+    font-size: 0.73rem;
+    font-weight: 600;
+    background: var(--card);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    margin: 6px 0;
+  }
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  .dot-green { background: var(--success); }
+  .dot-amber { background: var(--warn); }
+  .dot-red { background: var(--danger); }
+
+  .page-head {
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    background: rgba(17,24,39,.55);
+  }
+  .page-head-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .page-logo {
+    font-family: var(--font-mono);
+    font-size: 0.65rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    padding: 4px 8px;
+    border-radius: 6px;
+    background: var(--cyan-soft);
+    color: var(--cyan);
+    border: 1px solid rgba(0,173,216,.3);
+  }
+  .page-title { font-size: 1rem; font-weight: 700; margin: 0; }
+  .page-body { padding: 16px 18px 22px; }
+  .stage-frame.mobile .page-body { padding: 12px; }
+
+  /* Common UI atoms */
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-family: var(--font-mono);
+    font-size: 0.65rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    padding: 3px 7px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  .b-warn { background: var(--warn-soft); color: var(--warn); border: 1px solid rgba(251,191,36,.35); }
+  .b-info { background: var(--cyan-soft); color: var(--cyan); border: 1px solid rgba(0,173,216,.35); }
+  .b-sched { background: var(--scheduled-soft); color: var(--scheduled); border: 1px solid rgba(167,139,250,.35); }
+  .b-ok { background: var(--success-soft); color: var(--success); border: 1px solid rgba(52,211,153,.35); }
+  .b-err { background: var(--danger-soft); color: var(--danger); border: 1px solid rgba(248,113,113,.35); }
+  .b-neutral { background: rgba(148,163,184,.12); color: var(--text-2); border: 1px solid rgba(148,163,184,.25); }
+
+  .banner {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 10px 14px;
+    border-radius: var(--radius-sm);
+    font-size: 0.79rem;
+    margin-bottom: 14px;
+  }
+  .banner-err { background: var(--danger-soft); border: 1px solid rgba(248,113,113,.4); color: #FEE2E2; }
+  .banner-warn { background: var(--warn-soft); border: 1px solid rgba(251,191,36,.4); color: #FEF3C7; }
+  .banner-info { background: var(--cyan-soft); border: 1px solid rgba(0,173,216,.35); color: #E0F2FE; }
+  .banner-body { display: flex; flex-direction: column; gap: 3px; }
+  .banner-meta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+
+  .kpi-row {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  .stage-frame.mobile .kpi-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .kpi {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 10px 12px;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .kpi-label { font-family: var(--font-mono); font-size: 0.65rem; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+  .kpi-val { font-size: 1.25rem; font-weight: 700; }
+
+  .subtabs {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 14px;
+    overflow-x: auto;
+  }
+  .subtab {
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-size: 0.8rem;
+    font-weight: 600;
+    padding: 9px 12px;
+    border-bottom: 2px solid transparent;
+    border-radius: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .subtab:hover { background: transparent; color: var(--text); }
+  .subtab.active { color: var(--text); border-bottom-color: var(--cyan); }
+  .count-chip {
+    font-family: var(--font-mono);
+    font-size: 0.64rem;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: var(--secondary);
+    color: var(--text-2);
+  }
+  .count-chip.warn { background: var(--warn-soft); color: var(--warn); }
+  .count-chip.err { background: var(--danger-soft); color: var(--danger); }
+
+  .field-label {
+    font-family: var(--font-mono);
+    font-size: 0.64rem;
+    font-weight: 700;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    color: var(--muted);
+    display: block;
+    margin-bottom: 4px;
+  }
+  .input {
+    width: 100%;
+    background: var(--shell-nav);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    padding: 7px 10px;
+    font-size: 0.8rem;
+    color: var(--text);
+  }
+  textarea.input { resize: vertical; min-height: 76px; font-family: var(--font-mono); font-size: 0.74rem; }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 14px;
+  }
+  .card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+  }
+  .card-title { font-size: 0.86rem; font-weight: 700; margin: 0; }
+  .muted { color: var(--muted); font-size: 0.76rem; }
+  .mono { font-family: var(--font-mono); }
+
+  /* Mini 4:5 slide artwork */
+  .slide-art {
+    aspect-ratio: 4 / 5;
+    border-radius: 8px;
+    border: 1px solid #222D40;
+    background:
+      linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px),
+      #0B0F19;
+    background-size: 16px 16px;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    overflow: hidden;
+    position: relative;
+  }
+  .slide-art.paper {
+    background: #F5F3EE;
+    border-color: #D6D0C4;
+    color: #111318;
+  }
+  .slide-art.matte {
+    background: #0C0E12;
+    border-color: #232730;
+  }
+  .slide-art .sa-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-family: var(--font-mono);
+    font-size: 0.56rem;
+    letter-spacing: .06em;
+    color: var(--cyan);
+    font-weight: 700;
+  }
+  .slide-art.paper .sa-top { color: #C2410C; }
+  .slide-art.matte .sa-top { color: #818CF8; }
+  .slide-art .sa-title {
+    font-size: 0.74rem;
+    font-weight: 700;
+    line-height: 1.18;
+    margin: 6px 0;
+  }
+  .slide-art.big .sa-title { font-size: 1.25rem; line-height: 1.12; }
+  .slide-art.big { padding: 20px; border-radius: 12px; }
+  .slide-art.big .sa-top { font-size: 0.72rem; }
+  .slide-art .sa-code {
+    background: rgba(15, 20, 31, .9);
+    border: 1px solid #222D40;
+    border-radius: 6px;
+    padding: 6px 7px;
+    font-family: var(--font-mono);
+    font-size: 0.52rem;
+    line-height: 1.45;
+    color: #CBD5E1;
+  }
+  .slide-art.big .sa-code { font-size: 0.78rem; padding: 12px; }
+  .slide-art.paper .sa-code { background: #FFFFFF; border-color: #D6D0C4; color: #1E293B; }
+  .slide-art .sa-foot {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-family: var(--font-mono);
+    font-size: 0.5rem;
+    color: var(--muted);
+  }
+  .slide-art.big .sa-foot { font-size: 0.68rem; }
+  .slide-art .sa-bar {
+    height: 3px;
+    border-radius: 2px;
+    background: rgba(255,255,255,.08);
+    overflow: hidden;
+  }
+  .slide-art .sa-bar > span { display: block; height: 100%; background: var(--cyan); }
+  .slide-art.paper .sa-bar > span { background: #C2410C; }
+  .slide-art.matte .sa-bar > span { background: #5E6AD2; }
+  .thumb-strip {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 5px;
+  }
+
+  /* Option A: Morning Review Desk */
+  .desk-grid {
+    display: grid;
+    grid-template-columns: minmax(320px, 410px) minmax(0, 1fr);
+    gap: 14px;
+    align-items: start;
+  }
+  .stage-frame.mobile .desk-grid { grid-template-columns: 1fr; }
+  .day-group-label {
+    font-family: var(--font-mono);
+    font-size: 0.66rem;
+    font-weight: 700;
+    letter-spacing: .07em;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin: 12px 0 6px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .day-group-label:first-child { margin-top: 0; }
+  .inbox-item {
+    width: 100%;
+    text-align: left;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 11px 12px;
+    margin-bottom: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .inbox-item.selected {
+    border-color: var(--cyan);
+    background: #141E33;
+    box-shadow: 0 0 0 1px rgba(0,173,216,.22);
+  }
+  .inbox-item.overdue { border-left: 3px solid var(--warn); }
+  .inbox-item.error { border-left: 3px solid var(--danger); }
+  .inbox-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .inbox-topic { font-size: 0.84rem; font-weight: 700; color: var(--text); margin: 0; }
+  .inbox-sub { font-size: 0.72rem; color: var(--muted); display: flex; flex-wrap: wrap; gap: 6px; }
+  .review-pane {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  .review-body {
+    padding: 16px;
+    display: grid;
+    grid-template-columns: minmax(220px, 310px) minmax(0, 1fr);
+    gap: 16px;
+    align-items: start;
+  }
+  .stage-frame.mobile .review-body { grid-template-columns: 1fr; }
+  .review-scrubber {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 8px;
+    gap: 6px;
+  }
+  .review-footer {
+    border-top: 1px solid var(--border);
+    background: var(--shell-nav);
+    padding: 12px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .caption-box {
+    background: var(--shell-nav);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 10px 12px;
+    font-size: 0.8rem;
+    line-height: 1.5;
+    color: var(--text-2);
+    margin: 6px 0 0;
+  }
+  .hash-line {
+    font-family: var(--font-mono);
+    font-size: 0.71rem;
+    color: var(--cyan);
+    margin-top: 6px;
+  }
+
+  /* Option B: Broadcast Grid */
+  .bcast-wrap { overflow-x: auto; }
+  .bcast-grid {
+    display: grid;
+    grid-template-columns: 128px repeat(2, minmax(260px, 1fr));
+    gap: 10px;
+    min-width: 680px;
+  }
+  .stage-frame.mobile .bcast-grid {
+    grid-template-columns: 1fr;
+    min-width: 0;
+  }
+  .bcast-col-head {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 10px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .bcast-time-cell {
+    background: var(--shell-nav);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 3px;
+  }
+  .bcast-slot {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 11px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    cursor: pointer;
+    transition: border-color .15s ease;
+  }
+  .bcast-slot:hover { border-color: var(--cyan); }
+  .bcast-slot.overdue { border-color: rgba(251,191,36,.5); }
+  .bcast-slot.error { border-color: rgba(248,113,113,.5); background: rgba(248,113,113,.04); }
+  .bcast-slot-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; }
+  .stock-strip {
+    margin-top: 14px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 12px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .stock-pills { display: flex; flex-wrap: wrap; gap: 8px; }
+  .stock-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 10px;
+    border-radius: 999px;
+    background: var(--shell-nav);
+    border: 1px solid var(--border);
+    font-size: 0.72rem;
+    font-family: var(--font-mono);
+  }
+  .stock-pill.low { border-color: rgba(248,113,113,.45); background: var(--danger-soft); color: #FECACA; }
+
+  /* Option C: Single-Screen Cockpit */
+  .cockpit-grid {
+    display: grid;
+    grid-template-columns: 310px minmax(0, 1fr);
+    gap: 14px;
+    align-items: start;
+  }
+  .stage-frame.mobile .cockpit-grid { grid-template-columns: 1fr; }
+  .accordion {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    overflow: hidden;
+    margin-bottom: 10px;
+  }
+  .acc-head {
+    width: 100%;
+    border: none;
+    border-radius: 0;
+    background: var(--card);
+    padding: 11px 13px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.82rem;
+    font-weight: 700;
+  }
+  .acc-body {
+    padding: 0 13px 13px;
+    border-top: 1px solid var(--border);
+    padding-top: 11px;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+  }
+  .meter-row {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .meter-top { display: flex; justify-content: space-between; font-size: 0.72rem; font-family: var(--font-mono); }
+  .meter-bar { height: 6px; border-radius: 999px; background: var(--shell-nav); overflow: hidden; border: 1px solid var(--border); }
+  .meter-bar > span { display: block; height: 100%; border-radius: 999px; }
+  .cockpit-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 12px;
+  }
+  .c-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+  }
+  .c-card.overdue { border-color: rgba(251,191,36,.5); }
+  .c-card.error { border-color: rgba(248,113,113,.5); }
+
+  /* Rotation table */
+  .rot-row {
+    display: grid;
+    grid-template-columns: 28px 1fr 110px 1fr 62px auto;
+    gap: 6px;
+    align-items: center;
+    padding: 6px 0;
+    border-bottom: 1px solid rgba(255,255,255,.06);
+  }
+  .stage-frame.mobile .rot-row { grid-template-columns: 1fr 1fr; }
+  .rot-idx {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    color: var(--muted);
+    text-align: center;
+  }
+  .topic-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 9px 11px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--shell-nav);
+  }
+
+  /* Slide-over drawer */
+  .drawer-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(2,4,8,.68);
+    z-index: 80;
+    display: flex;
+    justify-content: flex-end;
+  }
+  .drawer {
+    width: min(420px, 100vw);
+    height: 100%;
+    background: var(--primary);
+    border-left: 1px solid var(--border-strong);
+    display: flex;
+    flex-direction: column;
+  }
+  .drawer-head {
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--border);
+    background: var(--shell-nav);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .drawer-body {
+    padding: 16px;
+    overflow-y: auto;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .drawer-foot {
+    padding: 12px 16px;
+    border-top: 1px solid var(--border);
+    background: var(--shell-nav);
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+
+  /* Empty state */
+  .empty-box {
+    background: var(--card);
+    border: 1px dashed var(--border-strong);
+    border-radius: var(--radius-md);
+    padding: 36px 20px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+  }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    z-index: 120;
+    background: #0F172A;
+    border: 1px solid var(--cyan);
+    color: var(--text);
+    padding: 10px 14px;
+    border-radius: var(--radius-sm);
+    font-size: 0.8rem;
+    box-shadow: 0 12px 32px rgba(0,0,0,.5);
+    max-width: 360px;
+  }
+
+  /* Mobile touch target floor */
+  .stage-frame.mobile .btn,
+  .stage-frame.mobile .subtab,
+  .stage-frame.mobile .acct-btn {
+    min-height: 44px;
+  }
+</style>
+</head>
+<body>
+
+<div class="proto-bar">
+  <div class="proto-brand">
+    <span class="proto-pill">UX MOCKUPS</span>
+    <span class="proto-title">Daily Auto-Queue (09:00 &amp; 18:00 IST) — Pick Your Layout</span>
+  </div>
+  <div class="proto-controls">
+    <div class="seg" role="tablist" aria-label="UX Direction">
+      <button type="button" data-opt="A" class="active">A · Review Desk</button>
+      <button type="button" data-opt="B">B · Broadcast Grid</button>
+      <button type="button" data-opt="C">C · Single Cockpit</button>
+    </div>
+    <div class="seg state-seg" role="tablist" aria-label="Preview State">
+      <button type="button" data-state="populated" class="active">Populated</button>
+      <button type="button" data-state="attention">NO_TOPIC Alert</button>
+      <button type="button" data-state="quota">Gemini 429</button>
+      <button type="button" data-state="empty">Empty</button>
+    </div>
+    <div class="seg" role="tablist" aria-label="Viewport">
+      <button type="button" data-vp="desktop" class="active">Desktop</button>
+      <button type="button" data-vp="mobile">390px</button>
+    </div>
+  </div>
+</div>
+
+<section class="option-meta" aria-label="Option Comparison">
+  <button type="button" class="meta-card active" data-opt="A">
+    <div class="meta-card-head">
+      <span class="meta-card-name">Option A — Morning Review Desk</span>
+      <span class="meta-card-tag">Recommended</span>
+    </div>
+    <p class="meta-card-desc">Inbox-style daily approval: big slide preview + sticky Approve bar on right; Schedules &amp; Backlog cleanly tucked in sub-tabs with live warning counts.</p>
+  </button>
+  <button type="button" class="meta-card" data-opt="B">
+    <div class="meta-card-head">
+      <span class="meta-card-name">Option B — Multi-Account Broadcast Grid</span>
+    </div>
+    <p class="meta-card-desc">Rows = Day × 09:00 / 18:00 IST, Columns = Accounts. Best bird's-eye matrix across many accounts; slide-over drawers for review, schedules &amp; rotation.</p>
+  </button>
+  <button type="button" class="meta-card" data-opt="C">
+    <div class="meta-card-head">
+      <span class="meta-card-name">Option C — Single-Screen Cockpit</span>
+    </div>
+    <p class="meta-card-desc">Zero tab switching: slim collapsible left rail (schedule summary, stock meters, quick add) beside clean day-grouped slot cards with inline actions.</p>
+  </button>
+</section>
+
+<main class="stage-wrap">
+  <div id="stage" class="stage-frame"></div>
+</main>
+
+<div id="drawer-root"></div>
+<div id="toast-root"></div>
+
+<script>
+const ACCOUNTS = [
+  { id: 'acc-go', handle: '@golang_verse', status: 'ACTIVE', enabled: true, tz: 'Asia/Kolkata', genAt: '20:00', slots: ['09:00', '18:00'], kit: 'Go-AI Tech Neon', cursor: 1 },
+  { id: 'acc-rust', handle: '@rust_systems', status: 'EXPIRING_SOON', enabled: true, tz: 'Asia/Kolkata', genAt: '20:00', slots: ['09:00', '18:00'], kit: 'Editorial Paper', cursor: 2 }
+];
+
+const INITIAL_ROTATION = [
+  { pillar: 'Go Bites', tone: 'educational', format: 'REPO_CARD_LEGACY', slides: 5 },
+  { pillar: 'Go Bites', tone: 'educational', format: 'TUTORIAL', slides: 6 },
+  { pillar: 'Go Bites', tone: 'punchy', format: 'COMPARISON', slides: 6 },
+  { pillar: 'System Design', tone: 'deep-dive', format: 'DIAGRAM_EXPLAINER', slides: 6 },
+];
+
+const INITIAL_SLOTS = [
+  {
+    id: 's1', day: 'Today · Fri 01 Jan', time: '09:00 IST', utc: '03:30Z',
+    accountId: 'acc-go', handle: '@golang_verse', format: 'REPO_CARD_LEGACY', pillar: 'Go Bites',
+    source: 'GITHUB_DISCOVERY', state: 'QUEUED', jobStatus: 'COMPLETED', overdue: true, qa: 94,
+    topic: 'spf13/cobra — Build rock-solid CLIs in Go',
+    caption: 'Stop hand-rolling flag parsers in Go. Cobra powers kubectl, hugo, and gh CLI with composable subcommands, shell completions, and zero boilerplate.',
+    hashtags: '#golang #cli #opensource #devtools #cobra',
+    theme: 'neon',
+    slides: [
+      { tag: 'REPO · 39.2k ★', title: 'spf13/cobra', code: 'go get github.com/spf13/cobra' },
+      { tag: 'PAIN & CURE', title: 'flag.Parse() breaks at 4+ subcommands', code: '// Before: nested switch os.Args[1]' },
+      { tag: 'CODE DIFF', title: 'One command tree, auto help & flags', code: '+ root.AddCommand(serveCmd)\n+ serveCmd.Flags().Int("port", 8080, "")' },
+      { tag: 'HIGHLIGHTS', title: 'Auto bash/zsh/fish completion + hooks', code: 'PersistentPreRunE -> auth check' },
+      { tag: 'QUICKSTART', title: 'Ship your CLI in 30 seconds', code: 'cobra-cli init && cobra-cli add serve' },
+    ]
+  },
+  {
+    id: 's2', day: 'Today · Fri 01 Jan', time: '18:00 IST', utc: '12:30Z',
+    accountId: 'acc-go', handle: '@golang_verse', format: 'TUTORIAL', pillar: 'Go Bites',
+    source: 'TOPIC_BACKLOG', state: 'QUEUED', jobStatus: 'APPROVED', overdue: false, qa: 91,
+    topic: 'Bounded Worker Pools with errgroup in Go',
+    caption: 'Spawning an unbounded goroutine per request works until production traffic hits. Cap concurrency cleanly with errgroup.SetLimit(n) and context cancellation.',
+    hashtags: '#golang #concurrency #backend #softwareengineering',
+    theme: 'neon',
+    slides: [
+      { tag: 'TUTORIAL · 1/6', title: 'Bounded Worker Pools in Go', code: 'g, ctx := errgroup.WithContext(ctx)\ng.SetLimit(8)' },
+      { tag: 'STEP 1', title: 'Pass ctx down, never ignore cancel', code: 'for _, item := range jobs {\n  g.Go(func() error { ... })\n}' },
+      { tag: 'STEP 2', title: 'Fail fast on the first error', code: 'if err := g.Wait(); err != nil {\n  return err\n}' },
+      { tag: 'TAKEAWAY', title: 'Predictable RAM & backpressure', code: '8 workers max · 0 leaked goroutines' },
+    ]
+  },
+  {
+    id: 's3', day: 'Today · Fri 01 Jan', time: '09:00 IST', utc: '03:30Z',
+    accountId: 'acc-rust', handle: '@rust_systems', format: 'COMPARISON', pillar: 'Rust Systems',
+    source: 'TOPIC_BACKLOG', state: 'QUEUED', jobStatus: 'COMPLETED', overdue: false, qa: 96,
+    topic: 'tokio::sync::Mutex vs std::sync::Mutex',
+    caption: 'Holding a std::sync::Mutex across .await can deadlock your executor. Here is the exact decision rule so you pick the right lock every time.',
+    hashtags: '#rustlang #tokio #async #systemsprogramming',
+    theme: 'paper',
+    slides: [
+      { tag: 'VS TABLE · 1/6', title: 'tokio Mutex vs std Mutex', code: 'Never hold std lock across .await' },
+      { tag: 'BENCHMARK', title: 'Short critical section? std wins', code: 'std::Mutex: ~12ns uncontended' },
+      { tag: 'ASYNC RULE', title: 'IO inside lock? Use tokio::Mutex', code: 'let guard = m.lock().await;' },
+      { tag: 'SUMMARY', title: 'Rule of thumb in 1 table', code: 'CPU-only -> std | .await -> tokio' },
+    ]
+  },
+  {
+    id: 's4', day: 'Today · Fri 01 Jan', time: '18:00 IST', utc: '12:30Z',
+    accountId: 'acc-rust', handle: '@rust_systems', format: 'DIAGRAM_EXPLAINER', pillar: 'System Design',
+    source: null, state: 'ERROR', errorCode: 'NO_TOPIC', jobStatus: null, overdue: false, qa: null,
+    topic: 'No PENDING topic in backlog for DIAGRAM_EXPLAINER',
+    errorMessage: 'Add topics to the backlog or click "Invent Topic & Generate" to let Gemini draft one for this slot.',
+    caption: '', hashtags: '', theme: 'matte', slides: []
+  },
+  {
+    id: 's5', day: 'Tomorrow · Sat 02 Jan', time: '09:00 IST', utc: '03:30Z',
+    accountId: 'acc-go', handle: '@golang_verse', format: 'REPO_CARD_LEGACY', pillar: 'Go Bites',
+    source: 'GITHUB_DISCOVERY', state: 'QUEUED', jobStatus: 'COMPLETED', overdue: false, qa: 89,
+    topic: 'riverqueue/river — Fast Postgres job queue in Go',
+    caption: 'Enqueue background jobs inside the exact same Postgres transaction as your domain write. Zero Redis needed for transactional durability.',
+    hashtags: '#golang #postgresql #queues #distributedsystems',
+    theme: 'neon',
+    slides: [
+      { tag: 'REPO · 6.4k ★', title: 'riverqueue/river', code: 'riverClient.InsertTx(ctx, tx, args)' },
+      { tag: 'PAIN & CURE', title: 'Dual-write bugs vanish with tx', code: 'Commit DB + enqueue atomically' },
+      { tag: 'HIGHLIGHTS', title: 'Unique jobs · retries · cron', code: 'Uses SKIP LOCKED + pgx' },
+      { tag: 'QUICKSTART', title: 'Zero extra broker to operate', code: 'Postgres 13+ is all you need' },
+    ]
+  },
+  {
+    id: 's6', day: 'Tomorrow · Sat 02 Jan', time: '18:00 IST', utc: '12:30Z',
+    accountId: 'acc-go', handle: '@golang_verse', format: 'LISTICLE', pillar: 'Go Bites',
+    source: 'GEMINI_INVENTED', state: 'QUEUED', jobStatus: 'PUBLISHED', overdue: false, qa: 93,
+    topic: '5 Go HTTP Timeouts You Forgot to Set',
+    caption: 'Default http.Server and http.Client leave your service open to slowloris hangs. Set all 5 deadlines before shipping to prod.',
+    hashtags: '#golang #http #production #sre',
+    theme: 'neon',
+    slides: [
+      { tag: 'LISTICLE · 1/6', title: '5 HTTP Timeouts You Forgot', code: 'ReadHeaderTimeout: 5 * time.Second' },
+      { tag: 'ITEM 2', title: 'WriteTimeout & IdleTimeout', code: 'IdleTimeout: 60 * time.Second' },
+      { tag: 'ITEM 3', title: 'Transport Dial & TLS', code: 'TLSHandshakeTimeout: 5 * time.Second' },
+      { tag: 'CHECKLIST', title: 'Copy-paste safe defaults', code: '0 unbounded sockets in prod' },
+    ]
+  }
+];
+
+const INITIAL_TOPICS = [
+  { id: 't1', topic: 'Go context cancellation & leak debugging', format: 'TUTORIAL', pillar: 'Go Bites', scope: '@golang_verse', source: 'MANUAL', status: 'PENDING' },
+  { id: 't2', topic: 'PostgreSQL B-Tree vs GIN vs BRIN indexes', format: 'COMPARISON', pillar: 'System Design', scope: 'Shared', source: 'MANUAL', status: 'PENDING' },
+  { id: 't3', topic: 'Idempotency keys in payment webhooks', format: 'DIAGRAM_EXPLAINER', pillar: 'System Design', scope: 'Shared', source: 'GEMINI_INVENTED', status: 'PENDING' },
+  { id: 't4', topic: '7 Rust Clippy lints that catch real bugs', format: 'LISTICLE', pillar: 'Rust Systems', scope: '@rust_systems', source: 'MANUAL', status: 'PENDING' },
+];
+
+const STOCK_METERS = [
+  { format: 'REPO_CARD_LEGACY', label: 'Repo Cards (GitHub Auto)', count: null, pct: 100, color: 'var(--success)' },
+  { format: 'TUTORIAL', label: 'TUTORIAL', count: 1, pct: 25, color: 'var(--warn)' },
+  { format: 'COMPARISON', label: 'COMPARISON', count: 3, pct: 75, color: 'var(--cyan)' },
+  { format: 'DIAGRAM_EXPLAINER', label: 'DIAGRAM_EXPLAINER', count: 0, pct: 4, color: 'var(--danger)' },
+  { format: 'LISTICLE', label: 'LISTICLE', count: 2, pct: 50, color: 'var(--cyan)' },
+];
+
+let state = {
+  opt: 'A',
+  mode: 'populated', // populated | attention | quota | empty
+  vp: 'desktop',
+  subTab: 'inbox',   // inbox | backlog | schedule (for Option A)
+  selectedSlotId: 's1',
+  slideIdx: 0,
+  accountFilter: 'ALL',
+  slots: structuredClone(INITIAL_SLOTS),
+  topics: structuredClone(INITIAL_TOPICS),
+  rotation: structuredClone(INITIAL_ROTATION),
+  drawer: null, // { type: 'slot'|'schedule'|'backlog', id }
+  accOpen: { schedule: true, stock: true, quick: false },
+  toast: null,
+};
+
+let toastTimer = null;
+function showToast(msg) {
+  state.toast = msg;
+  renderToast();
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { state.toast = null; renderToast(); }, 3200);
+}
+
+function getVisibleSlots() {
+  if (state.mode === 'empty') return [];
+  let list = state.slots.filter(s => state.accountFilter === 'ALL' || s.accountId === state.accountFilter);
+  if (state.mode === 'attention') {
+    list = list.filter(s => s.state === 'ERROR' || s.overdue);
+  }
+  return list;
+}
+
+function statusBadge(slot) {
+  if (slot.state === 'ERROR') return `<span class="badge b-err">${slot.errorCode || 'ERROR'}</span>`;
+  if (slot.state === 'SKIPPED') return `<span class="badge b-neutral">SKIPPED</span>`;
+  if (slot.jobStatus === 'PUBLISHED') return `<span class="badge b-ok">PUBLISHED</span>`;
+  if (slot.jobStatus === 'APPROVED') return `<span class="badge b-sched">SCHEDULED</span>`;
+  if (slot.overdue) return `<span class="badge b-warn">OVERDUE · READY</span>`;
+  if (slot.jobStatus === 'COMPLETED') return `<span class="badge b-warn">AWAITING</span>`;
+  return `<span class="badge b-info">${slot.jobStatus || 'QUEUED'}</span>`;
+}
+
+function renderSlideArt(slide, theme = 'neon', big = false, progressPct = 50, idx = 1, total = 5) {
+  const cls = `slide-art ${theme === 'paper' ? 'paper' : theme === 'matte' ? 'matte' : ''} ${big ? 'big' : ''}`;
+  if (!slide) {
+    return `<div class="${cls}" style="align-items:center;justify-content:center;text-align:center;">
+      <span class="badge b-err">NO SLIDES YET</span>
+      <span class="muted" style="font-size:0.7rem;margin-top:8px;">Waiting for topic</span>
+    </div>`;
+  }
+  return `<div class="${cls}">
+    <div>
+      <div class="sa-bar"><span style="width:${progressPct}%"></span></div>
+      <div class="sa-top" style="margin-top:6px;"><span>${slide.tag}</span><span>${idx}/${total}</span></div>
+      <div class="sa-title">${slide.title}</div>
+    </div>
+    <div class="sa-code">${slide.code.replace(/\n/g, '<br/>')}</div>
+    <div class="sa-foot"><span>${theme === 'paper' ? '@rust_systems' : '@golang_verse'}</span><span>Swipe →</span></div>
+  </div>`;
+}
+
+function renderShellHeader(extraRight = '') {
+  return `
+    <div class="app-nav">
+      <div class="app-nav-links">
+        <span class="nav-item">Classic Studio</span>
+        <span class="nav-item active">Auto-Generate (API)</span>
+        <span class="nav-item">Publish Queue</span>
+        <span class="nav-item">Insights</span>
+      </div>
+      <button type="button" class="acct-btn" onclick="showToast('Opens Manage Accounts modal')">
+        <span class="dot dot-amber"></span> Accounts (2)
+      </button>
+    </div>
+    <div class="page-head">
+      <div class="page-head-left">
+        <span class="page-logo">AUTO-GEN</span>
+        <h1 class="page-title">Auto Carousel Generator</h1>
+        <div class="seg" role="tablist" aria-label="Generator Mode">
+          <button type="button" onclick="showToast('Switches to untouched Manual Generator (#/auto)')">Manual Generator</button>
+          <button type="button" class="active">Daily Auto-Queue</button>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <select class="input" style="width:auto;padding:6px 10px;font-size:0.76rem;" onchange="state.accountFilter=this.value; render();">
+          <option value="ALL" ${state.accountFilter==='ALL'?'selected':''}>All Accounts (2)</option>
+          ${ACCOUNTS.map(a => `<option value="${a.id}" ${state.accountFilter===a.id?'selected':''}>${a.handle}</option>`).join('')}
+        </select>
+        ${extraRight}
+      </div>
+    </div>
+  `;
+}
+
+function renderQuotaBanner() {
+  if (state.mode !== 'quota') return '';
+  return `<div class="banner banner-err" role="alert">
+    <div class="banner-body">
+      <strong>Gemini API quota exceeded for model gemini-3.5-flash (HTTP 429)</strong>
+      <span>Topic invention paused cleanly — existing scheduled slots and backlog remain intact.</span>
+      <div class="banner-meta">
+        <span class="badge b-err">CODE: AI_QUOTA_EXCEEDED</span>
+        <span class="badge b-neutral">MODEL: gemini-3.5-flash</span>
+        <span class="badge b-neutral">LIMIT: 20</span>
+        <span class="badge b-warn">RETRY IN: 2m 14s</span>
+      </div>
+    </div>
+    <button type="button" class="btn btn-sm btn-ghost" onclick="state.mode='populated'; syncProtoBtns(); render();">Dismiss</button>
+  </div>`;
+}
+
+function renderEmptyState() {
+  return `<div class="empty-box">
+    <span class="badge b-info">READY TO AUTOMATE</span>
+    <h2 style="margin:4px 0;font-size:1.05rem;">Set up your 9:00 AM &amp; 6:00 PM IST schedule</h2>
+    <p class="muted" style="max-width:440px;margin:0;line-height:1.5;">
+      Carousels generate the night before at <strong>20:00 IST</strong> and pause at <strong>COMPLETED</strong> until you approve them. Nothing posts automatically without your click.
+    </p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:6px;">
+      <button type="button" class="btn btn-primary" onclick="state.mode='populated'; syncProtoBtns(); render();">Load Sample Schedule</button>
+      <button type="button" class="btn" onclick="openDrawer('schedule','acc-go')">Configure First Account</button>
+    </div>
+  </div>`;
+}
+
+function slotApprove(id) {
+  const s = state.slots.find(x => x.id === id);
+  if (!s) return;
+  if (s.overdue) {
+    s.jobStatus = 'APPROVED';
+    s.overdue = false;
+    showToast(`Approved overdue slot — publishing immediately on next 60s tick (${s.handle}).`);
+  } else {
+    s.jobStatus = 'APPROVED';
+    showToast(`Approved! Scheduled to publish at ${s.time} (${s.handle}).`);
+  }
+  render();
+}
+
+function slotSkip(id) {
+  const s = state.slots.find(x => x.id === id);
+  if (!s) return;
+  s.state = 'SKIPPED';
+  showToast(`Skipped ${s.time} (${s.handle}).`);
+  render();
+}
+
+function slotInventAndGen(id) {
+  if (state.mode === 'quota') {
+    showToast('Blocked by Gemini 429 quota — retry in 2m 14s.');
+    return;
+  }
+  const s = state.slots.find(x => x.id === id);
+  if (!s) return;
+  s.state = 'QUEUED';
+  s.errorCode = null;
+  s.errorMessage = null;
+  s.source = 'GEMINI_INVENTED';
+  s.jobStatus = 'COMPLETED';
+  s.qa = 92;
+  s.topic = 'Zero-Copy Parsing Pipeline in Rust';
+  s.caption = 'Cut allocations by 80% when ingesting high-volume JSON logs with borrowed slices and streaming buffers.';
+  s.hashtags = '#rustlang #performance #systems';
+  s.slides = [
+    { tag: 'DIAGRAM · 1/6', title: 'Zero-Copy Parsing Pipeline', code: 'BufReader -> &str slices -> Sink' },
+    { tag: 'STAGE 1', title: 'Borrow instead of .to_owned()', code: 'struct LogView<\'a> { msg: &\'a str }' },
+    { tag: 'STAGE 2', title: 'Reuse scratch buffers', code: 'buf.clear(); reader.read_line(&mut buf)?;' },
+    { tag: 'RESULT', title: '4.1x faster · flat heap', code: '0 heap allocs per log line' },
+  ];
+  showToast('Gemini invented a topic and queued generation — ready to approve!');
+  render();
+}
+
+function inventBacklogTopics() {
+  if (state.mode === 'quota') {
+    showToast('Gemini 429 quota reached — retry in 2m 14s.');
+    return;
+  }
+  state.topics.unshift(
+    { id: 't' + Date.now(), topic: 'Consistent hashing rings explained visually', format: 'DIAGRAM_EXPLAINER', pillar: 'System Design', scope: 'Shared', source: 'GEMINI_INVENTED', status: 'PENDING' },
+    { id: 't' + (Date.now() + 1), topic: 'Event-driven retries with DLQ & backoff', format: 'DIAGRAM_EXPLAINER', pillar: 'System Design', scope: 'Shared', source: 'GEMINI_INVENTED', status: 'PENDING' }
+  );
+  showToast('Gemini added 2 unique DIAGRAM_EXPLAINER topics to backlog.');
+  render();
+}
+
+function renderScheduleEditor(accountId) {
+  const acc = ACCOUNTS.find(a => a.id === accountId) || ACCOUNTS[0];
+  return `
+    <div style="display:flex;flex-direction:column;gap:12px;">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+        <div>
+          <label class="field-label">Account</label>
+          <select class="input">${ACCOUNTS.map(a => `<option ${a.id===acc.id?'selected':''}>${a.handle} (${a.status})</option>`).join('')}</select>
+        </div>
+        <div>
+          <label class="field-label">Brand Kit</label>
+          <select class="input"><option>Go-AI Tech Neon</option><option>Editorial Paper</option><option>Matte Dark</option></select>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 12px;background:var(--shell-nav);border:1px solid var(--border);border-radius:var(--radius-sm);">
+        <div>
+          <div style="font-size:0.82rem;font-weight:700;">Night-Before Automation</div>
+          <div class="muted" style="font-size:0.72rem;">Runs at 20:00 IST for tomorrow's slots. Never auto-publishes.</div>
+        </div>
+        <span class="badge b-ok">ON</span>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;">
+        <div><label class="field-label">Timezone</label><input class="input mono" value="Asia/Kolkata" /></div>
+        <div><label class="field-label">Generate At</label><input class="input mono" value="20:00" /></div>
+        <div><label class="field-label">Publish Slots</label><input class="input mono" value="09:00, 18:00" /></div>
+      </div>
+      <div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+          <span class="field-label" style="margin:0;">Fixed Mixed Rotation (Cursor → Step #${acc.cursor + 1})</span>
+          <button type="button" class="btn btn-sm" onclick="state.rotation.push({pillar:'Go Bites',tone:'educational',format:'LISTICLE',slides:6}); render();">+ Add Step</button>
+        </div>
+        ${state.rotation.map((r, i) => `
+          <div class="rot-row">
+            <span class="rot-idx">${i === acc.cursor ? '▶' : '#'+(i+1)}</span>
+            <input class="input" style="padding:5px 8px;font-size:0.75rem;" value="${r.pillar}" />
+            <select class="input" style="padding:5px 6px;font-size:0.74rem;"><option>${r.tone}</option></select>
+            <select class="input" style="padding:5px 6px;font-size:0.72rem;"><option>${r.format}</option></select>
+            <input class="input mono" style="padding:5px 6px;font-size:0.74rem;" value="${r.slides}" ${r.format==='REPO_CARD_LEGACY'?'disabled':''} />
+            <button type="button" class="btn btn-sm btn-ghost" onclick="state.rotation.splice(${i},1); render();">✕</button>
+          </div>
+        `).join('')}
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button type="button" class="btn btn-primary" onclick="showToast('Schedule saved for ${acc.handle}.')">Save Schedule</button>
+        <button type="button" class="btn" onclick="showToast('Queued tomorrow\\'s 09:00 & 18:00 IST slots (idempotent).')">Generate Tomorrow Now</button>
+      </div>
+    </div>
+  `;
+}
+
+function renderBacklogManager() {
+  return `
+    <div style="display:flex;flex-direction:column;gap:12px;">
+      <div class="banner banner-warn" style="margin:0;">
+        <div class="banner-body">
+          <strong>Low stock: DIAGRAM_EXPLAINER has 0 pending topics</strong>
+          <span>Overnight runs fail loudly with a webhook alert unless topped up (or invent via button below).</span>
+        </div>
+        <button type="button" class="btn btn-sm btn-primary" onclick="inventBacklogTopics()">✦ Invent 2 Topics (Gemini)</button>
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <h3 class="card-title">Bulk Add Topics</h3>
+          <span class="badge b-neutral">1 per line · deduped</span>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-bottom:8px;">
+          <div><label class="field-label">Deck Format</label><select class="input"><option>DIAGRAM_EXPLAINER</option><option>TUTORIAL</option><option>COMPARISON</option><option>LISTICLE</option><option>REPO_CARD_LEGACY</option></select></div>
+          <div><label class="field-label">Pillar</label><input class="input" value="System Design" /></div>
+          <div><label class="field-label">Account Scope</label><select class="input"><option>Shared (All Accounts)</option><option>@golang_verse</option><option>@rust_systems</option></select></div>
+        </div>
+        <textarea class="input" placeholder="Consistent hashing rings explained&#10;Write-ahead logging in PostgreSQL"></textarea>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+          <button type="button" class="btn btn-primary btn-sm" onclick="showToast('Added topics to backlog (duplicates skipped).')">+ Add to Backlog</button>
+          <button type="button" class="btn btn-sm" onclick="inventBacklogTopics()">✦ Invent with Gemini</button>
+        </div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:6px;">
+        ${state.topics.map(t => `
+          <div class="topic-item">
+            <div style="min-width:0;">
+              <div style="font-size:0.82rem;font-weight:600;">${t.topic}</div>
+              <div class="muted" style="font-size:0.71rem;">${t.format} · ${t.pillar} · ${t.scope} · ${t.source === 'GEMINI_INVENTED' ? 'Gemini' : 'Manual'}</div>
+            </div>
+            <div style="display:flex;gap:6px;align-items:center;">
+              <span class="badge b-ok">${t.status}</span>
+              <button type="button" class="btn btn-sm btn-ghost" onclick="state.topics=state.topics.filter(x=>x.id!=='${t.id}'); render();">Delete</button>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  `;
+}
+
+/* ================= OPTION A ================= */
+function renderOptionA() {
+  const slots = getVisibleSlots();
+  const awaiting = slots.filter(s => s.jobStatus === 'COMPLETED').length;
+  const overdue = slots.filter(s => s.overdue).length;
+  const blocked = slots.filter(s => s.state === 'ERROR').length;
+  const scheduled = slots.filter(s => s.jobStatus === 'APPROVED').length;
+  const sel = slots.find(s => s.id === state.selectedSlotId) || slots[0] || null;
+  if (sel && sel.id !== state.selectedSlotId) { state.selectedSlotId = sel.id; state.slideIdx = 0; }
+
+  const byDay = {};
+  for (const s of slots) (byDay[s.day] ||= []).push(s);
+
+  return `
+    ${renderShellHeader(`<button type="button" class="btn btn-primary btn-sm" onclick="showToast('Triggered tomorrow\\'s 09:00 & 18:00 IST slots (idempotent).')">✦ Generate Tomorrow Now</button>`)}
+    <div class="page-body">
+      ${renderQuotaBanner()}
+      ${state.mode === 'empty' ? renderEmptyState() : `
+        <div class="kpi-row">
+          <div class="kpi"><span class="kpi-label">Awaiting Approval</span><span class="kpi-val" style="color:var(--warn)">${awaiting}</span></div>
+          <div class="kpi"><span class="kpi-label">Overdue (Pub Now)</span><span class="kpi-val" style="color:var(--warn)">${overdue}</span></div>
+          <div class="kpi"><span class="kpi-label">Scheduled IST</span><span class="kpi-val" style="color:var(--scheduled)">${scheduled}</span></div>
+          <div class="kpi"><span class="kpi-label">Blocked (NO_TOPIC)</span><span class="kpi-val" style="color:var(--danger)">${blocked}</span></div>
+        </div>
+        <div class="subtabs" role="tablist">
+          <button type="button" class="subtab ${state.subTab==='inbox'?'active':''}" onclick="state.subTab='inbox'; render();">
+            Review Inbox <span class="count-chip warn">${awaiting + blocked}</span>
+          </button>
+          <button type="button" class="subtab ${state.subTab==='backlog'?'active':''}" onclick="state.subTab='backlog'; render();">
+            Topic Backlog <span class="count-chip err">1 low</span>
+          </button>
+          <button type="button" class="subtab ${state.subTab==='schedule'?'active':''}" onclick="state.subTab='schedule'; render();">
+            Schedules &amp; Rotation <span class="count-chip">2 ON</span>
+          </button>
+        </div>
+
+        ${state.subTab === 'schedule' ? `<div class="card">${renderScheduleEditor('acc-go')}</div>` : ''}
+        ${state.subTab === 'backlog' ? renderBacklogManager() : ''}
+        ${state.subTab === 'inbox' ? `
+          <div class="desk-grid">
+            <div>
+              ${Object.entries(byDay).map(([day, items]) => `
+                <div class="day-group-label"><span>${day}</span><span>${items.length} slot${items.length===1?'':'s'}</span></div>
+                ${items.map(s => `
+                  <button type="button" class="inbox-item ${sel && sel.id===s.id?'selected':''} ${s.overdue?'overdue':''} ${s.state==='ERROR'?'error':''}" onclick="state.selectedSlotId='${s.id}'; state.slideIdx=0; render();">
+                    <div class="inbox-top">
+                      <span class="mono" style="font-size:0.74rem;font-weight:700;">${s.time}</span>
+                      ${statusBadge(s)}
+                    </div>
+                    <p class="inbox-topic">${s.topic}</p>
+                    <div class="inbox-sub">
+                      <span>${s.handle}</span>
+                      <span>· ${s.format}</span>
+                      ${s.qa ? `<span>· QA ${s.qa}</span>` : ''}
+                    </div>
+                  </button>
+                `).join('')}
+              `).join('')}
+            </div>
+
+            ${sel ? `
+              <div class="review-pane">
+                <div class="page-head" style="background:transparent;">
+                  <div>
+                    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                      <span class="mono" style="font-size:0.82rem;font-weight:700;">${sel.day} · ${sel.time}</span>
+                      <span class="muted">(${sel.utc})</span>
+                      ${statusBadge(sel)}
+                    </div>
+                    <div class="muted" style="margin-top:3px;">${sel.handle} · ${sel.format} · ${sel.pillar}${sel.source ? ' · ' + sel.source : ''}</div>
+                  </div>
+                  ${sel.qa ? `<span class="badge b-ok">QA ${sel.qa}/100</span>` : ''}
+                </div>
+
+                ${sel.state === 'ERROR' ? `
+                  <div style="padding:24px;display:flex;flex-direction:column;gap:12px;align-items:flex-start;">
+                    <div class="banner banner-err" style="width:100%;margin:0;">
+                      <div class="banner-body">
+                        <strong>${sel.errorCode}: ${sel.topic}</strong>
+                        <span>${sel.errorMessage}</span>
+                      </div>
+                    </div>
+                    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                      <button type="button" class="btn btn-primary" onclick="slotInventAndGen('${sel.id}')">✦ Invent Topic &amp; Generate (Gemini)</button>
+                      <button type="button" class="btn" onclick="state.subTab='backlog'; render();">Add to Backlog Manually</button>
+                    </div>
+                  </div>
+                ` : `
+                  ${sel.overdue ? `<div class="banner banner-warn" style="margin:12px 16px 0;"><div class="banner-body"><strong>Past slot — approving publishes immediately</strong><span>Scheduled time (${sel.time}) has passed. Clicking below publishes on the next 60s poll.</span></div></div>` : ''}
+                  <div class="review-body">
+                    <div>
+                      ${renderSlideArt(sel.slides[state.slideIdx], sel.theme, true, ((state.slideIdx+1)/Math.max(1,sel.slides.length))*100, state.slideIdx+1, sel.slides.length)}
+                      <div class="review-scrubber">
+                        <button type="button" class="btn btn-sm" ${state.slideIdx===0?'disabled':''} onclick="state.slideIdx--; render();">‹ Prev</button>
+                        <span class="mono muted">Slide ${state.slideIdx+1} of ${sel.slides.length}</span>
+                        <button type="button" class="btn btn-sm" ${state.slideIdx>=sel.slides.length-1?'disabled':''} onclick="state.slideIdx++; render();">Next ›</button>
+                      </div>
+                    </div>
+                    <div>
+                      <span class="field-label">Topic</span>
+                      <div style="font-size:1rem;font-weight:700;margin-bottom:12px;">${sel.topic}</div>
+                      <span class="field-label">Generated Caption</span>
+                      <p class="caption-box">${sel.caption}</p>
+                      <div class="hash-line">${sel.hashtags}</div>
+                      <div style="margin-top:14px;display:flex;gap:6px;flex-wrap:wrap;">
+                        <span class="badge b-neutral">4:5 · 1080×1350</span>
+                        <span class="badge b-neutral">Brand Kit: ${sel.theme==='paper'?'Editorial Paper':'Go-AI Tech Neon'}</span>
+                      </div>
+                    </div>
+                  </div>
+                `}
+
+                <div class="review-footer">
+                  <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                    <button type="button" class="btn btn-ghost btn-sm" onclick="showToast('Opens job inside Publish Queue drawer')">Open in Queue ↗</button>
+                    <button type="button" class="btn btn-sm" onclick="showToast('Re-queued generation for ${sel.time}')">↻ Regenerate</button>
+                    <button type="button" class="btn btn-danger-ghost btn-sm" onclick="slotSkip('${sel.id}')">Skip Slot</button>
+                  </div>
+                  ${sel.jobStatus === 'COMPLETED' ? `
+                    <button type="button" class="btn ${sel.overdue?'btn-warn':'btn-primary'}" onclick="slotApprove('${sel.id}')">
+                      ✓ ${sel.overdue ? 'Approve & Publish Now' : 'Approve for ' + sel.time}
+                    </button>
+                  ` : sel.jobStatus === 'APPROVED' ? `<span class="badge b-sched">Ready · Auto-publishes at ${sel.time}</span>` : ''}
+                </div>
+              </div>
+            ` : ''}
+          </div>
+        ` : ''}
+      `}
+    </div>
+  `;
+}
+
+/* ================= OPTION B ================= */
+function renderOptionB() {
+  const slots = getVisibleSlots();
+  const rows = [
+    { day: 'Today · 01 Jan', time: '09:00 IST', utc: '03:30Z' },
+    { day: 'Today · 01 Jan', time: '18:00 IST', utc: '12:30Z' },
+    { day: 'Tomorrow · 02 Jan', time: '09:00 IST', utc: '03:30Z' },
+    { day: 'Tomorrow · 02 Jan', time: '18:00 IST', utc: '12:30Z' },
+  ];
+  const visibleAccounts = ACCOUNTS.filter(a => state.accountFilter === 'ALL' || a.id === state.accountFilter);
+
+  return `
+    ${renderShellHeader(`
+      <button type="button" class="btn btn-sm" onclick="openDrawer('backlog')">Topic Backlog (1 low)</button>
+      <button type="button" class="btn btn-primary btn-sm" onclick="showToast('Generated tomorrow\\'s slots for all enabled accounts.')">✦ Run All Tomorrow</button>
+    `)}
+    <div class="page-body">
+      ${renderQuotaBanner()}
+      ${state.mode === 'empty' ? renderEmptyState() : `
+        <div class="bcast-wrap">
+          <div class="bcast-grid" style="${state.vp==='desktop' ? `grid-template-columns:130px repeat(${visibleAccounts.length}, minmax(260px,1fr));` : ''}">
+            <div class="bcast-time-cell" style="background:transparent;border-style:dashed;">
+              <span class="kpi-label">IST Slots</span>
+              <span class="muted" style="font-size:0.7rem;">Night-before @ 20:00</span>
+            </div>
+            ${visibleAccounts.map(a => `
+              <div class="bcast-col-head">
+                <div>
+                  <div style="font-size:0.86rem;font-weight:700;display:flex;align-items:center;gap:6px;">
+                    <span class="dot ${a.status==='ACTIVE'?'dot-green':'dot-amber'}"></span> ${a.handle}
+                  </div>
+                  <div class="muted mono" style="font-size:0.66rem;">ON · ${a.genAt} IST · Step #${a.cursor+1}/4 · ${a.kit}</div>
+                </div>
+                <button type="button" class="btn btn-sm btn-ghost" onclick="openDrawer('schedule','${a.id}')">⚙ Schedule</button>
+              </div>
+            `).join('')}
+
+            ${rows.map(r => `
+              <div class="bcast-time-cell">
+                <span class="mono" style="font-size:0.86rem;font-weight:700;">${r.time}</span>
+                <span class="muted" style="font-size:0.71rem;">${r.day}</span>
+                <span class="muted mono" style="font-size:0.62rem;">${r.utc}</span>
+              </div>
+              ${visibleAccounts.map(a => {
+                const s = slots.find(x => x.accountId === a.id && x.time === r.time && x.day.includes(r.day.split('·')[1].trim()));
+                if (!s) {
+                  return `<div class="bcast-slot" style="border-style:dashed;justify-content:center;align-items:center;min-height:130px;">
+                    <span class="muted" style="font-size:0.74rem;">Unscheduled</span>
+                    <button type="button" class="btn btn-sm" onclick="showToast('Generates slot for ${a.handle} at ${r.time}')">+ Generate Slot</button>
+                  </div>`;
+                }
+                return `<div class="bcast-slot ${s.overdue?'overdue':''} ${s.state==='ERROR'?'error':''}" onclick="openDrawer('slot','${s.id}')">
+                  <div class="inbox-top">
+                    <span class="badge b-neutral">${s.format.replace('_LEGACY','')}</span>
+                    ${statusBadge(s)}
+                  </div>
+                  ${s.state==='ERROR' ? `
+                    <div style="font-size:0.8rem;font-weight:600;color:#FECACA;">${s.topic}</div>
+                    <div class="muted" style="font-size:0.72rem;">Alert sent to webhook. Fill manually or invent with Gemini.</div>
+                    <div class="bcast-slot-actions">
+                      <button type="button" class="btn btn-sm btn-primary" onclick="event.stopPropagation(); slotInventAndGen('${s.id}')">✦ Invent &amp; Gen</button>
+                    </div>
+                  ` : `
+                    <div class="thumb-strip">
+                      ${s.slides.slice(0,4).map((sl, idx) => renderSlideArt(sl, s.theme, false, (idx+1)*25, idx+1, s.slides.length)).join('')}
+                    </div>
+                    <div style="font-size:0.82rem;font-weight:700;line-height:1.25;">${s.topic}</div>
+                    <div class="bcast-slot-actions">
+                      ${s.jobStatus==='COMPLETED' ? `<button type="button" class="btn btn-sm ${s.overdue?'btn-warn':'btn-primary'}" onclick="event.stopPropagation(); slotApprove('${s.id}')">${s.overdue?'Approve & Pub Now':'✓ Approve'}</button>` : ''}
+                      <button type="button" class="btn btn-sm btn-ghost" onclick="event.stopPropagation(); openDrawer('slot','${s.id}')">Inspect</button>
+                    </div>
+                  `}
+                </div>`;
+              }).join('')}
+            `).join('')}
+          </div>
+        </div>
+
+        <div class="stock-strip">
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <span class="kpi-label">Mixed Topic Backlog</span>
+            <div class="stock-pills">
+              ${STOCK_METERS.map(m => `<span class="stock-pill ${m.count===0?'low':''}">${m.format}: ${m.count===null?'AUTO':m.count}${m.count===0?' ⚠':''}</span>`).join('')}
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-sm" onclick="openDrawer('backlog')">Manage Backlog</button>
+            <button type="button" class="btn btn-sm btn-primary" onclick="inventBacklogTopics()">✦ Invent 2 Topics</button>
+          </div>
+        </div>
+      `}
+    </div>
+  `;
+}
+
+/* ================= OPTION C ================= */
+function renderOptionC() {
+  const slots = getVisibleSlots();
+  const overdue = slots.filter(s => s.overdue).length;
+  const blocked = slots.filter(s => s.state === 'ERROR').length;
+
+  return `
+    ${renderShellHeader(`<button type="button" class="btn btn-primary btn-sm" onclick="showToast('Triggered tomorrow\\'s slots sequentially.')">✦ Generate Tomorrow Now</button>`)}
+    <div class="page-body">
+      ${renderQuotaBanner()}
+      ${state.mode === 'empty' ? renderEmptyState() : `
+        ${(overdue || blocked) ? `
+          <div class="banner banner-warn">
+            <div class="banner-body">
+              <strong>Needs Attention: ${overdue} overdue · ${blocked} missing topic</strong>
+              <span>Overdue slots publish immediately on approval. Missing topics require backlog or one-click Gemini invention.</span>
+            </div>
+            <button type="button" class="btn btn-sm" onclick="openDrawer('backlog')">Top Up Backlog</button>
+          </div>
+        ` : ''}
+
+        <div class="cockpit-grid">
+          <aside>
+            <div class="accordion">
+              <button type="button" class="acc-head" onclick="state.accOpen.schedule=!state.accOpen.schedule; render();">
+                <span>Schedule Summary (2 ON)</span><span>${state.accOpen.schedule?'▾':'▸'}</span>
+              </button>
+              ${state.accOpen.schedule ? `
+                <div class="acc-body">
+                  ${ACCOUNTS.map(a => `
+                    <div style="display:flex;justify-content:space-between;align-items:center;padding:8px;background:var(--shell-nav);border:1px solid var(--border);border-radius:8px;">
+                      <div>
+                        <div style="font-size:0.8rem;font-weight:700;">${a.handle}</div>
+                        <div class="muted mono" style="font-size:0.65rem;">${a.genAt} → ${a.slots.join(', ')} IST</div>
+                      </div>
+                      <button type="button" class="btn btn-sm btn-ghost" onclick="openDrawer('schedule','${a.id}')">Edit</button>
+                    </div>
+                  `).join('')}
+                </div>
+              ` : ''}
+            </div>
+
+            <div class="accordion">
+              <button type="button" class="acc-head" onclick="state.accOpen.stock=!state.accOpen.stock; render();">
+                <span>Topic Stock Meters</span><span>${state.accOpen.stock?'▾':'▸'}</span>
+              </button>
+              ${state.accOpen.stock ? `
+                <div class="acc-body">
+                  ${STOCK_METERS.map(m => `
+                    <div class="meter-row">
+                      <div class="meter-top">
+                        <span>${m.label}</span>
+                        <span style="color:${m.color}">${m.count===null?'GitHub':m.count+' left'}</span>
+                      </div>
+                      <div class="meter-bar"><span style="width:${m.pct}%;background:${m.color}"></span></div>
+                    </div>
+                  `).join('')}
+                  <div style="display:flex;gap:6px;margin-top:4px;">
+                    <button type="button" class="btn btn-sm btn-primary" style="flex:1;" onclick="inventBacklogTopics()">✦ Invent 2</button>
+                    <button type="button" class="btn btn-sm" onclick="openDrawer('backlog')">Manage</button>
+                  </div>
+                </div>
+              ` : ''}
+            </div>
+
+            <div class="accordion">
+              <button type="button" class="acc-head" onclick="state.accOpen.quick=!state.accOpen.quick; render();">
+                <span>Quick Bulk Add</span><span>${state.accOpen.quick?'▾':'▸'}</span>
+              </button>
+              ${state.accOpen.quick ? `
+                <div class="acc-body">
+                  <select class="input"><option>DIAGRAM_EXPLAINER</option><option>TUTORIAL</option><option>COMPARISON</option></select>
+                  <textarea class="input" placeholder="1 topic per line..."></textarea>
+                  <button type="button" class="btn btn-primary btn-sm" onclick="showToast('Added topics to backlog.')">+ Add Topics</button>
+                </div>
+              ` : ''}
+            </div>
+          </aside>
+
+          <section class="cockpit-cards">
+            ${slots.map(s => `
+              <article class="c-card ${s.overdue?'overdue':''} ${s.state==='ERROR'?'error':''}">
+                <div class="inbox-top">
+                  <span class="mono" style="font-size:0.74rem;font-weight:700;">${s.day.split('·')[0].trim()} · ${s.time}</span>
+                  ${statusBadge(s)}
+                </div>
+                <div class="muted" style="font-size:0.71rem;">${s.handle} · ${s.format}${s.qa?` · QA ${s.qa}`:''}</div>
+                ${s.state==='ERROR' ? `
+                  <div class="banner banner-err" style="margin:0;">
+                    <div class="banner-body">
+                      <strong>${s.topic}</strong>
+                      <span>${s.errorMessage}</span>
+                    </div>
+                  </div>
+                  <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:auto;">
+                    <button type="button" class="btn btn-sm btn-primary" onclick="slotInventAndGen('${s.id}')">✦ Invent &amp; Generate</button>
+                    <button type="button" class="btn btn-sm btn-ghost" onclick="slotSkip('${s.id}')">Skip</button>
+                  </div>
+                ` : `
+                  <div class="thumb-strip">
+                    ${s.slides.slice(0,4).map((sl, idx) => renderSlideArt(sl, s.theme, false, (idx+1)*25, idx+1, s.slides.length)).join('')}
+                  </div>
+                  <div style="font-size:0.86rem;font-weight:700;line-height:1.25;">${s.topic}</div>
+                  <p class="muted" style="margin:0;font-size:0.74rem;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">${s.caption}</p>
+                  <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:auto;">
+                    ${s.jobStatus==='COMPLETED' ? `<button type="button" class="btn btn-sm ${s.overdue?'btn-warn':'btn-primary'}" onclick="slotApprove('${s.id}')">${s.overdue?'Approve & Pub Now':'✓ Approve'}</button>` : ''}
+                    <button type="button" class="btn btn-sm" onclick="openDrawer('slot','${s.id}')">Preview</button>
+                    <button type="button" class="btn btn-sm btn-ghost" onclick="slotSkip('${s.id}')">Skip</button>
+                  </div>
+                `}
+              </article>
+            `).join('')}
+          </section>
+        </div>
+      `}
+    </div>
+  `;
+}
+
+/* ================= DRAWERS ================= */
+function openDrawer(type, id = null) {
+  state.drawer = { type, id };
+  state.slideIdx = 0;
+  renderDrawer();
+}
+function closeDrawer() {
+  state.drawer = null;
+  renderDrawer();
+}
+
+function renderDrawer() {
+  const root = document.getElementById('drawer-root');
+  if (!state.drawer) { root.innerHTML = ''; return; }
+  let title = '';
+  let body = '';
+  let foot = `<button type="button" class="btn btn-ghost" onclick="closeDrawer()">Close</button>`;
+
+  if (state.drawer.type === 'schedule') {
+    title = 'Edit Schedule & Rotation';
+    body = renderScheduleEditor(state.drawer.id);
+  } else if (state.drawer.type === 'backlog') {
+    title = 'Mixed Topic Backlog';
+    body = renderBacklogManager();
+  } else if (state.drawer.type === 'slot') {
+    const s = state.slots.find(x => x.id === state.drawer.id);
+    if (!s) { root.innerHTML = ''; return; }
+    title = `${s.handle} · ${s.time}`;
+    if (s.state === 'ERROR') {
+      body = `
+        <div class="banner banner-err" style="margin:0;">
+          <div class="banner-body"><strong>${s.errorCode}</strong><span>${s.errorMessage}</span></div>
+        </div>
+        <button type="button" class="btn btn-primary" onclick="slotInventAndGen('${s.id}'); closeDrawer();">✦ Invent Topic &amp; Generate (Gemini)</button>
+      `;
+    } else {
+      body = `
+        ${s.overdue ? `<div class="banner banner-warn" style="margin:0;"><strong>Past slot — approving publishes immediately</strong></div>` : ''}
+        ${renderSlideArt(s.slides[state.slideIdx], s.theme, true, ((state.slideIdx+1)/Math.max(1,s.slides.length))*100, state.slideIdx+1, s.slides.length)}
+        <div class="review-scrubber">
+          <button type="button" class="btn btn-sm" ${state.slideIdx===0?'disabled':''} onclick="state.slideIdx--; renderDrawer();">‹ Prev</button>
+          <span class="mono muted">Slide ${state.slideIdx+1}/${s.slides.length}</span>
+          <button type="button" class="btn btn-sm" ${state.slideIdx>=s.slides.length-1?'disabled':''} onclick="state.slideIdx++; renderDrawer();">Next ›</button>
+        </div>
+        <div><span class="field-label">Topic</span><div style="font-weight:700;">${s.topic}</div></div>
+        <div><span class="field-label">Caption</span><p class="caption-box">${s.caption}</p><div class="hash-line">${s.hashtags}</div></div>
+      `;
+      if (s.jobStatus === 'COMPLETED') {
+        foot += `<button type="button" class="btn ${s.overdue?'btn-warn':'btn-primary'}" onclick="slotApprove('${s.id}'); closeDrawer();">✓ ${s.overdue?'Approve & Publish Now':'Approve'}</button>`;
+      }
+    }
+  }
+
+  root.innerHTML = `<div class="drawer-backdrop" role="dialog" aria-modal="true" onclick="if(event.target===this) closeDrawer();">
+    <div class="drawer">
+      <div class="drawer-head">
+        <strong>${title}</strong>
+        <button type="button" class="btn btn-sm btn-ghost" onclick="closeDrawer()" aria-label="Close drawer">✕</button>
+      </div>
+      <div class="drawer-body">${body}</div>
+      <div class="drawer-foot">${foot}</div>
+    </div>
+  </div>`;
+}
+
+function renderToast() {
+  const root = document.getElementById('toast-root');
+  root.innerHTML = state.toast ? `<div class="toast" role="status">${state.toast}</div>` : '';
+}
+
+function syncProtoBtns() {
+  document.querySelectorAll('[data-opt]').forEach(el => el.classList.toggle('active', el.dataset.opt === state.opt));
+  document.querySelectorAll('[data-state]').forEach(el => el.classList.toggle('active', el.dataset.state === state.mode));
+  document.querySelectorAll('[data-vp]').forEach(el => el.classList.toggle('active', el.dataset.vp === state.vp));
+}
+
+function render() {
+  const stage = document.getElementById('stage');
+  stage.classList.toggle('mobile', state.vp === 'mobile');
+  stage.innerHTML = state.opt === 'A' ? renderOptionA() : state.opt === 'B' ? renderOptionB() : renderOptionC();
+  syncProtoBtns();
+  renderDrawer();
+}
+
+document.querySelectorAll('[data-opt]').forEach(el => el.addEventListener('click', () => { state.opt = el.dataset.opt; render(); }));
+document.querySelectorAll('[data-state]').forEach(el => el.addEventListener('click', () => { state.mode = el.dataset.state; render(); }));
+document.querySelectorAll('[data-vp]').forEach(el => el.addEventListener('click', () => { state.vp = el.dataset.vp; render(); }));
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && state.drawer) closeDrawer(); });
+
+render();
+</script>
+</body>
+</html>

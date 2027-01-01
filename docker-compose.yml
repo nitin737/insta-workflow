@@ -76,7 +76,7 @@ services:
     ports:
       - "${CAROUSEL_UI_PORT:-3000}:80"
     healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      test: [ "CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/" ]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -98,11 +98,17 @@ services:
       - SPRING_DATASOURCE_USERNAME=${SPRING_DATASOURCE_USERNAME}
       - SPRING_DATASOURCE_PASSWORD=${SPRING_DATASOURCE_PASSWORD}
       - GEMINI_API_KEY=${GEMINI_API_KEY}
+      - GITHUB_TOKEN=${GITHUB_TOKEN:-}
       - RENDERER_URL=${RENDERER_URL:-http://renderer:3001}
       - VIDEO_RENDERER_URL=${VIDEO_RENDERER_URL:-http://video-renderer:3002}
       - VIDEO_RENDERER_TOKEN=${VIDEO_RENDERER_TOKEN:-}
       - AUTH_JWKS_URI=${AUTH_JWKS_URI:-http://auth-service:8083/.well-known/jwks.json}
       - SCHEDULING_ENABLED=${SCHEDULING_ENABLED:-false}
+      - AUTO_QUEUE_ENABLED=${AUTO_QUEUE_ENABLED:-false}
+      - AUTO_QUEUE_INTER_JOB_DELAY_MS=${AUTO_QUEUE_INTER_JOB_DELAY_MS:-5000}
+      - DISCOVERY_ENABLED=${DISCOVERY_ENABLED:-false}
+      - VISION_QA_ENABLED=${VISION_QA_ENABLED:-false}
+      - ANALYTICS_ENABLED=${ANALYTICS_ENABLED:-false}
       - NOTIFICATION_WEBHOOK_URL=${NOTIFICATION_WEBHOOK_URL:-}
       - NOTIFICATION_ALLOW_INSECURE_HTTP=${NOTIFICATION_ALLOW_INSECURE_HTTP:-false}
       - NOTIFICATION_EXPIRY_CHECK_INTERVAL_MS=${NOTIFICATION_EXPIRY_CHECK_INTERVAL_MS:-21600000}
@@ -121,7 +127,7 @@ services:
       - MAX_VIDEO_UPLOAD_SIZE=${MAX_VIDEO_UPLOAD_SIZE:-50MB}
       - MAX_UPLOAD_REQUEST_SIZE=${MAX_UPLOAD_REQUEST_SIZE:-60MB}
     healthcheck:
-      test: ["CMD", "curl", "-sf", "http://127.0.0.1:8081/actuator/health"]
+      test: [ "CMD", "curl", "-sf", "http://127.0.0.1:8081/actuator/health" ]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -171,7 +177,7 @@ services:
       - "--chromium-deny-list=^file:(?!///tmp/).*|^https?://(localhost|127\\.|0\\.0\\.0\\.0|\\[::1\\]|169\\.254\\.|10\\.|172\\.(1[6-9]|2[0-9]|3[0-1])\\.|192\\.168\\.).*"
     mem_limit: 512m
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:3000/health"]
+      test: [ "CMD", "curl", "-f", "http://localhost:3000/health" ]
       interval: 10s
       timeout: 5s
       retries: 5

@@ -28,7 +28,31 @@ import java.util.stream.Collectors;
 public class AnalyticsService {
 
     private static final Logger log = LoggerFactory.getLogger(AnalyticsService.class);
-    private static final List<String> DEFAULT_PILLARS = List.of("Go Bites", "Rust Systems", "AI Systems", "DevOps");
+    private static final List<String> DEFAULT_PILLARS = List.of(
+            "Go Bites",
+            "Rust Systems",
+            "AI Systems",
+            "DevOps",
+            "Go LLM",
+            "Go Agents",
+            "Go MCP",
+            "Go RAG",
+            "Go Vector DB",
+            "Go Inference",
+            "Go Web3",
+            "Go EVM",
+            "Go DeFi",
+            "Go Nodes",
+            "Go P2P",
+            "Go Crypto",
+            "Go Distributed",
+            "Go Consensus",
+            "Go eBPF",
+            "Go K8s",
+            "Go Networking",
+            "Go Concurrency",
+            "Go Perf",
+            "Go CLI");
 
     private final JobRepository jobRepository;
     private final PostInsightRepository insightRepository;
@@ -74,9 +98,22 @@ public class AnalyticsService {
         if (!enabled) {
             return;
         }
+        collectInsights();
+    }
+
+    /**
+     * Fetches Instagram Insights for all {@link JobStatus#PUBLISHED} jobs that have a
+     * non-blank {@code instagramMediaId}. Returns per-run counts so manual triggers can
+     * report progress immediately without waiting for the hourly scheduler.
+     */
+    public CollectionResult collectInsights() {
         List<Job> published = jobRepository.findByStatus(JobStatus.PUBLISHED);
+        int collected = 0;
+        int skipped = 0;
+        int failed = 0;
         for (Job job : published) {
             if (job.getInstagramMediaId() == null || job.getInstagramMediaId().isBlank()) {
+                skipped++;
                 continue;
             }
             try {
@@ -88,14 +125,21 @@ public class AnalyticsService {
                             : "account " + credentials.handleOrLabel();
                     log.warn("Skipping insights collection for job {} (media {}): missing token for {}",
                             job.getId(), job.getInstagramMediaId(), label);
+                    skipped++;
                     continue;
                 }
-                fetchAndRecordInsights(job, credentials);
+                if (fetchAndRecordInsights(job, credentials)) {
+                    collected++;
+                } else {
+                    failed++;
+                }
             } catch (Exception e) {
                 log.warn("Failed to resolve credentials or collect insights for job {} (media {}): {}",
                         job.getId(), job.getInstagramMediaId(), SecretRedactor.redact(e.getMessage()));
+                failed++;
             }
         }
+        return new CollectionResult(collected, skipped, failed);
     }
 
     public PostInsight recordManualInsight(PostInsight insight) {
@@ -237,13 +281,13 @@ public class AnalyticsService {
         return Math.round(value * 100.0) / 100.0;
     }
 
-    private void fetchAndRecordInsights(Job job, InstagramCredentialResolver.ResolvedCredentials credentials) {
+    private boolean fetchAndRecordInsights(Job job, InstagramCredentialResolver.ResolvedCredentials credentials) {
         try {
             @SuppressWarnings("unchecked")
             Map<String, Object> resp = restClient.get()
                     .uri(uriBuilder -> uriBuilder
                             .path("/{mediaId}/insights")
-                            .queryParam("metric", "impressions,reach,saved,shares")
+                            .queryParam("metric", "views,reach,saved,shares")
                             .queryParam("access_token", "{accessToken}")
                             .build(Map.of(
                                     "mediaId", job.getInstagramMediaId(),
@@ -252,7 +296,7 @@ public class AnalyticsService {
                     .body(Map.class);
 
             if (resp == null || !(resp.get("data") instanceof List<?> dataList)) {
-                return;
+                return false;
             }
             PostInsight insight = new PostInsight();
             insight.setJobId(job.getId());
@@ -266,7 +310,9 @@ public class AnalyticsService {
                     String name = String.valueOf(metric.get("name"));
                     int val = extractMetricValue(metric.get("values"));
                     switch (name) {
-                        case "impressions" -> insight.setImpressions(val);
+                        // Graph API v22+ replaced deprecated "impressions" with unified "views";
+                        // persist into the existing impressions column to avoid a breaking migration.
+                        case "views", "impressions" -> insight.setImpressions(val);
                         case "reach" -> insight.setReach(val);
                         case "saved" -> insight.setSaved(val);
                         case "shares" -> insight.setShares(val);
@@ -275,12 +321,14 @@ public class AnalyticsService {
                 }
             }
             recordManualInsight(insight);
+            return true;
         } catch (Exception e) {
             String accountLabel = credentials.isGlobalFallback()
                     ? InstagramCredentialResolver.GLOBAL_CREDENTIAL_LABEL
                     : credentials.handleOrLabel();
             log.warn("Failed to fetch insights for media {} (account={}): {}",
                     job.getInstagramMediaId(), accountLabel, SecretRedactor.redact(e.getMessage()));
+            return false;
         }
     }
 
@@ -297,5 +345,8 @@ public class AnalyticsService {
             Map<String, Double> avgEngagementByPillar,
             Map<String, Double> avgEngagementByTone,
             String recommendedPillar) {
+    }
+
+    public record CollectionResult(int collected, int skipped, int failed) {
     }
 }

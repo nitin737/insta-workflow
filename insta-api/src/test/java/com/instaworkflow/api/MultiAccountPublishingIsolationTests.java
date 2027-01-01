@@ -425,12 +425,14 @@ class MultiAccountPublishingIsolationTests {
 
         server.expect(requestTo(org.hamcrest.Matchers.allOf(
                         containsString("/media-a/insights"),
+                        containsString("metric=views,reach,saved,shares"),
+                        org.hamcrest.Matchers.not(containsString("impressions")),
                         containsString("access_token=" + TOKEN_A))))
                 .andExpect(method(HttpMethod.GET))
                 .andRespond(withSuccess("""
                         {
                           "data": [
-                            {"name": "impressions", "values": [{"value": 500}]},
+                            {"name": "views", "values": [{"value": 500}]},
                             {"name": "reach", "values": [{"value": 250}]},
                             {"name": "saved", "values": [{"value": 20}]},
                             {"name": "shares", "values": [{"value": 10}]}
@@ -456,6 +458,7 @@ class MultiAccountPublishingIsolationTests {
             assertThat(saved).hasSize(1);
             assertThat(saved.get(0).getInstagramAccountId()).isEqualTo(accA.getId());
             assertThat(saved.get(0).getJobId()).isEqualTo(jobA.getId());
+            assertThat(saved.get(0).getImpressions()).isEqualTo(500);
             assertThat(saved.get(0).getSaved()).isEqualTo(20);
 
             assertThat(appender.list)

@@ -8,8 +8,11 @@ import {
   validateDiscoveryCandidateList,
 } from '../src/services/instaApi.ts';
 import {
+  DISCOVERY_PILLAR_SUGGESTIONS,
+  GO_PILLAR_SUGGESTIONS,
   applyAutoHandoffToFields,
   buildCandidateAutoHandoff,
+  filterPillarOptions,
   isSafeExternalHttpUrl,
   mapPillarToDiscoveryLanguage,
   parseDiscoveryLimitInput,
@@ -254,6 +257,45 @@ describe('discovery helpers & non-destructive candidate /auto handoff', () => {
     assert.equal(mapPillarToDiscoveryLanguage('Go Bites'), 'Go');
     assert.equal(mapPillarToDiscoveryLanguage('DevOps'), 'Go');
     assert.equal(mapPillarToDiscoveryLanguage('   '), 'Go');
+  });
+
+  it('includes all 20 Go pillar suggestions without duplicates and maps every one to Go', () => {
+    assert.equal(GO_PILLAR_SUGGESTIONS.length, 20);
+    assert.equal(new Set(GO_PILLAR_SUGGESTIONS).size, 20);
+    assert.equal(new Set(DISCOVERY_PILLAR_SUGGESTIONS).size, DISCOVERY_PILLAR_SUGGESTIONS.length);
+
+    for (const baseline of ['Go Bites', 'Rust Systems', 'AI Systems', 'Java Systems', 'DevOps']) {
+      assert.ok(
+        DISCOVERY_PILLAR_SUGGESTIONS.includes(baseline as (typeof DISCOVERY_PILLAR_SUGGESTIONS)[number]),
+        `missing baseline pillar ${baseline}`,
+      );
+    }
+
+    for (const pillar of GO_PILLAR_SUGGESTIONS) {
+      assert.equal(
+        mapPillarToDiscoveryLanguage(pillar),
+        'Go',
+        `expected ${pillar} to map to Go`,
+      );
+      assert.ok(
+        DISCOVERY_PILLAR_SUGGESTIONS.includes(pillar),
+        `missing Go pillar ${pillar} in DISCOVERY_PILLAR_SUGGESTIONS`,
+      );
+    }
+  });
+
+  it('shows all pillars when combobox is opened pre-filled and filters only while typing', () => {
+    const allWhenPreFilled = filterPillarOptions(DISCOVERY_PILLAR_SUGGESTIONS, 'Go Bites', false);
+    assert.equal(allWhenPreFilled.length, DISCOVERY_PILLAR_SUGGESTIONS.length);
+
+    const allWhenBlank = filterPillarOptions(DISCOVERY_PILLAR_SUGGESTIONS, '   ', true);
+    assert.equal(allWhenBlank.length, DISCOVERY_PILLAR_SUGGESTIONS.length);
+
+    const matchedWeb = filterPillarOptions(DISCOVERY_PILLAR_SUGGESTIONS, 'web3', true);
+    assert.deepEqual(matchedWeb, ['Go Web3']);
+
+    const customNoMatch = filterPillarOptions(DISCOVERY_PILLAR_SUGGESTIONS, 'My Custom Pillar', true);
+    assert.deepEqual(customNoMatch, []);
   });
 
   it('summarizes coverage counts accurately', () => {

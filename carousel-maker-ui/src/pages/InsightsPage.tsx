@@ -18,6 +18,7 @@ import {
   Users,
 } from 'lucide-react';
 import { useInstagramAccounts } from '../context/InstagramAccountsContext';
+import PillarCombobox from '../components/PillarCombobox';
 import {
   formatAccountHandle,
   formatExpiryCountdown,
@@ -1008,24 +1009,18 @@ export default function InsightsPage() {
               <form className="insights-discovery-controls" onSubmit={handlePreviewSubmit} noValidate>
                 <div className="insights-field">
                   <label htmlFor="discovery-pillar-input">Pillar</label>
-                  <input
+                  <PillarCombobox
                     id="discovery-pillar-input"
-                    type="text"
-                    list="insights-discovery-pillar-options"
                     className="insights-input"
                     value={discoveryPillar}
-                    onChange={(e) => {
-                      setDiscoveryPillar(e.target.value);
+                    options={DISCOVERY_PILLAR_SUGGESTIONS}
+                    showLanguageHint
+                    onChange={(nextValue) => {
+                      setDiscoveryPillar(nextValue);
                       setSyncNotice(null);
                     }}
                     placeholder="Go Bites"
-                    autoComplete="off"
                   />
-                  <datalist id="insights-discovery-pillar-options">
-                    {DISCOVERY_PILLAR_SUGGESTIONS.map((item) => (
-                      <option key={item} value={item} />
-                    ))}
-                  </datalist>
                 </div>
 
                 <div className="insights-field">

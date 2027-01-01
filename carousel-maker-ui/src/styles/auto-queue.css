@@ -1,0 +1,327 @@
+.auto-mode-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  background: var(--color-surface-elevated, rgba(255, 255, 255, 0.04));
+  border: 1px solid var(--color-border, rgba(255, 255, 255, 0.12));
+  border-radius: 8px;
+}
+
+.auto-mode-btn {
+  border: none;
+  background: transparent;
+  color: var(--color-text-secondary, #a1a1aa);
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 6px 12px;
+  border-radius: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.auto-mode-btn:hover {
+  color: var(--color-text-primary, #f4f4f5);
+}
+
+.auto-mode-btn.active {
+  background: var(--color-primary, #00add8);
+  color: #06131a;
+}
+
+.aq-shell {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(340px, 420px) minmax(0, 1fr);
+  gap: 18px;
+  padding: 18px 20px 32px;
+  overflow-y: auto;
+  align-items: start;
+}
+
+@media (max-width: 1080px) {
+  .aq-shell {
+    grid-template-columns: 1fr;
+  }
+}
+
+.aq-column {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.aq-card {
+  background: var(--color-surface, #111318);
+  border: 1px solid var(--color-border, rgba(255, 255, 255, 0.1));
+  border-radius: 12px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.aq-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.aq-card-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.92rem;
+  font-weight: 700;
+  margin: 0;
+  color: var(--color-text-primary, #f4f4f5);
+}
+
+.aq-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.aq-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.aq-label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--color-text-secondary, #a1a1aa);
+}
+
+.aq-hint {
+  font-size: 0.75rem;
+  color: var(--color-text-secondary, #a1a1aa);
+  margin: 0;
+}
+
+.aq-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--color-border, rgba(255, 255, 255, 0.08));
+}
+
+.aq-rotation-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.aq-rotation-row {
+  display: grid;
+  grid-template-columns: 1fr 110px 1fr 62px auto;
+  gap: 6px;
+  align-items: center;
+}
+
+@media (max-width: 600px) {
+  .aq-rotation-row {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.aq-rotation-actions {
+  display: flex;
+  gap: 4px;
+}
+
+.aq-slots-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 12px;
+}
+
+.aq-slot-card {
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid var(--color-border, rgba(255, 255, 255, 0.1));
+  border-radius: 10px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.aq-slot-card--error {
+  border-color: rgba(239, 68, 68, 0.45);
+}
+
+.aq-slot-card--overdue {
+  border-color: rgba(245, 158, 11, 0.55);
+}
+
+.aq-slot-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.aq-slot-time {
+  font-family: var(--font-mono, monospace);
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--color-text-primary, #f4f4f5);
+}
+
+.aq-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+}
+
+.aq-badge--success {
+  color: #4ade80;
+  background: rgba(74, 222, 128, 0.12);
+  border-color: rgba(74, 222, 128, 0.3);
+}
+
+.aq-badge--info {
+  color: #38bdf8;
+  background: rgba(56, 189, 248, 0.12);
+  border-color: rgba(56, 189, 248, 0.3);
+}
+
+.aq-badge--warning {
+  color: #fbbf24;
+  background: rgba(251, 191, 36, 0.14);
+  border-color: rgba(251, 191, 36, 0.35);
+}
+
+.aq-badge--danger {
+  color: #f87171;
+  background: rgba(248, 113, 113, 0.14);
+  border-color: rgba(248, 113, 113, 0.35);
+}
+
+.aq-badge--neutral {
+  color: #a1a1aa;
+  background: rgba(161, 161, 170, 0.12);
+  border-color: rgba(161, 161, 170, 0.25);
+}
+
+.aq-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 0.72rem;
+  color: var(--color-text-secondary, #a1a1aa);
+}
+
+.aq-thumbs {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+
+.aq-thumb {
+  width: 56px;
+  height: 70px;
+  object-fit: cover;
+  border-radius: 6px;
+  border: 1px solid var(--color-border, rgba(255, 255, 255, 0.12));
+  flex-shrink: 0;
+}
+
+.aq-slot-topic {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--color-text-primary, #f4f4f5);
+  margin: 0;
+}
+
+.aq-slot-caption {
+  font-size: 0.76rem;
+  color: var(--color-text-secondary, #a1a1aa);
+  margin: 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.aq-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: auto;
+}
+
+.aq-topic-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 360px;
+  overflow-y: auto;
+}
+
+.aq-topic-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid var(--color-border, rgba(255, 255, 255, 0.08));
+}
+
+.aq-topic-info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.aq-topic-title {
+  font-size: 0.82rem;
+  color: var(--color-text-primary, #f4f4f5);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.aq-banner {
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 0.8rem;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.aq-banner--error {
+  color: #fecaca;
+  background: rgba(239, 68, 68, 0.14);
+  border: 1px solid rgba(239, 68, 68, 0.35);
+}
+
+.aq-banner--ok {
+  color: #bbf7d0;
+  background: rgba(34, 197, 94, 0.14);
+  border: 1px solid rgba(34, 197, 94, 0.35);
+}

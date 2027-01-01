@@ -1,6 +1,8 @@
 # Carousel Auto-Generator Setup (`carousel-maker-ui` → `insta-api`)
 
-This document describes the decoupled **Auto-Generate** page added to `carousel-maker-ui` to automate 5-slide JSON generation by integrating `insta-api`'s `GET /api/v1/carousels/json` endpoint.
+> **Update (2027-01-01):** `AutoGeneratorPage.tsx` (`#/auto`) now supports Brand Kits, Drafts, variable `DeckFormat` decks (`REPO_CARD_LEGACY`, `TUTORIAL`, `COMPARISON`, `DIAGRAM_EXPLAINER`, `LISTICLE`), static/Reel formats, and a top mode switch (`Manual Generator` | `Daily Auto-Queue` via `#/auto?tab=auto-queue`). The **Manual Generator** remains the untouched default. See [docs/auto-queue-setup.md](./auto-queue-setup.md) for the multi-account night-before `09:00` / `18:00` IST automation setup.
+
+This document describes the decoupled **Auto-Generate** page originally added to `carousel-maker-ui` to automate 5-slide JSON generation by integrating `insta-api`'s `GET /api/v1/carousels/json` endpoint.
 
 ## High-Level Changes Made
 

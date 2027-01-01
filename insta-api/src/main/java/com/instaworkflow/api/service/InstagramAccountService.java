@@ -6,6 +6,8 @@ import com.instaworkflow.api.dto.InstagramAccountResponse;
 import com.instaworkflow.api.entity.InstagramAccount;
 import com.instaworkflow.api.entity.InstagramAccountDerivedStatus;
 import com.instaworkflow.api.entity.InstagramAccountStoredStatus;
+import com.instaworkflow.api.repository.AutoQueueScheduleRepository;
+import com.instaworkflow.api.repository.AutoQueueTopicRepository;
 import com.instaworkflow.api.repository.BrandKitRepository;
 import com.instaworkflow.api.repository.InstagramAccountRepository;
 import com.instaworkflow.api.repository.JobRepository;
@@ -33,6 +35,8 @@ public class InstagramAccountService {
     private final InstagramAccountRepository accountRepository;
     private final BrandKitRepository brandKitRepository;
     private final JobRepository jobRepository;
+    private final AutoQueueScheduleRepository autoQueueScheduleRepository;
+    private final AutoQueueTopicRepository autoQueueTopicRepository;
     private final InstagramTokenCryptoService cryptoService;
     private final Clock clock;
 
@@ -41,8 +45,20 @@ public class InstagramAccountService {
             InstagramAccountRepository accountRepository,
             BrandKitRepository brandKitRepository,
             JobRepository jobRepository,
+            AutoQueueScheduleRepository autoQueueScheduleRepository,
+            AutoQueueTopicRepository autoQueueTopicRepository,
             InstagramTokenCryptoService cryptoService) {
-        this(accountRepository, brandKitRepository, jobRepository, cryptoService, Clock.systemUTC());
+        this(accountRepository, brandKitRepository, jobRepository,
+                autoQueueScheduleRepository, autoQueueTopicRepository,
+                cryptoService, Clock.systemUTC());
+    }
+
+    public InstagramAccountService(
+            InstagramAccountRepository accountRepository,
+            BrandKitRepository brandKitRepository,
+            JobRepository jobRepository,
+            InstagramTokenCryptoService cryptoService) {
+        this(accountRepository, brandKitRepository, jobRepository, null, null, cryptoService, Clock.systemUTC());
     }
 
     public InstagramAccountService(
@@ -51,9 +67,22 @@ public class InstagramAccountService {
             JobRepository jobRepository,
             InstagramTokenCryptoService cryptoService,
             Clock clock) {
+        this(accountRepository, brandKitRepository, jobRepository, null, null, cryptoService, clock);
+    }
+
+    public InstagramAccountService(
+            InstagramAccountRepository accountRepository,
+            BrandKitRepository brandKitRepository,
+            JobRepository jobRepository,
+            AutoQueueScheduleRepository autoQueueScheduleRepository,
+            AutoQueueTopicRepository autoQueueTopicRepository,
+            InstagramTokenCryptoService cryptoService,
+            Clock clock) {
         this.accountRepository = accountRepository;
         this.brandKitRepository = brandKitRepository;
         this.jobRepository = jobRepository;
+        this.autoQueueScheduleRepository = autoQueueScheduleRepository;
+        this.autoQueueTopicRepository = autoQueueTopicRepository;
         this.cryptoService = cryptoService;
         this.clock = clock;
     }
@@ -227,15 +256,19 @@ public class InstagramAccountService {
         InstagramAccount entity = accountRepository.findByIdAndTenantId(id, DEFAULT_TENANT_ID)
                 .orElseThrow(() -> new NotFoundException("Instagram account '" + id + "' was not found."));
 
-        if (brandKitRepository.existsByInstagramAccountId(id) || jobRepository.existsByInstagramAccountId(id)) {
-            throw new ConflictException("Instagram account '" + id + "' cannot be deleted while referenced by a Brand Kit or Job.");
+        boolean referencedByAutoQueue = (autoQueueScheduleRepository != null && autoQueueScheduleRepository.existsByInstagramAccountId(id))
+                || (autoQueueTopicRepository != null && autoQueueTopicRepository.existsByInstagramAccountId(id));
+        if (brandKitRepository.existsByInstagramAccountId(id)
+                || jobRepository.existsByInstagramAccountId(id)
+                || referencedByAutoQueue) {
+            throw new ConflictException("Instagram account '" + id + "' cannot be deleted while referenced by a Brand Kit, Job, or Auto-Queue record.");
         }
 
         try {
             accountRepository.delete(entity);
             accountRepository.flush();
         } catch (DataIntegrityViolationException ex) {
-            throw new ConflictException("Instagram account '" + id + "' cannot be deleted while referenced by a Brand Kit or Job.");
+            throw new ConflictException("Instagram account '" + id + "' cannot be deleted while referenced by a Brand Kit, Job, or Auto-Queue record.");
         }
     }
 

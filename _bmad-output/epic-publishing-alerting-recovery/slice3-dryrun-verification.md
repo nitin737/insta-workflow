@@ -49,4 +49,25 @@ Both accounts were created via `POST /api/v1/instagram-accounts` (AES-256-GCM en
 
 ## Remaining Optional / Real-Account Step
 
-- Dry-run and opt-in live publish (`INSTAGRAM_DRY_RUN=false`) against **2 real Meta-connected Instagram accounts** remains open whenever real accounts and `NOTIFICATION_WEBHOOK_URL` are configured.
+- Dry-run and opt-in live publish (`INSTAGRAM_DRY_RUN=false`) against **2 real Meta-connected Instagram accounts** remains open whenever a 2nd real account is connected, Brand Kits are linked, and `NOTIFICATION_WEBHOOK_URL` is configured in `.env`.
+
+## 2026-12-31 Real-Account Follow-Up (`@golang_verse`, F34 partial + F32 settled)
+
+### Live `CAROUSEL` Evidence (Pre-Existing Today)
+
+- Job `a92a471c-75ab-41c6-9674-f2984e4c2be4` (`anthropics/anthropic-sdk-go`, `account=@golang_verse`, `b3c6d517-5525-4bf0-8629-442a2421271f`) published unattended via `PublisherScheduler` against Meta Graph API `v25.0` at `2026-12-31T09:19:37.841Z` (`dryRun=false`, `instagramContainerId=18042129194887674`, `instagramMediaId=18139877155786255`).
+
+### 4-Format Dry-Run + F32 Cloudinary Upload Check (`INSTAGRAM_DRY_RUN=true`, `SCHEDULING_ENABLED=false`)
+
+Ran via temporary compose override (neither `.env` nor `docker-compose.yml` modified) with a chunked-aware local webhook listener (`0.0.0.0:18999`). All synthetic jobs and the temporary expired account were deleted afterward; DB restored to exact baseline (`jobs=1`, `instagram_accounts=1`, `brand_kits=2`).
+
+| Format | Aspect | Job ID | Cloudinary URL Suffix (F32) | Final Status | `dryRun` | `mediaId` | Matched `[DRY RUN]` Account | Result |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `SINGLE_IMAGE` | `4:5` | `dc82486d-cdff-4b0e-9388-d2cd0e370e78` | `.jpg` (`studio_f34dry-runsingle_image_73f26172_slide_1.jpg`) | `APPROVED` | `true` | `null` | `@golang_verse` | PASS |
+| `STORY` | `9:16` | `266db25f-0a78-478f-9753-591be75230e6` | `.jpg` (`studio_f34dry-runstory_a20136ca_slide_1.jpg`) | `APPROVED` | `true` | `null` | `@golang_verse` | PASS (`caption=omitted (OQ-3)`) |
+| `REEL` | `9:16` | `5aa69004-d542-40d8-ab0c-43d9baf9d6c7` | `.mp4` + cover `.jpg` (`4.0s`, `14204` bytes, `h264/aac`) | `APPROVED` | `true` | `null` | `@golang_verse` | PASS |
+| `CAROUSEL` | `4:5` | `a15c2a68-a1b2-4daa-91b4-c68b8e64b7ec` | 5× `.png` (reused from `a92a471c-...`) | `APPROVED` | `true` | `null` | `@golang_verse` | PASS |
+
+- **F32 settled:** Live `CloudinaryStorageService` returned `.jpg` `secure_url`s for `SINGLE_IMAGE`, `STORY`, and `REEL` cover (and `.mp4` for `REEL` video).
+- **Webhook + redaction check:** Synthetic expired account `@f34_expired_tmp` (`jobId=271b20d0-12e7-46f2-a7de-a1fa07244f98`) transitioned to `PUBLISH_FAILED` even under `dryRun=true`, emitted a parsed `PUBLISH_FAILED` webhook at `2026-12-31T11:21:09.778Z` with retry guidance (`SCHEDULING_ENABLED=false` `/publish-now` note), and passed leak audits (`LOG_FAKE_TOKEN_LEAK=False`, `LOG_UNREDACTED_ACCESS_TOKEN=False`, `LOG_LONG_EAA_TOKEN=False`, API/webhook token checks `False`).
+- **Remaining for full F34:** Connect a 2nd real Instagram account, link both Brand Kits (`instagramAccountId` is currently `null` on both `Test-2` and `test`), confirm `NOTIFICATION_WEBHOOK_URL` is persisted in `.env` (it was set in the prior running container while `.env` currently has it blank), and optionally run live Meta v25.0 publishes for `SINGLE_IMAGE`, `STORY`, and `REEL`.

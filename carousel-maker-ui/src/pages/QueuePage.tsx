@@ -53,6 +53,8 @@ import QueueCalendarViews, { QueueCalendarSkeleton } from '../components/QueueCa
 import QueueJobDrawer from '../components/QueueJobDrawer';
 import RepurposeModal from '../components/RepurposeModal';
 import { getBrowserTimeZoneShortLabel } from '../utils/dateTime';
+import { GO_PILLAR_SUGGESTIONS } from '../utils/insightsHelpers';
+import PillarCombobox from '../components/PillarCombobox';
 import {
   buildDroppedScheduleValue,
   classifyPublishOutcome,
@@ -118,7 +120,13 @@ const ACTION_PENDING_LABELS: Readonly<Record<QueueActionKind, string>> = {
   retry: 'Retrying…',
 };
 
-const PILLAR_SUGGESTIONS = ['Go Bites', 'System Design', 'DevOps & Cloud', 'AI Engineering'] as const;
+const PILLAR_SUGGESTIONS = [
+  'Go Bites',
+  'System Design',
+  'DevOps & Cloud',
+  'AI Engineering',
+  ...GO_PILLAR_SUGGESTIONS,
+] as const;
 const TONE_OPTIONS = [
   { value: 'educational', label: 'Educational' },
   { value: 'punchy', label: 'Punchy' },
@@ -822,24 +830,18 @@ export default function QueuePage() {
                 <label htmlFor={pillarInputId} className="queue-form-label">
                   Pillar <span className="publish-required">*</span>
                 </label>
-                <input
+                <PillarCombobox
                   id={pillarInputId}
-                  type="text"
-                  list="queue-pillar-options"
                   className="channel-handle-input form-input-compact"
                   value={newPillar}
-                  onChange={(e) => {
-                    setNewPillar(e.target.value);
+                  options={PILLAR_SUGGESTIONS}
+                  onChange={(nextValue) => {
+                    setNewPillar(nextValue);
                     if (submitError) setSubmitError(null);
                   }}
                   placeholder="Go Bites"
                   disabled={isSubmittingJob}
                 />
-                <datalist id="queue-pillar-options">
-                  {PILLAR_SUGGESTIONS.map((item) => (
-                    <option key={item} value={item} />
-                  ))}
-                </datalist>
               </div>
 
               <div className="queue-form-field">

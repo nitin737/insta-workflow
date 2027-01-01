@@ -29,7 +29,7 @@ Configure these variables in your root `.env` (see `.env.example` and `docker-co
 | `INSTAGRAM_API_URL` | `https://graph.facebook.com/v25.0` | Meta Graph API base URL. Update here when Meta deprecates a version. |
 | `INSTAGRAM_DRY_RUN` | `true` | Validates HTTPS URLs and caption payload without calling `media_publish` or marking jobs `PUBLISHED`. |
 | `INSTAGRAM_ACCOUNT_ID` | *(empty)* | Instagram Business/Creator Account ID (not the username or Facebook Page ID). |
-| `INSTAGRAM_ACCESS_TOKEN` | *(empty)* | Long-lived Meta User/Page Access Token with `instagram_basic`, `instagram_content_publish`, and `pages_show_list`. |
+| `INSTAGRAM_ACCESS_TOKEN` | *(empty)* | Long-lived Meta User/Page Access Token with `instagram_basic`, `instagram_content_publish`, `instagram_manage_insights` (or `instagram_business_manage_insights` for Instagram Login), `pages_show_list`, and `pages_read_engagement`. |
 | `NOTIFICATION_WEBHOOK_URL` | *(empty)* | Optional Slack/Discord-compatible `https://` webhook URL for `JOB_READY`, `JOB_FAILED`, `PUBLISH_FAILED`, and token-expiry alerts (blank disables). |
 | `NOTIFICATION_ALLOW_INSECURE_HTTP` | `false` | Opt-in to allow `http://` webhook URLs for local/Docker dev testing (keep `false` in production). |
 | `NOTIFICATION_EXPIRY_CHECK_INTERVAL_MS` | `21600000` | Interval in ms (6h default) for `AccountExpiryMonitor` when `SCHEDULING_ENABLED=true`. |

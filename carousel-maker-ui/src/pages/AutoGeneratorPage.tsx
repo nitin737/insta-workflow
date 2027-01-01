@@ -9,7 +9,8 @@ import {
   type TouchEvent,
 } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import AutoQueuePanel from '../components/AutoQueuePanel';
 import { jsonrepair } from 'jsonrepair';
 import ConfirmDialog from '../components/ConfirmDialog';
 import {
@@ -104,11 +105,13 @@ import {
   type EditorMode,
 } from '../utils/slideFormHelpers';
 import {
+  GO_PILLAR_SUGGESTIONS,
   applyAutoHandoffToFields,
   buildToneSelectOptions,
   formatAutoHandoffNotice,
   parseAutoHandoffState,
 } from '../utils/insightsHelpers';
+import PillarCombobox from '../components/PillarCombobox';
 
 import {
   DEFAULT_ASPECT_RATIO,
@@ -165,7 +168,8 @@ const PILLAR_SUGGESTIONS = [
   'System Design',
   'Open Source',
   'Developer Productivity',
-];
+  ...GO_PILLAR_SUGGESTIONS,
+] as const;
 
 const TONE_OPTIONS = [
   { value: 'educational', label: 'Educational' },
@@ -202,6 +206,18 @@ interface GenerateMutationResult {
 export default function AutoGeneratorPage() {
   const location = useLocation();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const activePageTab: 'manual' | 'auto-queue' =
+    searchParams.get('tab') === 'auto-queue' ? 'auto-queue' : 'manual';
+  const setActivePageTab = (next: 'manual' | 'auto-queue') => {
+    const updated = new URLSearchParams(searchParams);
+    if (next === 'auto-queue') {
+      updated.set('tab', 'auto-queue');
+    } else {
+      updated.delete('tab');
+    }
+    setSearchParams(updated, { replace: true });
+  };
   const handledHandoffKeyRef = useRef<string | null>(null);
 
   const [repoUrl, setRepoUrl] = useState<string>(() => readStorage(AUTO_STORAGE_KEYS.repoUrl, ''));
@@ -1054,34 +1070,62 @@ export default function AutoGeneratorPage() {
         <div className="logo-container">
           <div className="logo-badge auto-logo-badge">AUTO-GEN</div>
           <h1 className="app-title">Auto Carousel Generator</h1>
+          <div className="auto-mode-switch" role="tablist" aria-label="Auto Generator mode">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activePageTab === 'manual'}
+              data-testid="auto-tab-manual"
+              className={`auto-mode-btn ${activePageTab === 'manual' ? 'active' : ''}`}
+              onClick={() => setActivePageTab('manual')}
+            >
+              Manual Generator
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activePageTab === 'auto-queue'}
+              data-testid="auto-tab-daily-queue"
+              className={`auto-mode-btn ${activePageTab === 'auto-queue' ? 'active' : ''}`}
+              onClick={() => setActivePageTab('auto-queue')}
+            >
+              Daily Auto-Queue
+            </button>
+          </div>
         </div>
 
-        <div className="header-actions">
-          <PublishToInstagramAction
-            defaultTopic={defaultPublishTopic}
-            defaultCaption={mediaFormat === 'STORY' ? '' : safeCaption}
-            defaultHashtags={mediaFormat === 'STORY' ? '' : formattedHashtags}
-            aspectRatio={aspectRatio}
-            mediaFormat={mediaFormat === 'REEL' ? 'CAROUSEL' : mediaFormat}
-            slideIndex={effectiveActiveSlide}
-            totalSlides={effectiveTotalSlides}
-            slides={stripSlides}
-            overflowBySlide={activeOverflowBySlide}
-            lintWarnings={lintWarnings}
-            backgroundColor={brandKits.activeTokens.bgHex}
-            baseFileName={resolveBaseFileName()}
-            activeBrandKit={brandKits.activeKit}
-            disabled={mediaFormat === 'REEL' || !data || isExporting || Boolean(jsonError)}
-          />
-          <ExportBundleButtons
-            onExportBundle={handleExportBundle}
-            exportingFormat={exportingFormat}
-            exportedFormat={exportedFormat}
-            disabled={!data || isSingleExporting}
-          />
-        </div>
+        {activePageTab === 'manual' && (
+          <div className="header-actions">
+            <PublishToInstagramAction
+              defaultTopic={defaultPublishTopic}
+              defaultCaption={mediaFormat === 'STORY' ? '' : safeCaption}
+              defaultHashtags={mediaFormat === 'STORY' ? '' : formattedHashtags}
+              aspectRatio={aspectRatio}
+              mediaFormat={mediaFormat === 'REEL' ? 'CAROUSEL' : mediaFormat}
+              slideIndex={effectiveActiveSlide}
+              totalSlides={effectiveTotalSlides}
+              slides={stripSlides}
+              overflowBySlide={activeOverflowBySlide}
+              lintWarnings={lintWarnings}
+              backgroundColor={brandKits.activeTokens.bgHex}
+              baseFileName={resolveBaseFileName()}
+              activeBrandKit={brandKits.activeKit}
+              disabled={mediaFormat === 'REEL' || !data || isExporting || Boolean(jsonError)}
+            />
+            <ExportBundleButtons
+              onExportBundle={handleExportBundle}
+              exportingFormat={exportingFormat}
+              exportedFormat={exportedFormat}
+              disabled={!data || isSingleExporting}
+            />
+          </div>
+        )}
       </header>
 
+      {activePageTab === 'auto-queue' ? (
+        <AutoQueuePanel />
+      ) : (
+      <>
       <div className="mobile-tabs" role="tablist" aria-label="Auto generator view">
         <button
           type="button"
@@ -1397,20 +1441,14 @@ export default function AutoGeneratorPage() {
             <div className="auto-options-grid">
               <div className="panel-section">
                 <label className="section-title" htmlFor="auto-pillar-input">Pillar</label>
-                <input
-                  type="text"
+                <PillarCombobox
                   id="auto-pillar-input"
-                  list="auto-pillar-options"
                   className="channel-handle-input"
                   value={pillar}
-                  onChange={(e) => setPillar(e.target.value)}
+                  options={PILLAR_SUGGESTIONS}
+                  onChange={setPillar}
                   placeholder="Go Bites"
                 />
-                <datalist id="auto-pillar-options">
-                  {PILLAR_SUGGESTIONS.map((item) => (
-                    <option key={item} value={item} />
-                  ))}
-                </datalist>
               </div>
 
               <div className="panel-section">
@@ -1982,6 +2020,8 @@ export default function AutoGeneratorPage() {
           )}
         </main>
       </div>
+      </>
+      )}
       <ConfirmDialog
         isOpen={pendingConfirm !== null}
         title={pendingConfirm?.title ?? ''}

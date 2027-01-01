@@ -17,6 +17,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.is;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -24,8 +25,31 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 class AnalyticsSummaryTests {
 
-    private static final List<String> DEFAULT_PILLARS =
-            List.of("Go Bites", "Rust Systems", "AI Systems", "DevOps");
+    private static final List<String> DEFAULT_PILLARS = List.of(
+            "Go Bites",
+            "Rust Systems",
+            "AI Systems",
+            "DevOps",
+            "Go LLM",
+            "Go Agents",
+            "Go MCP",
+            "Go RAG",
+            "Go Vector DB",
+            "Go Inference",
+            "Go Web3",
+            "Go EVM",
+            "Go DeFi",
+            "Go Nodes",
+            "Go P2P",
+            "Go Crypto",
+            "Go Distributed",
+            "Go Consensus",
+            "Go eBPF",
+            "Go K8s",
+            "Go Networking",
+            "Go Concurrency",
+            "Go Perf",
+            "Go CLI");
 
     @Autowired
     private PostInsightRepository postInsightRepository;
@@ -124,5 +148,14 @@ class AnalyticsSummaryTests {
         assertThat(summary.avgEngagementByPillar()).isEmpty();
         assertThat(summary.avgEngagementByTone()).isEmpty();
         assertThat(DEFAULT_PILLARS).contains(summary.recommendedPillar());
+    }
+
+    @Test
+    void collectEndpointReturnsCountsWhenNoPublishedJobsExist() throws Exception {
+        mockMvc.perform(post("/api/v1/analytics/collect"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.collected", is(0)))
+                .andExpect(jsonPath("$.skipped", is(0)))
+                .andExpect(jsonPath("$.failed", is(0)));
     }
 }
