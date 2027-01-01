@@ -413,9 +413,16 @@ describe('autoQueueInboxHelpers — batch triage and grid keyboard focus', () =>
     );
   });
 
-  it('selectBatchRetryableSlots includes ERROR/FAILED/PUBLISH_FAILED and excludes blocked active jobs', () => {
+  it('selectBatchRetryableSlots excludes NO_TOPIC and blocked active jobs', () => {
     const slots: InboxSlotLike[] = [
       makeSlot({ id: 'err-state', slotState: 'ERROR', jobId: null, job: null }),
+      makeSlot({
+        id: 'no-topic',
+        slotState: 'ERROR',
+        errorCode: 'NO_TOPIC',
+        jobId: null,
+        job: null,
+      }),
       makeSlot({ id: 'failed', job: { jobId: 'j1', status: 'FAILED' } }),
       makeSlot({ id: 'pub-failed', job: { jobId: 'j2', status: 'PUBLISH_FAILED' } }),
       makeSlot({ id: 'err-but-approved', slotState: 'ERROR', job: { jobId: 'j3', status: 'APPROVED' } }),

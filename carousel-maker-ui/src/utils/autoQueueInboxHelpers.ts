@@ -68,6 +68,7 @@ export interface InboxSlotLike {
   deckFormat?: DeckFormat | string | null;
   pillar?: string | null;
   overdue?: boolean;
+  errorCode?: string | null;
   errorMessage?: string | null;
   jobId?: string | null;
   job?: {
@@ -356,7 +357,12 @@ export const selectBatchApprovableSlots = <TSlot extends InboxSlotLike>(
 export const selectBatchRetryableSlots = <TSlot extends InboxSlotLike>(
   slots: readonly TSlot[],
 ): TSlot[] =>
-  slots.filter((slot) => isErrorAutoQueueSlot(slot) && !isSlotActionBlockedByJobStatus(slot));
+  slots.filter(
+    (slot) =>
+      isErrorAutoQueueSlot(slot) &&
+      slot.errorCode !== 'NO_TOPIC' &&
+      !isSlotActionBlockedByJobStatus(slot),
+  );
 
 export interface BatchSlotFailure {
   slotId: string;
