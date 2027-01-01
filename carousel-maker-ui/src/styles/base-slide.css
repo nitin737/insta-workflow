@@ -921,9 +921,14 @@
 }
 
 .github-language-vertical-bar .language-bar-labels {
-  writing-mode: vertical-rl;
-  transform: rotate(180deg);
+  position: absolute;
+  top: 50%;
+  left: -22px;
+  width: max-content;
+  white-space: nowrap;
   gap: 16px;
+  transform-origin: 50% 50%;
+  transform: translate(-50%, -50%) rotate(-90deg);
 }
 
 .language-bar-labels span {

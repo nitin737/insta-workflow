@@ -66,6 +66,19 @@ test('base-slide.css defines --color-*, --font-*, --type-*, and --radius-* custo
   }
 });
 
+test('language bar labels avoid writing-mode for html2canvas export compatibility', () => {
+  const css = fs.readFileSync(UI_BASE_CSS, 'utf8');
+  assert.ok(
+    !css.includes('writing-mode'),
+    'base-slide.css must not use CSS writing-mode because html2canvas breaks vertical text during image export'
+  );
+  assert.match(
+    css,
+    /\.github-language-vertical-bar\s+\.language-bar-labels\s*\{[^}]*rotate\(-90deg\)/,
+    'Expected .github-language-vertical-bar .language-bar-labels to use CSS rotate(-90deg)'
+  );
+});
+
 test('legacy duplicated renderer slide stylesheets remain removed and Studio imports base-slide.css', () => {
   for (const rel of [
     'renderer/src/templates/slide1/styles.css',
