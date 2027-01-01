@@ -937,7 +937,6 @@ export default function QueuePage() {
     <div className="queue-page-shell">
       <header className="queue-page-header">
         <div className="logo-container">
-          <div className="logo-badge queue-logo-badge">QUEUE</div>
           <h1 className="app-title">Publish &amp; Schedule Queue</h1>
         </div>
 

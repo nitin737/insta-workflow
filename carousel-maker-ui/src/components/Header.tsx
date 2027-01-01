@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Badge, Group, Title } from '@mantine/core';
+import { Group, Title } from '@mantine/core';
 import ExportBundleButtons from './ExportBundleButtons';
 import type { ExportBundleFormat } from '../utils/exportCarousel';
 
@@ -9,6 +9,8 @@ interface HeaderProps {
   exportedFormat: ExportBundleFormat | null;
   disabled?: boolean;
   publishAction?: ReactNode;
+  title?: string;
+  subtitle?: ReactNode;
 }
 
 export default function Header({
@@ -17,16 +19,16 @@ export default function Header({
   exportedFormat,
   disabled = false,
   publishAction,
+  title = 'Instagram Carousel Builder',
+  subtitle,
 }: HeaderProps) {
   return (
     <header className="studio-header">
-      <Group gap="sm">
-        <Badge variant="light" radius="sm" size="md">
-          GO-AI
-        </Badge>
+      <Group gap="sm" wrap="wrap">
         <Title order={4} fw={600}>
-          Instagram Carousel Builder
+          {title}
         </Title>
+        {subtitle}
       </Group>
 
       <Group gap="sm" justify="flex-end" wrap="wrap">

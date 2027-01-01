@@ -29,7 +29,6 @@ export default function AutoQueuePage() {
     <div className="aq-page-shell" data-testid="auto-queue-page">
       <header className="aq-page-header">
         <div className="logo-container">
-          <div className="logo-badge auto-logo-badge">AUTO-QUEUE</div>
           <div>
             <h1 className="app-title">Daily Auto-Queue</h1>
             <p className="aq-page-header-subtitle">
