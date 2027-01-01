@@ -8,7 +8,7 @@ import {
   type FormEvent,
   type TouchEvent,
 } from 'react';
-import { Alert, Badge, Button, Group, NativeSelect, Tabs, TextInput } from '@mantine/core';
+import { Alert, Badge, Button, Group, NativeSelect, Select, Stack, Tabs, Text, Textarea, TextInput } from '@mantine/core';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { jsonrepair } from 'jsonrepair';
@@ -33,9 +33,10 @@ import AspectRatioToggle from '../components/AspectRatioToggle';
 import BrandKitBar from '../components/BrandKitBar';
 import DraftLibraryBar from '../components/DraftLibraryBar';
 import ErrorBoundary from '../components/ErrorBoundary';
-import ExportBundleButtons from '../components/ExportBundleButtons';
+import Header from '../components/Header';
 import PublishToInstagramAction from '../components/PublishToInstagramAction';
 import SlideStripBar from '../components/SlideStripBar';
+import SsrPreviewModal from '../components/SsrPreviewModal';
 import TabbedSlideEditor from '../components/TabbedSlideEditor';
 import { useBrandKits } from '../hooks/useBrandKits';
 import { useDraftLibrary } from '../hooks/useDraftLibrary';
@@ -72,6 +73,8 @@ import {
   InstaApiError,
   MAX_DECK_SLIDE_COUNT,
   MIN_DECK_SLIDE_COUNT,
+  createCaptionVariants,
+  createSlideRevision,
   fetchGeneratedCarouselJson,
   fetchReelAudioTracks,
   formatRetryDuration,
@@ -82,12 +85,22 @@ import {
   parseDeckSlideCount,
   submitCarouselJob,
   type AudioTrack,
+  type CaptionVariant,
   type CarouselJob,
   type DeckFormat,
   type GenerateCarouselJsonParams,
   type GeneratedCarouselPayload,
   type NormalizedGitHubRepo,
+  type SlideRevisionMode,
 } from '../services/instaApi';
+import {
+  applyRevisedSlideBlock,
+  formatVariantHashtagsInput,
+  mergeRevisedSlideFields,
+  resolveActiveSlideTarget,
+  resolveNeighborContext,
+  resolveSlideTopic,
+} from '../utils/slideAiHelpers';
 import {
   TOTAL_SLIDES,
   buildCaptionText,
@@ -178,6 +191,14 @@ const TONE_OPTIONS = [
   { value: 'punchy', label: 'Punchy' },
   { value: 'deep-dive', label: 'Deep Dive' },
   { value: 'storytelling', label: 'Storytelling' },
+];
+
+const HEADER_THEME_OPTIONS = [
+  { value: 'classic', label: 'Classic Dark Pill' },
+  { value: 'cyber-glass', label: 'Cyber-Glass Floating Island' },
+  { value: 'terminal', label: 'Command-Line Prompt' },
+  { value: 'brutalist', label: 'Neo-Brutalist Border' },
+  { value: 'minimal-nav', label: 'Minimalist IDE Navbar' },
 ];
 
 const parseCarouselObject = (raw: string): GeneratedCarouselPayload =>
@@ -274,6 +295,16 @@ export default function AutoGeneratorPage() {
   const [isJsonCopied, setIsJsonCopied] = useState(false);
   const [isCaptionCopied, setIsCaptionCopied] = useState(false);
   const [copyError, setCopyError] = useState<string | null>(null);
+  const [captionCopyError, setCaptionCopyError] = useState<string | null>(null);
+  const [hashtagsText, setHashtagsText] = useState<string>(() => {
+    const saved = readStorage(AUTO_STORAGE_KEYS.jsonInput, '');
+    if (!saved.trim()) return '';
+    try {
+      return formatHashtags(parseCarouselObject(saved).hashtags);
+    } catch {
+      return '';
+    }
+  });
 
   const [isScalingActive, setIsScalingActive] = useState(true);
   const [viewMode, setViewMode] = useState<'grid' | 'simulator'>('grid');
@@ -285,6 +316,31 @@ export default function AutoGeneratorPage() {
   const [isSingleExporting, setIsSingleExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
   const [overflowBySlide, setOverflowBySlide] = useState<Record<number, boolean>>({});
+  const [isSsrPreviewOpen, setIsSsrPreviewOpen] = useState(false);
+  const [isRevisingSlide, setIsRevisingSlide] = useState(false);
+  const [slideRevisionMode, setSlideRevisionMode] = useState<SlideRevisionMode | null>(null);
+  const [slideRevisionError, setSlideRevisionError] = useState<string | null>(null);
+  const [slideRevisionWarnings, setSlideRevisionWarnings] = useState<string[]>([]);
+  const [isGeneratingCaptionVariants, setIsGeneratingCaptionVariants] = useState(false);
+  const [captionVariants, setCaptionVariants] = useState<CaptionVariant[]>([]);
+  const [captionVariantsError, setCaptionVariantsError] = useState<string | null>(null);
+  const slideRevisionReqIdRef = useRef(0);
+  const captionVariantsReqIdRef = useRef(0);
+
+  const invalidateSlideRevision = useCallback(() => {
+    slideRevisionReqIdRef.current += 1;
+    setIsRevisingSlide(false);
+    setSlideRevisionMode(null);
+    setSlideRevisionError(null);
+    setSlideRevisionWarnings([]);
+  }, []);
+
+  const invalidateCaptionVariants = useCallback(() => {
+    captionVariantsReqIdRef.current += 1;
+    setIsGeneratingCaptionVariants(false);
+    setCaptionVariants([]);
+    setCaptionVariantsError(null);
+  }, []);
 
   const handleOverflowChange = useCallback((slideNumber: number, isOverflowing: boolean) => {
     setOverflowBySlide((prev) => {
@@ -374,10 +430,13 @@ export default function AutoGeneratorPage() {
       if (signal.aborted) return;
 
       const formatted = JSON.stringify(payload, null, 2);
+      invalidateSlideRevision();
+      invalidateCaptionVariants();
       latestJsonInputRef.current = formatted;
       writeStorage(AUTO_STORAGE_KEYS.jsonInput, formatted);
       setJsonInput(formatted);
       setData(payload);
+      setHashtagsText(formatHashtags(payload.hashtags));
       setJsonError(null);
       setActiveSlide(1);
       setActiveSlideTab(1);
@@ -578,6 +637,7 @@ export default function AutoGeneratorPage() {
 
   const applyDeckMutation = (nextData: GeneratedCarouselPayload, nextIndex: number) => {
     if (jsonError) return;
+    invalidateSlideRevision();
     setData(nextData);
     const formatted = JSON.stringify(nextData, null, 2);
     latestJsonInputRef.current = formatted;
@@ -588,6 +648,7 @@ export default function AutoGeneratorPage() {
   };
 
   const handleSelectStripSlide = (slideNumber: number) => {
+    invalidateSlideRevision();
     setActiveSlide(slideNumber);
     setActiveSlideTab(slideNumber);
   };
@@ -718,16 +779,20 @@ export default function AutoGeneratorPage() {
   };
 
   const handleDataChange = (nextData: GeneratedCarouselPayload) => {
+    invalidateSlideRevision();
     setData(nextData);
     setJsonInput(JSON.stringify(nextData, null, 2));
+    setHashtagsText(formatHashtags(nextData.hashtags));
     setJsonError(null);
   };
 
   const handleJsonInputChange = (e: ChangeEvent<HTMLTextAreaElement>) => {
+    invalidateSlideRevision();
     const value = e.target.value;
     setJsonInput(value);
     if (!value.trim()) {
       setData(null);
+      setHashtagsText('');
       setJsonError(null);
       return;
     }
@@ -735,6 +800,7 @@ export default function AutoGeneratorPage() {
       const parsed = parseCarouselObject(value);
       const nextCount = hasVariableSlides(parsed) ? resolveDeckSlides(parsed).length : TOTAL_SLIDES;
       setData(parsed);
+      setHashtagsText(formatHashtags(parsed.hashtags));
       setJsonError(null);
       setActiveSlide((prev) => Math.min(Math.max(1, prev), nextCount));
       setActiveSlideTab((prev) => Math.min(Math.max(1, prev), nextCount));
@@ -744,12 +810,14 @@ export default function AutoGeneratorPage() {
   };
 
   const handleRepairJson = () => {
+    invalidateSlideRevision();
     try {
       const repaired = jsonrepair(jsonInput);
       const parsed = parseCarouselObject(repaired);
       const nextCount = hasVariableSlides(parsed) ? resolveDeckSlides(parsed).length : TOTAL_SLIDES;
       setJsonInput(JSON.stringify(parsed, null, 2));
       setData(parsed);
+      setHashtagsText(formatHashtags(parsed.hashtags));
       setJsonError(null);
       setActiveSlide((prev) => Math.min(Math.max(1, prev), nextCount));
       setActiveSlideTab((prev) => Math.min(Math.max(1, prev), nextCount));
@@ -769,10 +837,13 @@ export default function AutoGeneratorPage() {
       confirmLabel: 'Clear Content',
       onConfirm: () => {
         setPendingConfirm(null);
+        invalidateSlideRevision();
+        invalidateCaptionVariants();
         latestJsonInputRef.current = '';
         writeStorage(AUTO_STORAGE_KEYS.jsonInput, '');
         setJsonInput('');
         setData(null);
+        setHashtagsText('');
         setJsonError(null);
         setStatusMessage(null);
         draftLibrary.clearActiveDraft();
@@ -794,11 +865,14 @@ export default function AutoGeneratorPage() {
     }
     const loaded = await draftLibrary.openDraftById(draft.id);
     if (!loaded) return false;
+    invalidateSlideRevision();
+    invalidateCaptionVariants();
     const formatted = JSON.stringify(loaded.data, null, 2);
     latestJsonInputRef.current = formatted;
     writeStorage(AUTO_STORAGE_KEYS.jsonInput, formatted);
     setData(loaded.data as GeneratedCarouselPayload);
     setJsonInput(formatted);
+    setHashtagsText(formatHashtags(loaded.data.hashtags));
     const nextRatio = resolveMediaFormatAspect(mediaFormat, loaded.aspectRatio);
     setAspectRatio(nextRatio);
     if (nextRatio === '9:16') {
@@ -872,9 +946,144 @@ export default function AutoGeneratorPage() {
     });
   };
 
-  const safeCaption = typeof data?.caption === 'string' ? data.caption.trim() : '';
+  const handleCaptionChange = (value: string) => {
+    if (jsonError || !data) return;
+    invalidateSlideRevision();
+    const nextData: GeneratedCarouselPayload = { ...data };
+    if (value.length > 0) {
+      nextData.caption = value;
+    } else {
+      delete nextData.caption;
+    }
+    setData(nextData);
+    setJsonInput(JSON.stringify(nextData, null, 2));
+  };
 
-  const formattedHashtags = formatHashtags(data?.hashtags);
+  const handleHashtagsChange = (value: string) => {
+    if (jsonError || !data) return;
+    invalidateSlideRevision();
+    setHashtagsText(value);
+    const parsedTags = parseHashtagsInput(value);
+    const nextData: GeneratedCarouselPayload = { ...data };
+    if (parsedTags.length > 0) {
+      nextData.hashtags = parsedTags;
+    } else {
+      delete nextData.hashtags;
+    }
+    setData(nextData);
+    setJsonInput(JSON.stringify(nextData, null, 2));
+  };
+
+  const handleActiveSlideTabChange = (nextTab: number) => {
+    invalidateSlideRevision();
+    setActiveSlideTab(nextTab);
+  };
+
+  const handleReviseActiveSlide = async (mode: SlideRevisionMode, instruction?: string) => {
+    if (jsonError || !data) return;
+    const target = resolveActiveSlideTarget(data, activeSlideTab);
+    if (!target) {
+      setSlideRevisionError('No active slide is available to revise.');
+      return;
+    }
+    const reqId = ++slideRevisionReqIdRef.current;
+    const targetIndex = target.index;
+    const targetType = target.block.type;
+    const topic = resolveSlideTopic(data, repoUrl);
+    const neighborContext = resolveNeighborContext(target.slides, targetIndex);
+
+    setIsRevisingSlide(true);
+    setSlideRevisionMode(mode);
+    setSlideRevisionError(null);
+    setSlideRevisionWarnings([]);
+
+    try {
+      const response = await createSlideRevision({
+        mode,
+        slide: target.block,
+        topic,
+        instruction,
+        neighborContext,
+      });
+      if (slideRevisionReqIdRef.current !== reqId) return;
+      if (response.slide.type !== targetType) {
+        setSlideRevisionError(
+          `Revision returned mismatched slide type '${response.slide.type}' (expected '${targetType}'). Current slide left unchanged.`,
+        );
+        return;
+      }
+      const mergedSlide = mergeRevisedSlideFields(target.block, response.slide);
+      const nextData = applyRevisedSlideBlock(data, targetIndex, mergedSlide) as GeneratedCarouselPayload;
+      setData(nextData);
+      setJsonInput(JSON.stringify(nextData, null, 2));
+      setSlideRevisionWarnings(response.warnings);
+    } catch (err: unknown) {
+      if (slideRevisionReqIdRef.current !== reqId) return;
+      const message = err instanceof Error ? err.message : 'Failed to revise slide.';
+      setSlideRevisionError(message);
+    } finally {
+      if (slideRevisionReqIdRef.current === reqId) {
+        setIsRevisingSlide(false);
+        setSlideRevisionMode(null);
+      }
+    }
+  };
+
+  const handleGenerateCaptionVariants = async () => {
+    if (jsonError || !data) return;
+    if (stripSlides.length === 0) {
+      setCaptionVariantsError('Add at least one slide before generating caption variants.');
+      return;
+    }
+    const reqId = ++captionVariantsReqIdRef.current;
+    const topic = resolveSlideTopic(data, repoUrl);
+    const currentCaption = typeof data.caption === 'string' && data.caption.trim()
+      ? data.caption.trim().slice(0, 2200)
+      : undefined;
+
+    setIsGeneratingCaptionVariants(true);
+    setCaptionVariantsError(null);
+
+    try {
+      const response = await createCaptionVariants({
+        topic,
+        slides: stripSlides.slice(0, 10),
+        currentCaption,
+      });
+      if (captionVariantsReqIdRef.current !== reqId) return;
+      setCaptionVariants(response.variants);
+    } catch (err: unknown) {
+      if (captionVariantsReqIdRef.current !== reqId) return;
+      const message = err instanceof Error ? err.message : 'Failed to generate caption variants.';
+      setCaptionVariantsError(message);
+    } finally {
+      if (captionVariantsReqIdRef.current === reqId) {
+        setIsGeneratingCaptionVariants(false);
+      }
+    }
+  };
+
+  const handleApplyCaptionVariant = (variant: CaptionVariant) => {
+    if (jsonError || !data) return;
+    invalidateSlideRevision();
+    const formattedTags = formatVariantHashtagsInput(variant.hashtags);
+    const parsedTags = parseHashtagsInput(formattedTags);
+    const nextData: GeneratedCarouselPayload = { ...data, caption: variant.caption };
+    if (parsedTags.length > 0) {
+      nextData.hashtags = parsedTags;
+    } else {
+      delete nextData.hashtags;
+    }
+    setHashtagsText(formattedTags);
+    setData(nextData);
+    setJsonInput(JSON.stringify(nextData, null, 2));
+    setCaptionVariantsError(null);
+  };
+
+  const captionText = typeof data?.caption === 'string' ? data.caption : '';
+  const safeCaption = captionText.trim();
+  const formattedHashtags = hashtagsText;
+  const combinedPostText = buildCaptionText(data?.caption, parseHashtagsInput(hashtagsText));
 
   const activeOverflowBySlide = useMemo(() => {
     const pruned: Record<number, boolean> = {};
@@ -898,18 +1107,25 @@ export default function AutoGeneratorPage() {
     return lintCarouselBeforePublish({
       mediaFormat: effectiveFormat,
       caption: effectiveFormat === 'STORY' ? '' : safeCaption,
-      hashtags: effectiveFormat === 'STORY' ? [] : parseHashtagsInput(formattedHashtags),
+      hashtags: effectiveFormat === 'STORY' ? [] : parseHashtagsInput(hashtagsText),
       slides: stripSlides,
       overflowBySlide: activeOverflowBySlide,
     });
-  }, [activeOverflowBySlide, data, formattedHashtags, mediaFormat, safeCaption, stripSlides]);
+  }, [activeOverflowBySlide, data, hashtagsText, mediaFormat, safeCaption, stripSlides]);
 
   const handleCopyCaption = () => {
-    const postText = buildCaptionText(data?.caption, data?.hashtags);
-    if (!postText) return;
-    copyText(postText, () => {
+    if (!combinedPostText) return;
+    setCaptionCopyError(null);
+    if (!navigator.clipboard?.writeText) {
+      setCaptionCopyError('Clipboard API is unavailable in this browser context.');
+      return;
+    }
+    navigator.clipboard.writeText(combinedPostText).then(() => {
       setIsCaptionCopied(true);
       window.setTimeout(() => setIsCaptionCopied(false), 2000);
+    }).catch((err: unknown) => {
+      console.error('Failed to copy caption:', err);
+      setCaptionCopyError('Could not copy caption. Check clipboard permissions.');
     });
   };
 
@@ -1046,26 +1262,22 @@ export default function AutoGeneratorPage() {
 
   return (
     <div className="auto-page-shell">
-      <header className="auto-page-header">
-        <div className="logo-container">
-          <div className="logo-badge auto-logo-badge">AUTO-GEN</div>
-          <div className="auto-page-heading">
-            <p className="auto-page-eyebrow">AI WORKSPACE</p>
-            <h1 className="app-title">Auto Carousel Generator</h1>
-            <p className="auto-page-subtitle">
-              Turn a repository or topic into a ready-to-review carousel.
-            </p>
-            <Link
-              to="/auto-queue"
-              className="aq-inline-route-link"
-              data-testid="link-manage-auto-queue"
-            >
-              Manage daily schedule in Auto-Queue →
-            </Link>
-          </div>
-        </div>
-
-        <div className="header-actions">
+      <Header
+        title="Auto Carousel Generator"
+        subtitle={
+          <Link
+            to="/auto-queue"
+            className="aq-inline-route-link"
+            data-testid="link-manage-auto-queue"
+          >
+            Manage daily schedule in Auto-Queue →
+          </Link>
+        }
+        onExportBundle={handleExportBundle}
+        exportingFormat={exportingFormat}
+        exportedFormat={exportedFormat}
+        disabled={!data || isSingleExporting}
+        publishAction={
           <PublishToInstagramAction
             defaultTopic={defaultPublishTopic}
             defaultCaption={mediaFormat === 'STORY' ? '' : safeCaption}
@@ -1082,14 +1294,8 @@ export default function AutoGeneratorPage() {
             activeBrandKit={brandKits.activeKit}
             disabled={mediaFormat === 'REEL' || !data || isExporting || Boolean(jsonError)}
           />
-          <ExportBundleButtons
-            onExportBundle={handleExportBundle}
-            exportingFormat={exportingFormat}
-            exportedFormat={exportedFormat}
-            disabled={!data || isSingleExporting}
-          />
-        </div>
-      </header>
+        }
+      />
 
       <Tabs
         value={mobileTab}
@@ -1106,6 +1312,95 @@ export default function AutoGeneratorPage() {
 
       <div className="main-container" data-mobile-tab={mobileTab}>
         <aside className="editor-panel" aria-label="Auto Carousel Generator Controls">
+          <DraftLibraryBar
+            drafts={draftLibrary.drafts}
+            activeDraft={draftLibrary.activeDraft}
+            isDirty={isDirty}
+            isLoading={draftLibrary.isLoading}
+            isSaving={draftLibrary.isSaving}
+            storeError={draftLibrary.storeError}
+            isCorrupt={draftLibrary.isCorrupt}
+            statusNotice={draftLibrary.statusNotice}
+            hasJsonError={Boolean(jsonError)}
+            hasValidData={Boolean(data) && !jsonError}
+            defaultDraftName={deriveDefaultDraftName({
+              data,
+              topic: repoUrl.trim() || undefined,
+              fallback: 'Auto Carousel',
+            })}
+            onSave={handleSaveActiveDraft}
+            onSaveAsNew={handleSaveAsNewDraft}
+            onRenameDraft={async (id, name) => {
+              await draftLibrary.renameDraft(id, name);
+            }}
+            onDuplicateDraft={async (id) => {
+              await draftLibrary.duplicateDraft(id);
+            }}
+            onDeleteDraft={draftLibrary.deleteDraft}
+            onOpenDraft={handleOpenDraft}
+            onRefresh={draftLibrary.refreshDrafts}
+            onResetCorruptStore={draftLibrary.resetCorruptStore}
+            onDismissError={draftLibrary.clearStoreError}
+          />
+
+          <BrandKitBar
+            kits={brandKits.kits}
+            activeKit={brandKits.activeKit}
+            isLoading={brandKits.isLoading}
+            isSaving={brandKits.isSaving}
+            storeError={brandKits.storeError}
+            isCorrupt={brandKits.isCorrupt}
+            statusNotice={brandKits.statusNotice}
+            apiOffline={instaApiStatus.isApiOffline}
+            isCheckingApi={instaApiStatus.isCheckingApi}
+            onRetryApi={() => void instaApiStatus.recheckApi()}
+            onDismissApiOffline={instaApiStatus.dismissApiOffline}
+            onSelectKit={(id) => void handleSelectBrandKit(id)}
+            onCreateKit={async (input) => {
+              const created = await brandKits.createKit(input);
+              if (draftLibrary.activeDraft) {
+                const attached = await draftLibrary.attachBrandKitToActiveDraft(created.id);
+                if (attached) setHandle(created.handle);
+              } else {
+                setHandle(created.handle);
+              }
+              return created;
+            }}
+            onUpdateKit={async (id, input) => {
+              const updated = await brandKits.updateKit(id, input);
+              setHandle(updated.handle);
+              return updated;
+            }}
+            onDuplicateKit={brandKits.duplicateKit}
+            onDeleteKit={async (id) => {
+              const result = await brandKits.deleteKit(id);
+              if (draftLibrary.activeDraft?.brandKitId === result.deletedId) {
+                await draftLibrary.attachBrandKitToActiveDraft(
+                  result.nextActiveKitId === DEFAULT_BRAND_KIT_ID ? null : result.nextActiveKitId,
+                );
+              }
+              if (brandKits.activeKit.id === result.deletedId) {
+                setHandle(result.nextActiveKit.handle);
+              }
+              return result;
+            }}
+            onResetCorruptStore={brandKits.resetCorruptStore}
+            onDismissError={brandKits.clearStoreError}
+          />
+
+          <div className="panel-section">
+            <TextInput
+              type="text"
+              id="auto-handle-input"
+              label="Developer Handle"
+              size="xs"
+              value={handle}
+              onChange={(e) => setHandle(e.target.value)}
+              placeholder="@golang_verse…"
+              autoComplete="off"
+            />
+          </div>
+
           <form
             className="auto-generator-card"
             onSubmit={
@@ -1494,45 +1789,196 @@ export default function AutoGeneratorPage() {
           </form>
 
           <div className="panel-section">
-            <label className="section-title" htmlFor="auto-handle-input">Developer Handle</label>
-            <TextInput
-              type="text"
-              id="auto-handle-input"
+            <Select
+              id="auto-header-theme-select"
+              label="Header Theme Style"
               size="xs"
-              value={handle}
-              onChange={(e) => setHandle(e.target.value)}
-              placeholder="@golang_verse…"
-              autoComplete="off"
+              allowDeselect={false}
+              value={headerTheme}
+              data={HEADER_THEME_OPTIONS}
+              onChange={(val) => {
+                if (val) setHeaderTheme(val);
+              }}
             />
           </div>
 
           <div className="panel-section">
-            <label className="section-title" htmlFor="auto-header-theme-select">Header Theme Style</label>
-            <NativeSelect
-              id="auto-header-theme-select"
-              size="xs"
-              value={headerTheme}
-              onChange={(e) => setHeaderTheme(e.target.value)}
-            >
-              <option value="classic">Classic Dark Pill</option>
-              <option value="cyber-glass">Cyber-Glass Floating Island</option>
-              <option value="terminal">Command-Line Prompt</option>
-              <option value="brutalist">Neo-Brutalist Border</option>
-              <option value="minimal-nav">Minimalist IDE Navbar</option>
-            </NativeSelect>
-          </div>
-
-          <div className="panel-section">
-            <label className="section-title" htmlFor="auto-filename-input">Custom Export Filename (Optional)</label>
             <TextInput
               type="text"
               id="auto-filename-input"
+              label="Custom Export Filename (Optional)"
               size="xs"
               value={customFileName}
               onChange={(e) => setCustomFileName(e.target.value)}
               placeholder="e.g. cobra_carousel"
               autoComplete="off"
             />
+          </div>
+
+          <TabbedSlideEditor
+            idPrefix="auto"
+            jsonTextareaId="auto-json-input"
+            editorMode={editorMode}
+            onEditorModeChange={handleEditorModeChange}
+            activeSlideTab={activeSlideTab}
+            onActiveSlideTabChange={handleActiveSlideTabChange}
+            data={data}
+            onDataChange={handleDataChange}
+            jsonInput={jsonInput}
+            onJsonInputChange={handleJsonInputChange}
+            onRepairJson={handleRepairJson}
+            jsonError={jsonError}
+            jsonPlaceholder="Click Generate JSON above or paste slide JSON here…"
+            copyError={copyError}
+            lintWarnings={lintWarnings}
+            onReviseActiveSlide={data ? handleReviseActiveSlide : undefined}
+            isRevisingSlide={isRevisingSlide}
+            slideRevisionMode={slideRevisionMode}
+            slideRevisionError={slideRevisionError}
+            slideRevisionWarnings={slideRevisionWarnings}
+            onDismissSlideRevisionError={() => setSlideRevisionError(null)}
+            headerActions={
+              <>
+                <Button
+                  size="xs"
+                  variant="default"
+                  onClick={handleCopyJson}
+                  disabled={!jsonInput.trim()}
+                  leftSection={
+                    isJsonCopied ? <Check size={12} aria-hidden="true" /> : <Copy size={12} aria-hidden="true" />
+                  }
+                >
+                  {isJsonCopied ? 'Copied!' : 'Copy'}
+                </Button>
+                <Button
+                  size="xs"
+                  variant="default"
+                  onClick={handleClearJson}
+                  disabled={!jsonInput.trim()}
+                  leftSection={<Trash2 size={12} aria-hidden="true" />}
+                >
+                  Clear
+                </Button>
+              </>
+            }
+          />
+
+          <div className="caption-editor-card">
+            <Stack gap="xs">
+              <Group justify="space-between" align="center">
+                <Text size="xs" fw={600} tt="uppercase">
+                  Caption &amp; Hashtags
+                </Text>
+                <Button
+                  size="xs"
+                  variant="default"
+                  onClick={handleCopyCaption}
+                  disabled={!combinedPostText}
+                  leftSection={
+                    isCaptionCopied ? <Check size={12} aria-hidden="true" /> : <Copy size={12} aria-hidden="true" />
+                  }
+                >
+                  {isCaptionCopied ? 'Copied!' : 'Copy'}
+                </Button>
+              </Group>
+
+              <Textarea
+                id="auto-caption-input"
+                label="Caption"
+                size="xs"
+                autosize
+                minRows={3}
+                value={captionText}
+                onChange={(e) => handleCaptionChange(e.target.value)}
+                placeholder="Write your post caption…"
+                disabled={!data || Boolean(jsonError)}
+              />
+
+              <TextInput
+                id="auto-hashtags-input"
+                label="Hashtags"
+                size="xs"
+                value={hashtagsText}
+                onChange={(e) => handleHashtagsChange(e.target.value)}
+                placeholder="golang cli developer"
+                autoComplete="off"
+                disabled={!data || Boolean(jsonError)}
+                description={
+                  jsonError
+                    ? 'Fix JSON errors above to edit caption & hashtags.'
+                    : 'Space or comma separated; # is added automatically in copy & caption.txt.'
+                }
+              />
+              {captionCopyError && (
+                <Text role="alert" size="xs" c="red">
+                  {captionCopyError}
+                </Text>
+              )}
+
+              <div className="caption-variants-panel" data-testid="auto-caption-variants-section">
+                <Button
+                  size="xs"
+                  variant="light"
+                  data-testid="auto-btn-generate-caption-variants"
+                  loading={isGeneratingCaptionVariants}
+                  disabled={!data || Boolean(jsonError)}
+                  leftSection={<Sparkles size={12} aria-hidden="true" />}
+                  onClick={() => void handleGenerateCaptionVariants()}
+                >
+                  Generate 3 caption/hook variants
+                </Button>
+
+                {captionVariantsError && (
+                  <Alert
+                    color="red"
+                    variant="light"
+                    withCloseButton
+                    onClose={() => setCaptionVariantsError(null)}
+                    closeButtonLabel="Dismiss caption variants error"
+                    data-testid="auto-caption-variants-error"
+                    mt="xs"
+                  >
+                    {captionVariantsError}
+                  </Alert>
+                )}
+
+                {captionVariants.length > 0 && (
+                  <>
+                    <div className="caption-variants-header">
+                      <span>Choose a variant ({captionVariants.length})</span>
+                      <Button size="xs" variant="subtle" onClick={() => setCaptionVariants([])}>
+                        Clear
+                      </Button>
+                    </div>
+                    {captionVariants.map((variant, idx) => (
+                      <div
+                        key={`${variant.angle}-${idx}`}
+                        className="caption-variant-card"
+                        data-testid={`auto-caption-variant-${idx}`}
+                      >
+                        <div className="caption-variant-top">
+                          <span className="caption-variant-angle">{variant.angle}</span>
+                          <Button
+                            size="xs"
+                            variant="default"
+                            data-testid={`auto-btn-apply-caption-variant-${idx}`}
+                            disabled={!data || Boolean(jsonError)}
+                            onClick={() => handleApplyCaptionVariant(variant)}
+                          >
+                            Apply
+                          </Button>
+                        </div>
+                        <p className="caption-variant-hook">{variant.hook}</p>
+                        <p className="caption-variant-caption">{variant.caption}</p>
+                        <p className="caption-variant-tags">
+                          {variant.hashtags.map((tag) => `#${tag.replace(/^#+/, '')}`).join(' ')}
+                        </p>
+                      </div>
+                    ))}
+                  </>
+                )}
+              </div>
+            </Stack>
           </div>
 
           <div className="editor-footer">
@@ -1554,10 +2000,11 @@ export default function AutoGeneratorPage() {
           )}
 
           <div className="preview-header">
-            <div className="view-mode-selector">
+            <Group gap="xs">
               <Button
                 size="xs"
                 variant={viewMode === 'grid' ? 'filled' : 'default'}
+                aria-pressed={viewMode === 'grid'}
                 onClick={() => setViewMode('grid')}
               >
                 Grid View
@@ -1565,11 +2012,12 @@ export default function AutoGeneratorPage() {
               <Button
                 size="xs"
                 variant={viewMode === 'simulator' ? 'filled' : 'default'}
+                aria-pressed={viewMode === 'simulator'}
                 onClick={() => setViewMode('simulator')}
               >
                 Instagram Swiper
               </Button>
-            </div>
+            </Group>
 
             <AspectRatioToggle
               value={aspectRatio}
@@ -1588,7 +2036,7 @@ export default function AutoGeneratorPage() {
             {aspectRatio === '9:16' && (
               <Button
                 size="xs"
-                variant={showSafeZone ? 'filled' : 'default'}
+                variant={showSafeZone ? 'light' : 'default'}
                 className="btn-safe-zone"
                 aria-pressed={showSafeZone}
                 data-testid="auto-btn-toggle-safe-zone"
@@ -1598,6 +2046,17 @@ export default function AutoGeneratorPage() {
                 {showSafeZone ? 'Safe Zone: ON' : 'Safe Zone: OFF'}
               </Button>
             )}
+
+            <Button
+              size="xs"
+              variant="default"
+              data-testid="auto-btn-ssr-preview"
+              disabled={!data || Boolean(jsonError)}
+              onClick={() => setIsSsrPreviewOpen(true)}
+              title="Preview actual server SSR HTML inside a sandboxed iframe"
+            >
+              Preview Actual SSR Render
+            </Button>
 
             <Button
               size="xs"
@@ -1622,24 +2081,22 @@ export default function AutoGeneratorPage() {
                     e.target.value = '';
                   }
                 }}
-              >
-                <option value="">Download Single Slide (PNG)…</option>
-                {deckSlides ? (
-                  deckSlides.map((block, idx) => (
-                    <option key={block.id ?? `${block.type}-${idx}`} value={String(idx + 1)}>
-                      Slide {idx + 1} ({SLIDE_BLOCK_META[block.type].label})
-                    </option>
-                  ))
-                ) : (
-                  <>
-                    <option value="1">Slide 1 (GitHub Repo Card)</option>
-                    <option value="2">Slide 2 (Problem &amp; Solution)</option>
-                    <option value="3">Slide 3 (Simplicity: Before / After)</option>
-                    <option value="4">Slide 4 (Integration Highlights)</option>
-                    <option value="5">Slide 5 (Get Started &amp; CTAs)</option>
-                  </>
-                )}
-              </NativeSelect>
+                data={[
+                  { value: '', label: 'Download Single Slide (PNG)…' },
+                  ...(deckSlides
+                    ? deckSlides.map((block, idx) => ({
+                        value: String(idx + 1),
+                        label: `Slide ${idx + 1} (${SLIDE_BLOCK_META[block.type].label})`,
+                      }))
+                    : [
+                        { value: '1', label: 'Slide 1 (GitHub Repo Card)' },
+                        { value: '2', label: 'Slide 2 (Problem & Solution)' },
+                        { value: '3', label: 'Slide 3 (Simplicity: Before / After)' },
+                        { value: '4', label: 'Slide 4 (Integration Highlights)' },
+                        { value: '5', label: 'Slide 5 (Get Started & CTAs)' },
+                      ]),
+                ]}
+              />
               <Button
                 size="xs"
                 variant="default"
@@ -1652,157 +2109,6 @@ export default function AutoGeneratorPage() {
               </Button>
             </div>
           </div>
-
-          <section className="auto-review-grid" aria-label="Generated content review">
-            <div className="auto-library-panel">
-              <div className="auto-library-panel-heading">
-                <span className="section-title">Project Context</span>
-                <p>Restore a draft or apply a saved Brand Kit before finalizing.</p>
-              </div>
-              <DraftLibraryBar
-                drafts={draftLibrary.drafts}
-                activeDraft={draftLibrary.activeDraft}
-                isDirty={isDirty}
-                isLoading={draftLibrary.isLoading}
-                isSaving={draftLibrary.isSaving}
-                storeError={draftLibrary.storeError}
-                isCorrupt={draftLibrary.isCorrupt}
-                statusNotice={draftLibrary.statusNotice}
-                hasJsonError={Boolean(jsonError)}
-                hasValidData={Boolean(data) && !jsonError}
-                defaultDraftName={deriveDefaultDraftName({
-                  data,
-                  topic: repoUrl.trim() || undefined,
-                  fallback: 'Auto Carousel',
-                })}
-                onSave={handleSaveActiveDraft}
-                onSaveAsNew={handleSaveAsNewDraft}
-                onRenameDraft={async (id, name) => {
-                  await draftLibrary.renameDraft(id, name);
-                }}
-                onDuplicateDraft={async (id) => {
-                  await draftLibrary.duplicateDraft(id);
-                }}
-                onDeleteDraft={draftLibrary.deleteDraft}
-                onOpenDraft={handleOpenDraft}
-                onRefresh={draftLibrary.refreshDrafts}
-                onResetCorruptStore={draftLibrary.resetCorruptStore}
-                onDismissError={draftLibrary.clearStoreError}
-              />
-
-              <BrandKitBar
-                kits={brandKits.kits}
-                activeKit={brandKits.activeKit}
-                isLoading={brandKits.isLoading}
-                isSaving={brandKits.isSaving}
-                storeError={brandKits.storeError}
-                isCorrupt={brandKits.isCorrupt}
-                statusNotice={brandKits.statusNotice}
-                apiOffline={instaApiStatus.isApiOffline}
-                isCheckingApi={instaApiStatus.isCheckingApi}
-                onRetryApi={() => void instaApiStatus.recheckApi()}
-                onDismissApiOffline={instaApiStatus.dismissApiOffline}
-                onSelectKit={(id) => void handleSelectBrandKit(id)}
-                onCreateKit={async (input) => {
-                  const created = await brandKits.createKit(input);
-                  if (draftLibrary.activeDraft) {
-                    const attached = await draftLibrary.attachBrandKitToActiveDraft(created.id);
-                    if (attached) setHandle(created.handle);
-                  } else {
-                    setHandle(created.handle);
-                  }
-                  return created;
-                }}
-                onUpdateKit={async (id, input) => {
-                  const updated = await brandKits.updateKit(id, input);
-                  setHandle(updated.handle);
-                  return updated;
-                }}
-                onDuplicateKit={brandKits.duplicateKit}
-                onDeleteKit={async (id) => {
-                  const result = await brandKits.deleteKit(id);
-                  if (draftLibrary.activeDraft?.brandKitId === result.deletedId) {
-                    await draftLibrary.attachBrandKitToActiveDraft(
-                      result.nextActiveKitId === DEFAULT_BRAND_KIT_ID ? null : result.nextActiveKitId,
-                    );
-                  }
-                  if (brandKits.activeKit.id === result.deletedId) {
-                    setHandle(result.nextActiveKit.handle);
-                  }
-                  return result;
-                }}
-                onResetCorruptStore={brandKits.resetCorruptStore}
-                onDismissError={brandKits.clearStoreError}
-              />
-            </div>
-
-            <div className="auto-slide-content-panel">
-              <TabbedSlideEditor
-                idPrefix="auto"
-                jsonTextareaId="auto-json-input"
-                editorMode={editorMode}
-                onEditorModeChange={handleEditorModeChange}
-                activeSlideTab={activeSlideTab}
-                onActiveSlideTabChange={setActiveSlideTab}
-                data={data}
-                onDataChange={handleDataChange}
-                jsonInput={jsonInput}
-                onJsonInputChange={handleJsonInputChange}
-                onRepairJson={handleRepairJson}
-                jsonError={jsonError}
-                jsonPlaceholder="Click Generate JSON above or paste slide JSON here…"
-                copyError={copyError}
-                lintWarnings={lintWarnings}
-                headerActions={
-                  <>
-                    <Button
-                      size="xs"
-                      variant="default"
-                      onClick={handleCopyJson}
-                      disabled={!jsonInput.trim()}
-                      leftSection={
-                        isJsonCopied ? <Check size={12} aria-hidden="true" /> : <Copy size={12} aria-hidden="true" />
-                      }
-                    >
-                      {isJsonCopied ? 'Copied!' : 'Copy'}
-                    </Button>
-                    <Button
-                      size="xs"
-                      variant="default"
-                      onClick={handleClearJson}
-                      disabled={!jsonInput.trim()}
-                      leftSection={<Trash2 size={12} aria-hidden="true" />}
-                    >
-                      Clear
-                    </Button>
-                  </>
-                }
-              />
-            </div>
-
-            {(safeCaption || formattedHashtags) && (
-              <div className="auto-meta-card auto-caption-panel">
-                <div className="panel-label-row">
-                  <div>
-                    <span className="section-title">Caption &amp; Hashtags</span>
-                    <p>Ready-to-post copy for the generated carousel.</p>
-                  </div>
-                  <Button
-                    size="xs"
-                    variant="default"
-                    onClick={handleCopyCaption}
-                    leftSection={
-                      isCaptionCopied ? <Check size={12} aria-hidden="true" /> : <Copy size={12} aria-hidden="true" />
-                    }
-                  >
-                    {isCaptionCopied ? 'Copied!' : 'Copy'}
-                  </Button>
-                </div>
-                {safeCaption && <p className="auto-caption-text">{safeCaption}</p>}
-                {formattedHashtags && <p className="auto-hashtags-text">{formattedHashtags}</p>}
-              </div>
-            )}
-          </section>
 
           {!data ? (
             <div className="auto-empty-state">
@@ -1826,22 +2132,6 @@ export default function AutoGeneratorPage() {
             </div>
           ) : (
             <>
-              <SlideStripBar
-                slides={stripSlides}
-                activeSlideIndex={Math.min(
-                  Math.max(0, (viewMode === 'simulator' ? effectiveActiveSlide : activeSlideTab) - 1),
-                  Math.max(0, stripSlides.length - 1),
-                )}
-                isLoading={draftLibrary.isLoading}
-                jsonError={jsonError}
-                lintWarnings={lintWarnings}
-                onSelectSlide={handleSelectStripSlide}
-                onAddSlide={handleAddSlide}
-                onDuplicateSlide={handleDuplicateSlide}
-                onDeleteSlide={handleDeleteSlide}
-                onMoveSlide={handleMoveSlide}
-              />
-
               {viewMode === 'simulator' && (
                 <div className="simulator-navigation">
                   <Button
@@ -1887,6 +2177,22 @@ export default function AutoGeneratorPage() {
                   </Button>
                 </div>
               )}
+
+              <SlideStripBar
+                slides={stripSlides}
+                activeSlideIndex={Math.min(
+                  Math.max(0, (viewMode === 'simulator' ? effectiveActiveSlide : activeSlideTab) - 1),
+                  Math.max(0, stripSlides.length - 1),
+                )}
+                isLoading={draftLibrary.isLoading}
+                jsonError={jsonError}
+                lintWarnings={lintWarnings}
+                onSelectSlide={handleSelectStripSlide}
+                onAddSlide={handleAddSlide}
+                onDuplicateSlide={handleDuplicateSlide}
+                onDeleteSlide={handleDeleteSlide}
+                onMoveSlide={handleMoveSlide}
+              />
 
               <ErrorBoundary resetKey={data}>
                 <div
@@ -2022,6 +2328,18 @@ export default function AutoGeneratorPage() {
           )}
         </main>
       </div>
+      {data && (
+        <SsrPreviewModal
+          isOpen={isSsrPreviewOpen}
+          onClose={() => setIsSsrPreviewOpen(false)}
+          data={data}
+          topic={defaultPublishTopic}
+          handle={handle}
+          aspectRatio={aspectRatio}
+          activeSlideNumber={effectiveActiveSlide}
+          activeBrandKit={brandKits.activeKit}
+        />
+      )}
       <ConfirmDialog
         isOpen={pendingConfirm !== null}
         title={pendingConfirm?.title ?? ''}

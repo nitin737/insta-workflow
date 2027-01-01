@@ -602,7 +602,6 @@ export default function InsightsPage() {
       <header className="insights-page-header">
         <div className="insights-header-meta">
           <div className="logo-container">
-            <span className="logo-badge">GO+AI</span>
             <h1 className="app-title">Discovery &amp; Insights</h1>
           </div>
           <span className="insights-badge insights-badge-neutral" title={`API: ${apiBaseUrl}`}>

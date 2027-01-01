@@ -8,71 +8,12 @@
   min-height: 0;
 }
 
-.auto-page-shell .auto-page-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px 20px;
-  min-height: 96px;
-  padding: 20px 28px;
-  background: var(--mantine-color-dark-7);
-  border-bottom-color: var(--mantine-color-default-border);
-}
-
-.auto-page-shell .auto-page-header .logo-container {
-  flex: 1 1 260px;
-  min-width: 0;
-}
-
-.auto-page-shell .auto-page-header .header-actions {
-  flex-wrap: wrap;
-  justify-content: flex-end;
-}
-
-.auto-page-heading {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-  flex: 1;
-}
-
-.auto-page-heading .app-title {
-  line-height: 1.2;
-}
-
-.auto-page-shell .auto-page-header .aq-inline-route-link {
-  white-space: nowrap;
-  margin-top: 2px;
-}
-
-.auto-page-eyebrow,
 .auto-form-kicker {
   color: var(--color-tertiary);
   font-family: var(--font-mono);
   font-size: 0.68rem;
   font-weight: 700;
   letter-spacing: 0.12em;
-}
-
-.auto-page-heading .app-title {
-  font-size: 1.45rem;
-  line-height: 1.2;
-}
-
-.auto-page-subtitle {
-  color: var(--color-neutral-muted);
-  font-size: 0.82rem;
-  margin: 0;
-}
-
-.auto-page-heading .auto-page-subtitle {
-  display: none;
-}
-
-.auto-logo-badge {
-  background: linear-gradient(135deg, var(--color-neon-ai) 0%, var(--color-tertiary) 100%);
 }
 
 .auto-generator-card {
@@ -210,103 +151,6 @@
   }
 }
 
-.auto-inline-actions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.auto-meta-card {
-  background-color: var(--mantine-color-dark-7);
-  border: 1px solid var(--mantine-color-default-border);
-  border-radius: var(--mantine-radius-default);
-  padding: 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.auto-review-grid {
-  width: 100%;
-  max-width: 1400px;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
-  gap: 16px;
-  align-items: start;
-}
-
-.auto-slide-content-panel {
-  grid-column: 1 / -1;
-}
-
-@media (min-width: 1540px) {
-  .auto-review-grid {
-    grid-template-columns: minmax(260px, 0.75fr) minmax(360px, 1.45fr) minmax(260px, 0.8fr);
-  }
-
-  .auto-slide-content-panel {
-    grid-column: auto;
-  }
-}
-
-.auto-library-panel,
-.auto-slide-content-panel,
-.auto-caption-panel {
-  min-width: 0;
-  border: 1px solid var(--mantine-color-default-border);
-  border-radius: var(--mantine-radius-default);
-  background: var(--mantine-color-dark-6);
-  overflow: hidden;
-}
-
-.auto-library-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 12px;
-}
-
-.auto-library-panel-heading p {
-  margin: 4px 0 0;
-  color: var(--color-neutral-muted);
-  font-size: 0.72rem;
-  line-height: 1.4;
-}
-
-.auto-slide-content-panel {
-  padding: 12px;
-}
-
-.auto-caption-panel {
-  padding: 16px;
-}
-
-.auto-caption-panel .panel-label-row {
-  align-items: flex-start;
-}
-
-.auto-caption-panel .panel-label-row p {
-  margin: 4px 0 0;
-  color: var(--color-neutral-muted);
-  font-size: 0.72rem;
-  line-height: 1.4;
-}
-
-.auto-caption-text {
-  font-size: 0.85rem;
-  line-height: 1.5;
-  color: var(--color-text-secondary);
-  white-space: pre-wrap;
-}
-
-.auto-hashtags-text {
-  font-family: var(--font-mono);
-  font-size: 0.78rem;
-  line-height: 1.45;
-  color: var(--color-tertiary);
-  word-break: break-word;
-}
-
 .auto-api-badge {
   font-family: var(--font-mono);
   font-size: 0.74rem;
@@ -351,41 +195,7 @@
   color: var(--color-neutral-muted);
 }
 
-@media (max-width: 1120px) {
-  .auto-page-shell .auto-page-header {
-    padding: 16px 20px;
-  }
-
-  .auto-page-shell .auto-page-header .header-actions {
-    width: 100%;
-    justify-content: flex-start;
-  }
-}
-
 @media (max-width: 768px) {
-  .auto-page-shell .auto-page-header {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    min-height: 88px;
-    padding: 16px;
-  }
-
-  .auto-page-shell .auto-page-header .header-actions {
-    width: 100%;
-    flex-wrap: wrap;
-  }
-
-  .auto-page-heading .app-title {
-    font-size: 1.15rem;
-    white-space: normal;
-  }
-
-  .auto-page-subtitle,
-  .auto-logo-badge {
-    display: none;
-  }
-
   .auto-options-grid {
     grid-template-columns: 1fr;
   }
@@ -398,9 +208,5 @@
   .auto-generator-card,
   .auto-form-step {
     padding: 12px;
-  }
-
-  .auto-review-grid {
-    grid-template-columns: 1fr;
   }
 }
