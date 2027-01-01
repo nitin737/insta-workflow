@@ -698,7 +698,7 @@ export default function BroadcastGrid({
               opened={isDrawerVisible}
               onClose={onCloseGridDrawer}
               position="right"
-              size={440}
+              size="min(640px, 100vw)"
               padding={0}
               withCloseButton={false}
               zIndex={1050}
