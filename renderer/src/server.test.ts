@@ -975,3 +975,44 @@ test('renders BENTO_GRID asymmetric archetype (stat, checklist, snippet) and lay
   }
   assert.ok(res.html.includes('font-size="19"') || res.html.includes('font-size="18"'));
 });
+
+test('HOOK_STAT renders bleed-off watermark + 10-block waffle gauge for 0-100% stats and auto-splits legacy prose', async () => {
+  const res = await renderCarouselHtml({
+    topic: 'Go Contexts',
+    slides: [
+      {
+        type: 'HOOK_STAT',
+        variant: 'stat',
+        kicker: 'TUTORIAL',
+        value: '90% of goroutine leaks in microservices stem from missing context cancellation boundaries.',
+        headline: 'Mastering context.WithTimeout & propagation',
+      },
+      {
+        type: 'HOOK_STAT',
+        variant: 'stat',
+        kicker: 'BENCHMARK',
+        value: '10×',
+        headline: 'Faster binary framing.',
+      },
+      {
+        type: 'HOOK_STAT',
+        variant: 'stat',
+        kicker: 'SPIKE',
+        value: '140%',
+        headline: 'Out-of-range percent omits waffle gauge.',
+      },
+    ],
+  });
+
+  assert.ok(res.html.includes('hook-stat-wm-frame'));
+  assert.ok(res.html.includes('hook-stat-watermark">90<'));
+  assert.ok(res.html.includes('hook-stat-waffle'));
+  assert.ok(res.html.includes('<strong>9 / 10</strong>'));
+  assert.ok(res.html.includes('<span>90%</span>'));
+  assert.ok(res.html.includes('hook-stat-sub-chip'));
+  assert.ok(res.html.includes('Mastering context.WithTimeout &amp; propagation'));
+  const litCells = res.html.match(/hook-stat-waffle-cell is-lit/g) ?? [];
+  assert.equal(litCells.length, 9, 'Only the 90% slide should render 9 lit waffle cells');
+  const allWaffleGrids = res.html.match(/class="hook-stat-waffle"/g) ?? [];
+  assert.equal(allWaffleGrids.length, 1, '10× and 140% must omit the waffle gauge');
+});

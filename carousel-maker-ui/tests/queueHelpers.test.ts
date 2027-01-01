@@ -44,21 +44,41 @@ const makeJob = (overrides: Partial<CarouselJob> = {}): CarouselJob => ({
 });
 
 describe('normalizeHashRoutePath', () => {
-  it('normalizes direct /auto and /queue paths (with or without trailing slash and mixed case)', () => {
+  it('normalizes direct /auto, /auto-queue, and /queue paths (with or without trailing slash and mixed case)', () => {
     assert.equal(normalizeHashRoutePath('/queue', ''), '/#/queue');
     assert.equal(normalizeHashRoutePath('/queue/', ''), '/#/queue');
     assert.equal(normalizeHashRoutePath('/QUEUE', ''), '/#/queue');
     assert.equal(normalizeHashRoutePath('/auto', ''), '/#/auto');
     assert.equal(normalizeHashRoutePath('/auto/', ''), '/#/auto');
     assert.equal(normalizeHashRoutePath('/Auto/', ''), '/#/auto');
+    assert.equal(normalizeHashRoutePath('/auto-queue', ''), '/#/auto-queue');
+    assert.equal(normalizeHashRoutePath('/auto-queue/', ''), '/#/auto-queue');
+    assert.equal(normalizeHashRoutePath('/AUTO-QUEUE/', ''), '/#/auto-queue');
+  });
+
+  it('preserves query strings when normalizing direct paths', () => {
+    assert.equal(
+      normalizeHashRoutePath('/auto-queue', '', '?tab=schedule&account=acc-1'),
+      '/#/auto-queue?tab=schedule&account=acc-1',
+    );
+    assert.equal(
+      normalizeHashRoutePath('/auto-queue/', '', 'layout=grid'),
+      '/#/auto-queue?layout=grid',
+    );
+    assert.equal(
+      normalizeHashRoutePath('/auto', '', '?tab=auto-queue&layout=grid'),
+      '/#/auto?tab=auto-queue&layout=grid',
+    );
   });
 
   it('leaves root, unrelated paths, nested paths, and already-hashed URLs untouched', () => {
     assert.equal(normalizeHashRoutePath('/', ''), null);
     assert.equal(normalizeHashRoutePath('/other', ''), null);
     assert.equal(normalizeHashRoutePath('/queue/123', ''), null);
+    assert.equal(normalizeHashRoutePath('/auto-queue/123', ''), null);
     assert.equal(normalizeHashRoutePath('/queue', '#/queue'), null);
     assert.equal(normalizeHashRoutePath('/queue', '#/auto'), null);
+    assert.equal(normalizeHashRoutePath('/auto-queue', '#/auto-queue'), null);
     assert.equal(normalizeHashRoutePath('/auto', '#/'), null);
   });
 });

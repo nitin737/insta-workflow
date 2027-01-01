@@ -304,4 +304,233 @@ class AutoQueueServiceTests {
                 "MANUAL"));
         assertThat(created).hasSize(1);
     }
+
+    @Test
+    void triggerScheduleForDateDoesNotThrowNpeWhenSlotsHaveNoJobId() {
+        Clock fixedClock = Clock.fixed(Instant.parse("2027-01-01T14:45:00Z"), ZoneOffset.UTC);
+
+        AutoQueueService service = new AutoQueueService(
+                scheduleRepository,
+                topicRepository,
+                slotRepository,
+                accountRepository,
+                brandKitRepository,
+                jobRepository,
+                mock(GenerationService.class),
+                mock(GitHubMetadataService.class),
+                mock(AutoQueueTopicInventionService.class),
+                mock(NotificationService.class),
+                new InstagramProperties(),
+                fixedClock,
+                0L,
+                Runnable::run);
+
+        service.upsertSchedule(
+                account.getId(),
+                new UpsertAutoQueueScheduleRequest(
+                        null,
+                        true,
+                        "Asia/Kolkata",
+                        List.of("09:00", "18:00"),
+                        "20:00",
+                        List.of(new RotationEntry("Go Bites", "punchy", "TUTORIAL", 6)),
+                        0));
+
+        // Empty backlog puts all slots in ERROR state with jobId == null;
+        // listSlots inside triggerScheduleForDate must not NPE on Map.of().get(null).
+        List<AutoQueueSlotResponse> slots = service.triggerScheduleForDate(account.getId(), null);
+        assertThat(slots).hasSize(2);
+        assertThat(slots).allSatisfy(slot -> {
+            assertThat(slot.slotState()).isEqualTo("ERROR");
+            assertThat(slot.jobId()).isNull();
+            assertThat(slot.job()).isNull();
+        });
+    }
+
+    @Test
+    void skipAndRegenerateRejectActiveOrPublishedJobsWithConflictAndPreserveState() throws Exception {
+        Clock fixedClock = Clock.fixed(Instant.parse("2027-01-01T14:45:00Z"), ZoneOffset.UTC);
+        GenerationService generationService = mock(GenerationService.class);
+        AutoQueueService service = new AutoQueueService(
+                scheduleRepository,
+                topicRepository,
+                slotRepository,
+                accountRepository,
+                brandKitRepository,
+                jobRepository,
+                generationService,
+                mock(GitHubMetadataService.class),
+                mock(AutoQueueTopicInventionService.class),
+                mock(NotificationService.class),
+                new InstagramProperties(),
+                fixedClock,
+                0L,
+                Runnable::run);
+
+        AutoQueueScheduleResponse sched = service.upsertSchedule(
+                account.getId(),
+                new UpsertAutoQueueScheduleRequest(
+                        null,
+                        true,
+                        "Asia/Kolkata",
+                        List.of("09:00"),
+                        "20:00",
+                        List.of(new RotationEntry("Go Bites", "punchy", "TUTORIAL", 6)),
+                        0));
+
+        MockMvc mvc = MockMvcBuilders.standaloneSetup(new AutoQueueController(service))
+                .setControllerAdvice(new GenerationControllerAdvice())
+                .build();
+
+        List<JobStatus> blockedStatuses = List.of(
+                JobStatus.APPROVED, JobStatus.PUBLISHING, JobStatus.PUBLISHED);
+        int offsetHours = 1;
+        for (JobStatus blockedStatus : blockedStatuses) {
+            Instant slotTime = Instant.parse("2027-01-05T03:30:00Z").plusSeconds(offsetHours * 3600L);
+            offsetHours++;
+
+            Job job = new Job("Blocked topic " + blockedStatus, blockedStatus);
+            job.setTenantId(1L);
+            job.setInstagramAccountId(account.getId());
+            job.setScheduledAt(slotTime);
+            job = jobRepository.saveAndFlush(job);
+
+            AutoQueueSlot slot = new AutoQueueSlot();
+            slot.setId(UUID.randomUUID());
+            slot.setTenantId(1L);
+            slot.setScheduleId(sched.id());
+            slot.setInstagramAccountId(account.getId());
+            slot.setScheduledAt(slotTime);
+            slot.setSlotLabel("09:00 IST");
+            slot.setSlotState(AutoQueueSlotState.QUEUED);
+            slot.setDeckFormat("TUTORIAL");
+            slot.setPillar("Go Bites");
+            slot.setTone("punchy");
+            slot.setSlideCount(6);
+            slot.setJobId(job.getId());
+            slot.setCreatedAt(fixedClock.instant());
+            slot.setUpdatedAt(fixedClock.instant());
+            slot = slotRepository.saveAndFlush(slot);
+            UUID slotId = slot.getId();
+
+            assertThatThrownBy(() -> service.skipSlot(slotId))
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining(blockedStatus.name())
+                    .hasMessageContaining("Publish Queue");
+
+            assertThatThrownBy(() -> service.regenerateSlot(slotId))
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining(blockedStatus.name())
+                    .hasMessageContaining("Publish Queue");
+
+            mvc.perform(post("/api/v1/auto-queue/slots/" + slotId + "/skip"))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.error").value(org.hamcrest.Matchers.containsString(blockedStatus.name())));
+
+            mvc.perform(post("/api/v1/auto-queue/slots/" + slotId + "/regenerate"))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.error").value(org.hamcrest.Matchers.containsString(blockedStatus.name())));
+
+            AutoQueueSlot unchanged = slotRepository.findById(slotId).orElseThrow();
+            assertThat(unchanged.getSlotState()).isEqualTo(AutoQueueSlotState.QUEUED);
+            assertThat(unchanged.getJobId()).isEqualTo(job.getId());
+        }
+
+        verify(generationService, never()).processGeneration(any(GenerationRequest.class), any());
+    }
+
+    @Test
+    void skipAndRegenerateAllowCompletedFailedAndPublishFailedJobs() {
+        Clock fixedClock = Clock.fixed(Instant.parse("2027-01-01T14:45:00Z"), ZoneOffset.UTC);
+        GenerationService generationService = mock(GenerationService.class);
+        AutoQueueService service = new AutoQueueService(
+                scheduleRepository,
+                topicRepository,
+                slotRepository,
+                accountRepository,
+                brandKitRepository,
+                jobRepository,
+                generationService,
+                mock(GitHubMetadataService.class),
+                mock(AutoQueueTopicInventionService.class),
+                mock(NotificationService.class),
+                new InstagramProperties(),
+                fixedClock,
+                0L,
+                Runnable::run);
+
+        AutoQueueScheduleResponse sched = service.upsertSchedule(
+                account.getId(),
+                new UpsertAutoQueueScheduleRequest(
+                        null,
+                        true,
+                        "Asia/Kolkata",
+                        List.of("09:00"),
+                        "20:00",
+                        List.of(new RotationEntry("Go Bites", "punchy", "TUTORIAL", 6)),
+                        0));
+
+        List<JobStatus> mutableStatuses = List.of(
+                JobStatus.COMPLETED, JobStatus.FAILED, JobStatus.PUBLISH_FAILED);
+        int offsetHours = 1;
+        for (JobStatus mutableStatus : mutableStatuses) {
+            Instant skipTime = Instant.parse("2027-01-06T03:30:00Z").plusSeconds(offsetHours * 3600L);
+            Instant regenTime = Instant.parse("2027-01-07T03:30:00Z").plusSeconds(offsetHours * 3600L);
+            offsetHours++;
+
+            Job skipJob = new Job("Skip topic " + mutableStatus, mutableStatus);
+            skipJob.setTenantId(1L);
+            skipJob.setInstagramAccountId(account.getId());
+            skipJob.setScheduledAt(skipTime);
+            skipJob = jobRepository.saveAndFlush(skipJob);
+
+            AutoQueueSlot skipSlot = new AutoQueueSlot();
+            skipSlot.setId(UUID.randomUUID());
+            skipSlot.setTenantId(1L);
+            skipSlot.setScheduleId(sched.id());
+            skipSlot.setInstagramAccountId(account.getId());
+            skipSlot.setScheduledAt(skipTime);
+            skipSlot.setSlotLabel("09:00 IST");
+            skipSlot.setSlotState(AutoQueueSlotState.QUEUED);
+            skipSlot.setDeckFormat("TUTORIAL");
+            skipSlot.setPillar("Go Bites");
+            skipSlot.setTone("punchy");
+            skipSlot.setSlideCount(6);
+            skipSlot.setJobId(skipJob.getId());
+            skipSlot.setCreatedAt(fixedClock.instant());
+            skipSlot.setUpdatedAt(fixedClock.instant());
+            skipSlot = slotRepository.saveAndFlush(skipSlot);
+
+            AutoQueueSlotResponse skipped = service.skipSlot(skipSlot.getId());
+            assertThat(skipped.slotState()).isEqualTo("SKIPPED");
+
+            Job regenJob = new Job("Regen topic " + mutableStatus, mutableStatus);
+            regenJob.setTenantId(1L);
+            regenJob.setInstagramAccountId(account.getId());
+            regenJob.setScheduledAt(regenTime);
+            regenJob = jobRepository.saveAndFlush(regenJob);
+
+            AutoQueueSlot regenSlot = new AutoQueueSlot();
+            regenSlot.setId(UUID.randomUUID());
+            regenSlot.setTenantId(1L);
+            regenSlot.setScheduleId(sched.id());
+            regenSlot.setInstagramAccountId(account.getId());
+            regenSlot.setScheduledAt(regenTime);
+            regenSlot.setSlotLabel("09:00 IST");
+            regenSlot.setSlotState(AutoQueueSlotState.QUEUED);
+            regenSlot.setDeckFormat("TUTORIAL");
+            regenSlot.setPillar("Go Bites");
+            regenSlot.setTone("punchy");
+            regenSlot.setSlideCount(6);
+            regenSlot.setJobId(regenJob.getId());
+            regenSlot.setCreatedAt(fixedClock.instant());
+            regenSlot.setUpdatedAt(fixedClock.instant());
+            regenSlot = slotRepository.saveAndFlush(regenSlot);
+
+            AutoQueueSlotResponse regenerated = service.regenerateSlot(regenSlot.getId());
+            // Empty backlog in this test marks slot ERROR after clearing old jobId, proving guard passed.
+            assertThat(regenerated.jobId()).isNull();
+            assertThat(regenerated.errorCode()).isEqualTo("NO_TOPIC");
+        }
+    }
 }

@@ -306,13 +306,86 @@ export const deleteAutoQueueTopic = (topicId: string, options?: AutoQueueRequest
     options,
   );
 
-export const patchAutoQueueTopicStatus = (
+export interface PatchAutoQueueTopicPayload {
+  topic?: string;
+  pillar?: string | null;
+  tone?: string | null;
+  deckFormat?: DeckFormat;
+  slideCount?: number | null;
+  status?: AutoQueueTopicStatus;
+  sortOrder?: number;
+}
+
+export interface TopicOrderSwapPatch {
+  topicId: string;
+  sortOrder: number;
+}
+
+/**
+ * Computes PATCH payloads to move a pending topic up (`-1`) or down (`1`).
+ * Swaps `sortOrder` directly when distinct; re-normalizes colliding values
+ * monotonically so persisted ordering always reflects the swap.
+ */
+export const computeTopicOrderSwapPatches = <
+  T extends { id: string; sortOrder: number },
+>(
+  orderedPendingTopics: readonly T[],
+  index: number,
+  direction: -1 | 1,
+): TopicOrderSwapPatch[] | null => {
+  const targetIndex = index + direction;
+  if (
+    index < 0 ||
+    index >= orderedPendingTopics.length ||
+    targetIndex < 0 ||
+    targetIndex >= orderedPendingTopics.length
+  ) {
+    return null;
+  }
+
+  const current = orderedPendingTopics[index];
+  const target = orderedPendingTopics[targetIndex];
+
+  if (current.sortOrder !== target.sortOrder) {
+    return [
+      { topicId: current.id, sortOrder: target.sortOrder },
+      { topicId: target.id, sortOrder: current.sortOrder },
+    ];
+  }
+
+  const swapped = [...orderedPendingTopics];
+  swapped[index] = target;
+  swapped[targetIndex] = current;
+
+  const baseOrder = Math.min(...orderedPendingTopics.map((item) => item.sortOrder));
+  const patches: TopicOrderSwapPatch[] = [];
+  let prevOrder = baseOrder - 1;
+
+  for (let i = 0; i < swapped.length; i += 1) {
+    const item = swapped[i];
+    const desired = i === 0 ? baseOrder : Math.max(prevOrder + 1, item.sortOrder);
+    prevOrder = desired;
+    if (desired !== item.sortOrder) {
+      patches.push({ topicId: item.id, sortOrder: desired });
+    }
+  }
+
+  return patches;
+};
+
+export const patchAutoQueueTopic = (
   topicId: string,
-  status: AutoQueueTopicStatus,
+  patch: PatchAutoQueueTopicPayload,
   options?: AutoQueueRequestOptions,
 ) =>
   requestJson<AutoQueueTopic>(
     `/api/v1/auto-queue/topics/${encodeURIComponent(topicId)}`,
-    { method: 'PATCH', body: JSON.stringify({ status }) },
+    { method: 'PATCH', body: JSON.stringify(patch) },
     options,
   );
+
+export const patchAutoQueueTopicStatus = (
+  topicId: string,
+  status: AutoQueueTopicStatus,
+  options?: AutoQueueRequestOptions,
+) => patchAutoQueueTopic(topicId, { status }, options);

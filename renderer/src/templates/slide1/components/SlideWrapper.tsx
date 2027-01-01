@@ -14,6 +14,7 @@ interface SlideWrapperProps {
   bgStyle?: BgStyle;
   themePreset?: ThemePreset;
   isCustomBrandKit?: boolean;
+  backdrop?: ReactNode;
   children?: ReactNode;
 }
 
@@ -38,6 +39,7 @@ export default function SlideWrapper({
   bgStyle,
   themePreset,
   isCustomBrandKit = false,
+  backdrop,
   children
 }: SlideWrapperProps) {
   const safeBg = sanitizeCssUrl(backgroundImage);
@@ -70,6 +72,7 @@ export default function SlideWrapper({
         data-theme-preset={resolvedPreset}
         style={innerStyle}
       >
+        {backdrop}
         {showHeader && (
           <div className="slide-header">
             <div className="slide-header-left">

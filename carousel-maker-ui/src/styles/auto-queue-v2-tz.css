@@ -1,0 +1,262 @@
+/* Epic auto-queue-v2 Story 2: Top-level /auto-queue route, responsive nav wrap, timezone & time-chip controls */
+
+/* Top-level Auto-Queue Page Shell */
+.aq-page-shell {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  background: var(--color-primary);
+}
+
+.aq-page-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 24px;
+  background: var(--color-primary);
+  border-bottom: 1px solid var(--color-secondary);
+  flex-shrink: 0;
+}
+
+.aq-page-header-subtitle {
+  font-size: 0.78rem;
+  color: var(--color-neutral-muted);
+  margin: 0;
+}
+
+.aq-inline-route-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: var(--rounded-sm);
+  border: 1px solid rgba(0, 173, 216, 0.35);
+  background: rgba(0, 173, 216, 0.1);
+  color: var(--color-tertiary);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.aq-inline-route-link:hover {
+  background: rgba(0, 173, 216, 0.18);
+  border-color: var(--color-tertiary);
+}
+
+/* Responsive Top Nav Wrapping (<= 768px & 390px) — keeps Accounts button unclipped */
+@media (max-width: 768px) {
+  .route-nav {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    padding: 6px 12px;
+    gap: 6px 8px;
+  }
+
+  .route-nav-brand {
+    display: none;
+  }
+
+  .route-nav-links {
+    grid-column: 1;
+    flex-wrap: wrap;
+    overflow-x: visible;
+    padding-right: 0;
+    -webkit-mask-image: none;
+    mask-image: none;
+    gap: 4px;
+  }
+
+  .route-nav-link {
+    min-height: 40px;
+    padding: 0 9px;
+    font-size: 0.74rem;
+    white-space: nowrap;
+  }
+
+  .route-nav-accounts-btn {
+    grid-column: 2;
+    align-self: start;
+    margin-left: 0;
+    min-height: 40px;
+    padding: 0 10px;
+    flex-shrink: 0;
+  }
+}
+
+@media (max-width: 420px) {
+  .aq-page-header {
+    padding: 10px 14px;
+  }
+
+  .route-nav-links {
+    gap: 4px;
+  }
+
+  .route-nav-link {
+    padding: 0 8px;
+    font-size: 0.72rem;
+  }
+
+  .route-nav-accounts-btn {
+    padding: 0 8px;
+    font-size: 0.68rem;
+    gap: 5px;
+  }
+}
+
+/* Schedule Editor: Structured Timezone Picker & Live Preview */
+.aq-tz-control {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.aq-tz-preview {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  color: var(--color-neutral-muted);
+}
+
+.aq-tz-preview-value {
+  color: var(--color-tertiary);
+  font-weight: 600;
+}
+
+.aq-tz-preview-offset {
+  color: var(--color-text-secondary);
+}
+
+.aq-tz-preview--invalid {
+  color: var(--color-status-warning);
+}
+
+/* Schedule Editor: Interactive HH:mm Time Chips */
+.aq-time-chips-control {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.aq-time-chips-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+}
+
+.aq-time-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 6px 3px 10px;
+  border-radius: var(--rounded-full);
+  background: rgba(0, 173, 216, 0.14);
+  border: 1px solid rgba(0, 173, 216, 0.36);
+  color: var(--color-neutral-bright);
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  font-weight: 600;
+}
+
+.aq-time-chip-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border: 0;
+  border-radius: var(--rounded-full);
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  padding: 0;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.aq-time-chip-remove:hover {
+  background: rgba(248, 113, 113, 0.22);
+  color: var(--color-status-danger);
+}
+
+.aq-time-chip-adder {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.aq-time-chip-input {
+  width: 128px;
+  min-width: 112px;
+}
+
+.aq-time-chip-error {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  color: var(--color-status-danger);
+}
+
+.aq-time-chip-count {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  color: var(--color-neutral-muted);
+}
+
+/* Optional Insights Winning-Pillar Chip (Story 4 Wave 3 wiring) */
+.aq-rotation-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.aq-insights-pick-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: var(--rounded-full);
+  border: 1px solid rgba(167, 139, 250, 0.42);
+  background: rgba(139, 92, 246, 0.14);
+  color: var(--color-status-scheduled);
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.aq-insights-pick-chip:hover:not(:disabled) {
+  background: rgba(139, 92, 246, 0.24);
+  border-color: var(--color-status-scheduled);
+}
+
+.aq-insights-pick-chip:disabled {
+  cursor: default;
+  opacity: 0.75;
+}
+
+@media (max-width: 768px) {
+  .aq-time-chip-remove {
+    width: 28px;
+    height: 28px;
+  }
+
+  .aq-time-chip-input,
+  .aq-time-chip-adder .aq-btn {
+    min-height: 40px;
+  }
+}

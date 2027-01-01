@@ -6,14 +6,20 @@ import { InstagramAccountsProvider } from './context/InstagramAccountsProvider';
 import { useInstagramAccounts } from './context/InstagramAccountsContext';
 import { getHealthStatusTone } from './utils/instagramAccountHelpers';
 import { normalizeHashRoutePath } from './utils/queueHelpers';
+import './styles/auto-queue-v2-tz.css';
 
 const App = lazy(() => import('./App'));
 const AutoGeneratorPage = lazy(() => import('./pages/AutoGeneratorPage'));
+const AutoQueuePage = lazy(() => import('./pages/AutoQueuePage'));
 const QueuePage = lazy(() => import('./pages/QueuePage'));
 const InsightsPage = lazy(() => import('./pages/InsightsPage'));
 
-// Preserve direct dev navigation to `/auto`, `/queue`, and `/insights` without a hash by normalizing once before HashRouter mounts
-const normalizedHashRoute = normalizeHashRoutePath(window.location.pathname, window.location.hash);
+// Preserve direct dev navigation to `/auto`, `/auto-queue`, `/queue`, and `/insights` without a hash by normalizing once before HashRouter mounts
+const normalizedHashRoute = normalizeHashRoutePath(
+  window.location.pathname,
+  window.location.hash,
+  window.location.search,
+);
 if (normalizedHashRoute) {
   window.history.replaceState(null, '', normalizedHashRoute);
 }
@@ -105,6 +111,7 @@ function WorkspaceRoutes() {
         <Routes>
           <Route path="/" element={<App />} />
           <Route path="/auto" element={<AutoGeneratorPage />} />
+          <Route path="/auto-queue" element={<AutoQueuePage />} />
           <Route path="/queue" element={<QueuePage />} />
           <Route path="/insights" element={<InsightsPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
@@ -126,6 +133,9 @@ export default function AppRouter() {
             </NavLink>
             <NavLink to="/auto" className={navLinkClass}>
               Auto-Generate (API)
+            </NavLink>
+            <NavLink to="/auto-queue" className={navLinkClass}>
+              Auto-Queue
             </NavLink>
             <NavLink to="/queue" className={navLinkClass}>
               Publish Queue

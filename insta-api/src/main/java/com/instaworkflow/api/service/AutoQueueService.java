@@ -464,7 +464,12 @@ public class AutoQueueService {
         boolean dryRun = instagramProperties.isDryRun();
         Instant now = Instant.now(clock);
         return slots.stream()
-                .map(s -> toSlotResponse(s, accountsById.get(s.getInstagramAccountId()), jobsById.get(s.getJobId()), dryRun, now))
+                .map(s -> toSlotResponse(
+                        s,
+                        accountsById.get(s.getInstagramAccountId()),
+                        s.getJobId() != null ? jobsById.get(s.getJobId()) : null,
+                        dryRun,
+                        now))
                 .toList();
     }
 
@@ -516,6 +521,7 @@ public class AutoQueueService {
     public AutoQueueSlotResponse skipSlot(UUID slotId) {
         AutoQueueSlot slot = slotRepository.findByIdAndTenantId(slotId, DEFAULT_TENANT_ID)
                 .orElseThrow(() -> new NoSuchElementException("Auto-Queue slot '" + slotId + "' was not found."));
+        ensureSlotCanBeModified(slotId, slot, "skipping");
         slot.setSlotState(AutoQueueSlotState.SKIPPED);
         slot.setErrorCode(null);
         slot.setErrorMessage(null);
@@ -527,6 +533,7 @@ public class AutoQueueService {
     public AutoQueueSlotResponse regenerateSlot(UUID slotId) {
         AutoQueueSlot slot = slotRepository.findByIdAndTenantId(slotId, DEFAULT_TENANT_ID)
                 .orElseThrow(() -> new NoSuchElementException("Auto-Queue slot '" + slotId + "' was not found."));
+        ensureSlotCanBeModified(slotId, slot, "regenerating");
         AutoQueueSchedule schedule = scheduleRepository.findByIdAndTenantId(slot.getScheduleId(), DEFAULT_TENANT_ID)
                 .orElseThrow(() -> new NoSuchElementException("Schedule for slot '" + slotId + "' was not found."));
         Instant now = Instant.now(clock);
@@ -544,6 +551,24 @@ public class AutoQueueService {
         enqueueSequential(List.of(new PendingSlotTask(saved.getId(), schedule.getId(), entry, null, true)));
         AutoQueueSlot latest = slotRepository.findByIdAndTenantId(saved.getId(), DEFAULT_TENANT_ID).orElse(saved);
         return hydrateSingleSlot(latest);
+    }
+
+    private void ensureSlotCanBeModified(UUID slotId, AutoQueueSlot slot, String actionVerb) {
+        if (slot.getJobId() == null) {
+            return;
+        }
+        Optional<Job> existingJob = jobRepository.findById(slot.getJobId());
+        if (existingJob.isEmpty()) {
+            return;
+        }
+        JobStatus status = existingJob.get().getStatus();
+        if (status == JobStatus.APPROVED
+                || status == JobStatus.PUBLISHING
+                || status == JobStatus.PUBLISHED) {
+            throw new IllegalStateException(
+                    "Slot '" + slotId + "' has a linked job in status " + status
+                            + ". Manage or cancel it in Publish Queue before " + actionVerb + ".");
+        }
     }
 
     /**

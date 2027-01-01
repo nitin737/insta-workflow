@@ -110,6 +110,8 @@ const KNOWN_JOB_STATUSES = new Set<JobStatus>([
 const HASH_ROUTE_MAP: Readonly<Record<string, string>> = {
   '/auto': '/#/auto',
   '/auto/': '/#/auto',
+  '/auto-queue': '/#/auto-queue',
+  '/auto-queue/': '/#/auto-queue',
   '/queue': '/#/queue',
   '/queue/': '/#/queue',
   '/insights': '/#/insights',
@@ -117,15 +119,29 @@ const HASH_ROUTE_MAP: Readonly<Record<string, string>> = {
 };
 
 /**
- * Normalizes direct SPA paths (`/auto`, `/queue` with optional trailing slash)
- * into their `HashRouter` URLs when no hash fragment is already present.
+ * Normalizes direct SPA paths (`/auto`, `/auto-queue`, `/queue`, `/insights` with optional
+ * trailing slash) into their `HashRouter` URLs when no hash fragment is already present.
+ * Preserves optional `search` query strings (e.g. `?tab=schedule&account=123`).
  */
-export const normalizeHashRoutePath = (pathname: string, hash: string): string | null => {
+export const normalizeHashRoutePath = (
+  pathname: string,
+  hash: string,
+  search: string = '',
+): string | null => {
   if (hash && hash.trim().length > 0) {
     return null;
   }
   const normalized = pathname.trim().toLowerCase();
-  return HASH_ROUTE_MAP[normalized] ?? null;
+  const target = HASH_ROUTE_MAP[normalized];
+  if (!target) {
+    return null;
+  }
+  const trimmedSearch = search.trim();
+  if (!trimmedSearch) {
+    return target;
+  }
+  const qs = trimmedSearch.startsWith('?') ? trimmedSearch : `?${trimmedSearch}`;
+  return `${target}${qs}`;
 };
 
 export const isKnownJobStatus = (value: string): value is JobStatus =>

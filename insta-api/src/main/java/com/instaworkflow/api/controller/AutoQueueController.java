@@ -119,7 +119,7 @@ public class AutoQueueController {
                         .body(Map.of("error", "Both 'from' and 'to' query parameters are required when filtering by date range."));
             } else {
                 LocalDate today = LocalDate.now(zone);
-                fromInstant = today.minusDays(1).atStartOfDay(zone).toInstant();
+                fromInstant = today.minusDays(3).atStartOfDay(zone).toInstant();
                 toInstant = today.plusDays(7).atStartOfDay(zone).toInstant();
             }
             if (!fromInstant.isBefore(toInstant)) {
@@ -137,6 +137,8 @@ public class AutoQueueController {
             return ResponseEntity.ok(autoQueueService.skipSlot(slotId));
         } catch (NoSuchElementException ex) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(errorBody(ex));
+        } catch (IllegalStateException ex) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(errorBody(ex));
         }
     }
 
@@ -146,6 +148,8 @@ public class AutoQueueController {
             return ResponseEntity.status(HttpStatus.ACCEPTED).body(autoQueueService.regenerateSlot(slotId));
         } catch (NoSuchElementException ex) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(errorBody(ex));
+        } catch (IllegalStateException ex) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(errorBody(ex));
         } catch (IllegalArgumentException ex) {
             return ResponseEntity.badRequest().body(errorBody(ex));
         }

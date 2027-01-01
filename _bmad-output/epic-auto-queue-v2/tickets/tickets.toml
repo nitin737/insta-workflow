@@ -1,0 +1,139 @@
+next_id = 6
+
+[[entry]]
+id = 1
+type = "story"
+title = "Auto-Queue safety guards, bug fixes, and modular split"
+description = "Guard skipSlot/regenerateSlot against active APPROVED/PUBLISHING/PUBLISHED jobs (409), fix dirty-state wipe on toggle, stable rotation keys, mobile sheet parity, APPROVED·Scheduled badge clarity, useDialogFocus traps, and decompose AutoQueuePanel.tsx into focused modules using DESIGN.md tokens."
+verify = "Run `insta-api` `.\\gradlew.bat fastTest --offline` covering 409 guards on skip/regenerate, and `carousel-maker-ui` `npm test && npm run typecheck && npm run lint && npm run build`; smoke-check mobile sheet actions, toggle with dirty edits, and Tab/Escape focus traps at 1440x900 and 390x844."
+covers = ["REQ-01", "REQ-02", "REQ-03", "REQ-04", "REQ-05"]
+okrs = ["OKR-1"]
+invariants = ["INV-1", "INV-2", "INV-5"]
+context = [
+  "insta-api/src/main/java/com/instaworkflow/api/service/AutoQueueService.java",
+  "insta-api/src/main/java/com/instaworkflow/api/controller/AutoQueueController.java",
+  "insta-api/src/test/java/com/instaworkflow/api/AutoQueueServiceTests.java",
+  "carousel-maker-ui/src/components/AutoQueuePanel.tsx",
+  "carousel-maker-ui/src/styles/auto-queue.css",
+  "carousel-maker-ui/src/hooks/useDialogFocus.ts",
+  "carousel-maker-ui/src/index.css",
+  "carousel-maker-ui/DESIGN.md",
+  "_bmad-output/epic-auto-queue-v2/ux-auto-queue-v2.md"
+]
+references = [
+  "epic — _bmad-output/epic-auto-queue-v2/epic-auto-queue-v2.md",
+  "ux — _bmad-output/epic-auto-queue-v2/ux-auto-queue-v2.md"
+]
+after = []
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "Top-level /auto-queue route, URL state, and multi-timezone controls"
+description = "Promote Daily Auto-Queue to top-level /auto-queue (redirecting /auto?tab=auto-queue), sync sub-tab/layout/account/slot/window params to URL, remove hardcoded Asia/Kolkata/IST labels using per-schedule timezone, and upgrade Schedule Editor timezone & slot time inputs."
+verify = "Run `carousel-maker-ui` `npm test && npm run typecheck && npm run lint && npm run build` covering HASH_ROUTE_MAP /auto-queue, URL param parsing, and non-IST zone formatting; verify /auto?tab=auto-queue redirects cleanly and America/New_York schedules render EST/EDT with browser-local secondary clock."
+covers = ["REQ-06", "REQ-07", "REQ-08"]
+okrs = ["OKR-2", "OKR-3"]
+invariants = ["INV-3", "INV-5"]
+context = [
+  "carousel-maker-ui/src/AppRouter.tsx",
+  "carousel-maker-ui/src/pages/AutoGeneratorPage.tsx",
+  "carousel-maker-ui/src/utils/queueHelpers.ts",
+  "carousel-maker-ui/src/utils/autoQueueHelpers.ts",
+  "carousel-maker-ui/src/components/auto-queue/ScheduleEditorTab.tsx",
+  "carousel-maker-ui/src/components/auto-queue/BroadcastGrid.tsx",
+  "carousel-maker-ui/tests/autoQueueHelpers.test.ts",
+  "_bmad-output/epic-auto-queue-v2/ux-auto-queue-v2.md"
+]
+references = [
+  "epic — _bmad-output/epic-auto-queue-v2/epic-auto-queue-v2.md",
+  "ux — _bmad-output/epic-auto-queue-v2/ux-auto-queue-v2.md"
+]
+after = [1]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 3
+type = "story"
+title = "Inbox filters, date windowing, batch triage, and pre-publish lint"
+description = "Wire Prev/Today/Next date windowing via GET /api/v1/auto-queue/slots?from=&to=&tz=, add status/format/search filters, surface client-side publishLinter advisory badges in SlotReviewPane, add batch Approve Ready and Retry Failed with partial-failure reporting, and enable J/K/Enter/A keyboard triage on Broadcast Grid."
+verify = "Run `carousel-maker-ui` `npm test && npm run typecheck && npm run lint && npm run build` covering filter/batch-selection helpers (confirming overdue/error/approved are excluded from Approve Ready) and manually verify Prev/Today/Next windowing, lint chips, partial failure banner, and grid keyboard shortcuts."
+covers = ["REQ-09", "REQ-10", "REQ-11", "REQ-12"]
+okrs = ["OKR-2"]
+invariants = ["INV-1", "INV-5"]
+context = [
+  "carousel-maker-ui/src/utils/publishLinter.ts",
+  "carousel-maker-ui/src/utils/autoQueueHelpers.ts",
+  "carousel-maker-ui/src/services/autoQueueApi.ts",
+  "carousel-maker-ui/src/components/auto-queue/InboxFiltersBar.tsx",
+  "carousel-maker-ui/src/components/auto-queue/ReviewDesk.tsx",
+  "carousel-maker-ui/src/components/auto-queue/BroadcastGrid.tsx",
+  "carousel-maker-ui/src/components/auto-queue/SlotReviewPane.tsx",
+  "carousel-maker-ui/tests/autoQueueHelpers.test.ts",
+  "_bmad-output/epic-auto-queue-v2/ux-auto-queue-v2.md"
+]
+references = [
+  "epic — _bmad-output/epic-auto-queue-v2/epic-auto-queue-v2.md",
+  "ux — _bmad-output/epic-auto-queue-v2/ux-auto-queue-v2.md"
+]
+after = [1]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 4
+type = "story"
+title = "Topic Backlog inline editing, priority reorder, and Gemini preview-before-save"
+description = "Extend patchAutoQueueTopic to all 7 backend fields, add inline topic edit & sortOrder priority reordering, switch Gemini Invent Topics to persist: false preview modal with checkboxes/edit before saving, and display best-effort Insights winning-pillar advisory badges."
+verify = "Run `carousel-maker-ui` `npm test && npm run typecheck && npm run lint && npm run build` covering full PATCH payload, sortOrder swap logic, and persist: false invent flow; verify closing the preview modal persists zero topics and Insights errors fail silently."
+covers = ["REQ-13", "REQ-14", "REQ-15", "REQ-16"]
+okrs = ["OKR-4"]
+invariants = ["INV-4", "INV-5"]
+context = [
+  "carousel-maker-ui/src/services/autoQueueApi.ts",
+  "carousel-maker-ui/src/components/auto-queue/TopicBacklogTab.tsx",
+  "carousel-maker-ui/src/components/auto-queue/InventTopicsPreviewModal.tsx",
+  "carousel-maker-ui/src/components/auto-queue/ScheduleEditorTab.tsx",
+  "carousel-maker-ui/src/hooks/useDialogFocus.ts",
+  "carousel-maker-ui/tests/autoQueueApi.test.ts",
+  "insta-api/src/main/java/com/instaworkflow/api/dto/autoqueue/PatchAutoQueueTopicRequest.java",
+  "insta-api/src/main/java/com/instaworkflow/api/dto/autoqueue/InventTopicsRequest.java",
+  "_bmad-output/epic-auto-queue-v2/ux-auto-queue-v2.md"
+]
+references = [
+  "epic — _bmad-output/epic-auto-queue-v2/epic-auto-queue-v2.md",
+  "ux — _bmad-output/epic-auto-queue-v2/ux-auto-queue-v2.md"
+]
+after = [1]
+hitl = false
+risk = "low"
+refine = true
+
+[[entry]]
+id = 5
+type = "story"
+title = "Inline caption and hashtag editing on queued jobs (Deferred per OQ-1)"
+description = "Deferred out of epic-auto-queue-v2 per OQ-1 (2027-01-01): use Reopen in Studio + Copy Caption for now; revisit PATCH /api/v1/carousels/{jobId}/caption only if review friction warrants syncing jobs.caption/hashtags with jobs.carousel_json."
+verify = "Revisit only if un-deferred; confirm sync semantics before refining acceptance criteria and running insta-api + UI verification."
+covers = ["REQ-17"]
+okrs = ["OKR-2"]
+invariants = ["INV-1", "INV-2"]
+context = [
+  "insta-api/src/main/java/com/instaworkflow/api/controller/GenerationController.java",
+  "carousel-maker-ui/src/components/auto-queue/SlotReviewPane.tsx",
+  "carousel-maker-ui/src/components/QueueJobDrawer.tsx",
+  "docs/specs/automation_spec.md"
+]
+references = [
+  "epic — _bmad-output/epic-auto-queue-v2/epic-auto-queue-v2.md (OQ-1)"
+]
+after = [2, 3]
+hitl = false
+risk = "medium"
+refine = false

@@ -668,7 +668,7 @@ public class RenderingService {
                       const root = document.querySelector(sel);
                       if (!root) return false;
                       if (root.scrollHeight > root.clientHeight + 4) return true;
-                      const blocks = root.querySelectorAll('.code-block, pre, .slide2-content-split, .s3-content');
+                      const blocks = root.querySelectorAll('.slide-content, .hook-stat-content, .code-block, pre, .slide2-content-split, .s3-content');
                       for (const b of blocks) {
                         if (b.scrollHeight > b.clientHeight + 4) return true;
                       }

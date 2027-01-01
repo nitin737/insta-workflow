@@ -30,6 +30,7 @@ interface SlideWrapperProps {
   handle?: string;
   footerAction?: string;
   totalSlides?: number;
+  backdrop?: ReactNode;
   children?: ReactNode;
 }
 
@@ -49,6 +50,7 @@ export default function SlideWrapper({
   handle = '@golang_verse',
   footerAction = 'Swipe →',
   totalSlides = 5,
+  backdrop,
   children,
 }: SlideWrapperProps) {
   const { width: slideWidth, height: slideHeight } = getSlideDimensions(aspectRatio);
@@ -202,6 +204,7 @@ export default function SlideWrapper({
             data-theme-preset={effectivePreset}
             style={slideInnerStyle}
           >
+            {backdrop}
             {showHeader && (
               <div className="slide-header">
                 <div className="slide-header-left">
