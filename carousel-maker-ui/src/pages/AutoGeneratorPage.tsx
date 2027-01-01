@@ -8,6 +8,7 @@ import {
   type FormEvent,
   type TouchEvent,
 } from 'react';
+import { Tabs } from '@mantine/core';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { jsonrepair } from 'jsonrepair';
@@ -502,7 +503,7 @@ export default function AutoGeneratorPage() {
 
   const effectiveReelAudioTrackId =
     !audioTracksQuery.isError &&
-    audioTracksQuery.data?.some((track) => track.id === reelAudioTrackId)
+      audioTracksQuery.data?.some((track) => track.id === reelAudioTrackId)
       ? reelAudioTrackId
       : 'none';
 
@@ -688,17 +689,17 @@ export default function AutoGeneratorPage() {
     generateMutation.mutate(
       isNonRepoFormat
         ? {
-            repoInput: repoUrl,
-            pillar,
-            tone,
-            deckFormat,
-            slideCount,
-          }
+          repoInput: repoUrl,
+          pillar,
+          tone,
+          deckFormat,
+          slideCount,
+        }
         : {
-            repoInput: repoUrl,
-            pillar,
-            tone,
-          },
+          repoInput: repoUrl,
+          pillar,
+          tone,
+        },
     );
   };
 
@@ -1080,51 +1081,43 @@ export default function AutoGeneratorPage() {
         </div>
 
         <div className="header-actions">
-            <PublishToInstagramAction
-              defaultTopic={defaultPublishTopic}
-              defaultCaption={mediaFormat === 'STORY' ? '' : safeCaption}
-              defaultHashtags={mediaFormat === 'STORY' ? '' : formattedHashtags}
-              aspectRatio={aspectRatio}
-              mediaFormat={mediaFormat === 'REEL' ? 'CAROUSEL' : mediaFormat}
-              slideIndex={effectiveActiveSlide}
-              totalSlides={effectiveTotalSlides}
-              slides={stripSlides}
-              overflowBySlide={activeOverflowBySlide}
-              lintWarnings={lintWarnings}
-              backgroundColor={brandKits.activeTokens.bgHex}
-              baseFileName={resolveBaseFileName()}
-              activeBrandKit={brandKits.activeKit}
-              disabled={mediaFormat === 'REEL' || !data || isExporting || Boolean(jsonError)}
-            />
-            <ExportBundleButtons
-              onExportBundle={handleExportBundle}
-              exportingFormat={exportingFormat}
-              exportedFormat={exportedFormat}
-              disabled={!data || isSingleExporting}
-            />
+          <PublishToInstagramAction
+            defaultTopic={defaultPublishTopic}
+            defaultCaption={mediaFormat === 'STORY' ? '' : safeCaption}
+            defaultHashtags={mediaFormat === 'STORY' ? '' : formattedHashtags}
+            aspectRatio={aspectRatio}
+            mediaFormat={mediaFormat === 'REEL' ? 'CAROUSEL' : mediaFormat}
+            slideIndex={effectiveActiveSlide}
+            totalSlides={effectiveTotalSlides}
+            slides={stripSlides}
+            overflowBySlide={activeOverflowBySlide}
+            lintWarnings={lintWarnings}
+            backgroundColor={brandKits.activeTokens.bgHex}
+            baseFileName={resolveBaseFileName()}
+            activeBrandKit={brandKits.activeKit}
+            disabled={mediaFormat === 'REEL' || !data || isExporting || Boolean(jsonError)}
+          />
+          <ExportBundleButtons
+            onExportBundle={handleExportBundle}
+            exportingFormat={exportingFormat}
+            exportedFormat={exportedFormat}
+            disabled={!data || isSingleExporting}
+          />
         </div>
       </header>
 
-      <div className="mobile-tabs" role="tablist" aria-label="Auto generator view">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mobileTab === 'editor'}
-          className={`mobile-tab-btn ${mobileTab === 'editor' ? 'active' : ''}`}
-          onClick={() => setMobileTab('editor')}
-        >
-          Generator
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mobileTab === 'preview'}
-          className={`mobile-tab-btn ${mobileTab === 'preview' ? 'active' : ''}`}
-          onClick={() => setMobileTab('preview')}
-        >
-          Preview
-        </button>
-      </div>
+      <Tabs
+        value={mobileTab}
+        onChange={(val) => {
+          if (val) setMobileTab(val as 'editor' | 'preview');
+        }}
+        className="mobile-tabs"
+      >
+        <Tabs.List grow aria-label="Auto generator view">
+          <Tabs.Tab value="editor">Generator</Tabs.Tab>
+          <Tabs.Tab value="preview">Preview</Tabs.Tab>
+        </Tabs.List>
+      </Tabs>
 
       <div className="main-container" data-mobile-tab={mobileTab}>
         <aside className="editor-panel" aria-label="Auto Carousel Generator Controls">
@@ -1133,9 +1126,9 @@ export default function AutoGeneratorPage() {
             onSubmit={
               mediaFormat === 'REEL'
                 ? (e) => {
-                    e.preventDefault();
-                    void handleQueueReel();
-                  }
+                  e.preventDefault();
+                  void handleQueueReel();
+                }
                 : handleGenerate
             }
             noValidate
@@ -1156,116 +1149,115 @@ export default function AutoGeneratorPage() {
               </div>
               <div className="panel-section">
                 <span className="section-title">Media Format</span>
-              <div className="media-format-pills" role="radiogroup" aria-label="Media format">
-                {MEDIA_FORMAT_OPTIONS.map((opt) => {
-                  const isActive = mediaFormat === opt.value;
-                  return (
-                    <button
-                      key={opt.value}
-                      type="button"
-                      role="radio"
-                      aria-checked={isActive}
-                      data-testid={`media-format-${opt.value.toLowerCase()}`}
-                      className={`media-format-pill${isActive ? ' is-active' : ''}${
-                        opt.value === 'STORY'
-                          ? ' is-story'
-                          : opt.value === 'REEL'
-                            ? ' is-reel'
-                            : ''
-                      }`}
-                      onClick={() => handleMediaFormatChange(opt.value)}
-                    >
-                      <span className="media-format-pill-label">{opt.label}</span>
-                      <span className="media-format-pill-desc">{opt.description}</span>
-                    </button>
-                  );
-                })}
-              </div>
-              {mediaFormat === 'STORY' && (
-                <div className="publish-warning-box" role="status" data-testid="auto-story-oq3-notice">
-                  <span>
-                    Instagram Stories API constraint: Captions and interactive stickers (link,
-                    poll, question, music) are not supported. Put your headline and CTA directly
-                    inside the safe zone.
-                  </span>
-                </div>
-              )}
-              {mediaFormat === 'REEL' && (
-                <div className="reel-controls-panel" data-testid="auto-reel-controls">
-                  <div className="auto-options-grid">
-                    <div className="panel-section">
-                      <label className="section-title" htmlFor="auto-reel-duration-input">
-                        Duration ({MIN_REEL_DURATION_SECONDS}–{MAX_REEL_DURATION_SECONDS}s)
-                      </label>
-                      <input
-                        id="auto-reel-duration-input"
-                        type="number"
-                        min={MIN_REEL_DURATION_SECONDS}
-                        max={MAX_REEL_DURATION_SECONDS}
-                        step={1}
-                        className="channel-handle-input"
-                        value={reelDurationDraft}
-                        data-testid="auto-reel-duration-input"
-                        onChange={(e) => {
-                          setReelDurationDraft(e.target.value);
-                          const parsed = Number.parseInt(e.target.value, 10);
-                          if (Number.isFinite(parsed)) {
-                            setReelDurationSeconds(parsed);
-                          }
-                        }}
-                        onBlur={() => {
-                          const clamped = clampReelDurationSeconds(
-                            reelDurationDraft.trim() === ''
-                              ? DEFAULT_REEL_DURATION_SECONDS
-                              : reelDurationDraft,
-                          );
-                          setReelDurationSeconds(clamped);
-                          setReelDurationDraft(String(clamped));
-                        }}
-                      />
-                    </div>
-                    <div className="panel-section">
-                      <label className="section-title" htmlFor="auto-reel-audio-select">
-                        Audio Track
-                      </label>
-                      <select
-                        id="auto-reel-audio-select"
-                        className="channel-handle-input channel-handle-input--select"
-                        value={effectiveReelAudioTrackId}
-                        disabled={audioTracksQuery.isLoading}
-                        data-testid="auto-reel-audio-select"
-                        onChange={(e) => setReelAudioTrackId(e.target.value)}
+                <div className="media-format-pills" role="radiogroup" aria-label="Media format">
+                  {MEDIA_FORMAT_OPTIONS.map((opt) => {
+                    const isActive = mediaFormat === opt.value;
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        role="radio"
+                        aria-checked={isActive}
+                        data-testid={`media-format-${opt.value.toLowerCase()}`}
+                        className={`media-format-pill${isActive ? ' is-active' : ''}${opt.value === 'STORY'
+                            ? ' is-story'
+                            : opt.value === 'REEL'
+                              ? ' is-reel'
+                              : ''
+                          }`}
+                        onClick={() => handleMediaFormatChange(opt.value)}
                       >
-                        <option value="none">Silent (No Audio)</option>
-                        {(audioTracksQuery.data ?? []).map((track) => (
-                          <option key={track.id} value={track.id}>
-                            {track.label}
-                            {track.durationSeconds > 0
-                              ? ` (${track.durationSeconds.toFixed(0)}s)`
-                              : ''}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-                  <p className="auto-field-hint" data-testid="auto-reel-aspect-lock">
-                    Aspect ratio locked to <code>9:16</code> (<code>1080×1920</code> H.264/AAC MP4).
-                  </p>
-                  {audioTracksQuery.isError && (
-                    <div
-                      className="publish-warning-box"
-                      role="status"
-                      data-testid="auto-reel-audio-unavailable"
-                    >
-                      <AlertTriangle size={14} aria-hidden="true" />
-                      <span>
-                        Audio track catalog unavailable ({audioTracksQuery.error.message}). Local
-                        drafts and Brand Kits remain intact — you can still queue a silent Reel.
-                      </span>
-                    </div>
-                  )}
+                        <span className="media-format-pill-label">{opt.label}</span>
+                        <span className="media-format-pill-desc">{opt.description}</span>
+                      </button>
+                    );
+                  })}
                 </div>
-              )}
+                {mediaFormat === 'STORY' && (
+                  <div className="publish-warning-box" role="status" data-testid="auto-story-oq3-notice">
+                    <span>
+                      Instagram Stories API constraint: Captions and interactive stickers (link,
+                      poll, question, music) are not supported. Put your headline and CTA directly
+                      inside the safe zone.
+                    </span>
+                  </div>
+                )}
+                {mediaFormat === 'REEL' && (
+                  <div className="reel-controls-panel" data-testid="auto-reel-controls">
+                    <div className="auto-options-grid">
+                      <div className="panel-section">
+                        <label className="section-title" htmlFor="auto-reel-duration-input">
+                          Duration ({MIN_REEL_DURATION_SECONDS}–{MAX_REEL_DURATION_SECONDS}s)
+                        </label>
+                        <input
+                          id="auto-reel-duration-input"
+                          type="number"
+                          min={MIN_REEL_DURATION_SECONDS}
+                          max={MAX_REEL_DURATION_SECONDS}
+                          step={1}
+                          className="channel-handle-input"
+                          value={reelDurationDraft}
+                          data-testid="auto-reel-duration-input"
+                          onChange={(e) => {
+                            setReelDurationDraft(e.target.value);
+                            const parsed = Number.parseInt(e.target.value, 10);
+                            if (Number.isFinite(parsed)) {
+                              setReelDurationSeconds(parsed);
+                            }
+                          }}
+                          onBlur={() => {
+                            const clamped = clampReelDurationSeconds(
+                              reelDurationDraft.trim() === ''
+                                ? DEFAULT_REEL_DURATION_SECONDS
+                                : reelDurationDraft,
+                            );
+                            setReelDurationSeconds(clamped);
+                            setReelDurationDraft(String(clamped));
+                          }}
+                        />
+                      </div>
+                      <div className="panel-section">
+                        <label className="section-title" htmlFor="auto-reel-audio-select">
+                          Audio Track
+                        </label>
+                        <select
+                          id="auto-reel-audio-select"
+                          className="channel-handle-input channel-handle-input--select"
+                          value={effectiveReelAudioTrackId}
+                          disabled={audioTracksQuery.isLoading}
+                          data-testid="auto-reel-audio-select"
+                          onChange={(e) => setReelAudioTrackId(e.target.value)}
+                        >
+                          <option value="none">Silent (No Audio)</option>
+                          {(audioTracksQuery.data ?? []).map((track) => (
+                            <option key={track.id} value={track.id}>
+                              {track.label}
+                              {track.durationSeconds > 0
+                                ? ` (${track.durationSeconds.toFixed(0)}s)`
+                                : ''}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+                    <p className="auto-field-hint" data-testid="auto-reel-aspect-lock">
+                      Aspect ratio locked to <code>9:16</code> (<code>1080×1920</code> H.264/AAC MP4).
+                    </p>
+                    {audioTracksQuery.isError && (
+                      <div
+                        className="publish-warning-box"
+                        role="status"
+                        data-testid="auto-reel-audio-unavailable"
+                      >
+                        <AlertTriangle size={14} aria-hidden="true" />
+                        <span>
+                          Audio track catalog unavailable ({audioTracksQuery.error.message}). Local
+                          drafts and Brand Kits remain intact — you can still queue a silent Reel.
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             </section>
 
@@ -1279,80 +1271,80 @@ export default function AutoGeneratorPage() {
               </div>
               <div className={isNonRepoFormat ? 'auto-options-grid' : 'panel-section'}>
                 <div className="panel-section">
-                <label className="section-title" htmlFor="auto-deck-format-select">Deck Format</label>
-                <select
-                  id="auto-deck-format-select"
-                  className="channel-handle-input channel-handle-input--select"
-                  value={deckFormat}
-                  onChange={(e) => {
-                    const nextFormat = parseDeckFormat(e.target.value);
-                    setDeckFormat(nextFormat);
-                    if (isNonRepoDeckFormat(nextFormat)) {
-                      setSlideCount((prev) =>
-                        Number.isInteger(prev) && prev >= MIN_DECK_SLIDE_COUNT && prev <= MAX_DECK_SLIDE_COUNT
-                          ? prev
-                          : DEFAULT_NON_REPO_SLIDE_COUNT,
-                      );
-                    }
-                    if (generateMutation.error) {
-                      generateMutation.reset();
-                    }
-                  }}
-                >
-                  {DECK_FORMAT_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {isNonRepoFormat && (
-                <div className="panel-section">
-                  <label className="section-title" htmlFor="auto-slide-count-select">Target Slides</label>
+                  <label className="section-title" htmlFor="auto-deck-format-select">Deck Format</label>
                   <select
-                    id="auto-slide-count-select"
+                    id="auto-deck-format-select"
                     className="channel-handle-input channel-handle-input--select"
-                    value={String(slideCount)}
+                    value={deckFormat}
                     onChange={(e) => {
-                      setSlideCount(parseDeckSlideCount(e.target.value));
+                      const nextFormat = parseDeckFormat(e.target.value);
+                      setDeckFormat(nextFormat);
+                      if (isNonRepoDeckFormat(nextFormat)) {
+                        setSlideCount((prev) =>
+                          Number.isInteger(prev) && prev >= MIN_DECK_SLIDE_COUNT && prev <= MAX_DECK_SLIDE_COUNT
+                            ? prev
+                            : DEFAULT_NON_REPO_SLIDE_COUNT,
+                        );
+                      }
                       if (generateMutation.error) {
                         generateMutation.reset();
                       }
                     }}
                   >
-                    {SLIDE_COUNT_OPTIONS.map((count) => (
-                      <option key={count} value={String(count)}>
-                        {count} Slides
+                    {DECK_FORMAT_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
                       </option>
                     ))}
                   </select>
                 </div>
-              )}
+
+                {isNonRepoFormat && (
+                  <div className="panel-section">
+                    <label className="section-title" htmlFor="auto-slide-count-select">Target Slides</label>
+                    <select
+                      id="auto-slide-count-select"
+                      className="channel-handle-input channel-handle-input--select"
+                      value={String(slideCount)}
+                      onChange={(e) => {
+                        setSlideCount(parseDeckSlideCount(e.target.value));
+                        if (generateMutation.error) {
+                          generateMutation.reset();
+                        }
+                      }}
+                    >
+                      {SLIDE_COUNT_OPTIONS.map((count) => (
+                        <option key={count} value={String(count)}>
+                          {count} Slides
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
               </div>
 
               <label className="section-title auto-section-accent" htmlFor="auto-repo-url-input">
                 {isNonRepoFormat || mediaFormat === 'REEL' ? 'Topic Brief' : 'GitHub Repository URL'}
               </label>
               <input
-              type="text"
-              id="auto-repo-url-input"
-              className={`channel-handle-input ${apiErrorCode === 'VALIDATION' ? 'auto-input-error' : ''}`}
-              value={repoUrl}
-              onChange={(e) => {
-                setRepoUrl(e.target.value);
-                if (generateMutation.error) {
-                  generateMutation.reset();
+                type="text"
+                id="auto-repo-url-input"
+                className={`channel-handle-input ${apiErrorCode === 'VALIDATION' ? 'auto-input-error' : ''}`}
+                value={repoUrl}
+                onChange={(e) => {
+                  setRepoUrl(e.target.value);
+                  if (generateMutation.error) {
+                    generateMutation.reset();
+                  }
+                }}
+                placeholder={
+                  isNonRepoFormat || mediaFormat === 'REEL'
+                    ? 'e.g. Event-driven retries in Go'
+                    : 'https://github.com/spf13/cobra'
                 }
-              }}
-              placeholder={
-                isNonRepoFormat || mediaFormat === 'REEL'
-                  ? 'e.g. Event-driven retries in Go'
-                  : 'https://github.com/spf13/cobra'
-              }
-              autoComplete="off"
-              aria-describedby="auto-repo-hint"
-              aria-invalid={apiErrorCode === 'VALIDATION'}
+                autoComplete="off"
+                aria-describedby="auto-repo-hint"
+                aria-invalid={apiErrorCode === 'VALIDATION'}
               />
               <p id="auto-repo-hint" className="auto-field-hint">
                 {isNonRepoFormat || mediaFormat === 'REEL' ? (
@@ -1364,32 +1356,32 @@ export default function AutoGeneratorPage() {
 
               <div className="auto-options-grid">
                 <div className="panel-section">
-                <label className="section-title" htmlFor="auto-pillar-input">Pillar</label>
-                <PillarCombobox
-                  id="auto-pillar-input"
-                  className="channel-handle-input"
-                  value={pillar}
-                  options={PILLAR_SUGGESTIONS}
-                  onChange={setPillar}
-                  placeholder="Go Bites"
-                />
+                  <label className="section-title" htmlFor="auto-pillar-input">Pillar</label>
+                  <PillarCombobox
+                    id="auto-pillar-input"
+                    className="channel-handle-input"
+                    value={pillar}
+                    options={PILLAR_SUGGESTIONS}
+                    onChange={setPillar}
+                    placeholder="Go Bites"
+                  />
                 </div>
 
                 <div className="panel-section">
-                <label className="section-title" htmlFor="auto-tone-select">Tone</label>
-                <select
-                  id="auto-tone-select"
-                  className="channel-handle-input channel-handle-input--select"
-                  value={tone}
-                  onChange={(e) => setTone(e.target.value)}
-                >
-                  <option value="">Default (Educational)</option>
-                  {toneOptions.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
+                  <label className="section-title" htmlFor="auto-tone-select">Tone</label>
+                  <select
+                    id="auto-tone-select"
+                    className="channel-handle-input channel-handle-input--select"
+                    value={tone}
+                    onChange={(e) => setTone(e.target.value)}
+                  >
+                    <option value="">Default (Educational)</option>
+                    {toneOptions.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
                 </div>
               </div>
             </section>
@@ -1404,57 +1396,57 @@ export default function AutoGeneratorPage() {
               </div>
               <div className="auto-action-row">
                 {mediaFormat === 'REEL' ? (
-                <button
-                  type="submit"
-                  id="btn-queue-reel"
-                  data-testid="btn-queue-reel"
-                  className="btn btn-primary auto-generate-btn"
-                  disabled={isQueueingReel}
-                  aria-busy={isQueueingReel}
-                >
-                  {isQueueingReel ? (
-                    <>
-                      <Loader2 size={16} className="auto-icon-spin" aria-hidden="true" />
-                      Queueing Reel…
-                    </>
-                  ) : (
-                    <>
-                      <Film size={16} aria-hidden="true" />
-                      Queue Reel (Async)
-                    </>
-                  )}
-                </button>
-              ) : (
-                <button
-                  type="submit"
-                  id="btn-generate-json"
-                  className="btn btn-primary auto-generate-btn"
-                  disabled={isGenerating}
-                  aria-busy={isGenerating}
-                >
-                  {isGenerating ? (
-                    <>
-                      <Loader2 size={16} className="auto-icon-spin" aria-hidden="true" />
-                      Generating…
-                    </>
-                  ) : (
-                    <>
-                      <Sparkles size={16} aria-hidden="true" />
-                      Generate JSON
-                    </>
-                  )}
-                </button>
-              )}
+                  <button
+                    type="submit"
+                    id="btn-queue-reel"
+                    data-testid="btn-queue-reel"
+                    className="btn btn-primary auto-generate-btn"
+                    disabled={isQueueingReel}
+                    aria-busy={isQueueingReel}
+                  >
+                    {isQueueingReel ? (
+                      <>
+                        <Loader2 size={16} className="auto-icon-spin" aria-hidden="true" />
+                        Queueing Reel…
+                      </>
+                    ) : (
+                      <>
+                        <Film size={16} aria-hidden="true" />
+                        Queue Reel (Async)
+                      </>
+                    )}
+                  </button>
+                ) : (
+                  <button
+                    type="submit"
+                    id="btn-generate-json"
+                    className="btn btn-primary auto-generate-btn"
+                    disabled={isGenerating}
+                    aria-busy={isGenerating}
+                  >
+                    {isGenerating ? (
+                      <>
+                        <Loader2 size={16} className="auto-icon-spin" aria-hidden="true" />
+                        Generating…
+                      </>
+                    ) : (
+                      <>
+                        <Sparkles size={16} aria-hidden="true" />
+                        Generate JSON
+                      </>
+                    )}
+                  </button>
+                )}
                 {isGenerating && mediaFormat !== 'REEL' && (
-                <button
-                  type="button"
-                  id="btn-cancel-generate"
-                  className="btn"
-                  onClick={handleCancelGenerate}
-                >
-                  <X size={14} aria-hidden="true" />
-                  Cancel
-                </button>
+                  <button
+                    type="button"
+                    id="btn-cancel-generate"
+                    className="btn"
+                    onClick={handleCancelGenerate}
+                  >
+                    <X size={14} aria-hidden="true" />
+                    Cancel
+                  </button>
                 )}
               </div>
             </section>
@@ -1818,7 +1810,7 @@ export default function AutoGeneratorPage() {
                   </div>
                   <button type="button" className="btn btn-sm" onClick={handleCopyCaption}>
                     {isCaptionCopied ? <Check size={12} aria-hidden="true" /> : <Copy size={12} aria-hidden="true" />}
-                    {isCaptionCopied ? 'Copied!' : 'Copy Post Text'}
+                    {isCaptionCopied ? 'Copied!' : 'Copy'}
                   </button>
                 </div>
                 {safeCaption && <p className="auto-caption-text">{safeCaption}</p>}

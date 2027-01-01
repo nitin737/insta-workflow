@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Drawer } from '@mantine/core';
 import {
   CheckCircle2,
   Eye,
@@ -9,7 +10,6 @@ import {
   Wand2,
   X,
 } from 'lucide-react';
-import { useDialogFocus } from '../../hooks/useDialogFocus';
 import type { AutoQueueSchedule, AutoQueueSlot } from '../../services/autoQueueApi';
 import {
   approveCarouselJob,
@@ -134,8 +134,6 @@ export default function BroadcastGrid({
   isFiltered = false,
   onClearFilters,
 }: BroadcastGridProps) {
-  const gridDrawerRef = useRef<HTMLDivElement | null>(null);
-  const gridDrawerCloseBtnRef = useRef<HTMLButtonElement | null>(null);
   const isDrawerVisible = gridDrawerOpen && Boolean(selectedSlot);
   const [showPastEmpty, setShowPastEmpty] = useState(false);
   const [focusedSlotId, setFocusedSlotId] = useState<string | null>(null);
@@ -259,13 +257,6 @@ export default function BroadcastGrid({
     orderedSlots,
     scheduleByAccountId,
   ]);
-
-  useDialogFocus({
-    isOpen: isDrawerVisible,
-    dialogRef: gridDrawerRef,
-    initialFocusRef: gridDrawerCloseBtnRef,
-    onEscape: onCloseGridDrawer,
-  });
 
   return (
     <>
@@ -701,22 +692,21 @@ export default function BroadcastGrid({
             ? 'Approve & Publish Now'
             : formatApproveButtonLabel(selectedSlot.scheduledAt, drawerTz, browserTimeZone);
           return (
-            <div
-              className="aq-drawer-backdrop"
-              role="presentation"
-              onClick={(e) => {
-                if (e.target === e.currentTarget) onCloseGridDrawer();
+            <Drawer
+              opened={isDrawerVisible}
+              onClose={onCloseGridDrawer}
+              position="right"
+              size={440}
+              padding={0}
+              withCloseButton={false}
+              zIndex={1050}
+              aria-label="Slot Review Drawer"
+              classNames={{
+                content: 'aq-drawer',
+                body: 'drawer-mantine-body',
               }}
+              data-testid="aq-grid-drawer"
             >
-              <div
-                ref={gridDrawerRef}
-                tabIndex={-1}
-                className="aq-drawer"
-                role="dialog"
-                aria-modal="true"
-                aria-label="Slot Review Drawer"
-                data-testid="aq-grid-drawer"
-              >
                 <div className="aq-drawer-head">
                   <h3 className="aq-drawer-title">
                     <span>
@@ -727,11 +717,11 @@ export default function BroadcastGrid({
                     </span>
                   </h3>
                   <button
-                    ref={gridDrawerCloseBtnRef}
                     type="button"
                     className="aq-btn aq-btn--sm aq-btn--ghost"
                     onClick={onCloseGridDrawer}
                     aria-label="Close slot review drawer"
+                    data-autofocus
                   >
                     <X size={14} aria-hidden="true" />
                     Close
@@ -760,8 +750,7 @@ export default function BroadcastGrid({
                     approveButtonLabel={drawerApproveLabel}
                   />
                 </div>
-              </div>
-            </div>
+            </Drawer>
           );
         })()}
     </>

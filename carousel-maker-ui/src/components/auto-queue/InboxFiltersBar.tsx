@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Button, Select, TextInput } from '@mantine/core';
 import {
   CheckCircle2,
   ChevronLeft,
@@ -201,19 +202,22 @@ export default function InboxFiltersBar({
           <span className="aq-window-label" data-testid="aq-window-label">
             {formatDateWindowLabel(windowControls.window)}
           </span>
-          <select
-            className="aq-input aq-window-span-select"
+          <Select
+            size="xs"
+            w={130}
             aria-label="Date window span"
+            allowDeselect={false}
             value={windowControls.window.span}
             disabled={windowControls.disabled}
-            onChange={(e) =>
-              windowControls.onChangeSpan(e.target.value === '14d' ? '14d' : '10d')
+            data={[
+              { value: '10d', label: '10d (-3/+7)' },
+              { value: '14d', label: '14d (0/+14)' },
+            ]}
+            onChange={(val) =>
+              windowControls.onChangeSpan(val === '14d' ? '14d' : '10d')
             }
             data-testid="aq-window-span"
-          >
-            <option value="10d">10d (-3/+7)</option>
-            <option value="14d">14d (0/+14)</option>
-          </select>
+          />
         </div>
       )}
 
@@ -247,44 +251,45 @@ export default function InboxFiltersBar({
       </div>
 
       <div className="aq-filter-controls-row">
-        <div className="aq-filter-search-wrap">
-          <Search size={13} className="aq-filter-search-icon" aria-hidden="true" />
-          <input
-            type="search"
-            className="aq-input aq-filter-search"
-            value={filters.query}
-            onChange={(e) => onChangeFilters({ ...filters, query: e.target.value })}
-            placeholder="Search topic, @handle, or pillar…"
-            aria-label="Search slots by topic, handle, or pillar"
-            data-testid="aq-filter-search"
-          />
-        </div>
+        <TextInput
+          size="xs"
+          type="search"
+          style={{ flex: 1, minWidth: 200 }}
+          leftSection={<Search size={13} aria-hidden="true" />}
+          value={filters.query}
+          onChange={(e) => onChangeFilters({ ...filters, query: e.currentTarget.value })}
+          placeholder="Search topic, @handle, or pillar…"
+          aria-label="Search slots by topic, handle, or pillar"
+          data-testid="aq-filter-search"
+        />
 
-        <select
-          className="aq-input aq-filter-format-select"
+        <Select
+          size="xs"
+          w={160}
+          allowDeselect={false}
           value={filters.deckFormat}
-          onChange={(e) => onChangeFilters({ ...filters, deckFormat: e.target.value })}
+          onChange={(val) => onChangeFilters({ ...filters, deckFormat: val ?? 'ALL' })}
           aria-label="Filter slots by deck format"
           data-testid="aq-filter-format"
-        >
-          <option value="ALL">All formats</option>
-          {availableDeckFormats.map((fmt) => (
-            <option key={fmt} value={fmt}>
-              {formatShortDeckLabel(fmt as DeckFormat)}
-            </option>
-          ))}
-        </select>
+          data={[
+            { value: 'ALL', label: 'All formats' },
+            ...availableDeckFormats.map((fmt) => ({
+              value: fmt,
+              label: formatShortDeckLabel(fmt as DeckFormat),
+            })),
+          ]}
+        />
 
         {filtersActive && (
-          <button
-            type="button"
-            className="aq-btn aq-btn--sm aq-btn--ghost"
+          <Button
+            size="xs"
+            variant="subtle"
+            leftSection={<X size={12} aria-hidden="true" />}
             onClick={onClearFilters}
             data-testid="aq-clear-filters"
           >
-            <X size={12} aria-hidden="true" />
             Clear filters
-          </button>
+          </Button>
         )}
       </div>
 

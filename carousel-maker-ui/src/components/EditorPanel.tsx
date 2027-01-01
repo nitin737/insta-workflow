@@ -1,5 +1,16 @@
 import type { ChangeEvent, ReactNode } from 'react';
-import { Check, Copy, Loader2, Sparkles } from 'lucide-react';
+import {
+  Alert,
+  Button,
+  Group,
+  NativeSelect,
+  Select,
+  Stack,
+  Text,
+  Textarea,
+  TextInput,
+} from '@mantine/core';
+import { Check, Copy, Sparkles } from 'lucide-react';
 import type { CarouselData } from '../types/carousel';
 import type { CaptionVariant, SlideRevisionMode } from '../services/instaApi';
 import type { LintWarning } from '../utils/publishLinter';
@@ -63,6 +74,14 @@ interface EditorPanelProps {
   brandKitSlot?: ReactNode;
 }
 
+const HEADER_THEME_OPTIONS = [
+  { value: 'classic', label: 'Classic Dark Pill' },
+  { value: 'cyber-glass', label: 'Cyber-Glass Floating Island' },
+  { value: 'terminal', label: 'Command-Line Prompt' },
+  { value: 'brutalist', label: 'Neo-Brutalist Border' },
+  { value: 'minimal-nav', label: 'Minimalist IDE Navbar' },
+];
+
 export default function EditorPanel({
   copyPromptToClipboard,
   isPromptCopied,
@@ -120,87 +139,89 @@ export default function EditorPanel({
       {brandKitSlot}
 
       <div className="panel-section">
-        <label className="section-title" htmlFor="handle-input">Developer Handle</label>
-        <input
-          type="text"
+        <TextInput
           id="handle-input"
-          className="channel-handle-input"
+          label="Developer Handle"
+          size="xs"
           value={handle}
-          onChange={(e) => setHandle(e.target.value)}
+          onChange={(e) => setHandle(e.currentTarget.value)}
           placeholder="@golang_verse…"
           autoComplete="off"
         />
       </div>
 
       <div className="highlight-box">
-        <label className="section-title" htmlFor="repo-link-input">Target GitHub Repo or Topic</label>
-        <div className="input-row">
-          <input
-            type="text"
+        <Text component="label" size="xs" fw={600} htmlFor="repo-link-input" mb={4} display="block">
+          Target GitHub Repo or Topic
+        </Text>
+        <Group gap="xs" wrap="nowrap" align="flex-end">
+          <TextInput
             id="repo-link-input"
-            className="channel-handle-input"
+            size="xs"
+            style={{ flex: 1 }}
             value={repoLink}
-            onChange={(e) => setRepoLink(e.target.value)}
+            onChange={(e) => setRepoLink(e.currentTarget.value)}
             placeholder="e.g. github.com/spf13/cobra"
             autoComplete="off"
           />
-          <button
-            type="button"
-            className="btn"
+          <Button
+            size="xs"
+            variant="default"
             onClick={copyPromptToClipboard}
-            style={{ whiteSpace: 'nowrap' }}
+            leftSection={isPromptCopied ? <Check size={12} aria-hidden="true" /> : <Copy size={12} aria-hidden="true" />}
           >
-            <span aria-hidden="true">{isPromptCopied ? '✅' : '📋'}</span> {isPromptCopied ? 'Copied!' : 'Copy'}
-          </button>
-        </div>
-        {copyError && <div role="alert" className="copy-error-text">{copyError}</div>}
+            {isPromptCopied ? 'Copied!' : 'Copy'}
+          </Button>
+        </Group>
+        {copyError && (
+          <Text role="alert" size="xs" c="red" mt={4}>
+            {copyError}
+          </Text>
+        )}
       </div>
 
       <div className="panel-section">
-        <div className="panel-label-row">
-          <label className="section-title" htmlFor="preset-select">Select Preset</label>
-          <button type="button" className="btn btn-sm" onClick={onResetPreset}>
+        <Group justify="space-between" align="center" mb={4}>
+          <Text component="label" size="xs" fw={600} htmlFor="preset-select">
+            Select Preset
+          </Text>
+          <Button size="xs" variant="subtle" onClick={onResetPreset}>
             Reset
-          </button>
-        </div>
-        <select
+          </Button>
+        </Group>
+        <NativeSelect
           id="preset-select"
-          className="channel-handle-input channel-handle-input--select"
+          size="xs"
           value={selectedPreset}
           onChange={handlePresetChange}
-        >
-          {presetOptions.map((option) => (
-            <option key={option.key} value={option.key}>
-              {option.label}
-            </option>
-          ))}
-        </select>
+          data={presetOptions.map((option) => ({
+            value: option.key,
+            label: option.label,
+          }))}
+        />
       </div>
 
       <div className="panel-section">
-        <label className="section-title" htmlFor="header-theme-select">Header Theme Style</label>
-        <select
+        <Select
           id="header-theme-select"
-          className="channel-handle-input channel-handle-input--select"
+          label="Header Theme Style"
+          size="xs"
+          allowDeselect={false}
           value={headerTheme}
-          onChange={(e) => setHeaderTheme(e.target.value)}
-        >
-          <option value="classic">Classic Dark Pill</option>
-          <option value="cyber-glass">Cyber-Glass Floating Island</option>
-          <option value="terminal">Command-Line Prompt</option>
-          <option value="brutalist">Neo-Brutalist Border</option>
-          <option value="minimal-nav">Minimalist IDE Navbar</option>
-        </select>
+          data={HEADER_THEME_OPTIONS}
+          onChange={(val) => {
+            if (val) setHeaderTheme(val);
+          }}
+        />
       </div>
 
       <div className="panel-section">
-        <label className="section-title" htmlFor="filename-input">Custom Export Filename (Optional)</label>
-        <input
-          type="text"
+        <TextInput
           id="filename-input"
-          className="channel-handle-input"
+          label="Custom Export Filename (Optional)"
+          size="xs"
           value={customFileName}
-          onChange={(e) => setCustomFileName(e.target.value)}
+          onChange={(e) => setCustomFileName(e.currentTarget.value)}
           placeholder="e.g. my_awesome_carousel"
           autoComplete="off"
         />
@@ -229,131 +250,125 @@ export default function EditorPanel({
       />
 
       <div className="caption-editor-card">
-        <div className="panel-label-row">
-          <span className="section-title">Caption &amp; Hashtags</span>
-          <button
-            type="button"
-            className="btn btn-sm"
-            onClick={onCopyCaption}
-            disabled={!hasCaptionContent}
-          >
-            {isCaptionCopied ? <Check size={12} aria-hidden="true" /> : <Copy size={12} aria-hidden="true" />}
-            {isCaptionCopied ? 'Copied!' : 'Copy Post Text'}
-          </button>
-        </div>
-
-        <label className="caption-field-label" htmlFor="caption-input">Caption</label>
-        <textarea
-          id="caption-input"
-          className="channel-handle-input caption-textarea"
-          rows={3}
-          value={caption}
-          onChange={(e) => onCaptionChange(e.target.value)}
-          placeholder="Write your post caption…"
-          disabled={Boolean(jsonError)}
-        />
-
-        <label className="caption-field-label" htmlFor="hashtags-input">Hashtags</label>
-        <input
-          type="text"
-          id="hashtags-input"
-          className="channel-handle-input"
-          value={hashtagsText}
-          onChange={(e) => onHashtagsChange(e.target.value)}
-          placeholder="golang cli developer"
-          autoComplete="off"
-          disabled={Boolean(jsonError)}
-          aria-describedby="hashtags-hint"
-        />
-        <p id="hashtags-hint" className="caption-field-hint">
-          {jsonError
-            ? 'Fix JSON errors above to edit caption & hashtags.'
-            : 'Space or comma separated; # is added automatically in copy & caption.txt.'}
-        </p>
-        {captionCopyError && <div role="alert" className="copy-error-text">{captionCopyError}</div>}
-
-        {onGenerateCaptionVariants && (
-          <div className="caption-variants-panel" data-testid="caption-variants-section">
-            <button
-              type="button"
-              className="btn btn-sm"
-              data-testid="btn-generate-caption-variants"
-              disabled={isGeneratingCaptionVariants || Boolean(jsonError)}
-              onClick={() => void onGenerateCaptionVariants()}
+        <Stack gap="xs">
+          <Group justify="space-between" align="center">
+            <Text size="xs" fw={600} tt="uppercase">
+              Caption &amp; Hashtags
+            </Text>
+            <Button
+              size="xs"
+              variant="default"
+              onClick={onCopyCaption}
+              disabled={!hasCaptionContent}
+              leftSection={isCaptionCopied ? <Check size={12} aria-hidden="true" /> : <Copy size={12} aria-hidden="true" />}
             >
-              {isGeneratingCaptionVariants ? (
-                <Loader2 size={12} className="spin" aria-hidden="true" />
-              ) : (
-                <Sparkles size={12} aria-hidden="true" />
-              )}
-              Generate 3 caption/hook variants
-            </button>
+              {isCaptionCopied ? 'Copied!' : 'Copy'}
+            </Button>
+          </Group>
 
-            {captionVariantsError && (
-              <div
-                role="alert"
-                className="slide-ai-error-banner"
-                data-testid="caption-variants-error"
+          <Textarea
+            id="caption-input"
+            label="Caption"
+            size="xs"
+            autosize
+            minRows={3}
+            value={caption}
+            onChange={(e) => onCaptionChange(e.currentTarget.value)}
+            placeholder="Write your post caption…"
+            disabled={Boolean(jsonError)}
+          />
+
+          <TextInput
+            id="hashtags-input"
+            label="Hashtags"
+            size="xs"
+            value={hashtagsText}
+            onChange={(e) => onHashtagsChange(e.currentTarget.value)}
+            placeholder="golang cli developer"
+            autoComplete="off"
+            disabled={Boolean(jsonError)}
+            description={
+              jsonError
+                ? 'Fix JSON errors above to edit caption & hashtags.'
+                : 'Space or comma separated; # is added automatically in copy & caption.txt.'
+            }
+          />
+          {captionCopyError && (
+            <Text role="alert" size="xs" c="red">
+              {captionCopyError}
+            </Text>
+          )}
+
+          {onGenerateCaptionVariants && (
+            <div className="caption-variants-panel" data-testid="caption-variants-section">
+              <Button
+                size="xs"
+                variant="light"
+                data-testid="btn-generate-caption-variants"
+                loading={isGeneratingCaptionVariants}
+                disabled={Boolean(jsonError)}
+                leftSection={<Sparkles size={12} aria-hidden="true" />}
+                onClick={() => void onGenerateCaptionVariants()}
               >
-                <span>{captionVariantsError}</span>
-                {onDismissCaptionVariantsError && (
-                  <button
-                    type="button"
-                    className="btn btn-sm"
-                    onClick={onDismissCaptionVariantsError}
-                    aria-label="Dismiss caption variants error"
-                  >
-                    ✕
-                  </button>
-                )}
-              </div>
-            )}
+                Generate 3 caption/hook variants
+              </Button>
 
-            {captionVariants.length > 0 && (
-              <>
-                <div className="caption-variants-header">
-                  <span>Choose a variant ({captionVariants.length})</span>
-                  {onDismissCaptionVariants && (
-                    <button
-                      type="button"
-                      className="btn btn-sm"
-                      onClick={onDismissCaptionVariants}
-                    >
-                      Clear
-                    </button>
-                  )}
-                </div>
-                {captionVariants.map((variant, idx) => (
-                  <div
-                    key={`${variant.angle}-${idx}`}
-                    className="caption-variant-card"
-                    data-testid={`caption-variant-${idx}`}
-                  >
-                    <div className="caption-variant-top">
-                      <span className="caption-variant-angle">{variant.angle}</span>
-                      {onApplyCaptionVariant && (
-                        <button
-                          type="button"
-                          className="btn btn-sm"
-                          data-testid={`btn-apply-caption-variant-${idx}`}
-                          disabled={Boolean(jsonError)}
-                          onClick={() => onApplyCaptionVariant(variant)}
-                        >
-                          Apply
-                        </button>
-                      )}
-                    </div>
-                    <p className="caption-variant-hook">{variant.hook}</p>
-                    <p className="caption-variant-caption">{variant.caption}</p>
-                    <p className="caption-variant-tags">
-                      {variant.hashtags.map((tag) => `#${tag.replace(/^#+/, '')}`).join(' ')}
-                    </p>
+              {captionVariantsError && (
+                <Alert
+                  color="red"
+                  variant="light"
+                  withCloseButton={Boolean(onDismissCaptionVariantsError)}
+                  onClose={onDismissCaptionVariantsError}
+                  closeButtonLabel="Dismiss caption variants error"
+                  data-testid="caption-variants-error"
+                  mt="xs"
+                >
+                  {captionVariantsError}
+                </Alert>
+              )}
+
+              {captionVariants.length > 0 && (
+                <>
+                  <div className="caption-variants-header">
+                    <span>Choose a variant ({captionVariants.length})</span>
+                    {onDismissCaptionVariants && (
+                      <Button size="xs" variant="subtle" onClick={onDismissCaptionVariants}>
+                        Clear
+                      </Button>
+                    )}
                   </div>
-                ))}
-              </>
-            )}
-          </div>
-        )}
+                  {captionVariants.map((variant, idx) => (
+                    <div
+                      key={`${variant.angle}-${idx}`}
+                      className="caption-variant-card"
+                      data-testid={`caption-variant-${idx}`}
+                    >
+                      <div className="caption-variant-top">
+                        <span className="caption-variant-angle">{variant.angle}</span>
+                        {onApplyCaptionVariant && (
+                          <Button
+                            size="xs"
+                            variant="default"
+                            data-testid={`btn-apply-caption-variant-${idx}`}
+                            disabled={Boolean(jsonError)}
+                            onClick={() => onApplyCaptionVariant(variant)}
+                          >
+                            Apply
+                          </Button>
+                        )}
+                      </div>
+                      <p className="caption-variant-hook">{variant.hook}</p>
+                      <p className="caption-variant-caption">{variant.caption}</p>
+                      <p className="caption-variant-tags">
+                        {variant.hashtags.map((tag) => `#${tag.replace(/^#+/, '')}`).join(' ')}
+                      </p>
+                    </div>
+                  ))}
+                </>
+              )}
+            </div>
+          )}
+        </Stack>
       </div>
 
       <div className="help-banner">

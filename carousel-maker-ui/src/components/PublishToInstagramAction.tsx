@@ -1,6 +1,5 @@
 import { useId, useRef, useState, type FormEvent } from 'react';
-import { createPortal } from 'react-dom';
-import { useDialogFocus } from '../hooks/useDialogFocus';
+import { Modal } from '@mantine/core';
 import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -105,7 +104,6 @@ export default function PublishToInstagramAction({
 }: PublishToInstagramActionProps) {
   const queryClient = useQueryClient();
   const { accounts, openAccountsModal } = useInstagramAccounts();
-  const titleId = useId();
   const topicInputId = useId();
   const captionInputId = useId();
   const hashtagsInputId = useId();
@@ -131,8 +129,6 @@ export default function PublishToInstagramAction({
   });
 
   const inFlightRef = useRef(false);
-  const dialogRef = useRef<HTMLDivElement>(null);
-  const closeBtnRef = useRef<HTMLButtonElement>(null);
   const isBusy = phase !== 'idle';
   const isStaticSingleFrame = mediaFormat === 'SINGLE_IMAGE' || mediaFormat === 'STORY';
   const isStory = mediaFormat === 'STORY';
@@ -168,13 +164,6 @@ export default function PublishToInstagramAction({
     if (inFlightRef.current) return;
     setIsOpen(false);
   };
-
-  useDialogFocus({
-    isOpen,
-    dialogRef,
-    initialFocusRef: closeBtnRef,
-    onEscape: closeModal,
-  });
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -300,28 +289,22 @@ export default function PublishToInstagramAction({
         )}
       </button>
 
-      {isOpen &&
-        createPortal(
-          <div
-            className="publish-modal-backdrop"
-            role="presentation"
-            onClick={(e) => {
-              if (e.target === e.currentTarget) {
-                closeModal();
-              }
-            }}
-          >
-          <div
-            ref={dialogRef}
-            tabIndex={-1}
-            className="publish-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby={titleId}
-          >
+      <Modal
+        opened={isOpen}
+        onClose={closeModal}
+        centered
+        size="lg"
+        zIndex={1100}
+        closeOnClickOutside={!isBusy}
+        closeOnEscape={!isBusy}
+        withCloseButton={false}
+        classNames={{
+          content: 'publish-modal',
+        }}
+      >
             <div className="publish-modal-header">
               <div>
-                <h2 id={titleId} className="publish-modal-title">
+                <h2 className="publish-modal-title">
                   Publish / Schedule to Instagram
                 </h2>
                 <p className="publish-modal-subtitle">
@@ -345,12 +328,12 @@ export default function PublishToInstagramAction({
                 </p>
               </div>
               <button
-                ref={closeBtnRef}
                 type="button"
                 className="publish-modal-close"
                 onClick={closeModal}
                 disabled={isBusy}
                 aria-label="Close publish dialog"
+                data-autofocus
               >
                 <X size={18} aria-hidden="true" />
               </button>
@@ -659,10 +642,7 @@ export default function PublishToInstagramAction({
                 </div>
               </form>
             )}
-          </div>
-        </div>,
-          document.body,
-        )}
+      </Modal>
     </>
   );
 }

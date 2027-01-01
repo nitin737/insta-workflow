@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
-import { X } from 'lucide-react';
+import { Modal } from '@mantine/core';
 import type { CarouselData } from '../types/carousel';
-import { useDialogFocus } from '../hooks/useDialogFocus';
 import {
   DEFAULT_BRAND_KIT_ID,
   getSafeLogoDataUrl,
@@ -45,17 +43,8 @@ export default function SsrPreviewModal({
   const [error, setError] = useState<string | null>(null);
   const [preview, setPreview] = useState<SsrPreviewResponse | null>(null);
 
-  const dialogRef = useRef<HTMLDivElement>(null);
-  const closeBtnRef = useRef<HTMLButtonElement>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
   const requestIdRef = useRef(0);
-
-  useDialogFocus({
-    isOpen,
-    dialogRef,
-    initialFocusRef: closeBtnRef,
-    onEscape: onClose,
-  });
 
   const runPreview = useCallback(
     async (selectedFormat: SsrPreviewFormat) => {
@@ -154,39 +143,22 @@ export default function SsrPreviewModal({
     };
   }, [format, isOpen, runPreview]);
 
-  if (!isOpen) return null;
-
-  return createPortal(
-    <div
-      className="publish-modal-backdrop"
-      role="presentation"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+  return (
+    <Modal
+      opened={isOpen}
+      onClose={onClose}
+      centered
+      size="xl"
+      zIndex={1100}
+      title="Actual SSR Render Preview"
+      closeButtonProps={{ 'aria-label': 'Close SSR preview' }}
+      classNames={{
+        content: 'publish-modal ssr-preview-modal',
+        header: 'publish-modal-header',
+        title: 'publish-modal-title',
       }}
+      data-testid="ssr-preview-modal"
     >
-      <div
-        ref={dialogRef}
-        tabIndex={-1}
-        className="publish-modal ssr-preview-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="ssr-preview-title"
-        data-testid="ssr-preview-modal"
-      >
-        <div className="publish-modal-header">
-          <h2 id="ssr-preview-title" className="publish-modal-title">
-            Actual SSR Render Preview
-          </h2>
-          <button
-            ref={closeBtnRef}
-            type="button"
-            className="publish-modal-close"
-            onClick={onClose}
-            aria-label="Close SSR preview"
-          >
-            <X size={18} aria-hidden="true" />
-          </button>
-        </div>
 
         <div className="ssr-preview-controls">
           <button
@@ -250,8 +222,6 @@ export default function SsrPreviewModal({
             ) : null}
           </div>
         )}
-      </div>
-    </div>,
-    document.body,
+    </Modal>
   );
 }

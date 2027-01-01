@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { Select, Switch, TextInput } from '@mantine/core';
 import {
   ArrowDown,
   ArrowUp,
@@ -115,7 +116,6 @@ export default function ScheduleEditorTab({
   recommendedPillar,
   onApplyRecommendedPillar,
 }: ScheduleEditorTabProps) {
-  const [tzSearch, setTzSearch] = useState('');
   const [pendingTime, setPendingTime] = useState('');
   const [chipError, setChipError] = useState<string | null>(null);
   const [slideCountDrafts, setSlideCountDrafts] = useState<Record<string, string>>({});
@@ -130,7 +130,6 @@ export default function ScheduleEditorTab({
   }, []);
 
   useEffect(() => {
-    setTzSearch('');
     setPendingTime('');
     setChipError(null);
     setSlideCountDrafts({});
@@ -177,17 +176,13 @@ export default function ScheduleEditorTab({
 
   const allTimeZones = useMemo(() => getSupportedTimeZones(), []);
 
-  const filteredTimeZones = useMemo(() => {
-    const query = tzSearch.trim().toLowerCase();
-    const matches = query
-      ? allTimeZones.filter((zone) => zone.toLowerCase().includes(query))
-      : allTimeZones;
+  const timeZoneOptions = useMemo(() => {
     const trimmedCurrent = timezone.trim();
-    if (trimmedCurrent && !matches.includes(trimmedCurrent)) {
-      return [trimmedCurrent, ...matches];
+    if (trimmedCurrent && !allTimeZones.includes(trimmedCurrent)) {
+      return [trimmedCurrent, ...allTimeZones];
     }
-    return matches;
-  }, [allTimeZones, timezone, tzSearch]);
+    return allTimeZones;
+  }, [allTimeZones, timezone]);
 
   const slotTimeChips = useMemo(() => parseSlotTimesChips(slotTimesText), [slotTimesText]);
 
@@ -278,43 +273,31 @@ export default function ScheduleEditorTab({
                 Generates tomorrow&apos;s slots at night; posts wait for your approval.
               </p>
             </div>
-            <input
-              type="checkbox"
+            <Switch
               aria-label="Enable Auto-Queue for selected account"
               data-testid="aq-toggle-enabled"
               checked={enabled}
-              onChange={(e) => onQuickToggleEnabled(e.target.checked)}
+              onChange={(e) => onQuickToggleEnabled(e.currentTarget.checked)}
             />
           </div>
 
           <div className="aq-form-grid">
             <div className="aq-field">
-              <label className="aq-label" htmlFor="aq-timezone-input">
-                Timezone
-              </label>
               <div className="aq-tz-control">
-                <input
-                  id="aq-timezone-search"
-                  type="search"
-                  className="aq-input"
-                  aria-label="Filter timezones"
-                  value={tzSearch}
-                  onChange={(e) => setTzSearch(e.target.value)}
-                  placeholder="Search IANA zone (e.g. New_York, Kolkata)…"
-                />
-                <select
+                <Select
                   id="aq-timezone-input"
-                  className="aq-input aq-mono"
+                  label="Timezone"
+                  size="xs"
+                  searchable
+                  allowDeselect={false}
+                  nothingFoundMessage="No matching IANA zone"
                   value={trimmedZone}
-                  onChange={(e) => onChangeTimezone(e.target.value)}
+                  data={timeZoneOptions}
+                  onChange={(val) => {
+                    if (val) onChangeTimezone(val);
+                  }}
                   data-testid="aq-timezone-select"
-                >
-                  {filteredTimeZones.map((zone) => (
-                    <option key={zone} value={zone}>
-                      {zone}
-                    </option>
-                  ))}
-                </select>
+                />
                 {zoneValid ? (
                   <div className="aq-tz-preview" data-testid="aq-tz-preview">
                     <span>Current time in zone:</span>
@@ -329,14 +312,13 @@ export default function ScheduleEditorTab({
               </div>
             </div>
             <div className="aq-field">
-              <label className="aq-label" htmlFor="aq-generate-at-input">
-                Generate Night Before
-              </label>
-              <input
+              <TextInput
                 id="aq-generate-at-input"
-                className="aq-input aq-mono"
+                label="Generate Night Before"
+                size="xs"
+                styles={{ input: { fontFamily: 'var(--mantine-font-family-monospace)' } }}
                 value={generateAtTime}
-                onChange={(e) => onChangeGenerateAtTime(e.target.value)}
+                onChange={(e) => onChangeGenerateAtTime(e.currentTarget.value)}
                 placeholder="20:00"
               />
             </div>

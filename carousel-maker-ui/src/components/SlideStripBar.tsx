@@ -1,5 +1,5 @@
-import { useEffect, useId, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { useRef, useState } from 'react';
+import { Modal } from '@mantine/core';
 import {
   AlertTriangle,
   ChevronLeft,
@@ -46,11 +46,7 @@ export default function SlideStripBar({
   onDeleteSlide,
   onMoveSlide,
 }: SlideStripBarProps) {
-  const modalTitleId = useId();
-  const modalRef = useRef<HTMLDivElement | null>(null);
   const addTriggerRef = useRef<HTMLButtonElement | null>(null);
-  const closeBtnRef = useRef<HTMLButtonElement | null>(null);
-  const wasOpenRef = useRef(false);
 
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [draggingIndex, setDraggingIndex] = useState<number | null>(null);
@@ -62,43 +58,6 @@ export default function SlideStripBar({
   const disabledReason = jsonError
     ? 'Fix or auto-repair JSON before editing deck order.'
     : undefined;
-
-  useEffect(() => {
-    if (isAddOpen) {
-      wasOpenRef.current = true;
-      closeBtnRef.current?.focus();
-      const onKeyDown = (e: KeyboardEvent) => {
-        if (e.key === 'Escape') {
-          setIsAddOpen(false);
-          return;
-        }
-        if (e.key === 'Tab' && modalRef.current) {
-          const focusables = Array.from(
-            modalRef.current.querySelectorAll<HTMLElement>(
-              'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
-            ),
-          );
-          if (focusables.length === 0) return;
-          const first = focusables[0];
-          const last = focusables[focusables.length - 1];
-          if (e.shiftKey && document.activeElement === first) {
-            e.preventDefault();
-            last.focus();
-          } else if (!e.shiftKey && document.activeElement === last) {
-            e.preventDefault();
-            first.focus();
-          }
-        }
-      };
-      window.addEventListener('keydown', onKeyDown);
-      return () => window.removeEventListener('keydown', onKeyDown);
-    }
-    if (wasOpenRef.current) {
-      wasOpenRef.current = false;
-      addTriggerRef.current?.focus();
-    }
-    return undefined;
-  }, [isAddOpen]);
 
   const handlePickType = (type: SlideBlockType) => {
     if (mutationsDisabled) return;
@@ -324,68 +283,58 @@ export default function SlideStripBar({
         </div>
       )}
 
-      {isAddOpen &&
-        createPortal(
-          <div
-            className="publish-modal-backdrop"
-            role="presentation"
-            onClick={(e) => {
-              if (e.target === e.currentTarget) setIsAddOpen(false);
-            }}
+      <Modal
+        opened={isAddOpen}
+        onClose={() => setIsAddOpen(false)}
+        centered
+        size="lg"
+        zIndex={1100}
+        withCloseButton={false}
+        classNames={{
+          content: 'publish-modal add-slide-modal',
+        }}
+      >
+        <div className="publish-modal-header">
+          <div>
+            <h2 className="publish-modal-title">Add Slide</h2>
+            <p className="publish-modal-subtitle">
+              Choose any of the {SLIDE_BLOCK_TYPES.length} slide layouts to append to your deck.
+            </p>
+          </div>
+          <button
+            type="button"
+            className="publish-modal-close"
+            onClick={() => setIsAddOpen(false)}
+            aria-label="Close add slide dialog"
+            data-autofocus
           >
-            <div
-              ref={modalRef}
-              className="publish-modal add-slide-modal"
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby={modalTitleId}
-            >
-              <div className="publish-modal-header">
-                <div>
-                  <h2 id={modalTitleId} className="publish-modal-title">
-                    Add Slide
-                  </h2>
-                  <p className="publish-modal-subtitle">
-                    Choose any of the {SLIDE_BLOCK_TYPES.length} slide layouts to append to your deck.
-                  </p>
-                </div>
-                <button
-                  ref={closeBtnRef}
-                  type="button"
-                  className="publish-modal-close"
-                  onClick={() => setIsAddOpen(false)}
-                  aria-label="Close add slide dialog"
-                >
-                  <X size={18} aria-hidden="true" />
-                </button>
-              </div>
+            <X size={18} aria-hidden="true" />
+          </button>
+        </div>
 
-              <div className="publish-modal-form">
-                <div className="add-slide-grid">
-                  {SLIDE_BLOCK_TYPES.map((type) => {
-                    const meta = SLIDE_BLOCK_META[type];
-                    return (
-                      <button
-                        key={type}
-                        type="button"
-                        className="add-slide-option"
-                        data-add-slide-type={type}
-                        onClick={() => handlePickType(type)}
-                      >
-                        <div className="add-slide-option-title">
-                          <span>{meta.label}</span>
-                          <span className="draft-source-pill">{type}</span>
-                        </div>
-                        <span className="add-slide-option-desc">{meta.description}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-          </div>,
-          document.body,
-        )}
+        <div className="publish-modal-form">
+          <div className="add-slide-grid">
+            {SLIDE_BLOCK_TYPES.map((type) => {
+              const meta = SLIDE_BLOCK_META[type];
+              return (
+                <button
+                  key={type}
+                  type="button"
+                  className="add-slide-option"
+                  data-add-slide-type={type}
+                  onClick={() => handlePickType(type)}
+                >
+                  <div className="add-slide-option-title">
+                    <span>{meta.label}</span>
+                    <span className="draft-source-pill">{type}</span>
+                  </div>
+                  <span className="add-slide-option-desc">{meta.description}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </Modal>
     </section>
   );
 }

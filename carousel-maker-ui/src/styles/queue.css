@@ -1557,6 +1557,13 @@
   box-shadow: -20px 0 54px rgba(0, 0, 0, 0.68);
 }
 
+.drawer-mantine-body {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+}
+
 .drawer-head {
   padding: 16px 18px;
   border-bottom: 1px solid var(--color-border-subtle);

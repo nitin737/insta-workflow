@@ -1603,6 +1603,13 @@
   }
 }
 
+@media (max-width: 640px) {
+  .aq-subtabs {
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .aq-skeleton {
     animation: none;

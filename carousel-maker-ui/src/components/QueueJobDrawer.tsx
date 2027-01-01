@@ -1,4 +1,5 @@
-import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useMemo, useState, type FormEvent } from 'react';
+import { Drawer } from '@mantine/core';
 import {
   AlertTriangle,
   Calendar,
@@ -81,15 +82,6 @@ interface QueueJobDrawerProps {
 
 const shortId = (id: string): string => (id.length > 16 ? `${id.slice(0, 12)}…` : id);
 
-const FOCUSABLE_SELECTOR = [
-  'a[href]',
-  'button:not([disabled])',
-  'input:not([disabled]):not([type="hidden"])',
-  'select:not([disabled])',
-  'textarea:not([disabled])',
-  '[tabindex]:not([tabindex="-1"])',
-].join(', ');
-
 export default function QueueJobDrawer({
   job,
   initialScheduleValue,
@@ -117,9 +109,7 @@ export default function QueueJobDrawer({
   suspendKeyboard = false,
 }: QueueJobDrawerProps) {
   const scheduleInputId = useId();
-  const drawerRef = useRef<HTMLElement | null>(null);
   const { accountsById } = useInstagramAccounts();
-  const closeBtnRef = useRef<HTMLButtonElement | null>(null);
   const [scheduleDraft, setScheduleDraft] = useState(initialScheduleValue);
   const [localValidationError, setLocalValidationError] = useState<string | null>(null);
   const [brokenThumb, setBrokenThumb] = useState(false);
@@ -132,56 +122,6 @@ export default function QueueJobDrawer({
     setLocalValidationError(null);
     setBrokenThumb(false);
   }, [job?.jobId, initialScheduleValue]);
-
-  useEffect(() => {
-    if (!isOpen || suspendKeyboard) return;
-    const previousFocus =
-      document.activeElement instanceof HTMLElement ? document.activeElement : null;
-
-    // Move initial focus inside the dialog for keyboard/screen-reader users.
-    const focusTarget = closeBtnRef.current ?? drawerRef.current;
-    focusTarget?.focus();
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        onClose();
-        return;
-      }
-
-      if (event.key !== 'Tab' || !drawerRef.current) return;
-      const focusables = Array.from(
-        drawerRef.current.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
-      ).filter((el) => el.offsetParent !== null || el === document.activeElement);
-
-      if (focusables.length === 0) {
-        event.preventDefault();
-        drawerRef.current.focus();
-        return;
-      }
-
-      const first = focusables[0];
-      const last = focusables[focusables.length - 1];
-      const active = document.activeElement as HTMLElement | null;
-
-      if (event.shiftKey) {
-        if (!active || active === first || !drawerRef.current.contains(active)) {
-          event.preventDefault();
-          last.focus();
-        }
-      } else if (!active || active === last || !drawerRef.current.contains(active)) {
-        event.preventDefault();
-        first.focus();
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown);
-      if (previousFocus && previousFocus.isConnected) {
-        previousFocus.focus();
-      }
-    };
-  }, [isOpen, suspendKeyboard, onClose]);
 
   if (!job) {
     return null;
@@ -231,44 +171,44 @@ export default function QueueJobDrawer({
   };
 
   return (
-    <div
-      className="drawer-backdrop is-open"
-      data-testid="job-drawer-backdrop"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) {
-          onClose();
-        }
+    <Drawer
+      opened={isOpen}
+      onClose={onClose}
+      position="right"
+      size={410}
+      padding={0}
+      withCloseButton={false}
+      closeOnEscape={!suspendKeyboard}
+      trapFocus={!suspendKeyboard}
+      returnFocus
+      zIndex={1000}
+      aria-labelledby="queue-drawer-title"
+      classNames={{
+        content: 'drawer-panel',
+        body: 'drawer-mantine-body',
       }}
+      data-testid="job-drawer"
     >
-      <aside
-        ref={drawerRef}
-        tabIndex={-1}
-        className="drawer-panel"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="queue-drawer-title"
-        data-testid="job-drawer"
-      >
-        <div className="drawer-head">
-          <div className="drawer-head-text">
-            <h2 id="queue-drawer-title" className="drawer-title">
-              {job.topic || 'Untitled carousel'}
-            </h2>
-            <p className="drawer-subtitle" title={job.jobId}>
-              ID: {shortId(job.jobId)}
-            </p>
-          </div>
-          <button
-            ref={closeBtnRef}
-            type="button"
-            className="btn btn-sm drawer-close-btn"
-            onClick={onClose}
-            aria-label="Close job details drawer"
-            data-testid="btn-drawer-close"
-          >
-            <X size={15} aria-hidden="true" />
-          </button>
+      <div className="drawer-head">
+        <div className="drawer-head-text">
+          <h2 id="queue-drawer-title" className="drawer-title">
+            {job.topic || 'Untitled carousel'}
+          </h2>
+          <p className="drawer-subtitle" title={job.jobId}>
+            ID: {shortId(job.jobId)}
+          </p>
         </div>
+        <button
+          type="button"
+          className="btn btn-sm drawer-close-btn"
+          onClick={onClose}
+          aria-label="Close job details drawer"
+          data-testid="btn-drawer-close"
+          data-autofocus
+        >
+          <X size={15} aria-hidden="true" />
+        </button>
+      </div>
 
         <div className="drawer-body">
           {dropTargetDate && (
@@ -783,7 +723,6 @@ export default function QueueJobDrawer({
             )}
           </button>
         </div>
-      </aside>
-    </div>
+    </Drawer>
   );
 }

@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { Checkbox, Modal, Select } from '@mantine/core';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
@@ -53,15 +53,6 @@ const INITIAL_STATUS: Record<TargetKey, TargetStatus> = {
   REEL: { state: 'idle' },
 };
 
-const FOCUSABLE_SELECTOR = [
-  'a[href]',
-  'button:not([disabled])',
-  'input:not([disabled]):not([type="hidden"])',
-  'select:not([disabled])',
-  'textarea:not([disabled])',
-  '[tabindex]:not([tabindex="-1"])',
-].join(', ');
-
 export default function RepurposeModal({
   sourceJob,
   isOpen,
@@ -73,8 +64,6 @@ export default function RepurposeModal({
   const { isApiOffline } = useInstaApiStatus();
   const titleId = useId();
   const accountSelectId = useId();
-  const dialogRef = useRef<HTMLDivElement | null>(null);
-  const closeBtnRef = useRef<HTMLButtonElement | null>(null);
   const inFlightRef = useRef(false);
 
   const [selectedSlideIndex, setSelectedSlideIndex] = useState(1);
@@ -119,45 +108,6 @@ export default function RepurposeModal({
     setIsRunning(false);
     inFlightRef.current = false;
   }, [isOpen, sourceJob?.jobId]);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    const previousFocus =
-      document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    closeBtnRef.current?.focus();
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !inFlightRef.current) {
-        onClose();
-        return;
-      }
-      if (event.key !== 'Tab' || !dialogRef.current) return;
-      const focusables = Array.from(
-        dialogRef.current.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
-      ).filter((el) => el.offsetParent !== null || el === document.activeElement);
-      if (focusables.length === 0) return;
-      const first = focusables[0];
-      const last = focusables[focusables.length - 1];
-      const active = document.activeElement as HTMLElement | null;
-      if (event.shiftKey) {
-        if (!active || active === first || !dialogRef.current.contains(active)) {
-          event.preventDefault();
-          last.focus();
-        }
-      } else if (!active || active === last || !dialogRef.current.contains(active)) {
-        event.preventDefault();
-        first.focus();
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown);
-      if (previousFocus && previousFocus.isConnected) {
-        previousFocus.focus();
-      }
-    };
-  }, [isOpen, onClose]);
 
   if (!isOpen || !sourceJob) {
     return null;
@@ -231,27 +181,26 @@ export default function RepurposeModal({
 
   const sourceShort = formatShortSourceJobId(sourceJob.jobId);
 
-  return createPortal(
-    <div
-      className="publish-modal-backdrop"
-      role="presentation"
-      onClick={(e) => {
-        if (e.target === e.currentTarget && !inFlightRef.current) {
-          onClose();
-        }
+  return (
+    <Modal
+      opened={isOpen}
+      onClose={() => {
+        if (!inFlightRef.current) onClose();
       }}
+      centered
+      size="lg"
+      zIndex={1100}
+      closeOnClickOutside={!isRunning}
+      closeOnEscape={!isRunning}
+      withCloseButton={false}
+      classNames={{
+        content: 'publish-modal',
+      }}
+      data-testid="repurpose-modal"
     >
-      <div
-        ref={dialogRef}
-        className="publish-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        data-testid="repurpose-modal"
-      >
         <div className="publish-modal-header">
           <div>
-            <h2 id={titleId} className="publish-modal-title">
+            <h2 className="publish-modal-title">
               <Repeat2 size={18} style={{ display: 'inline', verticalAlign: '-3px', marginRight: 6 }} aria-hidden="true" />
               Repurpose Deck {sourceShort}
             </h2>
@@ -261,13 +210,13 @@ export default function RepurposeModal({
             </p>
           </div>
           <button
-            ref={closeBtnRef}
             type="button"
             className="publish-modal-close"
             onClick={onClose}
             disabled={isRunning}
             aria-label="Close repurpose dialog"
             data-testid="btn-repurpose-close"
+            data-autofocus
           >
             <X size={18} aria-hidden="true" />
           </button>
@@ -393,18 +342,17 @@ export default function RepurposeModal({
               </select>
             </label>
           </div>
-          <label className="queue-reset-toggle">
-            <input
-              type="checkbox"
-              checked={reelIncludeOutro}
-              disabled={isRunning}
-              onChange={(e) => {
-                setReelIncludeOutro(e.target.checked);
-                setStatuses((prev) => ({ ...prev, REEL: { state: 'idle' } }));
-              }}
-            />
-            <span>Include 2.5s Brand Kit outro card</span>
-          </label>
+          <Checkbox
+            size="xs"
+            mt="xs"
+            label="Include 2.5s Brand Kit outro card"
+            checked={reelIncludeOutro}
+            disabled={isRunning}
+            onChange={(e) => {
+              setReelIncludeOutro(e.currentTarget.checked);
+              setStatuses((prev) => ({ ...prev, REEL: { state: 'idle' } }));
+            }}
+          />
           {audioTracksQuery.isError && (
             <p className="drawer-readonly-note" data-testid="repurpose-reel-audio-unavailable">
               Audio catalog unavailable — Reel repurpose will use silent stereo AAC.
@@ -413,28 +361,26 @@ export default function RepurposeModal({
         </div>
 
         <div className="publish-field">
-          <label htmlFor={accountSelectId} className="publish-label">
-            Target Instagram Account (optional override)
-          </label>
-          <select
+          <Select
             id={accountSelectId}
-            className="channel-handle-input channel-handle-input--select form-input-compact"
+            label="Target Instagram Account (optional override)"
+            size="xs"
+            allowDeselect={false}
             value={overrideAccountId}
             disabled={isRunning}
-            onChange={(e) => {
-              setOverrideAccountId(e.target.value);
+            data={[
+              { value: '', label: 'Inherit from source deck' },
+              ...accounts.map((acc) => ({
+                value: acc.id,
+                label: `${formatAccountHandle(acc.handle, acc.id)}${acc.status !== 'ACTIVE' ? ` (${acc.status.replace('_', ' ')})` : ''}`,
+              })),
+            ]}
+            onChange={(val) => {
+              setOverrideAccountId(val ?? '');
               setStatuses(INITIAL_STATUS);
             }}
             data-testid="repurpose-account-select"
-          >
-            <option value="">Inherit from source deck</option>
-            {accounts.map((acc) => (
-              <option key={acc.id} value={acc.id}>
-                {formatAccountHandle(acc.handle, acc.id)}
-                {acc.status !== 'ACTIVE' ? ` (${acc.status.replace('_', ' ')})` : ''}
-              </option>
-            ))}
-          </select>
+          />
         </div>
 
         {isApiOffline && (
@@ -585,8 +531,6 @@ export default function RepurposeModal({
             )}
           </button>
         </div>
-      </div>
-    </div>,
-    document.body,
+    </Modal>
   );
 }

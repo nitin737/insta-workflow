@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Alert, Button, Group, SegmentedControl } from '@mantine/core';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
@@ -1374,9 +1375,12 @@ export default function QueuePage() {
               </button>
             </div>
 
-            <div className="queue-view-switcher" role="group" aria-label="Queue view mode">
-              {VIEW_MODES.map((mode) => {
-                const isActive = viewMode === mode.key;
+            <SegmentedControl
+              size="xs"
+              value={viewMode}
+              onChange={(val) => setViewMode(val as QueueViewMode)}
+              aria-label="Queue view mode"
+              data={VIEW_MODES.map((mode) => {
                 const Icon =
                   mode.key === 'month'
                     ? CalendarDays
@@ -1385,21 +1389,20 @@ export default function QueuePage() {
                       : mode.key === 'timeline'
                         ? GanttChart
                         : List;
-                return (
-                  <button
-                    key={mode.key}
-                    type="button"
-                    className={`queue-view-btn${isActive ? ' is-active' : ''}`}
-                    aria-pressed={isActive}
-                    data-testid={`view-btn-${mode.key}`}
-                    onClick={() => setViewMode(mode.key)}
-                  >
-                    <Icon size={14} aria-hidden="true" />
-                    <span>{mode.label}</span>
-                  </button>
-                );
+                return {
+                  value: mode.key,
+                  label: (
+                    <span
+                      data-testid={`view-btn-${mode.key}`}
+                      style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
+                    >
+                      <Icon size={14} aria-hidden="true" />
+                      <span>{mode.label}</span>
+                    </span>
+                  ),
+                };
               })}
-            </div>
+            />
           </div>
 
           <p className="queue-derived-note">
@@ -1413,25 +1416,31 @@ export default function QueuePage() {
         </section>
 
         {loadErrorMessage && (
-          <div role="alert" className="alert-banner queue-banner" data-testid="queue-load-error">
-            <span className="queue-banner-text">
-              <WifiOff size={16} aria-hidden="true" />
+          <Alert
+            color="red"
+            variant="light"
+            icon={<WifiOff size={16} aria-hidden="true" />}
+            role="alert"
+            data-testid="queue-load-error"
+            mb="md"
+          >
+            <Group justify="space-between" align="center" wrap="wrap" gap="sm">
               <span>
                 {jobList.length > 0
                   ? `Could not refresh queue: ${loadErrorMessage}`
                   : loadErrorMessage}{' '}
                 Local drafts and Brand Kits remain intact.
               </span>
-            </span>
-            <button
-              type="button"
-              className="btn btn-sm"
-              onClick={() => void refetch()}
-              disabled={isFetching}
-            >
-              Retry Load
-            </button>
-          </div>
+              <Button
+                size="xs"
+                variant="default"
+                onClick={() => void refetch()}
+                disabled={isFetching}
+              >
+                Retry Load
+              </Button>
+            </Group>
+          </Alert>
         )}
 
         {isLoading ? (

@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo, useRef, type ChangeEvent, type TouchEvent } from 'react';
+import { Tabs } from '@mantine/core';
 import { jsonrepair } from 'jsonrepair';
 import ConfirmDialog from './components/ConfirmDialog';
 
@@ -941,26 +942,18 @@ export default function App() {
         }
       />
 
-      <div className="mobile-tabs" role="tablist" aria-label="Workspace view">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mobileTab === 'editor'}
-          className={`mobile-tab-btn ${mobileTab === 'editor' ? 'active' : ''}`}
-          onClick={() => setMobileTab('editor')}
-        >
-          Editor
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mobileTab === 'preview'}
-          className={`mobile-tab-btn ${mobileTab === 'preview' ? 'active' : ''}`}
-          onClick={() => setMobileTab('preview')}
-        >
-          Preview
-        </button>
-      </div>
+      <Tabs
+        value={mobileTab}
+        onChange={(val) => {
+          if (val) setMobileTab(val as 'editor' | 'preview');
+        }}
+        className="mobile-tabs"
+      >
+        <Tabs.List grow aria-label="Workspace view">
+          <Tabs.Tab value="editor">Editor</Tabs.Tab>
+          <Tabs.Tab value="preview">Preview</Tabs.Tab>
+        </Tabs.List>
+      </Tabs>
 
       <div className="main-container" data-mobile-tab={mobileTab}>
         <EditorPanel

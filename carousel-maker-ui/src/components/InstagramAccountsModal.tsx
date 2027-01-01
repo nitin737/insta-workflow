@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react';
-import { createPortal } from 'react-dom';
+import { Modal } from '@mantine/core';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
@@ -49,15 +49,6 @@ export interface InstagramAccountsModalProps {
   onRetryLoad: () => void;
   onClose: () => void;
 }
-
-const FOCUSABLE_SELECTOR = [
-  'a[href]',
-  'button:not([disabled])',
-  'input:not([disabled]):not([type="hidden"])',
-  'select:not([disabled])',
-  'textarea:not([disabled])',
-  '[tabindex]:not([tabindex="-1"])',
-].join(', ');
 
 const classifyErrorBanner = (err: unknown, context: 'create' | 'patch' | 'delete') => {
   if (err instanceof InstaApiError) {
@@ -118,8 +109,6 @@ export default function InstagramAccountsModal({
   const addTokenInputId = useId();
   const addExpiryInputId = useId();
 
-  const dialogRef = useRef<HTMLDivElement | null>(null);
-  const closeBtnRef = useRef<HTMLButtonElement | null>(null);
   const rotateTokenInputRef = useRef<HTMLInputElement | null>(null);
   const accountsRef = useRef<InstagramAccount[]>(accounts);
   useEffect(() => {
@@ -210,86 +199,14 @@ export default function InstagramAccountsModal({
     }
   }, [isOpen, initialRotateAccountId, clearAddTokenState, clearRotateState]);
 
-  // Focus management & Escape handling
+  // Focus rotate token input when opened via expiry banner
   useEffect(() => {
-    if (!isOpen) return;
-    const previousFocus =
-      document.activeElement instanceof HTMLElement ? document.activeElement : null;
-
+    if (!isOpen || !initialRotateAccountId) return;
     const timer = window.setTimeout(() => {
-      if (initialRotateAccountId && rotateTokenInputRef.current) {
-        rotateTokenInputRef.current.focus();
-      } else {
-        closeBtnRef.current?.focus();
-      }
+      rotateTokenInputRef.current?.focus();
     }, 0);
-
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        event.stopPropagation();
-        if (confirmDeleteId) {
-          setConfirmDeleteId(null);
-          return;
-        }
-        if (rotateAccountId) {
-          clearRotateState();
-          return;
-        }
-        if (editAccountId) {
-          setEditAccountId(null);
-          return;
-        }
-        if (showAddForm) {
-          setShowAddForm(false);
-          clearAddTokenState();
-          setAddError(null);
-          return;
-        }
-        handleClose();
-        return;
-      }
-
-      if (event.key !== 'Tab' || !dialogRef.current) return;
-      event.stopPropagation();
-      const focusables = Array.from(
-        dialogRef.current.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
-      ).filter((el) => el.offsetParent !== null || el === document.activeElement);
-      if (focusables.length === 0) return;
-
-      const first = focusables[0];
-      const last = focusables[focusables.length - 1];
-      const active = document.activeElement as HTMLElement | null;
-      if (event.shiftKey) {
-        if (!active || active === first || !dialogRef.current.contains(active)) {
-          event.preventDefault();
-          last.focus();
-        }
-      } else if (!active || active === last || !dialogRef.current.contains(active)) {
-        event.preventDefault();
-        first.focus();
-      }
-    };
-
-    window.addEventListener('keydown', onKeyDown, true);
-    return () => {
-      window.clearTimeout(timer);
-      window.removeEventListener('keydown', onKeyDown, true);
-      if (previousFocus && previousFocus.isConnected) {
-        previousFocus.focus();
-      }
-    };
-  }, [
-    isOpen,
-    initialRotateAccountId,
-    confirmDeleteId,
-    rotateAccountId,
-    editAccountId,
-    showAddForm,
-    clearAddTokenState,
-    clearRotateState,
-    handleClose,
-  ]);
+    return () => window.clearTimeout(timer);
+  }, [isOpen, initialRotateAccountId]);
 
   const invalidateAccounts = async () => {
     await queryClient.invalidateQueries({ queryKey: INSTAGRAM_ACCOUNTS_QUERY_KEY });
@@ -487,26 +404,41 @@ export default function InstagramAccountsModal({
     }
   };
 
-  if (!isOpen) return null;
+  const handleEscapeOrClose = () => {
+    if (confirmDeleteId) {
+      setConfirmDeleteId(null);
+      return;
+    }
+    if (rotateAccountId) {
+      clearRotateState();
+      return;
+    }
+    if (editAccountId) {
+      setEditAccountId(null);
+      return;
+    }
+    if (showAddForm) {
+      setShowAddForm(false);
+      clearAddTokenState();
+      setAddError(null);
+      return;
+    }
+    handleClose();
+  };
 
-  return createPortal(
-    <div
-      className="publish-modal-backdrop"
-      role="presentation"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) {
-          handleClose();
-        }
+  return (
+    <Modal
+      opened={isOpen}
+      onClose={handleEscapeOrClose}
+      centered
+      size="lg"
+      zIndex={1100}
+      withCloseButton={false}
+      classNames={{
+        content: 'publish-modal ig-accounts-modal',
       }}
+      data-testid="instagram-accounts-modal"
     >
-      <div
-        ref={dialogRef}
-        className="publish-modal ig-accounts-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        data-testid="instagram-accounts-modal"
-      >
         <div className="publish-modal-header">
           <div>
             <h2 id={titleId} className="publish-modal-title">
@@ -517,11 +449,11 @@ export default function InstagramAccountsModal({
             </p>
           </div>
           <button
-            ref={closeBtnRef}
             type="button"
             className="publish-modal-close"
             onClick={handleClose}
             aria-label="Close Instagram accounts dialog"
+            data-autofocus
           >
             <X size={18} aria-hidden="true" />
           </button>
@@ -1080,8 +1012,6 @@ export default function InstagramAccountsModal({
             </span>
           </div>
         </div>
-      </div>
-    </div>,
-    document.body,
+    </Modal>
   );
 }

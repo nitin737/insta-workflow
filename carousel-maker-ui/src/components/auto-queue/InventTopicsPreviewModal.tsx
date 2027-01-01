@@ -1,7 +1,6 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { Modal } from '@mantine/core';
 import { AlertTriangle, Loader2, RefreshCw, Save, Sparkles, X } from 'lucide-react';
-import { useDialogFocus } from '../../hooks/useDialogFocus';
 import type { InventedTopicItem } from '../../services/autoQueueApi';
 import type { DeckFormat } from '../../services/instaApi';
 import { formatCountdownSeconds, formatShortDeckLabel } from '../../utils/autoQueueHelpers';
@@ -43,9 +42,6 @@ export default function InventTopicsPreviewModal({
   onRegenerate,
   onSaveSelected,
 }: InventTopicsPreviewModalProps) {
-  const titleId = useId();
-  const dialogRef = useRef<HTMLDivElement>(null);
-  const closeBtnRef = useRef<HTMLButtonElement>(null);
   const [drafts, setDrafts] = useState<InventPreviewDraftItem[]>([]);
 
   useEffect(() => {
@@ -58,15 +54,6 @@ export default function InventTopicsPreviewModal({
       })),
     );
   }, [isOpen, items]);
-
-  useDialogFocus({
-    isOpen,
-    dialogRef,
-    initialFocusRef: closeBtnRef,
-    onEscape: () => {
-      if (!isSaving) onClose();
-    },
-  });
 
   const selectedDrafts = useMemo(
     () => drafts.filter((item) => item.selected),
@@ -118,40 +105,39 @@ export default function InventTopicsPreviewModal({
     .filter(Boolean)
     .join(' · ');
 
-  const modalNode = (
-    <div
-      className="aq-modal-backdrop"
-      role="presentation"
-      onClick={(e) => {
-        if (e.target === e.currentTarget && !isSaving) {
-          onClose();
-        }
+  return (
+    <Modal
+      opened={isOpen}
+      onClose={() => {
+        if (!isSaving) onClose();
       }}
+      centered
+      size="lg"
+      zIndex={1100}
+      closeOnClickOutside={!isSaving}
+      closeOnEscape={!isSaving}
+      withCloseButton={false}
+      padding={0}
+      classNames={{
+        content: 'aq-modal',
+      }}
+      data-testid="aq-invent-preview-modal"
     >
-      <div
-        ref={dialogRef}
-        className="aq-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        tabIndex={-1}
-        data-testid="aq-invent-preview-modal"
-      >
         <div className="aq-modal-head">
           <div className="aq-modal-title-group">
-            <h2 id={titleId} className="aq-modal-title">
+            <h2 className="aq-modal-title">
               <Sparkles size={16} aria-hidden="true" />
               Review Gemini Topic Suggestions
             </h2>
             {contextSummary && <span className="aq-muted">{contextSummary}</span>}
           </div>
           <button
-            ref={closeBtnRef}
             type="button"
             className="aq-btn aq-btn--ghost aq-btn--sm"
             aria-label="Close preview modal without saving"
             disabled={isSaving}
             onClick={onClose}
+            data-autofocus
           >
             <X size={15} aria-hidden="true" />
           </button>
@@ -329,9 +315,6 @@ export default function InventTopicsPreviewModal({
             </button>
           </div>
         </div>
-      </div>
-    </div>
+    </Modal>
   );
-
-  return typeof document !== 'undefined' ? createPortal(modalNode, document.body) : modalNode;
 }

@@ -1,6 +1,5 @@
 import { useId, useMemo, useRef, useState, type FormEvent } from 'react';
-import { createPortal } from 'react-dom';
-import { useDialogFocus } from '../hooks/useDialogFocus';
+import { Modal } from '@mantine/core';
 import ConfirmDialog from './ConfirmDialog';
 import {
   AlertTriangle,
@@ -86,8 +85,6 @@ export default function DraftLibraryBar({
   const [renameError, setRenameError] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
-  const saveDialogRef = useRef<HTMLDivElement>(null);
-  const openDialogRef = useRef<HTMLDivElement>(null);
   const saveNameInputRef = useRef<HTMLInputElement | null>(null);
 
   const saveDisabled = hasJsonError || !hasValidData || isSaving;
@@ -96,37 +93,6 @@ export default function DraftLibraryBar({
     [drafts, searchQuery],
   );
   const hasActiveSearch = searchQuery.trim().length > 0;
-
-  useDialogFocus({
-    isOpen: isSaveModalOpen,
-    dialogRef: saveDialogRef,
-    initialFocusRef: saveNameInputRef,
-    onEscape: () => {
-      if (!isSaving) setIsSaveModalOpen(false);
-    },
-  });
-
-  useDialogFocus({
-    isOpen: isOpenModalOpen,
-    dialogRef: openDialogRef,
-    onEscape: () => {
-      if (isSaving) return;
-      if (renamingId) {
-        setRenamingId(null);
-        setRenameError(null);
-        return;
-      }
-      if (confirmDeleteId) {
-        setConfirmDeleteId(null);
-        return;
-      }
-      if (searchQuery && document.activeElement?.id === searchInputId) {
-        setSearchQuery('');
-        return;
-      }
-      setIsOpenModalOpen(false);
-    },
-  });
 
   const openSaveDialog = () => {
     setDraftNameInput(activeDraft ? `${activeDraft.name}` : defaultDraftName);
@@ -338,25 +304,21 @@ export default function DraftLibraryBar({
         </div>
       )}
 
-      {isSaveModalOpen &&
-        createPortal(
-          <div
-            className="publish-modal-backdrop"
-            role="presentation"
-            onClick={(e) => {
-              if (e.target === e.currentTarget && !isSaving) {
-                setIsSaveModalOpen(false);
-              }
-            }}
-          >
-            <div
-              ref={saveDialogRef}
-              tabIndex={-1}
-              className="publish-modal"
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby={saveTitleId}
-            >
+      <Modal
+        opened={isSaveModalOpen}
+        onClose={() => {
+          if (!isSaving) setIsSaveModalOpen(false);
+        }}
+        centered
+        size="md"
+        zIndex={1100}
+        closeOnClickOutside={!isSaving}
+        closeOnEscape={!isSaving}
+        withCloseButton={false}
+        classNames={{
+          content: 'publish-modal',
+        }}
+      >
               <div className="publish-modal-header">
                 <div>
                   <h2 id={saveTitleId} className="publish-modal-title">
@@ -391,6 +353,7 @@ export default function DraftLibraryBar({
                   </label>
                   <input
                     ref={saveNameInputRef}
+                    data-autofocus
                     id={saveNameInputId}
                     type="text"
                     className="channel-handle-input"
@@ -433,30 +396,33 @@ export default function DraftLibraryBar({
                   </button>
                 </div>
               </form>
-            </div>
-          </div>,
-          document.body,
-        )}
+      </Modal>
 
-      {isOpenModalOpen &&
-        createPortal(
-          <div
-            className="publish-modal-backdrop"
-            role="presentation"
-            onClick={(e) => {
-              if (e.target === e.currentTarget && !isSaving) {
-                setIsOpenModalOpen(false);
-              }
-            }}
-          >
-            <div
-              ref={openDialogRef}
-              tabIndex={-1}
-              className="publish-modal draft-modal"
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby={openTitleId}
-            >
+      <Modal
+        opened={isOpenModalOpen}
+        onClose={() => {
+          if (isSaving) return;
+          if (renamingId) {
+            setRenamingId(null);
+            setRenameError(null);
+            return;
+          }
+          if (confirmDeleteId) {
+            setConfirmDeleteId(null);
+            return;
+          }
+          setIsOpenModalOpen(false);
+        }}
+        centered
+        size="lg"
+        zIndex={1100}
+        closeOnClickOutside={!isSaving}
+        closeOnEscape={!isSaving}
+        withCloseButton={false}
+        classNames={{
+          content: 'publish-modal draft-modal',
+        }}
+      >
               <div className="publish-modal-header">
                 <div>
                   <h2 id={openTitleId} className="publish-modal-title">
@@ -741,10 +707,7 @@ export default function DraftLibraryBar({
                   Close
                 </button>
               </div>
-            </div>
-          </div>,
-          document.body,
-        )}
+      </Modal>
       <ConfirmDialog
         isOpen={confirmResetOpen}
         title="Reset Draft Library?"

@@ -1,3 +1,15 @@
+import {
+  ActionIcon,
+  Button,
+  Group,
+  NumberInput,
+  Select,
+  SimpleGrid,
+  Stack,
+  Text,
+  Textarea,
+  TextInput,
+} from '@mantine/core';
 import { Plus, Trash2 } from 'lucide-react';
 import type { DiagramDirection, DiagramEdge, DiagramNode, DiagramRole, DiagramSlideBlock } from '../types/carousel';
 import { updateDiagramEdgeList, updateDiagramNodeList } from '../utils/slideBlockAdapter';
@@ -24,57 +36,52 @@ export default function DiagramSlideForm({ idPrefix, block, onChange }: DiagramS
   const fieldId = (name: string) => `${idPrefix}-diagram-${name}`;
 
   return (
-    <div className="form-fields-stack">
-      <div className="form-field">
-        <label className="caption-field-label" htmlFor={fieldId('headline')}>
-          Headline
-        </label>
-        <input
-          id={fieldId('headline')}
-          type="text"
-          className="channel-handle-input form-input-compact"
-          value={block.headline ?? ''}
-          onChange={(e) => onChange({ ...block, headline: e.target.value })}
-          placeholder="End-to-End Job Pipeline"
-          autoComplete="off"
-        />
-      </div>
+    <Stack gap="sm">
+      <TextInput
+        id={fieldId('headline')}
+        label="Headline"
+        size="xs"
+        value={block.headline ?? ''}
+        onChange={(e) => onChange({ ...block, headline: e.currentTarget.value })}
+        placeholder="End-to-End Job Pipeline"
+        autoComplete="off"
+      />
 
-      <div className="form-field">
-        <label className="caption-field-label" htmlFor={fieldId('caption')}>
-          Caption
-        </label>
-        <textarea
-          id={fieldId('caption')}
-          className="channel-handle-input form-input-compact"
-          rows={2}
-          value={block.caption ?? ''}
-          onChange={(e) => onChange({ ...block, caption: e.target.value })}
-          placeholder="Explain how data flows across the nodes…"
-        />
-      </div>
+      <Textarea
+        id={fieldId('caption')}
+        label="Caption"
+        size="xs"
+        autosize
+        minRows={2}
+        value={block.caption ?? ''}
+        onChange={(e) => onChange({ ...block, caption: e.currentTarget.value })}
+        placeholder="Explain how data flows across the nodes…"
+      />
 
-      <div className="form-field">
-        <label className="caption-field-label" htmlFor={fieldId('direction')}>
-          Lane Direction
-        </label>
-        <select
-          id={fieldId('direction')}
-          className="channel-handle-input channel-handle-input--select form-input-compact"
-          value={block.direction ?? 'LR'}
-          onChange={(e) => onChange({ ...block, direction: e.target.value as DiagramDirection })}
-        >
-          <option value="LR">Left → Right (LR)</option>
-          <option value="TB">Top → Bottom (TB)</option>
-        </select>
-      </div>
+      <Select
+        id={fieldId('direction')}
+        label="Lane Direction"
+        size="xs"
+        allowDeselect={false}
+        value={block.direction ?? 'LR'}
+        data={[
+          { value: 'LR', label: 'Left → Right (LR)' },
+          { value: 'TB', label: 'Top → Bottom (TB)' },
+        ]}
+        onChange={(val) => {
+          if (val) onChange({ ...block, direction: val as DiagramDirection });
+        }}
+      />
 
-      <div className="form-list-section">
-        <div className="panel-label-row">
-          <span className="caption-field-label">Diagram Nodes</span>
-          <button
-            type="button"
-            className="btn btn-sm form-add-btn"
+      <Stack gap="xs">
+        <Group justify="space-between" align="center">
+          <Text size="xs" fw={600}>
+            Diagram Nodes
+          </Text>
+          <Button
+            size="xs"
+            variant="light"
+            leftSection={<Plus size={12} aria-hidden="true" />}
             onClick={() =>
               onChange(
                 updateDiagramNodeList(block, (prev) => [
@@ -89,22 +96,26 @@ export default function DiagramSlideForm({ idPrefix, block, onChange }: DiagramS
               )
             }
           >
-            <Plus size={12} aria-hidden="true" />
             Add Node
-          </button>
-        </div>
+          </Button>
+        </Group>
 
         {nodes.length === 0 ? (
-          <p className="form-empty-list">No nodes yet.</p>
+          <Text size="xs" c="dimmed">
+            No nodes yet.
+          </Text>
         ) : (
-          <div className="form-list-rows">
+          <Stack gap="xs">
             {nodes.map((node, idx) => (
               <div key={idx} className="diagram-row-card">
-                <div className="diagram-row-header">
-                  <span>Node {idx + 1}</span>
-                  <button
-                    type="button"
-                    className="btn btn-sm form-remove-btn"
+                <Group justify="space-between" align="center" mb={6}>
+                  <Text size="xs" fw={600} c="dimmed">
+                    Node {idx + 1}
+                  </Text>
+                  <ActionIcon
+                    size="xs"
+                    variant="subtle"
+                    color="red"
                     aria-label={`Remove node ${idx + 1}`}
                     onClick={() =>
                       onChange(
@@ -113,150 +124,124 @@ export default function DiagramSlideForm({ idPrefix, block, onChange }: DiagramS
                     }
                   >
                     <Trash2 size={12} aria-hidden="true" />
-                  </button>
-                </div>
-                <div className="form-row-2">
-                  <input
-                    type="text"
+                  </ActionIcon>
+                </Group>
+                <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="xs">
+                  <TextInput
+                    size="xs"
                     aria-label={`Node ${idx + 1} id`}
-                    className="channel-handle-input form-input-compact"
                     value={node.id}
-                    onChange={(e) =>
-                      onChange(
-                        updateDiagramNodeList(block, (prev) =>
-                          prev.map((item, i) => (i === idx ? { ...item, id: e.target.value } : item)),
-                        ),
-                      )
-                    }
-                    placeholder="id"
-                  />
-                  <select
-                    aria-label={`Node ${idx + 1} kind`}
-                    className="channel-handle-input channel-handle-input--select form-input-compact"
-                    value={node.kind ?? 'service'}
-                    onChange={(e) =>
-                      onChange(
-                        updateDiagramNodeList(block, (prev) =>
-                          prev.map((item, i) =>
-                            i === idx ? { ...item, kind: e.target.value } : item,
-                          ),
-                        ),
-                      )
-                    }
-                  >
-                    {NODE_KIND_OPTIONS.map((opt) => (
-                      <option key={opt} value={opt}>
-                        {opt}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className="form-row-2">
-                  <input
-                    type="text"
-                    aria-label={`Node ${idx + 1} label`}
-                    className="channel-handle-input form-input-compact"
-                    value={node.label}
-                    onChange={(e) =>
-                      onChange(
-                        updateDiagramNodeList(block, (prev) =>
-                          prev.map((item, i) =>
-                            i === idx ? { ...item, label: e.target.value } : item,
-                          ),
-                        ),
-                      )
-                    }
-                    placeholder="Label"
-                  />
-                  <input
-                    type="text"
-                    aria-label={`Node ${idx + 1} sublabel`}
-                    className="channel-handle-input form-input-compact"
-                    value={node.sublabel ?? ''}
-                    onChange={(e) =>
-                      onChange(
-                        updateDiagramNodeList(block, (prev) =>
-                          prev.map((item, i) =>
-                            i === idx ? { ...item, sublabel: e.target.value } : item,
-                          ),
-                        ),
-                      )
-                    }
-                    placeholder="Sublabel"
-                  />
-                </div>
-                <div className="form-row-2">
-                  <select
-                    aria-label={`Node ${idx + 1} role icon`}
-                    className="channel-handle-input channel-handle-input--select form-input-compact"
-                    value={node.role ?? ''}
-                    onChange={(e) =>
-                      onChange(
-                        updateDiagramNodeList(block, (prev) =>
-                          prev.map((item, i) =>
-                            i === idx
-                              ? { ...item, role: (e.target.value || undefined) as DiagramRole | undefined }
-                              : item,
-                          ),
-                        ),
-                      )
-                    }
-                  >
-                    {NODE_ROLE_OPTIONS.map((opt) => (
-                      <option key={opt.label} value={opt.value}>
-                        {opt.label}
-                      </option>
-                    ))}
-                  </select>
-                  <input
-                    type="number"
-                    min={0}
-                    max={3}
-                    aria-label={`Node ${idx + 1} layer`}
-                    className="channel-handle-input form-input-compact"
-                    value={node.layer ?? ''}
                     onChange={(e) => {
-                      const raw = e.target.value;
+                      const val = e.currentTarget.value;
                       onChange(
                         updateDiagramNodeList(block, (prev) =>
-                          prev.map((item, i) =>
-                            i === idx
-                              ? { ...item, layer: raw === '' ? undefined : Number(raw) }
-                              : item,
-                          ),
+                          prev.map((item, i) => (i === idx ? { ...item, id: val } : item)),
                         ),
                       );
                     }}
+                    placeholder="id"
+                  />
+                  <Select
+                    size="xs"
+                    aria-label={`Node ${idx + 1} kind`}
+                    allowDeselect={false}
+                    value={node.kind ?? 'service'}
+                    data={[...NODE_KIND_OPTIONS]}
+                    onChange={(val) => {
+                      if (!val) return;
+                      onChange(
+                        updateDiagramNodeList(block, (prev) =>
+                          prev.map((item, i) => (i === idx ? { ...item, kind: val } : item)),
+                        ),
+                      );
+                    }}
+                  />
+                </SimpleGrid>
+                <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="xs" mt="xs">
+                  <TextInput
+                    size="xs"
+                    aria-label={`Node ${idx + 1} label`}
+                    value={node.label}
+                    onChange={(e) => {
+                      const val = e.currentTarget.value;
+                      onChange(
+                        updateDiagramNodeList(block, (prev) =>
+                          prev.map((item, i) => (i === idx ? { ...item, label: val } : item)),
+                        ),
+                      );
+                    }}
+                    placeholder="Label"
+                  />
+                  <TextInput
+                    size="xs"
+                    aria-label={`Node ${idx + 1} sublabel`}
+                    value={node.sublabel ?? ''}
+                    onChange={(e) => {
+                      const val = e.currentTarget.value;
+                      onChange(
+                        updateDiagramNodeList(block, (prev) =>
+                          prev.map((item, i) => (i === idx ? { ...item, sublabel: val } : item)),
+                        ),
+                      );
+                    }}
+                    placeholder="Sublabel"
+                  />
+                </SimpleGrid>
+                <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="xs" mt="xs">
+                  <Select
+                    size="xs"
+                    aria-label={`Node ${idx + 1} role icon`}
+                    allowDeselect={false}
+                    value={node.role ?? ''}
+                    data={NODE_ROLE_OPTIONS}
+                    onChange={(val) =>
+                      onChange(
+                        updateDiagramNodeList(block, (prev) =>
+                          prev.map((item, i) =>
+                            i === idx
+                              ? { ...item, role: ((val || undefined) as DiagramRole | undefined) }
+                              : item,
+                          ),
+                        ),
+                      )
+                    }
+                  />
+                  <NumberInput
+                    size="xs"
+                    min={0}
+                    max={3}
+                    allowDecimal={false}
+                    aria-label={`Node ${idx + 1} layer`}
+                    value={node.layer ?? ''}
+                    onChange={(val) =>
+                      onChange(
+                        updateDiagramNodeList(block, (prev) =>
+                          prev.map((item, i) =>
+                            i === idx
+                              ? { ...item, layer: typeof val === 'number' ? val : undefined }
+                              : item,
+                          ),
+                        ),
+                      )
+                    }
                     placeholder="Lane (auto 0–3)"
                   />
-                </div>
+                </SimpleGrid>
               </div>
             ))}
-          </div>
+          </Stack>
         )}
-      </div>
+      </Stack>
 
-      <div className="form-field">
-        <label className="caption-field-label" htmlFor={fieldId('direction')}>
-          Lane Direction
-        </label>
-        <select
-          id={fieldId('direction')}
-          className="channel-handle-input channel-handle-input--select form-input-compact"
-          value={block.direction ?? 'LR'}
-          onChange={(e) => onChange({ ...block, direction: e.target.value as DiagramDirection })}
-        >
-          <option value="LR">Left → Right (LR)</option>
-          <option value="TB">Top → Bottom (TB)</option>
-        </select>
-      </div>
-
-      <div className="form-list-section">
-        <div className="panel-label-row">
-          <span className="caption-field-label">Diagram Edges</span>
-          <button
-            type="button"
-            className="btn btn-sm form-add-btn"
+      <Stack gap="xs">
+        <Group justify="space-between" align="center">
+          <Text size="xs" fw={600}>
+            Diagram Edges
+          </Text>
+          <Button
+            size="xs"
+            variant="light"
+            leftSection={<Plus size={12} aria-hidden="true" />}
             onClick={() =>
               onChange(
                 updateDiagramEdgeList(block, (prev) => [
@@ -270,22 +255,26 @@ export default function DiagramSlideForm({ idPrefix, block, onChange }: DiagramS
               )
             }
           >
-            <Plus size={12} aria-hidden="true" />
             Add Edge
-          </button>
-        </div>
+          </Button>
+        </Group>
 
         {edges.length === 0 ? (
-          <p className="form-empty-list">No edges yet.</p>
+          <Text size="xs" c="dimmed">
+            No edges yet.
+          </Text>
         ) : (
-          <div className="form-list-rows">
+          <Stack gap="xs">
             {edges.map((edge, idx) => (
               <div key={idx} className="diagram-row-card">
-                <div className="diagram-row-header">
-                  <span>Edge {idx + 1}</span>
-                  <button
-                    type="button"
-                    className="btn btn-sm form-remove-btn"
+                <Group justify="space-between" align="center" mb={6}>
+                  <Text size="xs" fw={600} c="dimmed">
+                    Edge {idx + 1}
+                  </Text>
+                  <ActionIcon
+                    size="xs"
+                    variant="subtle"
+                    color="red"
                     aria-label={`Remove edge ${idx + 1}`}
                     onClick={() =>
                       onChange(
@@ -294,76 +283,68 @@ export default function DiagramSlideForm({ idPrefix, block, onChange }: DiagramS
                     }
                   >
                     <Trash2 size={12} aria-hidden="true" />
-                  </button>
-                </div>
-                <div className="form-row-2">
-                  <input
-                    type="text"
+                  </ActionIcon>
+                </Group>
+                <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="xs">
+                  <TextInput
+                    size="xs"
                     aria-label={`Edge ${idx + 1} from`}
-                    className="channel-handle-input form-input-compact"
                     value={edge.from}
-                    onChange={(e) =>
+                    onChange={(e) => {
+                      const val = e.currentTarget.value;
                       onChange(
                         updateDiagramEdgeList(block, (prev) =>
-                          prev.map((item, i) =>
-                            i === idx ? { ...item, from: e.target.value } : item,
-                          ),
+                          prev.map((item, i) => (i === idx ? { ...item, from: val } : item)),
                         ),
-                      )
-                    }
+                      );
+                    }}
                     placeholder="from node id"
                   />
-                  <input
-                    type="text"
+                  <TextInput
+                    size="xs"
                     aria-label={`Edge ${idx + 1} to`}
-                    className="channel-handle-input form-input-compact"
                     value={edge.to}
-                    onChange={(e) =>
+                    onChange={(e) => {
+                      const val = e.currentTarget.value;
                       onChange(
                         updateDiagramEdgeList(block, (prev) =>
-                          prev.map((item, i) => (i === idx ? { ...item, to: e.target.value } : item)),
+                          prev.map((item, i) => (i === idx ? { ...item, to: val } : item)),
                         ),
-                      )
-                    }
+                      );
+                    }}
                     placeholder="to node id"
                   />
-                </div>
-                <input
-                  type="text"
+                </SimpleGrid>
+                <TextInput
+                  size="xs"
+                  mt="xs"
                   aria-label={`Edge ${idx + 1} label`}
-                  className="channel-handle-input form-input-compact"
                   value={edge.label ?? ''}
-                  onChange={(e) =>
+                  onChange={(e) => {
+                    const val = e.currentTarget.value;
                     onChange(
                       updateDiagramEdgeList(block, (prev) =>
-                        prev.map((item, i) =>
-                          i === idx ? { ...item, label: e.target.value } : item,
-                        ),
+                        prev.map((item, i) => (i === idx ? { ...item, label: val } : item)),
                       ),
-                    )
-                  }
+                    );
+                  }}
                   placeholder="Edge label (optional)"
                 />
               </div>
             ))}
-          </div>
+          </Stack>
         )}
-      </div>
+      </Stack>
 
-      <div className="form-field">
-        <label className="caption-field-label" htmlFor={fieldId('bg')}>
-          Background Image
-        </label>
-        <input
-          id={fieldId('bg')}
-          type="text"
-          className="channel-handle-input form-input-compact"
-          value={block.backgroundImage ?? ''}
-          onChange={(e) => onChange({ ...block, backgroundImage: e.target.value })}
-          placeholder="/background.png"
-          autoComplete="off"
-        />
-      </div>
-    </div>
+      <TextInput
+        id={fieldId('bg')}
+        label="Background Image"
+        size="xs"
+        value={block.backgroundImage ?? ''}
+        onChange={(e) => onChange({ ...block, backgroundImage: e.currentTarget.value })}
+        placeholder="/background.png"
+        autoComplete="off"
+      />
+    </Stack>
   );
 }

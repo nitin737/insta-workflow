@@ -1,4 +1,5 @@
-import { useState, type ChangeEvent, type KeyboardEvent, type ReactNode } from 'react';
+import { useState, type ChangeEvent, type ReactNode } from 'react';
+import { SegmentedControl, Tabs } from '@mantine/core';
 import { AlertTriangle, Code2, Loader2, Minimize2, Plus, RefreshCw, SlidersHorizontal, Sparkles, Trash2, Wrench } from 'lucide-react';
 import type {
   BentoGridSlideBlock,
@@ -213,8 +214,8 @@ export default function TabbedSlideEditor({
     }
     onRawDataChange(nextMapped);
   };
-  const tabCount = isVariableDeck ? deckSlides.length : SLIDE_TABS.length;
   const safeLegacyTab = Math.min(Math.max(1, activeSlideTab), SLIDE_TABS.length) as SlideNumber;
+  const activeTabNum = isVariableDeck ? safeVariableIndex + 1 : safeLegacyTab;
   const activeDisplaySlideNumber = isVariableDeck ? safeVariableIndex + 1 : safeLegacyTab;
   const activeSlideWarnings = getWarningsForSlide(lintWarnings, activeDisplaySlideNumber);
   const currentTab = SLIDE_TABS[safeLegacyTab - 1] ?? SLIDE_TABS[0];
@@ -235,23 +236,6 @@ export default function TabbedSlideEditor({
     }
     setBlockedSnapshot(null);
     onEditorModeChange(nextMode);
-  };
-
-  const handleTabKeyDown = (e: KeyboardEvent<HTMLButtonElement>, index: number) => {
-    if (tabCount === 0) return;
-    if (e.key === 'ArrowRight') {
-      e.preventDefault();
-      e.stopPropagation();
-      const nextNum = ((index + 1) % tabCount) + 1;
-      onActiveSlideTabChange(nextNum);
-      document.getElementById(fieldId(`slide-tab-${nextNum}`))?.focus();
-    } else if (e.key === 'ArrowLeft') {
-      e.preventDefault();
-      e.stopPropagation();
-      const prevNum = ((index - 1 + tabCount) % tabCount) + 1;
-      onActiveSlideTabChange(prevNum);
-      document.getElementById(fieldId(`slide-tab-${prevNum}`))?.focus();
-    }
   };
 
   const setText = (slideKey: SlideKey, field: string, value: string) => {
@@ -1096,95 +1080,100 @@ export default function TabbedSlideEditor({
         </div>
       </div>
 
-      <div className="view-mode-selector editor-mode-toggle" role="group" aria-label="Editor mode">
-        <button
-          type="button"
-          className={`btn-toggle editor-mode-btn ${editorMode === 'form' ? 'active' : ''}`}
-          aria-pressed={editorMode === 'form'}
-          onClick={() => handleModeSelect('form')}
-        >
-          <SlidersHorizontal size={13} aria-hidden="true" />
-          Form
-        </button>
-        <button
-          type="button"
-          className={`btn-toggle editor-mode-btn ${editorMode === 'json' ? 'active' : ''}`}
-          aria-pressed={editorMode === 'json'}
-          onClick={() => handleModeSelect('json')}
-        >
-          <Code2 size={13} aria-hidden="true" />
-          Raw JSON
-        </button>
-      </div>
+      <SegmentedControl
+        size="xs"
+        fullWidth
+        value={editorMode}
+        onChange={(val) => handleModeSelect(val as EditorMode)}
+        aria-label="Editor mode"
+        className="editor-mode-toggle"
+        data={[
+          {
+            value: 'form',
+            label: (
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                <SlidersHorizontal size={13} aria-hidden="true" />
+                Form
+              </span>
+            ),
+          },
+          {
+            value: 'json',
+            label: (
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                <Code2 size={13} aria-hidden="true" />
+                Raw JSON
+              </span>
+            ),
+          },
+        ]}
+      />
 
       {editorMode === 'form' ? (
         <div className="form-editor-shell">
-          <div
-            className={`slide-form-tabs ${isVariableDeck ? 'slide-form-tabs--variable' : ''}`}
-            role="tablist"
-            aria-label="Slide tabs"
+          <Tabs
+            value={String(activeTabNum)}
+            onChange={(val) => {
+              if (val) onActiveSlideTabChange(Number(val));
+            }}
+            variant="pills"
           >
-            {isVariableDeck
-              ? deckSlides.map((block, idx) => {
-                  const num = idx + 1;
-                  const meta = SLIDE_BLOCK_META[block.type];
-                  const isActive = safeVariableIndex === idx;
-                  const tabWarnings = getWarningsForSlide(lintWarnings, num);
-                  return (
-                    <button
-                      key={block.id ?? `${block.type}-${idx}`}
-                      id={fieldId(`slide-tab-${num}`)}
-                      type="button"
-                      role="tab"
-                      aria-selected={isActive}
-                      aria-controls={fieldId(`slide-tabpanel-${num}`)}
-                      tabIndex={isActive ? 0 : -1}
-                      className={`slide-form-tab ${isActive ? 'active' : ''} ${tabWarnings.length > 0 ? 'has-warning' : ''}`}
-                      title={`Slide ${num}: ${meta.label} (${block.type})${tabWarnings.length > 0 ? ` — ${tabWarnings.map((w) => w.message).join('; ')}` : ''}`}
-                      onClick={() => onActiveSlideTabChange(num)}
-                      onKeyDown={(e) => handleTabKeyDown(e, idx)}
-                    >
-                      <span>S{num} · {meta.shortLabel}</span>
-                      {tabWarnings.length > 0 && (
-                        <>
-                          <span className="slide-form-tab-warn-dot" aria-hidden="true" />
-                          <span className="sr-only">
-                            {' '}({formatLintSummaryLabel(tabWarnings)})
-                          </span>
-                        </>
-                      )}
-                    </button>
-                  );
-                })
-              : SLIDE_TABS.map((tab, idx) => {
-                  const tabWarnings = getWarningsForSlide(lintWarnings, tab.num);
-                  return (
-                    <button
-                      key={tab.num}
-                      id={fieldId(`slide-tab-${tab.num}`)}
-                      type="button"
-                      role="tab"
-                      aria-selected={safeLegacyTab === tab.num}
-                      aria-controls={fieldId(`slide-tabpanel-${tab.num}`)}
-                      tabIndex={safeLegacyTab === tab.num ? 0 : -1}
-                      className={`slide-form-tab ${safeLegacyTab === tab.num ? 'active' : ''} ${tabWarnings.length > 0 ? 'has-warning' : ''}`}
-                      title={`Slide ${tab.num}: ${tab.label}${tabWarnings.length > 0 ? ` — ${tabWarnings.map((w) => w.message).join('; ')}` : ''}`}
-                      onClick={() => onActiveSlideTabChange(tab.num)}
-                      onKeyDown={(e) => handleTabKeyDown(e, idx)}
-                    >
-                      <span>{tab.shortLabel}</span>
-                      {tabWarnings.length > 0 && (
-                        <>
-                          <span className="slide-form-tab-warn-dot" aria-hidden="true" />
-                          <span className="sr-only">
-                            {' '}({formatLintSummaryLabel(tabWarnings)})
-                          </span>
-                        </>
-                      )}
-                    </button>
-                  );
-                })}
-          </div>
+            <Tabs.List
+              className={`slide-form-tabs ${isVariableDeck ? 'slide-form-tabs--variable' : ''}`}
+              aria-label="Slide tabs"
+            >
+              {isVariableDeck
+                ? deckSlides.map((block, idx) => {
+                    const num = idx + 1;
+                    const meta = SLIDE_BLOCK_META[block.type];
+                    const isActive = safeVariableIndex === idx;
+                    const tabWarnings = getWarningsForSlide(lintWarnings, num);
+                    return (
+                      <Tabs.Tab
+                        key={block.id ?? `${block.type}-${idx}`}
+                        value={String(num)}
+                        id={fieldId(`slide-tab-${num}`)}
+                        aria-controls={fieldId(`slide-tabpanel-${num}`)}
+                        className={`slide-form-tab ${isActive ? 'active' : ''} ${tabWarnings.length > 0 ? 'has-warning' : ''}`}
+                        title={`Slide ${num}: ${meta.label} (${block.type})${tabWarnings.length > 0 ? ` — ${tabWarnings.map((w) => w.message).join('; ')}` : ''}`}
+                      >
+                        <span>S{num} · {meta.shortLabel}</span>
+                        {tabWarnings.length > 0 && (
+                          <>
+                            <span className="slide-form-tab-warn-dot" aria-hidden="true" />
+                            <span className="sr-only">
+                              {' '}({formatLintSummaryLabel(tabWarnings)})
+                            </span>
+                          </>
+                        )}
+                      </Tabs.Tab>
+                    );
+                  })
+                : SLIDE_TABS.map((tab) => {
+                    const tabWarnings = getWarningsForSlide(lintWarnings, tab.num);
+                    return (
+                      <Tabs.Tab
+                        key={tab.num}
+                        value={String(tab.num)}
+                        id={fieldId(`slide-tab-${tab.num}`)}
+                        aria-controls={fieldId(`slide-tabpanel-${tab.num}`)}
+                        className={`slide-form-tab ${safeLegacyTab === tab.num ? 'active' : ''} ${tabWarnings.length > 0 ? 'has-warning' : ''}`}
+                        title={`Slide ${tab.num}: ${tab.label}${tabWarnings.length > 0 ? ` — ${tabWarnings.map((w) => w.message).join('; ')}` : ''}`}
+                      >
+                        <span>{tab.shortLabel}</span>
+                        {tabWarnings.length > 0 && (
+                          <>
+                            <span className="slide-form-tab-warn-dot" aria-hidden="true" />
+                            <span className="sr-only">
+                              {' '}({formatLintSummaryLabel(tabWarnings)})
+                            </span>
+                          </>
+                        )}
+                      </Tabs.Tab>
+                    );
+                  })}
+            </Tabs.List>
+          </Tabs>
 
           <div
             id={fieldId(`slide-tabpanel-${isVariableDeck ? safeVariableIndex + 1 : safeLegacyTab}`)}

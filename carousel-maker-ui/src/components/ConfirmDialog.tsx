@@ -1,7 +1,6 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
-import { AlertTriangle, Loader2, X } from 'lucide-react';
-import { useDialogFocus } from '../hooks/useDialogFocus';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Button, Checkbox, Group, Modal, Stack, Text } from '@mantine/core';
+import { AlertTriangle } from 'lucide-react';
 
 export interface ConfirmDialogProps {
   isOpen: boolean;
@@ -32,11 +31,6 @@ export default function ConfirmDialog({
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
-  const titleId = useId();
-  const descId = useId();
-  const ackId = useId();
-  const dialogRef = useRef<HTMLDivElement>(null);
-  const cancelBtnRef = useRef<HTMLButtonElement>(null);
   const [ackChecked, setAckChecked] = useState(false);
 
   useEffect(() => {
@@ -45,126 +39,88 @@ export default function ConfirmDialog({
     }
   }, [isOpen, requireAckLabel]);
 
-  const handleEscape = () => {
-    if (!isBusy) {
-      onCancel();
-    }
-  };
-
-  useDialogFocus({
-    isOpen,
-    dialogRef,
-    initialFocusRef: cancelBtnRef,
-    onEscape: handleEscape,
-  });
-
-  if (!isOpen) return null;
-
   const confirmDisabled = isBusy || (Boolean(requireAckLabel) && !ackChecked);
 
-  return createPortal(
-    <div
-      className="publish-modal-backdrop"
-      role="presentation"
-      style={{ zIndex: 1200 }}
-      onClick={(e) => {
-        if (e.target === e.currentTarget && !isBusy) onCancel();
+  return (
+    <Modal
+      opened={isOpen}
+      onClose={() => {
+        if (!isBusy) onCancel();
       }}
+      centered
+      size={460}
+      zIndex={1200}
+      closeOnClickOutside={!isBusy}
+      closeOnEscape={!isBusy}
+      withCloseButton={!isBusy}
+      role="alertdialog"
+      data-testid="confirm-dialog"
+      closeButtonProps={{ 'aria-label': 'Close confirmation dialog' }}
+      classNames={{
+        content: 'publish-modal',
+        header: 'publish-modal-header',
+        title: 'publish-modal-title',
+      }}
+      title={
+        <Group gap={10} wrap="nowrap">
+          <AlertTriangle
+            size={18}
+            aria-hidden="true"
+            style={{
+              color:
+                tone === 'danger' ? 'var(--color-status-danger)' : 'var(--color-tertiary)',
+              flexShrink: 0,
+            }}
+          />
+          <Text fw={600} size="md" component="span">
+            {title}
+          </Text>
+        </Group>
+      }
     >
-      <div
-        ref={dialogRef}
-        tabIndex={-1}
-        className="publish-modal"
-        style={{ maxWidth: 460 }}
-        role="alertdialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        aria-describedby={descId}
-        data-testid="confirm-dialog"
-      >
-        <div className="publish-modal-header">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <AlertTriangle
-              size={18}
-              aria-hidden="true"
-              style={{
-                color:
-                  tone === 'danger' ? 'var(--color-status-danger)' : 'var(--color-tertiary)',
-                flexShrink: 0,
-              }}
-            />
-            <h2 id={titleId} className="publish-modal-title" style={{ fontSize: '1.05rem' }}>
-              {title}
-            </h2>
-          </div>
-          <button
-            type="button"
-            className="publish-modal-close"
-            disabled={isBusy}
-            onClick={onCancel}
-            aria-label="Close confirmation dialog"
-          >
-            <X size={18} aria-hidden="true" />
-          </button>
-        </div>
-
-        <p
-          id={descId}
-          className="publish-modal-subtitle"
-          style={{ margin: 0, lineHeight: 1.5, color: 'var(--color-text-secondary)' }}
-        >
+      <Stack gap="md">
+        <Text size="sm" c="var(--color-text-secondary)" style={{ lineHeight: 1.5 }}>
           {message}
-        </p>
+        </Text>
 
         {details && <div className="confirm-dialog-details">{details}</div>}
 
         {requireAckLabel && (
-          <label htmlFor={ackId} className="confirm-dialog-ack">
-            <input
-              id={ackId}
-              type="checkbox"
-              checked={ackChecked}
-              disabled={isBusy}
-              data-testid="confirm-dialog-ack"
-              onChange={(e) => setAckChecked(e.target.checked)}
-            />
-            <span>{requireAckLabel}</span>
-          </label>
+          <Checkbox
+            checked={ackChecked}
+            disabled={isBusy}
+            label={requireAckLabel}
+            data-testid="confirm-dialog-ack"
+            onChange={(e) => setAckChecked(e.currentTarget.checked)}
+          />
         )}
 
-        <div className="publish-modal-footer">
-          <button
-            ref={cancelBtnRef}
-            type="button"
-            className="btn btn-sm"
+        <Group justify="flex-end" gap="sm" mt="xs">
+          <Button
+            variant="default"
+            size="sm"
             disabled={isBusy}
             onClick={onCancel}
             data-testid="confirm-dialog-cancel"
+            data-autofocus
           >
             {cancelLabel}
-          </button>
-          <button
-            type="button"
-            className={`btn btn-sm ${tone === 'danger' ? 'btn-danger-outline' : 'btn-primary'}`}
+          </Button>
+          <Button
+            variant={tone === 'danger' ? 'light' : 'filled'}
+            color={tone === 'danger' ? 'red' : 'cyan'}
+            size="sm"
+            loading={isBusy}
             disabled={confirmDisabled}
-            aria-busy={isBusy}
             onClick={() => {
               if (!confirmDisabled) onConfirm();
             }}
             data-testid="confirm-dialog-confirm"
           >
-            {isBusy ? (
-              <>
-                <Loader2 size={14} className="auto-icon-spin" aria-hidden="true" />
-                {busyConfirmLabel}
-              </>
-            ) : (
-              confirmLabel
-            )}
-          </button>
-        </div>
-      </div>
-    </div>,
-    document.body,
+            {isBusy ? busyConfirmLabel : confirmLabel}
+          </Button>
+        </Group>
+      </Stack>
+    </Modal>
   );
 }

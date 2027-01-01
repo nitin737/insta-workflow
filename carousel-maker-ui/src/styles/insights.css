@@ -1151,7 +1151,7 @@
   }
 }
 
-@media (max-width: 740px) {
+@media (max-width: 960px) {
   .insights-page-header {
     padding: 12px 14px;
   }

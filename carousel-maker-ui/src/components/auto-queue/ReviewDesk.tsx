@@ -1,6 +1,6 @@
-import { useRef, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
+import { Drawer } from '@mantine/core';
 import { ArrowLeft } from 'lucide-react';
-import { useDialogFocus } from '../../hooks/useDialogFocus';
 import type { AutoQueueSchedule, AutoQueueSlot } from '../../services/autoQueueApi';
 import type { DeckFormat, InstagramAccount } from '../../services/instaApi';
 import {
@@ -94,8 +94,6 @@ export default function ReviewDesk({
   onClearFilters,
   filtersBar,
 }: ReviewDeskProps) {
-  const mobileSheetRef = useRef<HTMLDivElement | null>(null);
-  const sheetCloseBtnRef = useRef<HTMLButtonElement | null>(null);
   const isSheetVisible = isMobileViewport && mobileSheetOpen && Boolean(selectedSlot);
 
   const selectedSlotTz = selectedSlot
@@ -114,13 +112,6 @@ export default function ReviewDesk({
       ? 'Approve & Publish Now'
       : formatApproveButtonLabel(selectedSlot.scheduledAt, selectedSlotTz, browserTimeZone)
     : undefined;
-
-  useDialogFocus({
-    isOpen: isSheetVisible,
-    dialogRef: mobileSheetRef,
-    initialFocusRef: sheetCloseBtnRef,
-    onEscape: onCloseMobileSheet,
-  });
 
   return (
     <>
@@ -257,22 +248,27 @@ export default function ReviewDesk({
       )}
 
       {/* Mobile Detail Sheet (<= 900px) — reuses SlotReviewPane for full action parity */}
-      {isSheetVisible && selectedSlot && (
-        <div
-          ref={mobileSheetRef}
-          tabIndex={-1}
-          className="aq-mobile-sheet"
-          role="dialog"
-          aria-modal="true"
+      {selectedSlot && (
+        <Drawer
+          opened={isSheetVisible}
+          onClose={onCloseMobileSheet}
+          position="right"
+          size="100%"
+          padding={0}
+          withCloseButton={false}
+          zIndex={1050}
           aria-label="Slot Review Sheet"
+          classNames={{
+            content: 'aq-mobile-sheet',
+          }}
           data-testid="aq-mobile-sheet"
         >
           <div className="aq-mobile-sheet-head">
             <button
-              ref={sheetCloseBtnRef}
               type="button"
               className="aq-btn aq-btn--sm aq-btn--ghost"
               onClick={onCloseMobileSheet}
+              data-autofocus
             >
               <ArrowLeft size={14} aria-hidden="true" />
               Back to Inbox
@@ -304,7 +300,7 @@ export default function ReviewDesk({
               hideKbdHint
             />
           </div>
-        </div>
+        </Drawer>
       )}
     </>
   );
