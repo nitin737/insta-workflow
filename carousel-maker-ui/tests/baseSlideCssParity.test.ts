@@ -79,6 +79,12 @@ test('language bar labels avoid writing-mode for html2canvas export compatibilit
   );
 });
 
+test('code blocks preserve tab indentation with a 4-column tab width', () => {
+  const css = fs.readFileSync(UI_BASE_CSS, 'utf8');
+  assert.match(css, /\.shiki-code-body,\s*\.shiki-container pre\.shiki\s*\{[^}]*tab-size:\s*4;/);
+  assert.match(css, /\.shiki-line\s*\{[^}]*tab-size:\s*4;/);
+});
+
 test('legacy duplicated renderer slide stylesheets remain removed and Studio imports base-slide.css', () => {
   for (const rel of [
     'renderer/src/templates/slide1/styles.css',
