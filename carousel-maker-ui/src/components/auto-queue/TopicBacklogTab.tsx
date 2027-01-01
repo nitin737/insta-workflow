@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { ActionIcon, Badge, Button, Group, NativeSelect, Skeleton, Stack, Textarea, TextInput } from '@mantine/core';
 import {
   ArrowDown,
   ArrowUp,
@@ -301,7 +302,7 @@ export default function TopicBacklogTab({
             <ListPlus size={16} aria-hidden="true" />
             Mixed Topic Backlog
           </h2>
-          <span className="aq-badge aq-badge--neutral">{topics.length} shown</span>
+          <Badge size="xs" variant="light" color="gray">{topics.length} shown</Badge>
         </div>
 
         <form onSubmit={handleAddTopicsSubmit} className="aq-form-stack" noValidate>
@@ -310,9 +311,9 @@ export default function TopicBacklogTab({
               <label className="aq-label" htmlFor="aq-topic-format">
                 Deck Format
               </label>
-              <select
+              <NativeSelect
                 id="aq-topic-format"
-                className="aq-input"
+                size="xs"
                 value={newTopicFormat}
                 onChange={(e) => onChangeNewTopicFormat(e.target.value as DeckFormat)}
               >
@@ -321,7 +322,7 @@ export default function TopicBacklogTab({
                     {fmt}
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
             </div>
 
             <div className="aq-field">
@@ -342,9 +343,9 @@ export default function TopicBacklogTab({
                   </button>
                 )}
               </div>
-              <input
+              <TextInput
                 id="aq-topic-pillar"
-                className="aq-input"
+                size="xs"
                 value={newTopicPillar}
                 onChange={(e) => onChangeNewTopicPillar(e.target.value)}
               />
@@ -354,9 +355,9 @@ export default function TopicBacklogTab({
               <label className="aq-label" htmlFor="aq-topic-account">
                 Account Scope
               </label>
-              <select
+              <NativeSelect
                 id="aq-topic-account"
-                className="aq-input"
+                size="xs"
                 value={newTopicAccountScope}
                 onChange={(e) => onChangeNewTopicAccountScope(e.target.value)}
               >
@@ -366,7 +367,7 @@ export default function TopicBacklogTab({
                     {acc.handle}
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
             </div>
 
             <div className="aq-field">
@@ -374,9 +375,9 @@ export default function TopicBacklogTab({
                 Tone / Slides
               </label>
               <div className="aq-inline-pair">
-                <select
+                <NativeSelect
                   id="aq-topic-tone"
-                  className="aq-input"
+                  size="xs"
                   value={newTopicTone}
                   onChange={(e) => onChangeNewTopicTone(e.target.value)}
                 >
@@ -385,14 +386,15 @@ export default function TopicBacklogTab({
                       {tone}
                     </option>
                   ))}
-                </select>
+                </NativeSelect>
                 {newTopicFormat !== 'REPO_CARD_LEGACY' && (
-                  <input
+                  <TextInput
                     type="number"
+                    size="xs"
+                    w={72}
                     min={SLIDE_COUNT_MIN}
                     max={SLIDE_COUNT_MAX}
                     aria-label="Slide count"
-                    className="aq-input aq-input--num"
                     value={newTopicSlideCountDraft}
                     onChange={(e) => {
                       const raw = e.target.value;
@@ -419,10 +421,10 @@ export default function TopicBacklogTab({
             <label className="aq-label" htmlFor="aq-bulk-topics">
               Add Topics (1 per line, case-insensitively deduped)
             </label>
-            <textarea
+            <Textarea
               id="aq-bulk-topics"
+              size="xs"
               rows={3}
-              className="aq-input aq-textarea"
               value={bulkTopicsText}
               onChange={(e) => onChangeBulkTopicsText(e.target.value)}
               placeholder={'Go context cancellation patterns\nPostgreSQL B-Tree vs GIN indexes'}
@@ -430,24 +432,27 @@ export default function TopicBacklogTab({
           </div>
 
           <div className="aq-actions">
-            <button
+            <Button
               type="submit"
-              className="aq-btn aq-btn--primary aq-btn--sm"
+              size="xs"
               disabled={isAddingTopics}
+              leftSection={
+                isAddingTopics ? (
+                  <Loader2 size={13} className="auto-icon-spin" aria-hidden="true" />
+                ) : (
+                  <Plus size={13} aria-hidden="true" />
+                )
+              }
             >
-              {isAddingTopics ? (
-                <Loader2 size={13} className="auto-icon-spin" aria-hidden="true" />
-              ) : (
-                <Plus size={13} aria-hidden="true" />
-              )}
               Add to Backlog
-            </button>
-            <input
+            </Button>
+            <TextInput
               type="number"
+              size="xs"
+              w={72}
               min={1}
               max={10}
               aria-label="Number of topics for Gemini to invent"
-              className="aq-input aq-input--num"
               value={inventCount}
               onChange={(e) =>
                 onChangeInventCount(
@@ -455,29 +460,31 @@ export default function TopicBacklogTab({
                 )
               }
             />
-            <button
-              type="button"
-              className="aq-btn aq-btn--sm"
+            <Button
+              size="xs"
+              variant="default"
               disabled={isInventingTopics || isQuotaBlocked}
               onClick={() => onInventTopics(newTopicFormat, inventCount)}
               data-testid="aq-btn-invent-topics"
+              leftSection={
+                isInventingTopics ? (
+                  <Loader2 size={13} className="auto-icon-spin" aria-hidden="true" />
+                ) : (
+                  <Wand2 size={13} aria-hidden="true" />
+                )
+              }
             >
-              {isInventingTopics ? (
-                <Loader2 size={13} className="auto-icon-spin" aria-hidden="true" />
-              ) : (
-                <Wand2 size={13} aria-hidden="true" />
-              )}
               {isQuotaBlocked
                 ? `Retry in ${formatCountdownSeconds(retryCountdownSeconds)}`
                 : `Invent ${inventCount} Topics (Gemini)`}
-            </button>
+            </Button>
           </div>
         </form>
       </section>
 
       <div className="aq-filter-bar">
-        <select
-          className="aq-input aq-input--auto"
+        <NativeSelect
+          size="xs"
           aria-label="Filter topics by status"
           value={topicStatusFilter}
           onChange={(e) => onChangeTopicStatusFilter(e.target.value as AutoQueueTopicStatus | '')}
@@ -486,9 +493,9 @@ export default function TopicBacklogTab({
           <option value="USED">Status: USED</option>
           <option value="SKIPPED">Status: SKIPPED</option>
           <option value="">All statuses</option>
-        </select>
-        <select
-          className="aq-input aq-input--auto"
+        </NativeSelect>
+        <NativeSelect
+          size="xs"
           aria-label="Filter topics by deck format"
           value={topicFormatFilter}
           onChange={(e) => onChangeTopicFormatFilter(e.target.value as DeckFormat | '')}
@@ -499,54 +506,54 @@ export default function TopicBacklogTab({
               {fmt}
             </option>
           ))}
-        </select>
+        </NativeSelect>
         {(topicFormatFilter || topicStatusFilter !== 'PENDING') && (
-          <button
-            type="button"
-            className="aq-btn aq-btn--sm aq-btn--ghost"
+          <Button
+            size="xs"
+            variant="subtle"
             onClick={() => {
               onChangeTopicFormatFilter('');
               onChangeTopicStatusFilter('PENDING');
             }}
           >
             Clear filters
-          </button>
+          </Button>
         )}
       </div>
 
       <div className="aq-topic-list">
         {isLoadingTopics ? (
-          <div role="status" aria-busy="true" data-testid="aq-topics-skeleton" className="aq-topic-list">
+          <Stack gap="xs" role="status" aria-busy="true" data-testid="aq-topics-skeleton">
             <span className="aq-sr-only">Loading topic backlog…</span>
             {[0, 1, 2, 3, 4].map((idx) => (
-              <div key={`skel-topic-${idx}`} className="aq-skeleton-row" aria-hidden="true">
-                <div className="aq-skeleton-stack">
-                  <div className="aq-skeleton aq-skeleton-line aq-skeleton-line--title" />
-                  <div className="aq-skeleton aq-skeleton-line aq-skeleton-line--meta" />
-                </div>
-                <div className="aq-topic-actions">
-                  <div className="aq-skeleton aq-skeleton-badge" />
-                  <div className="aq-skeleton aq-skeleton-badge" />
-                </div>
-              </div>
+              <Group key={`skel-topic-${idx}`} justify="space-between" className="aq-skeleton-row" aria-hidden="true">
+                <Stack gap={6} style={{ flex: 1 }}>
+                  <Skeleton height={14} width="55%" radius="sm" />
+                  <Skeleton height={10} width="35%" radius="sm" />
+                </Stack>
+                <Group gap="xs">
+                  <Skeleton height={22} width={56} radius="sm" />
+                  <Skeleton height={22} width={56} radius="sm" />
+                </Group>
+              </Group>
             ))}
-          </div>
+          </Stack>
         ) : topics.length === 0 ? (
           <div className="aq-empty-box">
             <span className="aq-muted">
               No topics match these filters. Non-repo slots alert loudly when empty.
             </span>
             {(topicFormatFilter || topicStatusFilter !== 'PENDING') && (
-              <button
-                type="button"
-                className="aq-btn aq-btn--sm"
+              <Button
+                size="xs"
+                variant="default"
                 onClick={() => {
                   onChangeTopicFormatFilter('');
                   onChangeTopicStatusFilter('PENDING');
                 }}
               >
                 Clear filter
-              </button>
+              </Button>
             )}
           </div>
         ) : (
@@ -585,9 +592,9 @@ export default function TopicBacklogTab({
                         <label className="aq-label" htmlFor={`aq-edit-topic-${item.id}`}>
                           Topic Title
                         </label>
-                        <input
+                        <TextInput
                           id={`aq-edit-topic-${item.id}`}
-                          className="aq-input"
+                          size="xs"
                           value={editDraft.topic}
                           disabled={isRowBusy}
                           onChange={(e) =>
@@ -602,9 +609,9 @@ export default function TopicBacklogTab({
                         <label className="aq-label" htmlFor={`aq-edit-pillar-${item.id}`}>
                           Pillar
                         </label>
-                        <input
+                        <TextInput
                           id={`aq-edit-pillar-${item.id}`}
-                          className="aq-input"
+                          size="xs"
                           value={editDraft.pillar}
                           disabled={isRowBusy}
                           onChange={(e) =>
@@ -619,9 +626,9 @@ export default function TopicBacklogTab({
                         <label className="aq-label" htmlFor={`aq-edit-tone-${item.id}`}>
                           Tone
                         </label>
-                        <select
+                        <NativeSelect
                           id={`aq-edit-tone-${item.id}`}
-                          className="aq-input"
+                          size="xs"
                           value={editDraft.tone}
                           disabled={isRowBusy}
                           onChange={(e) =>
@@ -635,16 +642,16 @@ export default function TopicBacklogTab({
                               {tone}
                             </option>
                           ))}
-                        </select>
+                        </NativeSelect>
                       </div>
 
                       <div className="aq-field">
                         <label className="aq-label" htmlFor={`aq-edit-format-${item.id}`}>
                           Format
                         </label>
-                        <select
+                        <NativeSelect
                           id={`aq-edit-format-${item.id}`}
-                          className="aq-input"
+                          size="xs"
                           value={editDraft.deckFormat}
                           disabled={isRowBusy}
                           onChange={(e) =>
@@ -660,19 +667,19 @@ export default function TopicBacklogTab({
                               {fmt}
                             </option>
                           ))}
-                        </select>
+                        </NativeSelect>
                       </div>
 
                       <div className="aq-field">
                         <label className="aq-label" htmlFor={`aq-edit-slides-${item.id}`}>
                           Slides
                         </label>
-                        <input
+                        <TextInput
                           id={`aq-edit-slides-${item.id}`}
                           type="number"
+                          size="xs"
                           min={3}
                           max={10}
-                          className="aq-input"
                           disabled={isRowBusy || editIsLegacy}
                           value={
                             editIsLegacy
@@ -714,27 +721,29 @@ export default function TopicBacklogTab({
                         )}
                       </div>
                       <div className="aq-actions">
-                        <button
-                          type="button"
-                          className="aq-btn aq-btn--ghost aq-btn--sm"
+                        <Button
+                          size="xs"
+                          variant="subtle"
                           disabled={isRowBusy}
                           onClick={cancelEditing}
+                          leftSection={<X size={12} aria-hidden="true" />}
                         >
-                          <X size={12} aria-hidden="true" />
                           Cancel
-                        </button>
-                        <button
+                        </Button>
+                        <Button
                           type="submit"
-                          className="aq-btn aq-btn--primary aq-btn--sm"
+                          size="xs"
                           disabled={isRowBusy}
+                          leftSection={
+                            isRowBusy ? (
+                              <Loader2 size={12} className="auto-icon-spin" aria-hidden="true" />
+                            ) : (
+                              <Check size={12} aria-hidden="true" />
+                            )
+                          }
                         >
-                          {isRowBusy ? (
-                            <Loader2 size={12} className="auto-icon-spin" aria-hidden="true" />
-                          ) : (
-                            <Check size={12} aria-hidden="true" />
-                          )}
                           Save
-                        </button>
+                        </Button>
                       </div>
                     </div>
                   </form>
@@ -756,9 +765,9 @@ export default function TopicBacklogTab({
                 <div className="aq-topic-actions">
                   {isPending && (
                     <div className="aq-topic-reorder" aria-label="Reorder priority">
-                      <button
-                        type="button"
-                        className="aq-btn aq-btn--ghost aq-btn--sm aq-topic-icon-btn"
+                      <ActionIcon
+                        size="sm"
+                        variant="subtle"
                         disabled={!canReorder || isRowBusy || pendingIdx === 0}
                         aria-label={`Move topic "${item.topic}" up`}
                         title={
@@ -771,10 +780,10 @@ export default function TopicBacklogTab({
                         onClick={() => void handleMoveTopic(item, -1)}
                       >
                         <ArrowUp size={12} aria-hidden="true" />
-                      </button>
-                      <button
-                        type="button"
-                        className="aq-btn aq-btn--ghost aq-btn--sm aq-topic-icon-btn"
+                      </ActionIcon>
+                      <ActionIcon
+                        size="sm"
+                        variant="subtle"
                         disabled={
                           !canReorder ||
                           isRowBusy ||
@@ -791,65 +800,67 @@ export default function TopicBacklogTab({
                         onClick={() => void handleMoveTopic(item, 1)}
                       >
                         <ArrowDown size={12} aria-hidden="true" />
-                      </button>
+                      </ActionIcon>
                     </div>
                   )}
-                  <span
-                    className={`aq-badge ${item.status === 'PENDING' ? 'aq-badge--success' : 'aq-badge--neutral'}`}
+                  <Badge
+                    size="xs"
+                    variant="light"
+                    color={item.status === 'PENDING' ? 'teal' : 'gray'}
                   >
                     {item.status}
-                  </span>
-                  <button
-                    type="button"
-                    className="aq-btn aq-btn--sm"
+                  </Badge>
+                  <Button
+                    size="xs"
+                    variant="default"
                     disabled={!canEdit || isRowBusy}
                     aria-label={`Edit topic "${item.topic}"`}
                     title={canEdit ? 'Edit topic inline' : 'Topic editing handler is unavailable.'}
                     onClick={() => startEditing(item)}
+                    leftSection={<Pencil size={12} aria-hidden="true" />}
                   >
-                    <Pencil size={12} aria-hidden="true" />
                     Edit
-                  </button>
+                  </Button>
                   {item.status !== 'PENDING' && (
-                    <button
-                      type="button"
-                      className="aq-btn aq-btn--sm"
+                    <ActionIcon
+                      size="sm"
+                      variant="default"
                       title="Return to PENDING"
                       aria-label={`Return topic "${item.topic}" to PENDING`}
                       disabled={isRowBusy}
                       onClick={() => onRestoreTopic(item.id)}
                     >
                       <RotateCcw size={12} aria-hidden="true" />
-                    </button>
+                    </ActionIcon>
                   )}
                   {confirmingDel ? (
                     <>
-                      <button
-                        type="button"
-                        className="aq-btn aq-btn--danger aq-btn--sm"
+                      <Button
+                        size="xs"
+                        color="red"
                         disabled={isRowBusy}
                         onClick={() => onDeleteTopic(item.id)}
                       >
                         Confirm
-                      </button>
-                      <button
-                        type="button"
-                        className="aq-btn aq-btn--ghost aq-btn--sm"
+                      </Button>
+                      <Button
+                        size="xs"
+                        variant="subtle"
                         disabled={isRowBusy}
                         onClick={() => onRequestDeleteConfirm(null)}
                       >
                         Cancel
-                      </button>
+                      </Button>
                     </>
                   ) : (
-                    <button
-                      type="button"
-                      className="aq-btn aq-btn--ghost aq-btn--sm"
+                    <Button
+                      size="xs"
+                      variant="subtle"
                       disabled={isRowBusy}
                       onClick={() => onRequestDeleteConfirm(item.id)}
                     >
                       Delete
-                    </button>
+                    </Button>
                   )}
                 </div>
               </div>

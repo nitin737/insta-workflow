@@ -1,5 +1,5 @@
 import { useId, useMemo, useRef, useState, type FormEvent } from 'react';
-import { Modal } from '@mantine/core';
+import { ActionIcon, Button, Modal, TextInput } from '@mantine/core';
 import ConfirmDialog from './ConfirmDialog';
 import {
   AlertTriangle,
@@ -225,40 +225,37 @@ export default function DraftLibraryBar({
       </div>
 
       <div className="draft-actions-row">
-        <button
-          type="button"
-          className="btn btn-primary btn-sm"
+        <Button
+          size="xs"
+          variant="filled"
           onClick={handleSaveClick}
           disabled={saveDisabled}
           aria-busy={isSaving}
+          loading={isSaving}
+          leftSection={!isSaving ? <Save size={13} aria-hidden="true" /> : undefined}
           title={activeDraft ? `Update "${activeDraft.name}"` : 'Save as a new draft'}
         >
-          {isSaving ? (
-            <Loader2 size={13} className="auto-icon-spin" aria-hidden="true" />
-          ) : (
-            <Save size={13} aria-hidden="true" />
-          )}
-          <span>Save</span>
-        </button>
+          Save
+        </Button>
 
-        <button
-          type="button"
-          className="btn btn-sm"
+        <Button
+          size="xs"
+          variant="default"
           onClick={openSaveDialog}
           disabled={saveDisabled}
+          leftSection={<FilePlus2 size={13} aria-hidden="true" />}
         >
-          <FilePlus2 size={13} aria-hidden="true" />
-          <span>Save as New</span>
-        </button>
+          Save as New
+        </Button>
 
-        <button
-          type="button"
-          className="btn btn-sm"
+        <Button
+          size="xs"
+          variant="default"
           onClick={handleOpenLibraryClick}
+          leftSection={<FolderOpen size={13} aria-hidden="true" />}
         >
-          <FolderOpen size={13} aria-hidden="true" />
-          <span>Open</span>
-        </button>
+          Open
+        </Button>
       </div>
 
       {hasJsonError && (
@@ -282,24 +279,25 @@ export default function DraftLibraryBar({
           </div>
           <div className="draft-error-actions">
             {isCorrupt && (
-              <button
-                type="button"
-                className="btn btn-sm btn-danger-outline"
+              <Button
+                size="xs"
+                variant="outline"
+                color="red"
                 onClick={handleResetStoreClick}
                 disabled={isSaving}
+                leftSection={<RotateCcw size={12} aria-hidden="true" />}
               >
-                <RotateCcw size={12} aria-hidden="true" />
                 Reset Draft Store
-              </button>
+              </Button>
             )}
-            <button
-              type="button"
-              className="btn btn-sm"
+            <Button
+              size="xs"
+              variant="default"
               onClick={onDismissError}
               aria-label="Dismiss draft error"
             >
               Dismiss
-            </button>
+            </Button>
           </div>
         </div>
       )}
@@ -328,15 +326,15 @@ export default function DraftLibraryBar({
                     Stored locally in your browser&apos;s <code>IndexedDB</code> — shared across Classic Studio and Auto-Generate.
                   </p>
                 </div>
-                <button
-                  type="button"
-                  className="publish-modal-close"
+                <ActionIcon
+                  variant="subtle"
+                  color="gray"
                   onClick={() => setIsSaveModalOpen(false)}
                   disabled={isSaving}
                   aria-label="Close save draft dialog"
                 >
                   <X size={18} aria-hidden="true" />
-                </button>
+                </ActionIcon>
               </div>
 
               <form className="publish-modal-form" onSubmit={(e) => void handleSaveAsNewSubmit(e)} noValidate>
@@ -348,15 +346,13 @@ export default function DraftLibraryBar({
                 )}
 
                 <div className="publish-field">
-                  <label htmlFor={saveNameInputId} className="publish-label">
-                    Draft Name <span className="publish-required">*</span>
-                  </label>
-                  <input
+                  <TextInput
                     ref={saveNameInputRef}
                     data-autofocus
                     id={saveNameInputId}
-                    type="text"
-                    className="channel-handle-input"
+                    label="Draft Name"
+                    required
+                    size="xs"
                     value={draftNameInput}
                     onChange={(e) => {
                       setDraftNameInput(e.target.value);
@@ -368,32 +364,25 @@ export default function DraftLibraryBar({
                 </div>
 
                 <div className="publish-modal-footer">
-                  <button
-                    type="button"
-                    className="btn"
+                  <Button
+                    variant="default"
+                    size="sm"
                     onClick={() => setIsSaveModalOpen(false)}
                     disabled={isSaving}
                   >
                     Cancel
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="submit"
-                    className="btn btn-primary"
+                    variant="filled"
+                    size="sm"
                     disabled={isSaving}
                     aria-busy={isSaving}
+                    loading={isSaving}
+                    leftSection={!isSaving ? <Save size={14} aria-hidden="true" /> : undefined}
                   >
-                    {isSaving ? (
-                      <>
-                        <Loader2 size={14} className="auto-icon-spin" aria-hidden="true" />
-                        Saving…
-                      </>
-                    ) : (
-                      <>
-                        <Save size={14} aria-hidden="true" />
-                        {activeDraft ? 'Save as New' : 'Save Draft'}
-                      </>
-                    )}
-                  </button>
+                    {isSaving ? 'Saving…' : activeDraft ? 'Save as New' : 'Save Draft'}
+                  </Button>
                 </div>
               </form>
       </Modal>
@@ -432,44 +421,44 @@ export default function DraftLibraryBar({
                     Local <code>IndexedDB</code> library sorted by most recently updated.
                   </p>
                 </div>
-                <button
-                  type="button"
-                  className="publish-modal-close"
+                <ActionIcon
+                  variant="subtle"
+                  color="gray"
                   onClick={() => setIsOpenModalOpen(false)}
                   disabled={isSaving}
                   aria-label="Close draft library dialog"
                 >
                   <X size={18} aria-hidden="true" />
-                </button>
+                </ActionIcon>
               </div>
 
               {drafts.length > 0 && (
                 <div className="draft-search-row">
-                  <div className="draft-search-wrap">
-                    <Search size={14} className="draft-search-icon" aria-hidden="true" />
-                    <label htmlFor={searchInputId} className="sr-only">
-                      Search saved drafts
-                    </label>
-                    <input
-                      id={searchInputId}
-                      type="search"
-                      className="channel-handle-input draft-search-input"
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                      placeholder="Search by name, topic, pillar, or tone…"
-                      autoComplete="off"
-                    />
-                    {hasActiveSearch && (
-                      <button
-                        type="button"
-                        className="draft-search-clear"
-                        onClick={() => setSearchQuery('')}
-                        aria-label="Clear draft search"
-                      >
-                        <X size={14} aria-hidden="true" />
-                      </button>
-                    )}
-                  </div>
+                  <TextInput
+                    id={searchInputId}
+                    type="search"
+                    size="xs"
+                    style={{ flex: 1 }}
+                    aria-label="Search saved drafts"
+                    leftSection={<Search size={14} aria-hidden="true" />}
+                    rightSection={
+                      hasActiveSearch ? (
+                        <ActionIcon
+                          size="xs"
+                          variant="subtle"
+                          color="gray"
+                          onClick={() => setSearchQuery('')}
+                          aria-label="Clear draft search"
+                        >
+                          <X size={14} aria-hidden="true" />
+                        </ActionIcon>
+                      ) : undefined
+                    }
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Search by name, topic, pillar, or tone…"
+                    autoComplete="off"
+                  />
                   <span className="draft-count-badge">
                     {hasActiveSearch
                       ? `${visibleDrafts.length} of ${drafts.length}`
@@ -493,24 +482,25 @@ export default function DraftLibraryBar({
                   </div>
                   <div className="draft-error-actions">
                     {isCorrupt && (
-                      <button
-                        type="button"
-                        className="btn btn-sm btn-danger-outline"
+                      <Button
+                        size="xs"
+                        variant="outline"
+                        color="red"
                         onClick={handleResetStoreClick}
                         disabled={isSaving}
+                        leftSection={<RotateCcw size={12} aria-hidden="true" />}
                       >
-                        <RotateCcw size={12} aria-hidden="true" />
                         Reset Draft Store
-                      </button>
+                      </Button>
                     )}
-                    <button
-                      type="button"
-                      className="btn btn-sm"
+                    <Button
+                      size="xs"
+                      variant="default"
                       onClick={onDismissError}
                       aria-label="Dismiss draft error"
                     >
                       Dismiss
-                    </button>
+                    </Button>
                   </div>
                 </div>
               )}
@@ -531,13 +521,13 @@ export default function DraftLibraryBar({
                   <span>
                     No drafts match &ldquo;{searchQuery.trim()}&rdquo;.
                   </span>
-                  <button
-                    type="button"
-                    className="btn btn-sm"
+                  <Button
+                    size="xs"
+                    variant="default"
                     onClick={() => setSearchQuery('')}
                   >
                     Clear search
-                  </button>
+                  </Button>
                 </div>
               ) : (
                 <div className="draft-list" role="list" aria-label="Saved drafts">
@@ -560,9 +550,9 @@ export default function DraftLibraryBar({
                             noValidate
                           >
                             <div className="draft-rename-row">
-                              <input
-                                type="text"
-                                className="channel-handle-input draft-rename-input"
+                              <TextInput
+                                size="xs"
+                                style={{ flex: 1 }}
                                 value={renameValue}
                                 onChange={(e) => {
                                   setRenameValue(e.target.value);
@@ -572,22 +562,23 @@ export default function DraftLibraryBar({
                                 disabled={isSaving}
                                 autoFocus
                               />
-                              <button
+                              <Button
                                 type="submit"
-                                className="btn btn-primary btn-sm"
+                                size="xs"
+                                variant="filled"
                                 disabled={isSaving}
+                                leftSection={<Check size={13} aria-hidden="true" />}
                               >
-                                <Check size={13} aria-hidden="true" />
                                 Save
-                              </button>
-                              <button
-                                type="button"
-                                className="btn btn-sm"
+                              </Button>
+                              <Button
+                                size="xs"
+                                variant="default"
                                 onClick={cancelRename}
                                 disabled={isSaving}
                               >
                                 Cancel
-                              </button>
+                              </Button>
                             </div>
                             {renameError && (
                               <span className="draft-inline-error" role="alert">
@@ -615,40 +606,41 @@ export default function DraftLibraryBar({
                             </div>
 
                             <div className="draft-list-item-actions">
-                              <button
-                                type="button"
-                                className="btn btn-primary btn-sm"
+                              <Button
+                                size="xs"
+                                variant="filled"
                                 onClick={() => void handlePickDraft(draft)}
                                 disabled={isSaving}
                                 aria-label={`Open ${draft.name}`}
                               >
                                 Open
-                              </button>
-                              <button
-                                type="button"
-                                className="btn btn-sm"
+                              </Button>
+                              <Button
+                                size="xs"
+                                variant="default"
                                 onClick={() => startRename(draft)}
                                 disabled={isSaving}
                                 aria-label={`Rename ${draft.name}`}
                                 title="Rename draft"
+                                leftSection={<Pencil size={12} aria-hidden="true" />}
                               >
-                                <Pencil size={12} aria-hidden="true" />
-                                <span>Rename</span>
-                              </button>
-                              <button
-                                type="button"
-                                className="btn btn-sm"
+                                Rename
+                              </Button>
+                              <Button
+                                size="xs"
+                                variant="default"
                                 onClick={() => void handleDuplicate(draft.id)}
                                 disabled={isSaving}
                                 aria-label={`Duplicate ${draft.name}`}
                                 title="Duplicate draft"
+                                leftSection={<Copy size={12} aria-hidden="true" />}
                               >
-                                <Copy size={12} aria-hidden="true" />
-                                <span>Duplicate</span>
-                              </button>
-                              <button
-                                type="button"
-                                className="btn btn-sm btn-danger-outline"
+                                Duplicate
+                              </Button>
+                              <Button
+                                size="xs"
+                                variant="outline"
+                                color="red"
                                 onClick={() => {
                                   setRenamingId(null);
                                   setRenameError(null);
@@ -657,10 +649,10 @@ export default function DraftLibraryBar({
                                 disabled={isSaving}
                                 aria-label={`Delete ${draft.name}`}
                                 title="Delete draft"
+                                leftSection={<Trash2 size={12} aria-hidden="true" />}
                               >
-                                <Trash2 size={12} aria-hidden="true" />
-                                <span>Delete</span>
-                              </button>
+                                Delete
+                              </Button>
                             </div>
                           </div>
                         )}
@@ -672,22 +664,23 @@ export default function DraftLibraryBar({
                               {isActive ? ' Your on-screen canvas will stay intact.' : ''}
                             </span>
                             <div className="draft-confirm-actions">
-                              <button
-                                type="button"
-                                className="btn btn-sm btn-danger-outline"
+                              <Button
+                                size="xs"
+                                variant="outline"
+                                color="red"
                                 onClick={() => void handleConfirmDelete(draft)}
                                 disabled={isSaving}
                               >
                                 Confirm Delete
-                              </button>
-                              <button
-                                type="button"
-                                className="btn btn-sm"
+                              </Button>
+                              <Button
+                                size="xs"
+                                variant="default"
                                 onClick={() => setConfirmDeleteId(null)}
                                 disabled={isSaving}
                               >
                                 Cancel
-                              </button>
+                              </Button>
                             </div>
                           </div>
                         )}
@@ -698,14 +691,14 @@ export default function DraftLibraryBar({
               )}
 
               <div className="publish-modal-footer">
-                <button
-                  type="button"
-                  className="btn"
+                <Button
+                  variant="default"
+                  size="sm"
                   onClick={() => setIsOpenModalOpen(false)}
                   disabled={isSaving}
                 >
                   Close
-                </button>
+                </Button>
               </div>
       </Modal>
       <ConfirmDialog

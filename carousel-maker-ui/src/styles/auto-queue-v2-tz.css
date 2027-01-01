@@ -6,7 +6,7 @@
   flex-direction: column;
   flex: 1;
   min-height: 0;
-  background: var(--color-primary);
+  background: var(--mantine-color-body);
 }
 
 .aq-page-header {
@@ -16,8 +16,8 @@
   gap: 12px;
   flex-wrap: wrap;
   padding: 12px 24px;
-  background: var(--color-primary);
-  border-bottom: 1px solid var(--color-secondary);
+  background: var(--mantine-color-dark-7);
+  border-bottom: 1px solid var(--mantine-color-default-border);
   flex-shrink: 0;
 }
 
@@ -33,9 +33,9 @@
   gap: 4px;
   padding: 4px 10px;
   border-radius: var(--rounded-sm);
-  border: 1px solid rgba(0, 173, 216, 0.35);
-  background: rgba(0, 173, 216, 0.1);
-  color: var(--color-tertiary);
+  border: 1px solid var(--mantine-primary-color-filled);
+  background: var(--mantine-primary-color-light);
+  color: var(--mantine-primary-color-light-color);
   font-family: var(--font-mono);
   font-size: 0.72rem;
   font-weight: 600;
@@ -45,69 +45,14 @@
 }
 
 .aq-inline-route-link:hover {
-  background: rgba(0, 173, 216, 0.18);
-  border-color: var(--color-tertiary);
+  background: var(--mantine-primary-color-light);
+  border-color: var(--mantine-primary-color-filled);
 }
 
 /* Responsive Top Nav Wrapping (<= 768px & 390px) — keeps Accounts button unclipped */
-@media (max-width: 768px) {
-  .route-nav {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    padding: 6px 12px;
-    gap: 6px 8px;
-  }
-
-  .route-nav-brand {
-    display: none;
-  }
-
-  .route-nav-links {
-    grid-column: 1;
-    flex-wrap: wrap;
-    overflow-x: visible;
-    padding-right: 0;
-    -webkit-mask-image: none;
-    mask-image: none;
-    gap: 4px;
-  }
-
-  .route-nav-link {
-    min-height: 40px;
-    padding: 0 9px;
-    font-size: 0.74rem;
-    white-space: nowrap;
-  }
-
-  .route-nav-accounts-btn {
-    grid-column: 2;
-    align-self: start;
-    margin-left: 0;
-    min-height: 40px;
-    padding: 0 10px;
-    flex-shrink: 0;
-  }
-}
-
 @media (max-width: 420px) {
   .aq-page-header {
     padding: 10px 14px;
-  }
-
-  .route-nav-links {
-    gap: 4px;
-  }
-
-  .route-nav-link {
-    padding: 0 8px;
-    font-size: 0.72rem;
-  }
-
-  .route-nav-accounts-btn {
-    padding: 0 8px;
-    font-size: 0.68rem;
-    gap: 5px;
   }
 }
 
@@ -162,8 +107,8 @@
   gap: 4px;
   padding: 3px 6px 3px 10px;
   border-radius: var(--rounded-full);
-  background: rgba(0, 173, 216, 0.14);
-  border: 1px solid rgba(0, 173, 216, 0.36);
+  background: var(--mantine-primary-color-light);
+  border: 1px solid var(--mantine-primary-color-filled);
   color: var(--color-neutral-bright);
   font-family: var(--font-mono);
   font-size: 0.76rem;
@@ -186,8 +131,8 @@
 }
 
 .aq-time-chip-remove:hover {
-  background: rgba(248, 113, 113, 0.22);
-  color: var(--color-status-danger);
+  background: var(--mantine-color-red-light);
+  color: var(--mantine-color-red-5);
 }
 
 .aq-time-chip-adder {
@@ -229,9 +174,9 @@
   gap: 5px;
   padding: 4px 10px;
   border-radius: var(--rounded-full);
-  border: 1px solid rgba(167, 139, 250, 0.42);
-  background: rgba(139, 92, 246, 0.14);
-  color: var(--color-status-scheduled);
+  border: 1px solid var(--mantine-color-violet-4);
+  background: var(--mantine-color-violet-light);
+  color: var(--mantine-color-violet-4);
   font-family: var(--font-mono);
   font-size: 0.7rem;
   font-weight: 600;
@@ -240,8 +185,8 @@
 }
 
 .aq-insights-pick-chip:hover:not(:disabled) {
-  background: rgba(139, 92, 246, 0.24);
-  border-color: var(--color-status-scheduled);
+  background: var(--mantine-color-violet-light);
+  border-color: var(--mantine-color-violet-4);
 }
 
 .aq-insights-pick-chip:disabled {

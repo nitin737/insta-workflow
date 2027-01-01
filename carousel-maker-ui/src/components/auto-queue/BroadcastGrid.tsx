@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Drawer } from '@mantine/core';
+import { Badge, Button, Drawer } from '@mantine/core';
 import {
   CheckCircle2,
   Eye,
@@ -283,35 +283,35 @@ export default function BroadcastGrid({
 
       {pastEmptyCount > 0 && (
         <div className="aq-past-empty-toggle-row">
-          <button
-            type="button"
-            className="aq-btn aq-btn--sm aq-btn--ghost"
+          <Button
+            size="xs"
+            variant="subtle"
             onClick={() => setShowPastEmpty((prev) => !prev)}
             data-testid="aq-toggle-past-empty"
           >
             {showPastEmpty
               ? `Hide past empty slots (${pastEmptyCount})`
               : `Show past empty slots (${pastEmptyCount})`}
-          </button>
+          </Button>
         </div>
       )}
 
       {visibleRows.length === 0 && isFiltered ? (
         <div className="aq-empty-box" data-testid="aq-filtered-empty">
-          <span className="aq-badge aq-badge--neutral">0 MATCHES</span>
+          <Badge size="xs" variant="light" color="gray">0 MATCHES</Badge>
           <h3>No slots match your filters</h3>
           <p className="aq-muted aq-empty-desc">
             Try widening your status, format, or search query to see scheduled slots.
           </p>
           {onClearFilters && (
-            <button
-              type="button"
-              className="aq-btn aq-btn--sm"
+            <Button
+              size="xs"
+              variant="default"
               onClick={onClearFilters}
               data-testid="aq-filtered-empty-clear"
             >
               Clear filters
-            </button>
+            </Button>
           )}
         </div>
       ) : (
@@ -353,14 +353,14 @@ export default function BroadcastGrid({
                       : 'No schedule configured'}
                   </div>
                 </div>
-                <button
-                  type="button"
-                  className="aq-btn aq-btn--sm aq-btn--ghost"
+                <Button
+                  size="xs"
+                  variant="subtle"
                   onClick={() => onOpenAccountSchedule(acc.id)}
+                  leftSection={<Settings size={12} aria-hidden="true" />}
                 >
-                  <Settings size={12} aria-hidden="true" />
                   Schedule
-                </button>
+                </Button>
               </div>
             );
           })}
@@ -414,29 +414,31 @@ export default function BroadcastGrid({
                         {acc.handle} · {sched ? 'Unscheduled' : 'No schedule'}
                       </span>
                       {sched ? (
-                        <button
-                          type="button"
-                          className="aq-btn aq-btn--sm"
+                        <Button
+                          size="xs"
+                          variant="default"
                           disabled={cellTriggerBusy || isTriggering}
                           onClick={() => onTriggerAccountForDate(acc.id, row.dateKey, cellKey)}
                           title={`Idempotently generate missing slots for ${acc.handle} on ${row.dateKey}`}
+                          leftSection={
+                            cellTriggerBusy ? (
+                              <Loader2 size={12} className="auto-icon-spin" aria-hidden="true" />
+                            ) : (
+                              <Plus size={12} aria-hidden="true" />
+                            )
+                          }
                         >
-                          {cellTriggerBusy ? (
-                            <Loader2 size={12} className="auto-icon-spin" aria-hidden="true" />
-                          ) : (
-                            <Plus size={12} aria-hidden="true" />
-                          )}
                           Generate {row.dateKey.slice(5)}
-                        </button>
+                        </Button>
                       ) : (
-                        <button
-                          type="button"
-                          className="aq-btn aq-btn--sm aq-btn--ghost"
+                        <Button
+                          size="xs"
+                          variant="subtle"
                           onClick={() => onOpenAccountSchedule(acc.id)}
+                          leftSection={<Settings size={12} aria-hidden="true" />}
                         >
-                          <Settings size={12} aria-hidden="true" />
                           Configure
-                        </button>
+                        </Button>
                       )}
                     </div>
                   );
@@ -485,9 +487,9 @@ export default function BroadcastGrid({
                     }}
                   >
                     <div className="aq-bcast-slot-head">
-                      <span className="aq-badge aq-badge--neutral">
+                      <Badge size="xs" variant="light" color="gray">
                         {slot.deckFormat ? formatShortDeckLabel(slot.deckFormat) : 'SLOT'}
-                      </span>
+                      </Badge>
                       <SlotBadge slot={slot} compact />
                     </div>
 
@@ -510,9 +512,8 @@ export default function BroadcastGrid({
                             'Failed. Retry or invent a fresh topic.'}
                         </p>
                         <div className="aq-bcast-slot-actions">
-                          <button
-                            type="button"
-                            className="aq-btn aq-btn--sm aq-btn--primary"
+                          <Button
+                            size="xs"
                             disabled={Boolean(busy) || isQuotaBlocked}
                             onClick={(e) => {
                               e.stopPropagation();
@@ -523,15 +524,15 @@ export default function BroadcastGrid({
                                 'Gemini invented a topic and queued generation for this slot.',
                               );
                             }}
+                            leftSection={<Wand2 size={12} aria-hidden="true" />}
                           >
-                            <Wand2 size={12} aria-hidden="true" />
                             {isQuotaBlocked
                               ? `${formatCountdownSeconds(retryCountdownSeconds)}`
                               : 'Invent & Gen'}
-                          </button>
-                          <button
-                            type="button"
-                            className="aq-btn aq-btn--sm aq-btn--ghost"
+                          </Button>
+                          <Button
+                            size="xs"
+                            variant="subtle"
                             disabled={Boolean(busy) || mutationBlocked}
                             title={regenerateBlockedReason ?? undefined}
                             onClick={(e) => {
@@ -543,10 +544,10 @@ export default function BroadcastGrid({
                                 'Re-queued slot generation.',
                               );
                             }}
+                            leftSection={<RotateCcw size={12} aria-hidden="true" />}
                           >
-                            <RotateCcw size={12} aria-hidden="true" />
                             Retry
-                          </button>
+                          </Button>
                         </div>
                       </>
                     ) : isInFlight ? (
@@ -585,9 +586,9 @@ export default function BroadcastGrid({
                         </p>
                         <div className="aq-bcast-slot-actions">
                           {job?.status === 'COMPLETED' && (
-                            <button
-                              type="button"
-                              className={`aq-btn aq-btn--sm ${overdue ? 'aq-btn--warn' : 'aq-btn--primary'}`}
+                            <Button
+                              size="xs"
+                              color={overdue ? 'yellow' : undefined}
                               disabled={Boolean(busy)}
                               data-testid={`aq-grid-approve-${slot.id}`}
                               onClick={(e) => {
@@ -611,19 +612,20 @@ export default function BroadcastGrid({
                                     : `Approved — queued to publish at scheduled ${tzLabel} time.`,
                                 );
                               }}
+                              leftSection={
+                                busy === 'Approving' ? (
+                                  <Loader2 size={12} className="auto-icon-spin" aria-hidden="true" />
+                                ) : (
+                                  <CheckCircle2 size={12} aria-hidden="true" />
+                                )
+                              }
                             >
-                              {busy === 'Approving' ? (
-                                <Loader2 size={12} className="auto-icon-spin" aria-hidden="true" />
-                              ) : (
-                                <CheckCircle2 size={12} aria-hidden="true" />
-                              )}
                               {overdue ? 'Approve & Pub Now' : 'Approve'}
-                            </button>
+                            </Button>
                           )}
                           {slot.slotState === 'SKIPPED' && (
-                            <button
-                              type="button"
-                              className="aq-btn aq-btn--sm aq-btn--primary"
+                            <Button
+                              size="xs"
                               disabled={Boolean(busy) || isQuotaBlocked}
                               onClick={(e) => {
                                 e.stopPropagation();
@@ -634,22 +636,22 @@ export default function BroadcastGrid({
                                   'Gemini invented a topic and queued generation for this slot.',
                                 );
                               }}
+                              leftSection={<Wand2 size={12} aria-hidden="true" />}
                             >
-                              <Wand2 size={12} aria-hidden="true" />
                               Invent &amp; Gen
-                            </button>
+                            </Button>
                           )}
-                          <button
-                            type="button"
-                            className="aq-btn aq-btn--sm aq-btn--ghost"
+                          <Button
+                            size="xs"
+                            variant="subtle"
                             onClick={(e) => {
                               e.stopPropagation();
                               onOpenGridSlotDrawer(slot.id);
                             }}
+                            leftSection={<Eye size={12} aria-hidden="true" />}
                           >
-                            <Eye size={12} aria-hidden="true" />
                             Inspect
-                          </button>
+                          </Button>
                         </div>
                       </>
                     )}
@@ -716,16 +718,16 @@ export default function BroadcastGrid({
                       {formatClockInZone(selectedSlot.scheduledAt, drawerTz)} {drawerTzLabel}
                     </span>
                   </h3>
-                  <button
-                    type="button"
-                    className="aq-btn aq-btn--sm aq-btn--ghost"
+                  <Button
+                    size="xs"
+                    variant="subtle"
                     onClick={onCloseGridDrawer}
                     aria-label="Close slot review drawer"
                     data-autofocus
+                    leftSection={<X size={14} aria-hidden="true" />}
                   >
-                    <X size={14} aria-hidden="true" />
                     Close
-                  </button>
+                  </Button>
                 </div>
                 <div className="aq-drawer-body">
                   <SlotReviewPane

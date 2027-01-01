@@ -170,35 +170,35 @@ export default function InboxFiltersBar({
     <div className="aq-filters-bar" data-testid="aq-inbox-filters-bar">
       {windowControls && (
         <div className="aq-window-controls" aria-label="Date window controls">
-          <button
-            type="button"
-            className="aq-btn aq-btn--sm"
+          <Button
+            size="xs"
+            variant="default"
             disabled={windowControls.disabled}
             onClick={() => windowControls.onShift(-1)}
             data-testid="aq-window-prev"
+            leftSection={<ChevronLeft size={13} aria-hidden="true" />}
           >
-            <ChevronLeft size={13} aria-hidden="true" />
             Prev
-          </button>
-          <button
-            type="button"
-            className="aq-btn aq-btn--sm aq-btn--ghost"
+          </Button>
+          <Button
+            size="xs"
+            variant="subtle"
             disabled={windowControls.disabled}
             onClick={windowControls.onToday}
             data-testid="aq-window-today"
           >
             Today
-          </button>
-          <button
-            type="button"
-            className="aq-btn aq-btn--sm"
+          </Button>
+          <Button
+            size="xs"
+            variant="default"
             disabled={windowControls.disabled}
             onClick={() => windowControls.onShift(1)}
             data-testid="aq-window-next"
+            rightSection={<ChevronRight size={13} aria-hidden="true" />}
           >
             Next
-            <ChevronRight size={13} aria-hidden="true" />
-          </button>
+          </Button>
           <span className="aq-window-label" data-testid="aq-window-label">
             {formatDateWindowLabel(windowControls.window)}
           </span>
@@ -297,29 +297,28 @@ export default function InboxFiltersBar({
         <div className="aq-batch-bar">
           <div className="aq-batch-actions-row">
             {showApproveBatch && (
-              <button
-                type="button"
-                className="aq-btn aq-btn--sm aq-btn--primary"
+              <Button
+                size="xs"
                 disabled={disabled || batchRunning !== null}
                 onClick={() => setConfirmAction('approve')}
                 data-testid="aq-batch-approve-btn"
+                leftSection={<CheckCircle2 size={13} aria-hidden="true" />}
               >
-                <CheckCircle2 size={13} aria-hidden="true" />
                 Approve Ready ({approvableSlots.length})
-              </button>
+              </Button>
             )}
 
             {showRetryBatch && (
-              <button
-                type="button"
-                className="aq-btn aq-btn--sm"
+              <Button
+                size="xs"
+                variant="default"
                 disabled={disabled || batchRunning !== null}
                 onClick={() => setConfirmAction('retry')}
                 data-testid="aq-batch-retry-btn"
+                leftSection={<RotateCcw size={13} aria-hidden="true" />}
               >
-                <RotateCcw size={13} aria-hidden="true" />
                 Retry Failed ({retryableSlots.length})
-              </button>
+              </Button>
             )}
 
             {batchRunning && batchProgress && (
@@ -338,21 +337,20 @@ export default function InboxFiltersBar({
                 and already-approved slots are excluded.
               </span>
               <div className="aq-actions">
-                <button
-                  type="button"
-                  className="aq-btn aq-btn--sm aq-btn--primary"
+                <Button
+                  size="xs"
                   onClick={() => void executeBatch('approve')}
                   data-testid="aq-batch-approve-confirm"
                 >
                   Confirm Approve ({approvableSlots.length})
-                </button>
-                <button
-                  type="button"
-                  className="aq-btn aq-btn--sm aq-btn--ghost"
+                </Button>
+                <Button
+                  size="xs"
+                  variant="subtle"
                   onClick={() => setConfirmAction(null)}
                 >
                   Cancel
-                </button>
+                </Button>
               </div>
             </div>
           )}
@@ -368,21 +366,21 @@ export default function InboxFiltersBar({
                 and published jobs are excluded.
               </span>
               <div className="aq-actions">
-                <button
-                  type="button"
-                  className="aq-btn aq-btn--sm aq-btn--warn"
+                <Button
+                  size="xs"
+                  color="yellow"
                   onClick={() => void executeBatch('retry')}
                   data-testid="aq-batch-retry-confirm"
                 >
                   Confirm Retry ({retryableSlots.length})
-                </button>
-                <button
-                  type="button"
-                  className="aq-btn aq-btn--sm aq-btn--ghost"
+                </Button>
+                <Button
+                  size="xs"
+                  variant="subtle"
                   onClick={() => setConfirmAction(null)}
                 >
                   Cancel
-                </button>
+                </Button>
               </div>
             </div>
           )}
@@ -402,13 +400,13 @@ export default function InboxFiltersBar({
                     ? `, ${batchSummary.result.failed.length} failed (successes kept).`
                     : '.'}
                 </span>
-                <button
-                  type="button"
-                  className="aq-btn aq-btn--sm aq-btn--ghost"
+                <Button
+                  size="xs"
+                  variant="subtle"
                   onClick={() => setBatchSummary(null)}
                 >
                   Dismiss
-                </button>
+                </Button>
               </div>
               {batchSummary.result.failed.length > 0 && (
                 <ul className="aq-batch-failure-list">

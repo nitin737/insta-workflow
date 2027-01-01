@@ -1,5 +1,5 @@
 import { useId, useRef, useState, type FormEvent } from 'react';
-import { Modal } from '@mantine/core';
+import { ActionIcon, Alert, Badge, Button, Checkbox, Modal, NativeSelect, Textarea, TextInput } from '@mantine/core';
 import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -7,7 +7,6 @@ import {
   ArrowRight,
   Calendar,
   CheckCircle2,
-  Loader2,
   Send,
   X,
 } from 'lucide-react';
@@ -48,6 +47,7 @@ import {
   getStatusLabel,
   getStatusTone,
   normalizeScheduledAtInput,
+  statusToneToMantineColor,
 } from '../utils/queueHelpers';
 import {
   formatSlideDimensions,
@@ -269,25 +269,28 @@ export default function PublishToInstagramAction({
 
   return (
     <>
-      <button
-        type="button"
+      <Button
+        size="xs"
+        variant="filled"
         className={buttonClassName}
         onClick={openModal}
         disabled={disabled}
+        leftSection={<Send size={15} aria-hidden="true" />}
+        rightSection={
+          lintWarnings.length > 0 ? (
+            <span
+              className="publish-btn-warn-badge"
+              data-testid="publish-btn-lint-badge"
+              title={lintWarnings.map((w) => w.message).join('\n')}
+            >
+              <AlertTriangle size={12} aria-hidden="true" />
+              <span>{lintWarnings.length}</span>
+            </span>
+          ) : undefined
+        }
       >
-        <Send size={15} aria-hidden="true" />
-        <span>Publish / Schedule to Instagram</span>
-        {lintWarnings.length > 0 && (
-          <span
-            className="publish-btn-warn-badge"
-            data-testid="publish-btn-lint-badge"
-            title={lintWarnings.map((w) => w.message).join('\n')}
-          >
-            <AlertTriangle size={12} aria-hidden="true" />
-            <span>{lintWarnings.length}</span>
-          </span>
-        )}
-      </button>
+        Publish / Schedule to Instagram
+      </Button>
 
       <Modal
         opened={isOpen}
@@ -327,16 +330,16 @@ export default function PublishToInstagramAction({
                   )}
                 </p>
               </div>
-              <button
-                type="button"
-                className="publish-modal-close"
+              <ActionIcon
+                variant="subtle"
+                color="gray"
                 onClick={closeModal}
                 disabled={isBusy}
                 aria-label="Close publish dialog"
                 data-autofocus
               >
                 <X size={18} aria-hidden="true" />
-              </button>
+              </ActionIcon>
             </div>
 
             {result ? (
@@ -355,9 +358,9 @@ export default function PublishToInstagramAction({
                 </div>
 
                 <div className="publish-success-badges">
-                  <span className={`queue-status-badge queue-status-badge--${getStatusTone(result.status)}`}>
+                  <Badge size="xs" variant="light" color={statusToneToMantineColor(getStatusTone(result.status))}>
                     {getStatusLabel(result.status)}
-                  </span>
+                  </Badge>
                   <span className={`queue-dryrun-badge ${result.dryRun ? 'is-dry-run' : 'is-live'}`}>
                     {result.dryRun ? 'DRY RUN' : 'LIVE'}
                   </span>
@@ -367,77 +370,80 @@ export default function PublishToInstagramAction({
                 </div>
 
                 {hasNonHttpsUrls && (
-                  <div className="publish-warning-box" role="alert">
-                    <AlertTriangle size={16} aria-hidden="true" />
-                    <span>
-                      Stored image URLs are not public <code>https://</code> URLs. Enable{' '}
-                      <code>USE_CLOUDINARY=true</code> on <code>insta-api</code> before publishing
-                      to Instagram.
-                    </span>
-                  </div>
+                  <Alert
+                    variant="light"
+                    color="yellow"
+                    icon={<AlertTriangle size={16} aria-hidden="true" />}
+                    role="alert"
+                  >
+                    Stored image URLs are not public <code>https://</code> URLs. Enable{' '}
+                    <code>USE_CLOUDINARY=true</code> on <code>insta-api</code> before publishing
+                    to Instagram.
+                  </Alert>
                 )}
 
                 <div className="publish-modal-footer">
-                  <button type="button" className="btn" onClick={closeModal}>
+                  <Button variant="default" size="sm" onClick={closeModal}>
                     Stay in Studio
-                  </button>
-                  <Link
+                  </Button>
+                  <Button
+                    component={Link}
                     to={`/queue?jobId=${encodeURIComponent(result.jobId)}`}
-                    className="btn btn-primary"
+                    variant="filled"
+                    size="sm"
                     onClick={closeModal}
+                    rightSection={<ArrowRight size={15} aria-hidden="true" />}
                   >
-                    <span>Open in Publish Queue</span>
-                    <ArrowRight size={15} aria-hidden="true" />
-                  </Link>
+                    Open in Publish Queue
+                  </Button>
                 </div>
               </div>
             ) : (
               <form className="publish-modal-form" onSubmit={(e) => void handleSubmit(e)} noValidate>
                 {exceedsUploadCap && (
-                  <div
+                  <Alert
+                    variant="light"
+                    color="yellow"
+                    icon={<AlertTriangle size={16} aria-hidden="true" />}
                     role="alert"
-                    className="publish-warning-box"
                     data-testid="upload-cap-warning"
                   >
-                    <AlertTriangle size={16} aria-hidden="true" />
-                    <span>
-                      This deck has <strong>{totalSlides} slides</strong>, exceeding Instagram&apos;s{' '}
-                      <strong>{MAX_UPLOAD_SLIDES}-slide</strong> direct upload limit. Remove{' '}
-                      {totalSlides - MAX_UPLOAD_SLIDES}{' '}
-                      {totalSlides - MAX_UPLOAD_SLIDES === 1 ? 'slide' : 'slides'} or export as
-                      ZIP/PDF instead — your deck stays intact.
-                    </span>
-                  </div>
+                    This deck has <strong>{totalSlides} slides</strong>, exceeding Instagram&apos;s{' '}
+                    <strong>{MAX_UPLOAD_SLIDES}-slide</strong> direct upload limit. Remove{' '}
+                    {totalSlides - MAX_UPLOAD_SLIDES}{' '}
+                    {totalSlides - MAX_UPLOAD_SLIDES === 1 ? 'slide' : 'slides'} or export as
+                    ZIP/PDF instead — your deck stays intact.
+                  </Alert>
                 )}
 
                 {modalLintWarnings.length > 0 && (
-                  <div
+                  <Alert
+                    variant="light"
+                    color="yellow"
+                    icon={<AlertTriangle size={16} aria-hidden="true" />}
                     role="status"
-                    className="publish-warning-box publish-lint-box"
+                    title={`Pre-publish checks (${formatLintSummaryLabel(modalLintWarnings)} — advisory, does not block publishing)`}
                     data-testid="publish-lint-warnings"
                   >
-                    <AlertTriangle size={16} aria-hidden="true" />
-                    <div className="publish-lint-content">
-                      <strong>
-                        Pre-publish checks ({formatLintSummaryLabel(modalLintWarnings)} — advisory,
-                        does not block publishing)
-                      </strong>
-                      <ul className="publish-lint-list">
-                        {modalLintWarnings.map((warning, idx) => (
-                          <li key={`${warning.ruleId}-${warning.slideNumber ?? 'deck'}-${idx}`}>
-                            {warning.message}
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  </div>
+                    <ul className="publish-lint-list">
+                      {modalLintWarnings.map((warning, idx) => (
+                        <li key={`${warning.ruleId}-${warning.slideNumber ?? 'deck'}-${idx}`}>
+                          {warning.message}
+                        </li>
+                      ))}
+                    </ul>
+                  </Alert>
                 )}
 
                 {error && (
-                  <div role="alert" className="publish-error-box">
-                    <AlertTriangle size={16} aria-hidden="true" />
-                    <span>{error}</span>
-                  </div>
+                  <Alert
+                    variant="light"
+                    color="red"
+                    icon={<AlertTriangle size={16} aria-hidden="true" />}
+                    role="alert"
+                  >
+                    {error}
+                  </Alert>
                 )}
 
                 <div className="ig-route-summary" data-testid="publish-route-summary">
@@ -476,88 +482,86 @@ export default function PublishToInstagramAction({
                   </div>
                   {!route.isLockedByBrandKit && (
                     <div className="publish-field">
-                      <label htmlFor={routeAccountSelectId} className="publish-label">
-                        Instagram Account (optional)
-                      </label>
-                      <select
+                      <NativeSelect
                         id={routeAccountSelectId}
-                        className="channel-handle-input channel-handle-input--select form-input-compact"
+                        label="Instagram Account (optional)"
+                        size="xs"
                         value={explicitAccountId}
                         onChange={(e) => setExplicitAccountId(e.target.value)}
                         disabled={isBusy}
                         data-testid="select-publish-ig-account"
-                      >
-                        <option value="">
-                          {route.isBuiltInKit
-                            ? 'Legacy global env account'
-                            : 'None (unlinked — fails closed)'}
-                        </option>
-                        {accounts.map((acc) => (
-                          <option key={acc.id} value={acc.id}>
-                            {formatAccountHandle(acc.handle, acc.id)}
-                            {acc.status !== 'ACTIVE' ? ` (${acc.status.replace('_', ' ')})` : ''}
-                          </option>
-                        ))}
-                      </select>
+                        data={[
+                          {
+                            value: '',
+                            label: route.isBuiltInKit
+                              ? 'Legacy global env account'
+                              : 'None (unlinked — fails closed)',
+                          },
+                          ...accounts.map((acc) => ({
+                            value: acc.id,
+                            label: `${formatAccountHandle(acc.handle, acc.id)}${acc.status !== 'ACTIVE' ? ` (${acc.status.replace('_', ' ')})` : ''}`,
+                          })),
+                        ]}
+                      />
                     </div>
                   )}
                   {route.warning && (
-                    <div className="ig-route-warning-box" role="alert">
-                      <AlertTriangle size={14} aria-hidden="true" />
-                      <span>
-                        {route.warning}{' '}
-                        <button
-                          type="button"
-                          className="ig-kit-manage-link"
-                          onClick={() =>
-                            openAccountsModal({
-                              rotateAccountId: route.resolvedAccount?.id ?? null,
-                            })
-                          }
-                        >
-                          Manage accounts
-                        </button>
-                      </span>
-                    </div>
+                    <Alert
+                      variant="light"
+                      color="yellow"
+                      icon={<AlertTriangle size={14} aria-hidden="true" />}
+                      role="alert"
+                    >
+                      {route.warning}{' '}
+                      <Button
+                        variant="subtle"
+                        size="compact-xs"
+                        onClick={() =>
+                          openAccountsModal({
+                            rotateAccountId: route.resolvedAccount?.id ?? null,
+                          })
+                        }
+                      >
+                        Manage accounts
+                      </Button>
+                    </Alert>
                   )}
                 </div>
 
                 <div className="publish-field">
-                  <label htmlFor={topicInputId} className="publish-label">
-                    Topic <span className="publish-required">*</span>
-                  </label>
-                  <input
+                  <TextInput
                     id={topicInputId}
-                    type="text"
-                    className="channel-handle-input"
+                    label="Topic"
+                    required
+                    size="xs"
                     value={topic}
                     onChange={(e) => setTopic(e.target.value)}
                     disabled={isBusy}
                     placeholder="e.g. spf13/cobra"
-                    required
                   />
                 </div>
 
                 {isStory && (
-                  <div className="publish-warning-box" role="status" data-testid="publish-story-oq3-notice">
-                    <AlertTriangle size={16} aria-hidden="true" />
-                    <span>
-                      Instagram Stories API constraint: Captions and interactive stickers (link,
-                      poll, question, music) are not supported. Put your headline and CTA directly
-                      inside the safe zone.
-                    </span>
-                  </div>
+                  <Alert
+                    variant="light"
+                    color="yellow"
+                    icon={<AlertTriangle size={16} aria-hidden="true" />}
+                    role="status"
+                    data-testid="publish-story-oq3-notice"
+                  >
+                    Instagram Stories API constraint: Captions and interactive stickers (link,
+                    poll, question, music) are not supported. Put your headline and CTA directly
+                    inside the safe zone.
+                  </Alert>
                 )}
 
                 {!isStory && (
                   <>
                     <div className="publish-field">
-                      <label htmlFor={captionInputId} className="publish-label">
-                        Caption
-                      </label>
-                      <textarea
+                      <Textarea
                         id={captionInputId}
-                        className="publish-textarea"
+                        label="Caption"
+                        size="xs"
                         rows={4}
                         value={caption}
                         onChange={(e) => setCaption(e.target.value)}
@@ -567,13 +571,10 @@ export default function PublishToInstagramAction({
                     </div>
 
                     <div className="publish-field">
-                      <label htmlFor={hashtagsInputId} className="publish-label">
-                        Hashtags
-                      </label>
-                      <input
+                      <TextInput
                         id={hashtagsInputId}
-                        type="text"
-                        className="channel-handle-input"
+                        label="Hashtags"
+                        size="xs"
                         value={hashtags}
                         onChange={(e) => setHashtags(e.target.value)}
                         disabled={isBusy}
@@ -585,14 +586,16 @@ export default function PublishToInstagramAction({
 
                 <div className="publish-row">
                   <div className="publish-field publish-field--grow">
-                    <label htmlFor={scheduleInputId} className="publish-label">
-                      <Calendar size={13} aria-hidden="true" />
-                      Schedule At ({getBrowserTimeZoneShortLabel()}, optional)
-                    </label>
-                    <input
+                    <TextInput
                       id={scheduleInputId}
                       type="datetime-local"
-                      className="channel-handle-input publish-datetime-input"
+                      label={
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                          <Calendar size={13} aria-hidden="true" />
+                          <span>Schedule At ({getBrowserTimeZoneShortLabel()}, optional)</span>
+                        </span>
+                      }
+                      size="xs"
                       value={scheduledAt}
                       onChange={(e) => setScheduledAt(e.target.value)}
                       disabled={isBusy}
@@ -600,45 +603,36 @@ export default function PublishToInstagramAction({
                   </div>
                 </div>
 
-                <label htmlFor={approveCheckboxId} className="publish-checkbox-row">
-                  <input
-                    id={approveCheckboxId}
-                    type="checkbox"
-                    checked={approveImmediately}
-                    onChange={(e) => setApproveImmediately(e.target.checked)}
-                    disabled={isBusy}
-                  />
-                  <span>Approve immediately (skip manual review in queue)</span>
-                </label>
+                <Checkbox
+                  id={approveCheckboxId}
+                  size="xs"
+                  label="Approve immediately (skip manual review in queue)"
+                  checked={approveImmediately}
+                  onChange={(e) => setApproveImmediately(e.target.checked)}
+                  disabled={isBusy}
+                />
 
                 <div className="publish-modal-footer">
-                  <button type="button" className="btn" onClick={closeModal} disabled={isBusy}>
+                  <Button variant="default" size="sm" onClick={closeModal} disabled={isBusy}>
                     Cancel
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="submit"
-                    className="btn btn-primary"
+                    variant="filled"
+                    size="sm"
                     disabled={isBusy || exceedsUploadCap}
                     aria-busy={isBusy}
+                    loading={isBusy}
+                    leftSection={!isBusy ? <Send size={15} aria-hidden="true" /> : undefined}
                   >
-                    {isBusy ? (
-                      <>
-                        <Loader2 size={15} className="auto-icon-spin" aria-hidden="true" />
-                        <span>
-                          {phase === 'capturing'
-                            ? isStaticSingleFrame
-                              ? 'Capturing JPEG…'
-                              : `Capturing ${totalSlides} slides…`
-                            : 'Uploading to Queue…'}
-                        </span>
-                      </>
-                    ) : (
-                      <>
-                        <Send size={15} aria-hidden="true" />
-                        <span>Capture &amp; Upload to Queue</span>
-                      </>
-                    )}
-                  </button>
+                    {isBusy
+                      ? phase === 'capturing'
+                        ? isStaticSingleFrame
+                          ? 'Capturing JPEG…'
+                          : `Capturing ${totalSlides} slides…`
+                        : 'Uploading to Queue…'
+                      : 'Capture & Upload to Queue'}
+                  </Button>
                 </div>
               </form>
             )}

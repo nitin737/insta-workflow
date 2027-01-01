@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { detectCodeLanguage } from '../../utils/slideHelpers';
+import { stripCodeNotation } from '../../utils/codeNotation';
 
 interface DiffLine {
   kind: 'same' | 'del' | 'add';
@@ -14,14 +15,6 @@ const KEYWORDS = new Set([
   'def', 'async', 'await', 'from', 'class', 'let', 'export', 'fn', 'pub',
   'use', 'impl', 'match', 'true', 'false', 'nil', 'null', 'none', 'err',
 ]);
-
-const NOTATION_RE = /\s*(?:\/\/|#|--)\s*\[!code\s+(focus|\+\+|--)\]\s*$/;
-
-function stripNotation(line: string): { text: string; marker?: 'focus' | '++' | '--' } {
-  const m = line.match(NOTATION_RE);
-  if (!m) return { text: line };
-  return { text: line.slice(0, m.index), marker: m[1] as 'focus' | '++' | '--' };
-}
 
 function renderHighlightedText(line: string): ReactNode {
   const trimmed = line.trimStart();
@@ -60,15 +53,15 @@ function isBoilerplate(text: string): boolean {
 function computeSimpleDiff(beforeRaw: string, afterRaw: string): { lines: DiffLine[]; hasFocus: boolean } {
   const beforeLines = beforeRaw ? beforeRaw.replace(/\r\n/g, '\n').split('\n') : [];
   const afterLines = afterRaw ? afterRaw.replace(/\r\n/g, '\n').split('\n') : [];
-  const afterSet = new Set(afterLines.map((l) => stripNotation(l).text.trim()));
-  const beforeSet = new Set(beforeLines.map((l) => stripNotation(l).text.trim()));
+  const afterSet = new Set(afterLines.map((l) => stripCodeNotation(l).text.trim()));
+  const beforeSet = new Set(beforeLines.map((l) => stripCodeNotation(l).text.trim()));
 
   const result: DiffLine[] = [];
   const emittedSame = new Set<string>();
   let hasFocus = false;
 
   const pushLine = (raw: string, fallbackKind: 'same' | 'del' | 'add') => {
-    const { text, marker } = stripNotation(raw);
+    const { text, marker } = stripCodeNotation(raw);
     if (marker === 'focus') hasFocus = true;
     const kind = marker === '++' ? 'add' : marker === '--' ? 'del' : fallbackKind;
     result.push({
@@ -80,7 +73,7 @@ function computeSimpleDiff(beforeRaw: string, afterRaw: string): { lines: DiffLi
   };
 
   for (const line of beforeLines) {
-    const key = stripNotation(line).text.trim();
+    const key = stripCodeNotation(line).text.trim();
     if (!key) continue;
     if (afterSet.has(key)) {
       if (!emittedSame.has(key)) {
@@ -93,7 +86,7 @@ function computeSimpleDiff(beforeRaw: string, afterRaw: string): { lines: DiffLi
   }
 
   for (const line of afterLines) {
-    const key = stripNotation(line).text.trim();
+    const key = stripCodeNotation(line).text.trim();
     if (!key) continue;
     if (beforeSet.has(key)) {
       if (!emittedSame.has(key)) {

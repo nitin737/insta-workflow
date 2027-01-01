@@ -5,9 +5,9 @@
   max-width: 100%;
   min-width: 0;
   box-sizing: border-box;
-  background: rgba(17, 24, 39, 0.72);
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--rounded-sm);
+  background: var(--mantine-color-dark-6);
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: var(--mantine-radius-default);
   padding: 10px 12px;
   display: flex;
   flex-direction: column;
@@ -48,14 +48,14 @@
   min-width: 142px;
   padding: 8px 9px;
   border-radius: var(--rounded-sm);
-  border: 1px solid var(--color-border-subtle);
-  background: rgba(15, 23, 42, 0.75);
+  border: 1px solid var(--mantine-color-default-border);
+  background: var(--mantine-color-dark-7);
   transition: border-color 0.14s ease, background-color 0.14s ease, opacity 0.14s ease;
 }
 
 .slide-strip-item.is-active {
-  border-color: var(--color-tertiary);
-  background: rgba(0, 173, 216, 0.1);
+  border-color: var(--mantine-primary-color-filled);
+  background: var(--mantine-primary-color-light);
 }
 
 .slide-strip-item.is-dragging {
@@ -109,36 +109,7 @@
   gap: 4px;
 }
 
-.slide-strip-icon-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 22px;
-  border-radius: var(--rounded-sm);
-  border: 1px solid var(--color-border-subtle);
-  background: rgba(30, 41, 59, 0.65);
-  color: var(--color-text-secondary);
-  cursor: pointer;
-  padding: 0;
-}
-
-.slide-strip-icon-btn:hover:not(:disabled) {
-  border-color: var(--color-tertiary);
-  color: var(--color-neutral-bright);
-}
-
-.slide-strip-icon-btn:disabled {
-  opacity: 0.35;
-  cursor: not-allowed;
-}
-
 @media (max-width: 768px) {
-  .slide-strip-icon-btn {
-    width: 34px;
-    height: 34px;
-  }
-
   .slide-strip-select-btn {
     min-height: 32px;
   }
@@ -148,62 +119,12 @@
   }
 }
 
-.slide-strip-icon-btn--danger:hover:not(:disabled) {
-  border-color: #f87171;
-  color: #fecaca;
-  background: rgba(239, 68, 68, 0.16);
-}
-
-.slide-strip-warning {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  padding: 7px 10px;
-  border-radius: var(--rounded-sm);
-  border: 1px solid rgba(251, 191, 36, 0.45);
-  background: rgba(251, 191, 36, 0.12);
-  color: var(--color-status-warning);
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
-  line-height: 1.35;
-}
-
 .slide-strip-item.has-warning {
-  border-color: rgba(251, 191, 36, 0.55);
+  border-color: color-mix(in srgb, var(--mantine-color-yellow-5) 50%, transparent);
 }
 
 .slide-strip-item.is-active.has-warning {
-  border-color: var(--color-status-warning);
-}
-
-.slide-strip-lint-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 2px 7px;
-  border-radius: var(--rounded-full);
-  border: 1px solid rgba(251, 191, 36, 0.45);
-  background: rgba(251, 191, 36, 0.12);
-  color: var(--color-status-warning);
-  font-family: var(--font-mono);
-  font-size: 0.68rem;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.slide-strip-item-warning {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  padding: 1px 5px;
-  border-radius: var(--rounded-sm);
-  border: 1px solid rgba(251, 191, 36, 0.45);
-  background: rgba(251, 191, 36, 0.14);
-  color: var(--color-status-warning);
-  font-family: var(--font-mono);
-  font-size: 0.62rem;
-  font-weight: 700;
-  flex-shrink: 0;
+  border-color: color-mix(in srgb, var(--mantine-color-yellow-5) 70%, transparent);
 }
 
 .slide-strip-empty {
@@ -231,9 +152,9 @@
 
 .add-slide-option {
   text-align: left;
-  background: rgba(15, 23, 42, 0.75);
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--rounded-sm);
+  background: var(--mantine-color-dark-7);
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: var(--mantine-radius-default);
   padding: 12px;
   cursor: pointer;
   display: flex;
@@ -243,8 +164,8 @@
 }
 
 .add-slide-option:hover {
-  border-color: var(--color-tertiary);
-  background: rgba(0, 173, 216, 0.08);
+  border-color: var(--mantine-primary-color-filled);
+  background: var(--mantine-primary-color-light);
 }
 
 .add-slide-option-title {

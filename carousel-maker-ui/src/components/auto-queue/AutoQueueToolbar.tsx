@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Badge, SegmentedControl, Tabs } from '@mantine/core';
+import { Badge, Button, NativeSelect, SegmentedControl, Tabs } from '@mantine/core';
 import { LayoutGrid, Loader2, PanelLeft, RefreshCw, Sparkles } from 'lucide-react';
 import type { InstagramAccount } from '../../services/instaApi';
 import type { AutoQueueInboxLayout } from '../../utils/autoQueueHelpers';
@@ -166,8 +166,8 @@ export default function AutoQueueToolbar({
           {windowLabel ?? 'Last 3d → Next 7d'}
           {scheduleZoneLabel ? ` · ${scheduleZoneLabel}` : ''}
         </span>
-        <select
-          className="aq-input aq-input--compact"
+        <NativeSelect
+          size="xs"
           aria-label="Filter slots by account"
           value={slotFilterAccount}
           onChange={(e) => onChangeSlotFilterAccount(e.target.value)}
@@ -178,34 +178,37 @@ export default function AutoQueueToolbar({
               {acc.handle}
             </option>
           ))}
-        </select>
-        <button
-          type="button"
-          className="aq-btn aq-btn--sm"
+        </NativeSelect>
+        <Button
+          size="xs"
+          variant="default"
           onClick={onRefreshSlots}
           disabled={isFetchingSlots}
           title="Refresh queue slots"
+          leftSection={
+            <RefreshCw
+              size={13}
+              className={isFetchingSlots ? 'auto-icon-spin' : ''}
+              aria-hidden="true"
+            />
+          }
         >
-          <RefreshCw
-            size={13}
-            className={isFetchingSlots ? 'auto-icon-spin' : ''}
-            aria-hidden="true"
-          />
           Refresh
-        </button>
-        <button
-          type="button"
-          className="aq-btn aq-btn--primary aq-btn--sm"
+        </Button>
+        <Button
+          size="xs"
           disabled={!canRunToolbarTrigger || isTriggering}
           onClick={onTrigger}
+          leftSection={
+            isTriggering ? (
+              <Loader2 size={13} className="auto-icon-spin" aria-hidden="true" />
+            ) : (
+              <Sparkles size={13} aria-hidden="true" />
+            )
+          }
         >
-          {isTriggering ? (
-            <Loader2 size={13} className="auto-icon-spin" aria-hidden="true" />
-          ) : (
-            <Sparkles size={13} aria-hidden="true" />
-          )}
           {useMultiRunAll ? 'Run All Tomorrow' : 'Generate Tomorrow Now'}
-        </button>
+        </Button>
       </div>
     </div>
   );

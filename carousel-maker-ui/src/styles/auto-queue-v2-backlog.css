@@ -13,9 +13,9 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  border: 1px solid rgba(167, 139, 250, 0.38);
-  background: var(--aq-scheduled-soft, rgba(167, 139, 250, 0.14));
-  color: var(--aq-scheduled, var(--color-status-scheduled));
+  border: 1px solid var(--mantine-color-violet-4);
+  background: var(--aq-scheduled-soft, var(--mantine-color-violet-light));
+  color: var(--aq-scheduled, var(--mantine-color-violet-4));
   font-family: var(--aq-font-mono, var(--font-mono));
   font-size: 0.62rem;
   font-weight: 700;
@@ -28,8 +28,8 @@
 }
 
 .aq-insights-chip:hover {
-  border-color: var(--aq-scheduled, var(--color-status-scheduled));
-  background: rgba(167, 139, 250, 0.22);
+  border-color: var(--aq-scheduled, var(--mantine-color-violet-4));
+  background: var(--mantine-color-violet-light);
 }
 
 .aq-insights-chip:focus-visible {
@@ -42,8 +42,8 @@
 }
 
 .aq-insights-chip--static:hover {
-  border-color: rgba(167, 139, 250, 0.38);
-  background: var(--aq-scheduled-soft, rgba(167, 139, 250, 0.14));
+  border-color: var(--mantine-color-violet-4);
+  background: var(--aq-scheduled-soft, var(--mantine-color-violet-light));
 }
 
 /* Topic Backlog Priority Reorder & Inline Edit */
@@ -51,11 +51,6 @@
   display: inline-flex;
   align-items: center;
   gap: 3px;
-}
-
-.aq-topic-icon-btn {
-  padding: 5px 6px;
-  min-width: 28px;
 }
 
 .aq-topic-row--editing {
@@ -98,12 +93,11 @@
   position: fixed;
   inset: 0;
   z-index: 105;
-  background: rgba(5, 7, 12, 0.76);
+  background: rgba(0, 0, 0, 0.72);
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 16px;
-  backdrop-filter: blur(2px);
 }
 
 .aq-modal {
@@ -111,13 +105,13 @@
   max-height: min(86vh, 760px);
   display: flex;
   flex-direction: column;
-  background: var(--aq-primary, var(--color-primary));
-  border: 1px solid var(--aq-border-strong, #334155);
-  border-radius: var(--aq-radius-md, 12px);
+  background: var(--aq-primary, var(--mantine-color-body));
+  border: 1px solid var(--aq-border-strong, var(--mantine-color-default-border));
+  border-radius: var(--aq-radius-md, var(--mantine-radius-default));
   box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6);
   overflow: hidden;
-  color: var(--aq-text, var(--color-neutral-bright));
-  font-family: var(--aq-font-ui, var(--font-headings));
+  color: var(--aq-text, var(--mantine-color-text));
+  font-family: var(--aq-font-ui, var(--mantine-font-family));
 }
 
 .aq-modal-head {
@@ -126,8 +120,8 @@
   justify-content: space-between;
   gap: 10px;
   padding: 12px 16px;
-  background: var(--aq-nav, var(--color-shell-nav));
-  border-bottom: 1px solid var(--aq-border, #222d40);
+  background: var(--aq-nav, var(--mantine-color-dark-7));
+  border-bottom: 1px solid var(--aq-border, var(--mantine-color-default-border));
 }
 
 .aq-modal-title-group {
@@ -162,8 +156,8 @@
   gap: 10px;
   flex-wrap: wrap;
   padding: 12px 16px;
-  background: var(--aq-nav, var(--color-shell-nav));
-  border-top: 1px solid var(--aq-border, #222d40);
+  background: var(--aq-nav, var(--mantine-color-dark-7));
+  border-top: 1px solid var(--aq-border, var(--mantine-color-default-border));
 }
 
 .aq-invent-list {
@@ -178,8 +172,8 @@
   gap: 10px;
   padding: 10px 12px;
   border-radius: var(--aq-radius-sm, 8px);
-  border: 1px solid var(--aq-border, #222d40);
-  background: var(--aq-nav, var(--color-shell-nav));
+  border: 1px solid var(--aq-border, var(--mantine-color-default-border));
+  background: var(--aq-nav, var(--mantine-color-dark-7));
   transition: border-color 0.15s ease, opacity 0.15s ease;
 }
 
@@ -220,9 +214,9 @@
 }
 
 .aq-invent-empty {
-  border: 1px dashed var(--aq-border-strong, #334155);
-  border-radius: var(--aq-radius-md, 12px);
-  background: var(--aq-card, var(--color-shell-card-solid));
+  border: 1px dashed var(--aq-border-strong, var(--mantine-color-default-border));
+  border-radius: var(--aq-radius-md, var(--mantine-radius-default));
+  background: var(--aq-card, var(--mantine-color-dark-6));
   padding: 28px 18px;
   text-align: center;
   display: flex;
@@ -248,7 +242,6 @@
     grid-column: 1 / -1;
   }
 
-  .aq-topic-icon-btn,
   .aq-insights-chip {
     min-height: 44px;
     padding-inline: 10px;

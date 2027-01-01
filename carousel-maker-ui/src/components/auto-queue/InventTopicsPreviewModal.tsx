@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Modal } from '@mantine/core';
+import { ActionIcon, Alert, Button, Checkbox, Modal, TextInput } from '@mantine/core';
 import { AlertTriangle, Loader2, RefreshCw, Save, Sparkles, X } from 'lucide-react';
 import type { InventedTopicItem } from '../../services/autoQueueApi';
 import type { DeckFormat } from '../../services/instaApi';
@@ -131,46 +131,43 @@ export default function InventTopicsPreviewModal({
             </h2>
             {contextSummary && <span className="aq-muted">{contextSummary}</span>}
           </div>
-          <button
-            type="button"
-            className="aq-btn aq-btn--ghost aq-btn--sm"
+          <ActionIcon
+            variant="subtle"
+            size="sm"
             aria-label="Close preview modal without saving"
             disabled={isSaving}
             onClick={onClose}
             data-autofocus
           >
             <X size={15} aria-hidden="true" />
-          </button>
+          </ActionIcon>
         </div>
 
         <div className="aq-modal-body">
           {isQuotaBlocked && (
-            <div className="aq-banner aq-banner--warn aq-banner--full" role="status">
-              <div className="aq-banner-body">
-                <strong>
-                  <AlertTriangle size={14} aria-hidden="true" />
-                  Gemini quota reached — preview kept open
-                </strong>
-                <span>
-                  Wait before regenerating: retry in{' '}
-                  <strong className="aq-mono">
-                    {formatCountdownSeconds(retryCountdownSeconds)}
-                  </strong>
-                  . You can still edit and save existing suggestions.
-                </span>
-              </div>
-            </div>
+            <Alert
+              color="yellow"
+              variant="light"
+              role="status"
+              icon={<AlertTriangle size={14} aria-hidden="true" />}
+              title="Gemini quota reached — preview kept open"
+            >
+              Wait before regenerating: retry in{' '}
+              <strong className="aq-mono">
+                {formatCountdownSeconds(retryCountdownSeconds)}
+              </strong>
+              . You can still edit and save existing suggestions.
+            </Alert>
           )}
 
           {errorMessage && (
-            <div className="aq-banner aq-banner--err aq-banner--full" role="alert">
-              <div className="aq-banner-body">
-                <strong>
-                  <AlertTriangle size={14} aria-hidden="true" />
-                  {errorMessage}
-                </strong>
-              </div>
-            </div>
+            <Alert
+              color="red"
+              variant="light"
+              icon={<AlertTriangle size={14} aria-hidden="true" />}
+            >
+              {errorMessage}
+            </Alert>
           )}
 
           {isLoading ? (
@@ -184,17 +181,17 @@ export default function InventTopicsPreviewModal({
                 No unique topic suggestions were returned. Nothing was added to your backlog.
               </span>
               {onRegenerate && (
-                <button
-                  type="button"
-                  className="aq-btn aq-btn--sm"
+                <Button
+                  size="xs"
+                  variant="default"
                   disabled={isQuotaBlocked || isSaving}
                   onClick={() => void onRegenerate()}
+                  leftSection={<RefreshCw size={13} aria-hidden="true" />}
                 >
-                  <RefreshCw size={13} aria-hidden="true" />
                   {isQuotaBlocked
                     ? `Retry in ${formatCountdownSeconds(retryCountdownSeconds)}`
                     : 'Try again'}
-                </button>
+                </Button>
               )}
             </div>
           ) : (
@@ -203,14 +200,14 @@ export default function InventTopicsPreviewModal({
                 <span className="aq-muted">
                   Nothing is saved until you confirm. Uncheck items to skip or edit titles inline.
                 </span>
-                <button
-                  type="button"
-                  className="aq-btn aq-btn--ghost aq-btn--sm"
+                <Button
+                  size="xs"
+                  variant="subtle"
                   disabled={isSaving}
                   onClick={toggleAll}
                 >
                   {allSelected ? 'Unselect all' : 'Select all'}
-                </button>
+                </Button>
               </div>
 
               <div className="aq-invent-list">
@@ -225,8 +222,8 @@ export default function InventTopicsPreviewModal({
                       key={item.clientId}
                       className={`aq-invent-item${item.selected ? '' : ' aq-invent-item--unchecked'}${isBlank ? ' aq-invent-item--invalid' : ''}`}
                     >
-                      <input
-                        type="checkbox"
+                      <Checkbox
+                        size="xs"
                         className="aq-invent-check"
                         checked={item.selected}
                         disabled={isSaving}
@@ -234,9 +231,8 @@ export default function InventTopicsPreviewModal({
                         onChange={() => toggleItem(item.clientId)}
                       />
                       <div className="aq-invent-item-body">
-                        <input
-                          type="text"
-                          className="aq-input"
+                        <TextInput
+                          size="xs"
                           value={item.topic}
                           disabled={isSaving}
                           aria-label={`Topic title for suggestion ${idx + 1}`}
@@ -269,50 +265,53 @@ export default function InventTopicsPreviewModal({
         <div className="aq-modal-foot">
           <div className="aq-actions">
             {onRegenerate && (
-              <button
-                type="button"
-                className="aq-btn aq-btn--sm"
+              <Button
+                size="xs"
+                variant="default"
                 disabled={isLoading || isSaving || isQuotaBlocked}
                 onClick={() => void onRegenerate()}
                 data-testid="aq-invent-modal-regenerate"
+                leftSection={
+                  isLoading ? (
+                    <Loader2 size={13} className="auto-icon-spin" aria-hidden="true" />
+                  ) : (
+                    <RefreshCw size={13} aria-hidden="true" />
+                  )
+                }
               >
-                {isLoading ? (
-                  <Loader2 size={13} className="auto-icon-spin" aria-hidden="true" />
-                ) : (
-                  <RefreshCw size={13} aria-hidden="true" />
-                )}
                 {isQuotaBlocked
                   ? `Retry in ${formatCountdownSeconds(retryCountdownSeconds)}`
                   : 'Regenerate'}
-              </button>
+              </Button>
             )}
           </div>
 
           <div className="aq-actions">
-            <button
-              type="button"
-              className="aq-btn aq-btn--ghost aq-btn--sm"
+            <Button
+              size="xs"
+              variant="subtle"
               disabled={isSaving}
               onClick={onClose}
             >
               Cancel
-            </button>
-            <button
-              type="button"
-              className="aq-btn aq-btn--primary aq-btn--sm"
+            </Button>
+            <Button
+              size="xs"
               disabled={selectedCount === 0 || hasBlankSelectedTitle || isLoading || isSaving}
               onClick={handleSave}
               data-testid="aq-invent-modal-save"
+              leftSection={
+                isSaving ? (
+                  <Loader2 size={13} className="auto-icon-spin" aria-hidden="true" />
+                ) : (
+                  <Save size={13} aria-hidden="true" />
+                )
+              }
             >
-              {isSaving ? (
-                <Loader2 size={13} className="auto-icon-spin" aria-hidden="true" />
-              ) : (
-                <Save size={13} aria-hidden="true" />
-              )}
               {selectedCount === 1
                 ? 'Save 1 Selected Topic'
                 : `Save ${selectedCount} Selected Topics`}
-            </button>
+            </Button>
           </div>
         </div>
     </Modal>

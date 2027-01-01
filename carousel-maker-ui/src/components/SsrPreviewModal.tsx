@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Modal } from '@mantine/core';
+import { Alert, Button, Group, Modal } from '@mantine/core';
 import type { CarouselData } from '../types/carousel';
 import {
   DEFAULT_BRAND_KIT_ID,
@@ -161,38 +161,43 @@ export default function SsrPreviewModal({
     >
 
         <div className="ssr-preview-controls">
-          <button
-            type="button"
-            className={`btn-toggle ${format === 'carousel' ? 'active' : ''}`}
-            onClick={() => setFormat('carousel')}
-            disabled={loading}
-          >
-            Carousel
-          </button>
-          <button
-            type="button"
-            className={`btn-toggle ${format === 'single' ? 'active' : ''}`}
-            onClick={() => setFormat('single')}
-            disabled={loading}
-          >
-            Single (Slide {activeSlideNumber})
-          </button>
-          <button
-            type="button"
-            className={`btn-toggle ${format === 'story' ? 'active' : ''}`}
-            onClick={() => setFormat('story')}
-            disabled={loading}
-          >
-            Story 9:16 (Slide {activeSlideNumber})
-          </button>
-          <button
-            type="button"
-            className="btn btn-sm"
-            onClick={() => void runPreview(format)}
-            disabled={loading}
-          >
-            {loading ? 'Rendering…' : 'Refresh SSR'}
-          </button>
+          <Group gap="xs" wrap="wrap">
+            <Button
+              size="xs"
+              variant={format === 'carousel' ? 'filled' : 'default'}
+              aria-pressed={format === 'carousel'}
+              onClick={() => setFormat('carousel')}
+              disabled={loading}
+            >
+              Carousel
+            </Button>
+            <Button
+              size="xs"
+              variant={format === 'single' ? 'filled' : 'default'}
+              aria-pressed={format === 'single'}
+              onClick={() => setFormat('single')}
+              disabled={loading}
+            >
+              Single (Slide {activeSlideNumber})
+            </Button>
+            <Button
+              size="xs"
+              variant={format === 'story' ? 'filled' : 'default'}
+              aria-pressed={format === 'story'}
+              onClick={() => setFormat('story')}
+              disabled={loading}
+            >
+              Story 9:16 (Slide {activeSlideNumber})
+            </Button>
+            <Button
+              size="xs"
+              variant="default"
+              onClick={() => void runPreview(format)}
+              disabled={loading}
+            >
+              {loading ? 'Rendering…' : 'Refresh SSR'}
+            </Button>
+          </Group>
           {preview && (
             <span className="ssr-preview-meta">
               {preview.slideCount} {preview.slideCount === 1 ? 'slide' : 'slides'} · {preview.format}
@@ -202,9 +207,9 @@ export default function SsrPreviewModal({
         </div>
 
         {error && (
-          <div role="alert" className="alert-banner" data-testid="ssr-preview-error">
-            <span>{error}</span>
-          </div>
+          <Alert color="red" variant="light" data-testid="ssr-preview-error">
+            {error}
+          </Alert>
         )}
 
         {(loading || preview) && (

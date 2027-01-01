@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useMemo, useRef, type ChangeEvent, type TouchEvent } from 'react';
-import { Tabs } from '@mantine/core';
+import { Alert, Button, Group, NativeSelect, Tabs } from '@mantine/core';
 import { jsonrepair } from 'jsonrepair';
+import { readStorage, writeStorage } from './utils/storage';
 import ConfirmDialog from './components/ConfirmDialog';
 
 // Constants & Types
@@ -101,22 +102,6 @@ const STORAGE_KEYS = {
   activeDraftId: 'carousel-maker-ui:activeDraftId',
   activeBrandKitId: 'carousel-maker-ui:activeBrandKitId',
 } as const;
-
-const readStorage = (key: string, fallback: string): string => {
-  try {
-    return localStorage.getItem(key) ?? fallback;
-  } catch {
-    return fallback;
-  }
-};
-
-const writeStorage = (key: string, value: string): void => {
-  try {
-    localStorage.setItem(key, value);
-  } catch {
-    // Ignore storage quota or private-mode errors
-  }
-};
 
 const typedPresets: Record<string, CarouselData> = {
   ...presets,
@@ -1087,44 +1072,36 @@ export default function App() {
 
         <main className="preview-area">
           {exportError && (
-            <div role="alert" className="alert-banner">
-              <span>{exportError}</span>
-              <button
-                type="button"
-                className="btn btn-sm"
-                onClick={() => setExportError(null)}
-                aria-label="Dismiss export error"
-              >
-                ✕
-              </button>
-            </div>
+            <Alert
+              color="red"
+              variant="light"
+              mb="sm"
+              withCloseButton
+              onClose={() => setExportError(null)}
+            >
+              {exportError}
+            </Alert>
           )}
 
           <div className="preview-header">
-            <div className="preview-title">
-              {isEmptyDeck
-                ? 'Slides Preview (Empty Deck)'
-                : deckSlides
-                  ? `Slides Preview (${effectiveTotalSlides} Slides · Variable Deck)`
-                  : 'Slides Preview (5 Slide System)'}
-            </div>
-
-            <div className="view-mode-selector">
-              <button
-                type="button"
-                className={`btn-toggle ${viewMode === 'grid' ? 'active' : ''}`}
+            <Group gap="xs">
+              <Button
+                size="xs"
+                variant={viewMode === 'grid' ? 'filled' : 'default'}
+                aria-pressed={viewMode === 'grid'}
                 onClick={() => setViewMode('grid')}
               >
                 Grid View
-              </button>
-              <button
-                type="button"
-                className={`btn-toggle ${viewMode === 'simulator' ? 'active' : ''}`}
+              </Button>
+              <Button
+                size="xs"
+                variant={viewMode === 'simulator' ? 'filled' : 'default'}
+                aria-pressed={viewMode === 'simulator'}
                 onClick={() => setViewMode('simulator')}
               >
                 Instagram Swiper
-              </button>
-            </div>
+              </Button>
+            </Group>
 
             <AspectRatioToggle
               value={aspectRatio}
@@ -1133,44 +1110,44 @@ export default function App() {
             />
 
             {aspectRatio === '9:16' && (
-              <button
-                type="button"
-                className={`btn btn-sm btn-safe-zone${showSafeZone ? ' is-active' : ''}`}
+              <Button
+                size="xs"
+                variant={showSafeZone ? 'light' : 'default'}
                 aria-pressed={showSafeZone}
                 data-testid="btn-toggle-safe-zone"
                 title="Toggle 250px Story safe-zone guides (always stripped on export)"
                 onClick={() => setShowSafeZone((prev) => !prev)}
               >
                 {showSafeZone ? 'Safe Zone: ON' : 'Safe Zone: OFF'}
-              </button>
+              </Button>
             )}
 
-            <button
-              type="button"
-              className="btn btn-sm"
+            <Button
+              size="xs"
+              variant="default"
               data-testid="btn-ssr-preview"
               disabled={isEmptyDeck || Boolean(jsonError)}
               onClick={() => setIsSsrPreviewOpen(true)}
               title="Preview actual server SSR HTML inside a sandboxed iframe"
             >
               Preview Actual SSR Render
-            </button>
+            </Button>
 
-            <button
-              type="button"
-              className="btn btn-sm"
+            <Button
+              size="xs"
+              variant="default"
               data-testid="btn-export-jpeg"
               disabled={isExporting || isEmptyDeck}
               onClick={() => exportSingleSlideJpeg(effectiveActiveSlide)}
               title="Export active slide as sRGB JPEG (<= 8 MB, chrome-free)"
             >
               Export JPEG
-            </button>
+            </Button>
 
             <div className="view-controls">
-              <select
+              <NativeSelect
                 id="download-single-select"
-                className="btn-select"
+                size="xs"
                 aria-label="Download single slide"
                 disabled={isExporting}
                 onChange={(e) => {
@@ -1179,42 +1156,40 @@ export default function App() {
                     e.target.value = '';
                   }
                 }}
-              >
-                <option value="">Download Single Slide (PNG)…</option>
-                {deckSlides ? (
-                  deckSlides.map((block, idx) => (
-                    <option key={`${block.type}-${idx}`} value={String(idx + 1)}>
-                      Slide {idx + 1} ({SLIDE_BLOCK_META[block.type].label})
-                    </option>
-                  ))
-                ) : (
-                  <>
-                    <option value="1">Slide 1 (GitHub Repo Card)</option>
-                    <option value="2">Slide 2 (Problem &amp; Solution)</option>
-                    <option value="3">Slide 3 (Simplicity: Before / After)</option>
-                    <option value="4">Slide 4 (Integration Highlights)</option>
-                    <option value="5">Slide 5 (Get Started &amp; CTAs)</option>
-                  </>
-                )}
-              </select>
-              <button type="button" className="btn btn-sm" id="btn-scale-toggle" onClick={toggleScaling}>
+                data={[
+                  { value: '', label: 'Download Single Slide (PNG)…' },
+                  ...(deckSlides
+                    ? deckSlides.map((block, idx) => ({
+                        value: String(idx + 1),
+                        label: `Slide ${idx + 1} (${SLIDE_BLOCK_META[block.type].label})`,
+                      }))
+                    : [
+                        { value: '1', label: 'Slide 1 (GitHub Repo Card)' },
+                        { value: '2', label: 'Slide 2 (Problem & Solution)' },
+                        { value: '3', label: 'Slide 3 (Simplicity: Before / After)' },
+                        { value: '4', label: 'Slide 4 (Integration Highlights)' },
+                        { value: '5', label: 'Slide 5 (Get Started & CTAs)' },
+                      ]),
+                ]}
+              />
+              <Button size="xs" variant="default" id="btn-scale-toggle" onClick={toggleScaling}>
                 {isScalingActive
                   ? `Toggle Actual Size (${formatSlideDimensions(aspectRatio)})`
                   : 'Toggle Fit to Screen'}
-              </button>
+              </Button>
             </div>
           </div>
 
           {viewMode === 'simulator' && (
             <div className="simulator-navigation">
-              <button
-                type="button"
-                className="btn-nav"
+              <Button
+                size="xs"
+                variant="default"
                 disabled={effectiveActiveSlide === 1}
                 onClick={() => setActiveSlide((prev) => Math.max(1, Math.min(prev, effectiveTotalSlides) - 1))}
               >
                 ← Prev
-              </button>
+              </Button>
               <div className="simulator-center">
                 <span className="simulator-indicator">
                   Slide {effectiveActiveSlide} of {effectiveTotalSlides}
@@ -1236,14 +1211,14 @@ export default function App() {
                   })}
                 </div>
               </div>
-              <button
-                type="button"
-                className="btn-nav"
+              <Button
+                size="xs"
+                variant="default"
                 disabled={effectiveActiveSlide === effectiveTotalSlides}
                 onClick={() => setActiveSlide((prev) => Math.min(effectiveTotalSlides, prev + 1))}
               >
                 Next →
-              </button>
+              </Button>
             </div>
           )}
 

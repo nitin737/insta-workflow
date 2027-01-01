@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Drawer } from '@mantine/core';
+import { Badge, Button, Drawer } from '@mantine/core';
 import { ArrowLeft } from 'lucide-react';
 import type { AutoQueueSchedule, AutoQueueSlot } from '../../services/autoQueueApi';
 import type { DeckFormat, InstagramAccount } from '../../services/instaApi';
@@ -138,20 +138,20 @@ export default function ReviewDesk({
 
       {slotsByDay.length === 0 && isFiltered ? (
         <div className="aq-empty-box" data-testid="aq-filtered-empty">
-          <span className="aq-badge aq-badge--neutral">0 MATCHES</span>
+          <Badge size="xs" variant="light" color="gray">0 MATCHES</Badge>
           <h3>No slots match your filters</h3>
           <p className="aq-muted aq-empty-desc">
             Try widening your status, format, or search query to see scheduled slots.
           </p>
           {onClearFilters && (
-            <button
-              type="button"
-              className="aq-btn aq-btn--sm"
+            <Button
+              size="xs"
+              variant="default"
               onClick={onClearFilters}
               data-testid="aq-filtered-empty-clear"
             >
               Clear filters
-            </button>
+            </Button>
           )}
         </div>
       ) : (
@@ -264,15 +264,15 @@ export default function ReviewDesk({
           data-testid="aq-mobile-sheet"
         >
           <div className="aq-mobile-sheet-head">
-            <button
-              type="button"
-              className="aq-btn aq-btn--sm aq-btn--ghost"
+            <Button
+              size="xs"
+              variant="subtle"
               onClick={onCloseMobileSheet}
               data-autofocus
+              leftSection={<ArrowLeft size={14} aria-hidden="true" />}
             >
-              <ArrowLeft size={14} aria-hidden="true" />
               Back to Inbox
-            </button>
+            </Button>
             <SlotBadge slot={selectedSlot} />
           </div>
           <div className="aq-mobile-sheet-body">

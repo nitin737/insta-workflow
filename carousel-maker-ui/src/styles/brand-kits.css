@@ -1,9 +1,9 @@
 /* Brand Kit Bar & Editor Modal (scoped Go-AI Tech Neon tokens; never leaks to shell :root) */
 
 .brand-kit-card {
-  background-color: rgba(17, 24, 39, 0.72);
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--rounded-sm);
+  background-color: var(--mantine-color-dark-6);
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: var(--mantine-radius-default);
   padding: 14px;
   display: flex;
   flex-direction: column;
@@ -28,7 +28,7 @@
   width: 32px;
   height: 32px;
   border-radius: var(--rounded-sm);
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  border: 1px solid var(--mantine-color-default-border);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -76,7 +76,7 @@
   height: 9px;
   border-radius: 9999px;
   display: inline-block;
-  border: 1px solid rgba(255, 255, 255, 0.25);
+  border: 1px solid var(--mantine-color-default-border);
   flex-shrink: 0;
 }
 
@@ -111,13 +111,13 @@
 
 .brand-kit-skeleton {
   height: 44px;
-  border-radius: var(--rounded-sm);
-  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--mantine-radius-default);
+  border: 1px solid var(--mantine-color-default-border);
   background: linear-gradient(
     90deg,
-    rgba(30, 41, 59, 0.45) 25%,
-    rgba(51, 65, 85, 0.55) 50%,
-    rgba(30, 41, 59, 0.45) 75%
+    var(--mantine-color-dark-6) 25%,
+    var(--mantine-color-dark-5) 50%,
+    var(--mantine-color-dark-6) 75%
   );
   background-size: 200% 100%;
   animation: brandKitShimmer 1.4s ease-in-out infinite;
@@ -137,10 +137,10 @@
 }
 
 .brand-kit-empty-state {
-  border: 1px dashed var(--color-border-subtle);
-  border-radius: var(--rounded-sm);
+  border: 1px dashed var(--mantine-color-default-border);
+  border-radius: var(--mantine-radius-default);
   padding: 12px;
-  background: rgba(15, 23, 42, 0.5);
+  background: var(--mantine-color-dark-7);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -158,11 +158,11 @@
   flex-direction: column;
   gap: 7px;
   padding: 8px 10px;
-  border-radius: var(--rounded-sm);
-  border: 1px solid rgba(245, 158, 11, 0.45);
-  background: rgba(245, 158, 11, 0.12);
-  color: #fde68a;
-  font-family: var(--font-mono);
+  border-radius: var(--mantine-radius-default);
+  border: 1px solid var(--mantine-color-yellow-5);
+  background: var(--mantine-color-yellow-light);
+  color: var(--mantine-color-yellow-5);
+  font-family: var(--mantine-font-family-monospace);
   font-size: 0.72rem;
   line-height: 1.4;
 }
@@ -180,9 +180,9 @@
   gap: 10px;
   flex-wrap: wrap;
   padding: 9px 11px;
-  border-radius: var(--rounded-sm);
-  border: 1px solid var(--color-border-subtle);
-  background: rgba(15, 23, 42, 0.65);
+  border-radius: var(--mantine-radius-default);
+  border: 1px solid var(--mantine-color-default-border);
+  background: var(--mantine-color-dark-7);
 }
 
 .brand-kit-contrast-preview {
@@ -196,7 +196,7 @@
   width: 38px;
   height: 28px;
   border-radius: var(--rounded-sm);
-  border: 1px solid rgba(255, 255, 255, 0.18);
+  border: 1px solid var(--mantine-color-default-border);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -225,22 +225,22 @@
 }
 
 .brand-kit-contrast-badge--pass {
-  color: #a7f3d0;
-  background: rgba(16, 185, 129, 0.16);
-  border: 1px solid rgba(52, 211, 153, 0.45);
+  color: var(--mantine-color-teal-5);
+  background: var(--mantine-color-teal-light);
+  border: 1px solid var(--mantine-color-teal-5);
 }
 
 .brand-kit-contrast-badge--warn {
-  color: #fde68a;
-  background: rgba(245, 158, 11, 0.16);
-  border: 1px solid rgba(245, 158, 11, 0.5);
+  color: var(--mantine-color-yellow-5);
+  background: var(--mantine-color-yellow-light);
+  border: 1px solid var(--mantine-color-yellow-5);
 }
 
 .brand-kit-contrast-tip {
   width: 100%;
-  font-family: var(--font-mono);
+  font-family: var(--mantine-font-family-monospace);
   font-size: 0.7rem;
-  color: #fde68a;
+  color: var(--mantine-color-yellow-5);
 }
 
 .brand-kit-list-guard-note {
@@ -319,22 +319,22 @@
   align-items: flex-start;
   gap: 6px;
   padding: 9px;
-  border-radius: var(--rounded-sm);
-  border: 1px solid var(--color-border-subtle);
-  background: rgba(15, 23, 42, 0.55);
-  color: var(--color-neutral-bright);
+  border-radius: var(--mantine-radius-default);
+  border: 1px solid var(--mantine-color-default-border);
+  background: var(--mantine-color-dark-7);
+  color: var(--mantine-color-text);
   text-align: left;
   cursor: pointer;
   transition: border-color 140ms ease, background 140ms ease;
 }
 
 .brand-kit-preset-card:hover {
-  border-color: rgba(34, 211, 238, 0.55);
+  border-color: var(--mantine-primary-color-filled);
 }
 
 .brand-kit-preset-card.is-selected {
-  border-color: var(--color-tertiary);
-  background: rgba(0, 173, 216, 0.1);
+  border-color: var(--mantine-primary-color-filled);
+  background: var(--mantine-primary-color-light);
 }
 
 .brand-kit-preset-preview {
@@ -389,16 +389,16 @@
   gap: 5px;
   padding: 4px 9px;
   border-radius: 9999px;
-  border: 1px solid var(--color-border-subtle);
-  background: rgba(15, 23, 42, 0.6);
-  color: var(--color-text-secondary);
-  font-family: var(--font-mono);
+  border: 1px solid var(--mantine-color-default-border);
+  background: var(--mantine-color-dark-7);
+  color: var(--mantine-color-dimmed);
+  font-family: var(--mantine-font-family-monospace);
   font-size: 0.68rem;
   cursor: pointer;
 }
 
 .brand-kit-accent-chip.is-selected {
-  border-color: var(--color-tertiary);
-  color: var(--color-neutral-bright);
+  border-color: var(--mantine-primary-color-filled);
+  color: var(--mantine-color-text);
 }
 

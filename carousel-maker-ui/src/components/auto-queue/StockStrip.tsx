@@ -1,3 +1,4 @@
+import { Button } from '@mantine/core';
 import { Loader2, Wand2 } from 'lucide-react';
 import type { DeckFormat } from '../../services/instaApi';
 import {
@@ -86,30 +87,31 @@ export default function StockStrip({
 
       <div className="aq-actions">
         {showManageButton && (
-          <button
-            type="button"
-            className="aq-btn aq-btn--sm"
+          <Button
+            size="xs"
+            variant="default"
             onClick={() => onJumpToBacklog('')}
           >
             Manage Backlog
-          </button>
+          </Button>
         )}
         {firstLowFormat && (
-          <button
-            type="button"
-            className="aq-btn aq-btn--sm aq-btn--primary"
+          <Button
+            size="xs"
             disabled={isInventingTopics || isQuotaBlocked}
             onClick={() => onInventLowFormat(firstLowFormat, 2)}
+            leftSection={
+              isInventingTopics ? (
+                <Loader2 size={13} className="auto-icon-spin" aria-hidden="true" />
+              ) : (
+                <Wand2 size={13} aria-hidden="true" />
+              )
+            }
           >
-            {isInventingTopics ? (
-              <Loader2 size={13} className="auto-icon-spin" aria-hidden="true" />
-            ) : (
-              <Wand2 size={13} aria-hidden="true" />
-            )}
             {isQuotaBlocked
               ? `Retry in ${formatCountdownSeconds(retryCountdownSeconds)}`
               : (onInventPreviewLabel ?? `Invent 2 ${firstLowFormat}`)}
-          </button>
+          </Button>
         )}
       </div>
     </div>

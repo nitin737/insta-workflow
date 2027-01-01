@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { Alert, Badge, Button, Group, Skeleton, Stack } from '@mantine/core';
 import { AlertTriangle, CheckCircle2, ExternalLink, Loader2, Sparkles } from 'lucide-react';
 import {
   useAutoQueueController,
@@ -25,28 +26,24 @@ export default function AutoQueuePanel(props: AutoQueuePanelProps = {}) {
   const renderUnsavedBar = () => {
     if (!c.pendingNav) return null;
     return (
-      <div className="aq-banner aq-banner--warn" role="alert">
-        <div className="aq-banner-body">
-          <strong>You have unsaved schedule changes.</strong>
+      <Alert
+        color="yellow"
+        variant="light"
+        icon={<AlertTriangle size={14} aria-hidden="true" />}
+        title="You have unsaved schedule changes."
+      >
+        <Group justify="space-between" align="center" gap="xs" wrap="wrap">
           <span>Discard edits and switch?</span>
-        </div>
-        <div className="aq-banner-actions">
-          <button
-            type="button"
-            className="aq-btn aq-btn--sm aq-btn--danger"
-            onClick={c.discardAndProceed}
-          >
-            Discard &amp; Switch
-          </button>
-          <button
-            type="button"
-            className="aq-btn aq-btn--sm aq-btn--ghost"
-            onClick={c.cancelPendingNav}
-          >
-            Keep Editing
-          </button>
-        </div>
-      </div>
+          <Group gap="xs">
+            <Button size="xs" color="red" onClick={c.discardAndProceed}>
+              Discard &amp; Switch
+            </Button>
+            <Button size="xs" variant="subtle" onClick={c.cancelPendingNav}>
+              Keep Editing
+            </Button>
+          </Group>
+        </Group>
+      </Alert>
     );
   };
 
@@ -54,77 +51,77 @@ export default function AutoQueuePanel(props: AutoQueuePanelProps = {}) {
     if (c.accounts.length === 0) {
       return (
         <div className="aq-empty-box">
-          <span className="aq-badge aq-badge--warning">STEP 1 OF 2</span>
+          <Badge size="xs" variant="light" color="yellow">STEP 1 OF 2</Badge>
           <h3>Connect an Instagram account first</h3>
           <p className="aq-muted aq-empty-desc">
             Daily Auto-Queue runs per account so each handle gets its own daily slot rotation and
             Brand Kit.
           </p>
-          <button
-            type="button"
-            className="aq-btn aq-btn--primary"
+          <Button
+            size="sm"
             onClick={() => c.openAccountsModal()}
           >
             Manage Accounts
-          </button>
+          </Button>
         </div>
       );
     }
     if (c.schedules.length === 0) {
       return (
         <div className="aq-empty-box">
-          <span className="aq-badge aq-badge--info">STEP 2 OF 2</span>
+          <Badge size="xs" variant="light" color="cyan">STEP 2 OF 2</Badge>
           <h3>No daily schedule configured yet</h3>
           <p className="aq-muted aq-empty-desc">
             Save your night-before generation time and mixed rotation to start queuing
             tomorrow&apos;s carousels.
           </p>
-          <button
-            type="button"
-            className="aq-btn aq-btn--primary"
+          <Button
+            size="sm"
             onClick={() => c.requestSubTab('schedule')}
           >
             Configure Schedule
-          </button>
+          </Button>
         </div>
       );
     }
     if (c.slotFilterAccount !== 'ALL') {
       return (
         <div className="aq-empty-box">
-          <span className="aq-badge aq-badge--neutral">0 MATCHES</span>
+          <Badge size="xs" variant="light" color="gray">0 MATCHES</Badge>
           <h3>No slots match the active account filter</h3>
-          <button
-            type="button"
-            className="aq-btn aq-btn--sm"
+          <Button
+            size="xs"
+            variant="default"
             onClick={() => c.setSlotFilterAccount('ALL')}
           >
             Clear filter
-          </button>
+          </Button>
         </div>
       );
     }
     return (
       <div className="aq-empty-box">
-        <span className="aq-badge aq-badge--success">ALL CAUGHT UP</span>
+        <Badge size="xs" variant="light" color="teal">ALL CAUGHT UP</Badge>
         <h3>No pending slots in the {c.windowLabel} window</h3>
         <p className="aq-muted aq-empty-desc">
           Next night-before generation runs automatically at{' '}
           <strong>{c.broadcastCornerLabel}</strong> ({c.scheduleZoneLabel}).
         </p>
-        <button
-          type="button"
-          className="aq-btn aq-btn--sm"
+        <Button
+          size="xs"
+          variant="default"
           disabled={!c.canTriggerSelectedAccount || c.isTriggering}
           onClick={() => void c.handleTriggerTomorrow()}
+          leftSection={
+            c.isTriggering ? (
+              <Loader2 size={13} className="auto-icon-spin" aria-hidden="true" />
+            ) : (
+              <Sparkles size={13} aria-hidden="true" />
+            )
+          }
         >
-          {c.isTriggering ? (
-            <Loader2 size={13} className="auto-icon-spin" aria-hidden="true" />
-          ) : (
-            <Sparkles size={13} aria-hidden="true" />
-          )}
           Generate Tomorrow Now
-        </button>
+        </Button>
       </div>
     );
   };
@@ -155,68 +152,72 @@ export default function AutoQueuePanel(props: AutoQueuePanelProps = {}) {
     <div className="aq-workspace" data-testid="auto-queue-panel">
       {/* Feedback & Live Gemini 429 Countdown */}
       {c.feedbackError && (
-        <div role="alert" className="aq-banner aq-banner--err" data-testid="aq-error-banner">
-          <div className="aq-banner-body">
-            <strong>
-              <AlertTriangle size={14} aria-hidden="true" />
-              {c.feedbackError}
-            </strong>
-            {(c.feedbackErrorCode || c.feedbackQuotaMeta.length > 0 || c.quotaBannerActive) && (
-              <div className="aq-banner-meta">
-                {c.feedbackErrorCode && (
-                  <span className="aq-badge aq-badge--danger">{c.feedbackErrorCode}</span>
-                )}
-                {c.feedbackQuotaMeta.map((meta) => (
-                  <span key={meta} className="aq-badge aq-badge--neutral">
-                    {meta}
-                  </span>
-                ))}
-                {c.quotaBannerActive && (
-                  <span
-                    className={`aq-badge ${c.isQuotaBlocked ? 'aq-badge--warning' : 'aq-badge--success'}`}
-                  >
-                    {c.isQuotaBlocked
-                      ? `RETRY IN: ${formatCountdownSeconds(c.retryCountdownSeconds)}`
-                      : 'READY TO RETRY'}
-                  </span>
-                )}
-              </div>
-            )}
-          </div>
-          <div className="aq-banner-actions">
-            {c.feedbackError.includes('Publish Queue') && c.selectedSlot?.jobId && (
-              <Link
-                to={`/queue?jobId=${encodeURIComponent(c.selectedSlot.jobId)}`}
-                className="aq-btn aq-btn--sm"
-                data-testid="aq-error-open-queue"
-              >
-                <ExternalLink size={12} aria-hidden="true" />
-                Open in Queue
-              </Link>
-            )}
-            <button type="button" className="aq-btn aq-btn--sm aq-btn--ghost" onClick={c.dismissError}>
-              Dismiss
-            </button>
-          </div>
-        </div>
+        <Alert
+          color="red"
+          variant="light"
+          icon={<AlertTriangle size={14} aria-hidden="true" />}
+          data-testid="aq-error-banner"
+        >
+          <Group justify="space-between" align="flex-start" gap="sm" wrap="wrap">
+            <Stack gap={6}>
+              <strong>{c.feedbackError}</strong>
+              {(c.feedbackErrorCode || c.feedbackQuotaMeta.length > 0 || c.quotaBannerActive) && (
+                <Group gap={6} wrap="wrap">
+                  {c.feedbackErrorCode && (
+                    <Badge size="xs" variant="light" color="red">{c.feedbackErrorCode}</Badge>
+                  )}
+                  {c.feedbackQuotaMeta.map((meta) => (
+                    <Badge key={meta} size="xs" variant="light" color="gray">
+                      {meta}
+                    </Badge>
+                  ))}
+                  {c.quotaBannerActive && (
+                    <Badge
+                      size="xs"
+                      variant="light"
+                      color={c.isQuotaBlocked ? 'yellow' : 'teal'}
+                    >
+                      {c.isQuotaBlocked
+                        ? `RETRY IN: ${formatCountdownSeconds(c.retryCountdownSeconds)}`
+                        : 'READY TO RETRY'}
+                    </Badge>
+                  )}
+                </Group>
+              )}
+            </Stack>
+            <Group gap="xs">
+              {c.feedbackError.includes('Publish Queue') && c.selectedSlot?.jobId && (
+                <Button
+                  component={Link}
+                  to={`/queue?jobId=${encodeURIComponent(c.selectedSlot.jobId)}`}
+                  size="xs"
+                  variant="default"
+                  leftSection={<ExternalLink size={12} aria-hidden="true" />}
+                  data-testid="aq-error-open-queue"
+                >
+                  Open in Queue
+                </Button>
+              )}
+              <Button size="xs" variant="subtle" onClick={c.dismissError}>
+                Dismiss
+              </Button>
+            </Group>
+          </Group>
+        </Alert>
       )}
 
       {c.feedbackNotice && !c.feedbackError && (
-        <div role="status" aria-live="polite" className="aq-banner aq-banner--ok">
-          <div className="aq-banner-body">
-            <span>
-              <CheckCircle2 size={14} aria-hidden="true" />
-              {c.feedbackNotice}
-            </span>
-          </div>
-          <button
-            type="button"
-            className="aq-btn aq-btn--sm aq-btn--ghost"
-            onClick={c.dismissNotice}
-          >
-            Dismiss
-          </button>
-        </div>
+        <Alert
+          color="teal"
+          variant="light"
+          role="status"
+          aria-live="polite"
+          icon={<CheckCircle2 size={14} aria-hidden="true" />}
+          withCloseButton
+          onClose={c.dismissNotice}
+        >
+          {c.feedbackNotice}
+        </Alert>
       )}
 
       <AutoQueueToolbar
@@ -282,22 +283,24 @@ export default function AutoQueuePanel(props: AutoQueuePanelProps = {}) {
                   aria-hidden="true"
                 >
                   <div className="aq-bcast-corner">
-                    <div className="aq-skeleton aq-skeleton-line aq-skeleton-line--meta" />
+                    <Skeleton height={12} width="70%" radius="sm" />
                   </div>
                   {Array.from({ length: Math.max(2, c.visibleAccounts.length || 2) }).map(
                     (_, colIdx) => (
                       <div key={`skel-head-${colIdx}`} className="aq-bcast-col-head">
-                        <div className="aq-skeleton-stack">
-                          <div className="aq-skeleton aq-skeleton-line aq-skeleton-line--title" />
-                          <div className="aq-skeleton aq-skeleton-line aq-skeleton-line--meta" />
-                        </div>
+                        <Stack gap={6}>
+                          <Skeleton height={14} width="65%" radius="sm" />
+                          <Skeleton height={10} width="45%" radius="sm" />
+                        </Stack>
                       </div>
                     ),
                   )}
                   {Array.from({ length: 2 }).flatMap((_, rowIdx) => [
                     <div key={`skel-time-${rowIdx}`} className="aq-bcast-time-cell">
-                      <div className="aq-skeleton aq-skeleton-line aq-skeleton-line--title" />
-                      <div className="aq-skeleton aq-skeleton-line aq-skeleton-line--meta" />
+                      <Stack gap={6}>
+                        <Skeleton height={14} width="60%" radius="sm" />
+                        <Skeleton height={10} width="40%" radius="sm" />
+                      </Stack>
                     </div>,
                     ...Array.from({ length: Math.max(2, c.visibleAccounts.length || 2) }).map(
                       (__, colIdx) => (
@@ -305,16 +308,16 @@ export default function AutoQueuePanel(props: AutoQueuePanelProps = {}) {
                           key={`skel-cell-${rowIdx}-${colIdx}`}
                           className="aq-skeleton-card aq-skeleton-card--grid"
                         >
-                          <div className="aq-skeleton-pair">
-                            <div className="aq-skeleton aq-skeleton-badge" />
-                            <div className="aq-skeleton aq-skeleton-badge" />
-                          </div>
-                          <div className="aq-skeleton-thumbs">
+                          <Group gap="xs">
+                            <Skeleton height={18} width={64} radius="xl" />
+                            <Skeleton height={18} width={54} radius="xl" />
+                          </Group>
+                          <Group gap={6}>
                             {[0, 1, 2, 3].map((thumbIdx) => (
-                              <div key={thumbIdx} className="aq-skeleton aq-skeleton-thumb" />
+                              <Skeleton key={thumbIdx} height={44} width={36} radius="sm" />
                             ))}
-                          </div>
-                          <div className="aq-skeleton aq-skeleton-line aq-skeleton-line--title" />
+                          </Group>
+                          <Skeleton height={14} width="75%" radius="sm" />
                         </div>
                       ),
                     ),
@@ -329,34 +332,34 @@ export default function AutoQueuePanel(props: AutoQueuePanelProps = {}) {
                 data-testid="aq-slots-skeleton"
               >
                 <span className="aq-sr-only">Loading Auto-Queue slots…</span>
-                <div aria-hidden="true">
+                <Stack gap="xs" aria-hidden="true">
                   {[0, 1, 2, 3].map((idx) => (
                     <div key={`skel-desk-${idx}`} className="aq-skeleton-card aq-skeleton-card--desk">
-                      <div className="aq-skeleton-pair">
-                        <div className="aq-skeleton aq-skeleton-line aq-skeleton-line--short" />
-                        <div className="aq-skeleton aq-skeleton-badge" />
-                      </div>
-                      <div className="aq-skeleton aq-skeleton-line aq-skeleton-line--title" />
-                      <div className="aq-skeleton aq-skeleton-line aq-skeleton-line--meta" />
+                      <Group justify="space-between" mb={6}>
+                        <Skeleton height={12} width={72} radius="sm" />
+                        <Skeleton height={18} width={64} radius="xl" />
+                      </Group>
+                      <Skeleton height={14} width="80%" radius="sm" mb={6} />
+                      <Skeleton height={10} width="50%" radius="sm" />
                     </div>
                   ))}
-                </div>
+                </Stack>
                 <div
                   className="aq-skeleton-card aq-skeleton-card--pane aq-review-pane--desktop"
                   aria-hidden="true"
                 >
-                  <div className="aq-skeleton-pair">
-                    <div className="aq-skeleton aq-skeleton-line aq-skeleton-line--short" />
-                    <div className="aq-skeleton aq-skeleton-badge" />
-                  </div>
+                  <Group justify="space-between" mb="sm">
+                    <Skeleton height={12} width={96} radius="sm" />
+                    <Skeleton height={18} width={72} radius="xl" />
+                  </Group>
                   <div className="aq-review-body">
-                    <div className="aq-skeleton aq-skeleton-frame" />
-                    <div className="aq-skeleton-stack">
-                      <div className="aq-skeleton aq-skeleton-line aq-skeleton-line--title" />
-                      <div className="aq-skeleton aq-skeleton-line" />
-                      <div className="aq-skeleton aq-skeleton-line" />
-                      <div className="aq-skeleton aq-skeleton-line aq-skeleton-line--meta" />
-                    </div>
+                    <Skeleton height={220} width={176} radius="md" />
+                    <Stack gap="xs" style={{ flex: 1 }}>
+                      <Skeleton height={16} width="70%" radius="sm" />
+                      <Skeleton height={12} width="100%" radius="sm" />
+                      <Skeleton height={12} width="90%" radius="sm" />
+                      <Skeleton height={10} width="55%" radius="sm" />
+                    </Stack>
                   </div>
                 </div>
               </div>

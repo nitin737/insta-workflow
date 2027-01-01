@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react';
-import { Modal } from '@mantine/core';
+import { ActionIcon, Button, Modal, Skeleton, Stack, TextInput } from '@mantine/core';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
@@ -7,7 +7,6 @@ import {
   Eye,
   EyeOff,
   KeyRound,
-  Loader2,
   Pencil,
   PlugZap,
   Plus,
@@ -448,15 +447,15 @@ export default function InstagramAccountsModal({
               Tokens are encrypted on the server and never saved in this browser.
             </p>
           </div>
-          <button
-            type="button"
-            className="publish-modal-close"
+          <ActionIcon
+            variant="subtle"
+            color="gray"
             onClick={handleClose}
             aria-label="Close Instagram accounts dialog"
             data-autofocus
           >
             <X size={18} aria-hidden="true" />
-          </button>
+          </ActionIcon>
         </div>
 
         <div className="ig-accounts-body">
@@ -467,15 +466,15 @@ export default function InstagramAccountsModal({
                 : `${accounts.length} connected ${accounts.length === 1 ? 'account' : 'accounts'}`}
             </span>
             {!isLoading && accounts.length > 0 && (
-              <button
-                type="button"
-                className="btn btn-primary btn-sm"
+              <Button
+                size="xs"
+                variant="filled"
                 onClick={handleOpenAddForm}
                 data-testid="btn-add-ig-account"
+                leftSection={<Plus size={14} aria-hidden="true" />}
               >
-                <Plus size={14} aria-hidden="true" />
                 Add Instagram Account
-              </button>
+              </Button>
             )}
           </div>
 
@@ -495,9 +494,9 @@ export default function InstagramAccountsModal({
                   drafts and Brand Kits remain intact.
                 </div>
                 <div className="ig-error-actions">
-                  <button type="button" className="btn btn-sm" onClick={onRetryLoad}>
+                  <Button size="xs" variant="default" onClick={onRetryLoad}>
                     Retry
-                  </button>
+                  </Button>
                 </div>
               </div>
             </div>
@@ -520,46 +519,37 @@ export default function InstagramAccountsModal({
 
               <div className="form-row-2">
                 <div className="publish-field">
-                  <label htmlFor={addUserIdInputId} className="publish-label">
-                    IG User ID <span className="publish-required">*</span>
-                  </label>
-                  <input
+                  <TextInput
                     id={addUserIdInputId}
-                    type="text"
-                    className="channel-handle-input form-input-compact"
+                    label="IG User ID"
+                    required
+                    size="xs"
                     value={addIgUserId}
                     onChange={(e) => setAddIgUserId(e.target.value)}
                     placeholder="17841400123456789"
                     disabled={createMutation.isPending}
-                    required
                   />
                 </div>
                 <div className="publish-field">
-                  <label htmlFor={addHandleInputId} className="publish-label">
-                    Handle <span className="publish-required">*</span>
-                  </label>
-                  <input
+                  <TextInput
                     id={addHandleInputId}
-                    type="text"
-                    className="channel-handle-input form-input-compact"
+                    label="Handle"
+                    required
+                    size="xs"
                     value={addHandle}
                     onChange={(e) => setAddHandle(e.target.value)}
                     placeholder="@go.bites"
                     disabled={createMutation.isPending}
-                    required
                   />
                 </div>
               </div>
 
               <div className="form-row-2">
                 <div className="publish-field">
-                  <label htmlFor={addDisplayNameInputId} className="publish-label">
-                    Display Name (optional)
-                  </label>
-                  <input
+                  <TextInput
                     id={addDisplayNameInputId}
-                    type="text"
-                    className="channel-handle-input form-input-compact"
+                    label="Display Name (optional)"
+                    size="xs"
                     value={addDisplayName}
                     onChange={(e) => setAddDisplayName(e.target.value)}
                     placeholder="Go Bites Studio"
@@ -567,13 +557,11 @@ export default function InstagramAccountsModal({
                   />
                 </div>
                 <div className="publish-field">
-                  <label htmlFor={addExpiryInputId} className="publish-label">
-                    Token Expires At ({getBrowserTimeZoneShortLabel()}, optional)
-                  </label>
-                  <input
+                  <TextInput
                     id={addExpiryInputId}
                     type="datetime-local"
-                    className="channel-handle-input form-input-compact publish-datetime-input"
+                    label={`Token Expires At (${getBrowserTimeZoneShortLabel()}, optional)`}
+                    size="xs"
                     value={addExpiresAt}
                     onChange={(e) => setAddExpiresAt(e.target.value)}
                     disabled={createMutation.isPending}
@@ -586,12 +574,13 @@ export default function InstagramAccountsModal({
                   Access Token (write-only) <span className="publish-required">*</span>
                 </label>
                 <div className="ig-token-input-row">
-                  <input
+                  <TextInput
                     id={addTokenInputId}
                     type={addShowToken ? 'text' : 'password'}
                     autoComplete="new-password"
                     spellCheck={false}
-                    className="channel-handle-input form-input-compact"
+                    size="xs"
+                    style={{ flex: 1 }}
                     value={addToken}
                     onChange={(e) => setAddToken(e.target.value)}
                     onBlur={() => setAddShowToken(false)}
@@ -599,14 +588,14 @@ export default function InstagramAccountsModal({
                     disabled={createMutation.isPending}
                     required
                   />
-                  <button
-                    type="button"
-                    className="btn btn-sm"
+                  <Button
+                    size="xs"
+                    variant="default"
                     onClick={() => setAddShowToken((prev) => !prev)}
                     aria-label={addShowToken ? 'Hide access token' : 'Show access token'}
                   >
                     {addShowToken ? <EyeOff size={14} aria-hidden="true" /> : <Eye size={14} aria-hidden="true" />}
-                  </button>
+                  </Button>
                 </div>
                 <span className="ig-token-helper">
                   Encrypted on the server. Never stored in this browser.
@@ -614,38 +603,33 @@ export default function InstagramAccountsModal({
               </div>
 
               <div className="publish-modal-footer">
-                <button
-                  type="button"
-                  className="btn btn-sm"
+                <Button
+                  size="xs"
+                  variant="default"
                   onClick={handleCancelAddForm}
                   disabled={createMutation.isPending}
                 >
                   Cancel
-                </button>
-                <button
+                </Button>
+                <Button
                   type="submit"
-                  className="btn btn-primary btn-sm"
+                  size="xs"
+                  variant="filled"
                   disabled={createMutation.isPending}
+                  loading={createMutation.isPending}
                   data-testid="btn-save-ig-account"
                 >
-                  {createMutation.isPending ? (
-                    <>
-                      <Loader2 size={14} className="auto-icon-spin" aria-hidden="true" />
-                      Saving…
-                    </>
-                  ) : (
-                    'Save Account'
-                  )}
-                </button>
+                  {createMutation.isPending ? 'Saving…' : 'Save Account'}
+                </Button>
               </div>
             </form>
           )}
 
           {isLoading ? (
-            <div className="brand-kit-skeleton-stack" aria-busy="true" role="status">
-              <div className="brand-kit-skeleton brand-kit-skeleton--card" />
-              <div className="brand-kit-skeleton brand-kit-skeleton--card" />
-            </div>
+            <Stack gap="xs" aria-busy="true" role="status">
+              <Skeleton height={68} radius="sm" />
+              <Skeleton height={68} radius="sm" />
+            </Stack>
           ) : accounts.length === 0 ? (
             <div className="ig-empty-card" data-testid="ig-accounts-empty">
               <p>
@@ -654,15 +638,15 @@ export default function InstagramAccountsModal({
                 independently with zero server restart.
               </p>
               {!showAddForm && (
-                <button
-                  type="button"
-                  className="btn btn-primary btn-sm"
+                <Button
+                  size="xs"
+                  variant="filled"
                   onClick={handleOpenAddForm}
                   data-testid="btn-add-ig-account"
+                  leftSection={<Plus size={14} aria-hidden="true" />}
                 >
-                  <Plus size={14} aria-hidden="true" />
                   Add Instagram Account
-                </button>
+                </Button>
               )}
             </div>
           ) : (
@@ -715,30 +699,31 @@ export default function InstagramAccountsModal({
 
                       <div className="ig-account-actions">
                         {account.status !== 'DISCONNECTED' && (
-                          <button
-                            type="button"
-                            className="btn btn-sm"
+                          <Button
+                            size="xs"
+                            variant="default"
                             disabled={isRowMutating}
                             onClick={() => openRotateForAccount(account)}
+                            leftSection={<KeyRound size={12} aria-hidden="true" />}
                           >
-                            <KeyRound size={12} aria-hidden="true" />
                             Rotate token
-                          </button>
+                          </Button>
                         )}
-                        <button
-                          type="button"
-                          className="btn btn-sm"
+                        <Button
+                          size="xs"
+                          variant="default"
                           disabled={isRowMutating}
                           onClick={() => openEditForAccount(account)}
+                          leftSection={<Pencil size={12} aria-hidden="true" />}
                         >
-                          <Pencil size={12} aria-hidden="true" />
                           Edit
-                        </button>
+                        </Button>
                         {account.status !== 'DISCONNECTED' ? (
-                          <button
-                            type="button"
-                            className="btn btn-sm"
+                          <Button
+                            size="xs"
+                            variant="default"
                             disabled={isRowMutating}
+                            leftSection={<Unplug size={12} aria-hidden="true" />}
                             onClick={() =>
                               patchMutation.mutate({
                                 id: account.id,
@@ -747,24 +732,25 @@ export default function InstagramAccountsModal({
                               })
                             }
                           >
-                            <Unplug size={12} aria-hidden="true" />
                             Disconnect
-                          </button>
+                          </Button>
                         ) : (
-                          <button
-                            type="button"
-                            className="btn btn-sm"
+                          <Button
+                            size="xs"
+                            variant="default"
                             disabled={isRowMutating}
                             onClick={() => openRotateForAccount(account)}
+                            leftSection={<PlugZap size={12} aria-hidden="true" />}
                           >
-                            <PlugZap size={12} aria-hidden="true" />
                             Reconnect
-                          </button>
+                          </Button>
                         )}
-                        <button
-                          type="button"
-                          className="btn btn-sm btn-danger-outline"
+                        <Button
+                          size="xs"
+                          variant="outline"
+                          color="red"
                           disabled={isRowMutating}
+                          leftSection={<Trash2 size={12} aria-hidden="true" />}
                           onClick={() => {
                             setRowErrors((prev) => {
                               if (!(account.id in prev)) return prev;
@@ -775,9 +761,8 @@ export default function InstagramAccountsModal({
                             setConfirmDeleteId(isConfirmingDelete ? null : account.id);
                           }}
                         >
-                          <Trash2 size={12} aria-hidden="true" />
                           Delete
-                        </button>
+                        </Button>
                       </div>
                     </div>
 
@@ -788,23 +773,24 @@ export default function InstagramAccountsModal({
                           Brand Kits or jobs may reference it.
                         </span>
                         <div className="draft-confirm-actions">
-                          <button
-                            type="button"
-                            className="btn btn-sm"
+                          <Button
+                            size="xs"
+                            variant="default"
                             onClick={() => setConfirmDeleteId(null)}
                             disabled={isRowMutating}
                           >
                             Cancel
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-sm btn-danger-outline"
+                          </Button>
+                          <Button
+                            size="xs"
+                            variant="outline"
+                            color="red"
                             onClick={() => deleteMutation.mutate(account.id)}
                             disabled={isRowMutating}
                             data-testid="btn-confirm-delete-ig"
                           >
                             {deleteMutation.isPending ? 'Deleting…' : 'Confirm Delete'}
-                          </button>
+                          </Button>
                         </div>
                       </div>
                     )}
@@ -816,9 +802,9 @@ export default function InstagramAccountsModal({
                           <div>{rowError.message}</div>
                           <div className="ig-error-actions">
                             {rowError.status === 409 && account.status !== 'DISCONNECTED' && (
-                              <button
-                                type="button"
-                                className="btn btn-sm btn-primary"
+                              <Button
+                                size="xs"
+                                variant="filled"
                                 disabled={isRowMutating}
                                 onClick={() =>
                                   patchMutation.mutate({
@@ -829,11 +815,11 @@ export default function InstagramAccountsModal({
                                 }
                               >
                                 Disconnect instead
-                              </button>
+                              </Button>
                             )}
-                            <button
-                              type="button"
-                              className="btn btn-sm"
+                            <Button
+                              size="xs"
+                              variant="default"
                               onClick={() =>
                                 setRowErrors((prev) => {
                                   const next = { ...prev };
@@ -843,7 +829,7 @@ export default function InstagramAccountsModal({
                               }
                             >
                               Dismiss
-                            </button>
+                            </Button>
                           </div>
                         </div>
                       </div>
@@ -866,13 +852,14 @@ export default function InstagramAccountsModal({
                             <span className="publish-required">*</span>
                           </label>
                           <div className="ig-token-input-row">
-                            <input
+                            <TextInput
                               ref={rotateTokenInputRef}
                               id={`rotate-token-${account.id}`}
                               type={rotateShowToken ? 'text' : 'password'}
                               autoComplete="new-password"
                               spellCheck={false}
-                              className="channel-handle-input form-input-compact"
+                              size="xs"
+                              style={{ flex: 1 }}
                               value={rotateToken}
                               onChange={(e) => setRotateToken(e.target.value)}
                               onBlur={() => setRotateShowToken(false)}
@@ -880,9 +867,9 @@ export default function InstagramAccountsModal({
                               disabled={isRowMutating}
                               required
                             />
-                            <button
-                              type="button"
-                              className="btn btn-sm"
+                            <Button
+                              size="xs"
+                              variant="default"
                               onClick={() => setRotateShowToken((prev) => !prev)}
                               aria-label={
                                 rotateShowToken ? 'Hide access token' : 'Show access token'
@@ -893,38 +880,37 @@ export default function InstagramAccountsModal({
                               ) : (
                                 <Eye size={14} aria-hidden="true" />
                               )}
-                            </button>
+                            </Button>
                           </div>
                         </div>
                         <div className="publish-field">
-                          <label className="publish-label" htmlFor={`rotate-exp-${account.id}`}>
-                            Token Expires At ({getBrowserTimeZoneShortLabel()}, optional)
-                          </label>
-                          <input
+                          <TextInput
                             id={`rotate-exp-${account.id}`}
                             type="datetime-local"
-                            className="channel-handle-input form-input-compact publish-datetime-input"
+                            label={`Token Expires At (${getBrowserTimeZoneShortLabel()}, optional)`}
+                            size="xs"
                             value={rotateExpiresAt}
                             onChange={(e) => setRotateExpiresAt(e.target.value)}
                             disabled={isRowMutating}
                           />
                         </div>
                         <div className="publish-modal-footer">
-                          <button
-                            type="button"
-                            className="btn btn-sm"
+                          <Button
+                            size="xs"
+                            variant="default"
                             onClick={clearRotateState}
                             disabled={isRowMutating}
                           >
                             Cancel
-                          </button>
-                          <button
+                          </Button>
+                          <Button
                             type="submit"
-                            className="btn btn-primary btn-sm"
+                            size="xs"
+                            variant="filled"
                             disabled={isRowMutating}
                           >
                             {isRowMutating ? 'Saving…' : 'Save New Token'}
-                          </button>
+                          </Button>
                         </div>
                       </form>
                     )}
@@ -940,26 +926,20 @@ export default function InstagramAccountsModal({
                         </span>
                         <div className="form-row-2">
                           <div className="publish-field">
-                            <label className="publish-label" htmlFor={`edit-handle-${account.id}`}>
-                              Handle
-                            </label>
-                            <input
+                            <TextInput
                               id={`edit-handle-${account.id}`}
-                              type="text"
-                              className="channel-handle-input form-input-compact"
+                              label="Handle"
+                              size="xs"
                               value={editHandle}
                               onChange={(e) => setEditHandle(e.target.value)}
                               disabled={isRowMutating}
                             />
                           </div>
                           <div className="publish-field">
-                            <label className="publish-label" htmlFor={`edit-name-${account.id}`}>
-                              Display Name (leave empty to clear)
-                            </label>
-                            <input
+                            <TextInput
                               id={`edit-name-${account.id}`}
-                              type="text"
-                              className="channel-handle-input form-input-compact"
+                              label="Display Name (leave empty to clear)"
+                              size="xs"
                               value={editDisplayName}
                               onChange={(e) => setEditDisplayName(e.target.value)}
                               disabled={isRowMutating}
@@ -967,34 +947,33 @@ export default function InstagramAccountsModal({
                           </div>
                         </div>
                         <div className="publish-field">
-                          <label className="publish-label" htmlFor={`edit-exp-${account.id}`}>
-                            Token Expires At ({getBrowserTimeZoneShortLabel()}, leave empty to clear)
-                          </label>
-                          <input
+                          <TextInput
                             id={`edit-exp-${account.id}`}
                             type="datetime-local"
-                            className="channel-handle-input form-input-compact publish-datetime-input"
+                            label={`Token Expires At (${getBrowserTimeZoneShortLabel()}, leave empty to clear)`}
+                            size="xs"
                             value={editExpiresAt}
                             onChange={(e) => setEditExpiresAt(e.target.value)}
                             disabled={isRowMutating}
                           />
                         </div>
                         <div className="publish-modal-footer">
-                          <button
-                            type="button"
-                            className="btn btn-sm"
+                          <Button
+                            size="xs"
+                            variant="default"
                             onClick={() => setEditAccountId(null)}
                             disabled={isRowMutating}
                           >
                             Cancel
-                          </button>
-                          <button
+                          </Button>
+                          <Button
                             type="submit"
-                            className="btn btn-primary btn-sm"
+                            size="xs"
+                            variant="filled"
                             disabled={isRowMutating}
                           >
                             {isRowMutating ? 'Saving…' : 'Save Changes'}
-                          </button>
+                          </Button>
                         </div>
                       </form>
                     )}

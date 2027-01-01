@@ -20,6 +20,18 @@ export type JobStatus =
 export type StatusTone = 'neutral' | 'info' | 'warning' | 'success' | 'danger';
 export type QaScoreTone = 'success' | 'warning' | 'danger';
 
+const STATUS_TONE_COLOR: Record<StatusTone | QaScoreTone, string> = {
+  neutral: 'gray',
+  info: 'cyan',
+  warning: 'yellow',
+  success: 'teal',
+  danger: 'red',
+};
+
+export function statusToneToMantineColor(tone: StatusTone | QaScoreTone): string {
+  return STATUS_TONE_COLOR[tone] ?? 'gray';
+}
+
 export interface CarouselJob {
   status: JobStatus;
   imageUrls: string[];

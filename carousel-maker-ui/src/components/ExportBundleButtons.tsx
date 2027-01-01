@@ -1,4 +1,5 @@
-import { Check, FileArchive, FileText, Loader2 } from 'lucide-react';
+import { Button } from '@mantine/core';
+import { Check, FileArchive, FileText } from 'lucide-react';
 import type { ExportBundleFormat } from '../utils/exportCarousel';
 
 interface ExportBundleButtonsProps {
@@ -27,39 +28,38 @@ export default function ExportBundleButtons({
 
   return (
     <>
-      <button
-        type="button"
-        className="btn"
+      <Button
+        variant="default"
+        size="sm"
         onClick={() => onExportBundle('pdf')}
         disabled={isDisabled}
-        aria-busy={isPdfExporting}
+        loading={isPdfExporting}
+        leftSection={
+          isPdfExported ? (
+            <Check size={16} aria-hidden="true" />
+          ) : (
+            <FileText size={16} aria-hidden="true" />
+          )
+        }
       >
-        {isPdfExporting ? (
-          <Loader2 size={16} className="auto-icon-spin" aria-hidden="true" />
-        ) : isPdfExported ? (
-          <Check size={16} aria-hidden="true" />
-        ) : (
-          <FileText size={16} aria-hidden="true" />
-        )}
-        <span>{pdfLabel}</span>
-      </button>
+        {pdfLabel}
+      </Button>
 
-      <button
-        type="button"
-        className="btn btn-primary"
+      <Button
+        size="sm"
         onClick={() => onExportBundle('zip')}
         disabled={isDisabled}
-        aria-busy={isZipExporting}
+        loading={isZipExporting}
+        leftSection={
+          isZipExported ? (
+            <Check size={16} aria-hidden="true" />
+          ) : (
+            <FileArchive size={16} aria-hidden="true" />
+          )
+        }
       >
-        {isZipExporting ? (
-          <Loader2 size={16} className="auto-icon-spin" aria-hidden="true" />
-        ) : isZipExported ? (
-          <Check size={16} aria-hidden="true" />
-        ) : (
-          <FileArchive size={16} aria-hidden="true" />
-        )}
-        <span>{zipLabel}</span>
-      </button>
+        {zipLabel}
+      </Button>
     </>
   );
 }

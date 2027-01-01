@@ -81,27 +81,27 @@
 }
 
 .ig-health-badge--success {
-  color: var(--color-status-success);
-  background: rgba(52, 211, 153, 0.12);
-  border: 1px solid rgba(52, 211, 153, 0.36);
+  color: var(--mantine-color-teal-5);
+  background: var(--mantine-color-teal-light);
+  border: 1px solid var(--mantine-color-teal-5);
 }
 
 .ig-health-badge--warning {
-  color: var(--color-status-warning);
-  background: rgba(251, 191, 36, 0.12);
-  border: 1px solid rgba(251, 191, 36, 0.4);
+  color: var(--mantine-color-yellow-5);
+  background: var(--mantine-color-yellow-light);
+  border: 1px solid var(--mantine-color-yellow-5);
 }
 
 .ig-health-badge--danger {
-  color: var(--color-status-danger);
-  background: rgba(248, 113, 113, 0.12);
-  border: 1px solid rgba(248, 113, 113, 0.45);
+  color: var(--mantine-color-red-5);
+  background: var(--mantine-color-red-light);
+  border: 1px solid var(--mantine-color-red-5);
 }
 
 .ig-health-badge--neutral {
-  color: var(--color-text-secondary);
-  background: rgba(148, 163, 184, 0.12);
-  border: 1px solid rgba(148, 163, 184, 0.28);
+  color: var(--mantine-color-dimmed);
+  background: var(--mantine-color-default);
+  border: 1px solid var(--mantine-color-default-border);
 }
 
 .ig-account-list {
@@ -111,9 +111,9 @@
 }
 
 .ig-account-card {
-  border: 1px solid rgba(148, 163, 184, 0.22);
-  background: var(--color-shell-card-solid);
-  border-radius: 10px;
+  border: 1px solid var(--mantine-color-default-border);
+  background: var(--mantine-color-dark-6);
+  border-radius: var(--mantine-radius-default);
   padding: 12px 14px;
   display: flex;
   flex-direction: column;
@@ -170,9 +170,9 @@
 }
 
 .ig-subform {
-  border: 1px solid rgba(0, 173, 216, 0.28);
-  background: var(--color-primary);
-  border-radius: 8px;
+  border: 1px solid var(--mantine-primary-color-filled);
+  background: var(--mantine-color-dark-7);
+  border-radius: var(--mantine-radius-default);
   padding: 12px;
   display: flex;
   flex-direction: column;
@@ -205,7 +205,7 @@
 }
 
 .ig-boundary-footer {
-  border-top: 1px solid rgba(148, 163, 184, 0.16);
+  border-top: 1px solid var(--mantine-color-default-border);
   padding-top: 10px;
   font-family: var(--font-mono);
   font-size: 0.67rem;
@@ -218,10 +218,10 @@
 }
 
 .ig-empty-card {
-  border: 1px dashed rgba(148, 163, 184, 0.32);
-  border-radius: 10px;
+  border: 1px dashed var(--mantine-color-default-border);
+  border-radius: var(--mantine-radius-default);
   padding: 20px;
-  background: rgba(17, 24, 39, 0.6);
+  background: var(--mantine-color-dark-7);
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -251,9 +251,9 @@
   border-radius: 6px;
   font-family: var(--font-mono);
   font-size: 0.66rem;
-  color: var(--color-text-secondary);
-  background: rgba(148, 163, 184, 0.12);
-  border: 1px solid rgba(148, 163, 184, 0.24);
+  color: var(--mantine-color-dimmed);
+  background: var(--mantine-color-default);
+  border: 1px solid var(--mantine-color-default-border);
   cursor: pointer;
 }
 
@@ -283,9 +283,9 @@
 }
 
 .ig-route-summary {
-  border: 1px solid rgba(0, 173, 216, 0.3);
-  background: rgba(0, 173, 216, 0.06);
-  border-radius: 8px;
+  border: 1px solid var(--mantine-primary-color-filled);
+  background: var(--mantine-primary-color-light);
+  border-radius: var(--mantine-radius-default);
   padding: 10px 12px;
   display: flex;
   flex-direction: column;
@@ -328,9 +328,9 @@
   font-size: 0.64rem;
   font-weight: 600;
   letter-spacing: 0.06em;
-  color: var(--color-tertiary);
-  background: rgba(0, 173, 216, 0.1);
-  border: 1px solid rgba(0, 173, 216, 0.3);
+  color: var(--mantine-primary-color-light-color);
+  background: var(--mantine-primary-color-light);
+  border: 1px solid var(--mantine-primary-color-filled);
   white-space: nowrap;
 }
 
@@ -347,21 +347,21 @@
 }
 
 .ig-account-chip--linked {
-  color: var(--color-neutral-bright);
-  background: rgba(17, 24, 39, 0.9);
-  border: 1px solid rgba(148, 163, 184, 0.3);
+  color: var(--mantine-color-text);
+  background: var(--mantine-color-dark-7);
+  border: 1px solid var(--mantine-color-default-border);
 }
 
 .ig-account-chip--legacy {
-  color: var(--color-text-secondary);
-  background: rgba(148, 163, 184, 0.12);
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: var(--mantine-color-dimmed);
+  background: var(--mantine-color-default);
+  border: 1px solid var(--mantine-color-default-border);
 }
 
 .ig-account-chip--unlinked-kit {
-  color: var(--color-status-warning);
-  background: rgba(251, 191, 36, 0.12);
-  border: 1px solid rgba(251, 191, 36, 0.38);
+  color: var(--mantine-color-yellow-5);
+  background: var(--mantine-color-yellow-light);
+  border: 1px solid var(--mantine-color-yellow-5);
 }
 
 .ig-account-filter-row {
@@ -392,7 +392,7 @@
 .ig-account-filter-sep {
   width: 1px;
   height: 20px;
-  background: rgba(148, 163, 184, 0.25);
+  background: var(--mantine-color-default-border);
   margin: 0 2px;
 }
 
@@ -414,15 +414,15 @@
 }
 
 .ig-expiry-banner--danger {
-  background: rgba(248, 113, 113, 0.12);
-  border: 1px solid rgba(248, 113, 113, 0.45);
-  color: var(--color-neutral-bright);
+  background: var(--mantine-color-red-light);
+  border: 1px solid var(--mantine-color-red-5);
+  color: var(--mantine-color-text);
 }
 
 .ig-expiry-banner--warning {
-  background: rgba(251, 191, 36, 0.12);
-  border: 1px solid rgba(251, 191, 36, 0.42);
-  color: var(--color-neutral-bright);
+  background: var(--mantine-color-yellow-light);
+  border: 1px solid var(--mantine-color-yellow-5);
+  color: var(--mantine-color-text);
 }
 
 .ig-expiry-banner-copy {
@@ -440,22 +440,22 @@
 }
 
 .ig-expiry-banner--danger .ig-expiry-banner-title {
-  color: #fca5a5;
+  color: var(--mantine-color-red-5);
 }
 
 .ig-expiry-banner--warning .ig-expiry-banner-title {
-  color: #fde68a;
+  color: var(--mantine-color-yellow-5);
 }
 
 .ig-expiry-banner-detail {
-  color: var(--color-text-secondary);
+  color: var(--mantine-color-dimmed);
   font-size: 0.78rem;
 }
 
 .ig-route-warning-box {
-  border: 1px solid rgba(251, 191, 36, 0.4);
-  background: rgba(251, 191, 36, 0.1);
-  color: #fde68a;
+  border: 1px solid var(--mantine-color-yellow-5);
+  background: var(--mantine-color-yellow-light);
+  color: var(--mantine-color-yellow-5);
   border-radius: 6px;
   padding: 8px 10px;
   font-size: 0.76rem;

@@ -1,4 +1,5 @@
 import { detectCodeLanguage } from '../../utils/slideHelpers';
+import { parseCodeNotationLines } from '../../utils/codeNotation';
 
 interface CodeBlockProps {
   code: string;
@@ -6,26 +7,6 @@ interface CodeBlockProps {
   label?: string;
   variant?: 'default' | 'before' | 'after';
   showLineNumbers?: boolean;
-}
-
-const NOTATION_RE = /\s*(?:\/\/|#|--)\s*\[!code\s+(focus|\+\+|--)\]\s*$/;
-
-interface ParsedLine {
-  text: string;
-  marker?: 'focus' | '++' | '--';
-}
-
-function parseLines(code: string): { lines: ParsedLine[]; hasFocus: boolean } {
-  const rawLines = (code || '').replace(/\r\n/g, '\n').split('\n');
-  let hasFocus = false;
-  const lines = rawLines.map((raw) => {
-    const match = raw.match(NOTATION_RE);
-    if (!match) return { text: raw };
-    const marker = match[1] as 'focus' | '++' | '--';
-    if (marker === 'focus') hasFocus = true;
-    return { text: raw.slice(0, match.index), marker };
-  });
-  return { lines, hasFocus };
 }
 
 export default function CodeBlock({
@@ -36,7 +17,7 @@ export default function CodeBlock({
   showLineNumbers = false,
 }: CodeBlockProps) {
   const resolvedLang = language ?? detectCodeLanguage(code);
-  const { lines, hasFocus } = parseLines(code);
+  const { lines, hasFocus } = parseCodeNotationLines(code);
   const blockClass =
     variant === 'before'
       ? 'code-block code-block--before'

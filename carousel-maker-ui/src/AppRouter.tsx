@@ -1,16 +1,23 @@
 import { Suspense, lazy } from 'react';
-import { HashRouter, Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { HashRouter, Link, Navigate, Route, Routes, useLocation, useMatch } from 'react-router-dom';
 import {
+  Alert,
   AppShell,
+  Badge,
   Burger,
+  Button,
+  Center,
+  Divider,
   Drawer,
   Group,
+  Loader,
+  NavLink,
   Stack,
   Text,
-  UnstyledButton,
 } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import {
+  AlertTriangle,
   BarChart3,
   CalendarClock,
   Layers3,
@@ -41,9 +48,6 @@ if (normalizedHashRoute) {
   window.history.replaceState(null, '', normalizedHashRoute);
 }
 
-const navLinkClass = ({ isActive }: { isActive: boolean }) =>
-  `workspace-route-link ${isActive ? 'active' : ''}`;
-
 const routes = [
   { to: '/', label: 'Classic Studio', icon: Layers3, end: true },
   { to: '/auto', label: 'Auto-Generate', icon: Sparkles, end: false },
@@ -52,7 +56,13 @@ const routes = [
   { to: '/insights', label: 'Insights', icon: BarChart3, end: false },
 ] as const;
 
-function AccountsNavButton({ onNavigate }: { onNavigate?: () => void }) {
+function AccountsNavButton({
+  onNavigate,
+  fullWidth = false,
+}: {
+  onNavigate?: () => void;
+  fullWidth?: boolean;
+}) {
   const { accounts, worstStatus, openAccountsModal } = useInstagramAccounts();
   const tone = getHealthStatusTone(worstStatus);
   const title =
@@ -61,8 +71,12 @@ function AccountsNavButton({ onNavigate }: { onNavigate?: () => void }) {
       : `Manage Instagram accounts (${accounts.length} connected, worst status: ${worstStatus})`;
 
   return (
-    <UnstyledButton
-      className="workspace-account-button"
+    <Button
+      variant="default"
+      size="sm"
+      fullWidth={fullWidth}
+      leftSection={<Users size={16} aria-hidden="true" />}
+      rightSection={<span className={`ig-status-dot ig-status-dot--${tone}`} aria-hidden="true" />}
       onClick={() => {
         openAccountsModal();
         onNavigate?.();
@@ -70,27 +84,43 @@ function AccountsNavButton({ onNavigate }: { onNavigate?: () => void }) {
       title={title}
       data-testid="btn-nav-accounts"
     >
-      <Users size={16} aria-hidden="true" />
-      <span>Instagram accounts</span>
-      <span className={`ig-status-dot ig-status-dot--${tone}`} aria-hidden="true" />
-    </UnstyledButton>
+      Instagram accounts
+    </Button>
+  );
+}
+
+function WorkspaceNavItem({
+  to,
+  label,
+  icon: Icon,
+  end,
+  onNavigate,
+}: {
+  to: string;
+  label: string;
+  icon: typeof Layers3;
+  end: boolean;
+  onNavigate?: () => void;
+}) {
+  const match = useMatch({ path: to, end });
+
+  return (
+    <NavLink
+      component={Link}
+      to={to}
+      label={label}
+      leftSection={<Icon size={17} aria-hidden="true" />}
+      active={Boolean(match)}
+      onClick={onNavigate}
+    />
   );
 }
 
 function WorkspaceNavigation({ onNavigate }: { onNavigate?: () => void }) {
   return (
-    <Stack gap={4} className="workspace-navigation">
-      {routes.map(({ to, label, icon: Icon, end }) => (
-        <NavLink
-          key={to}
-          to={to}
-          end={end}
-          className={navLinkClass}
-          onClick={onNavigate}
-        >
-          <Icon size={17} aria-hidden="true" />
-          <span>{label}</span>
-        </NavLink>
+    <Stack gap={4}>
+      {routes.map((route) => (
+        <WorkspaceNavItem key={route.to} {...route} onNavigate={onNavigate} />
       ))}
     </Stack>
   );
@@ -101,31 +131,26 @@ function WorkspaceShell() {
 
   return (
     <AppShell
-      header={{ height: 64 }}
-      navbar={{ width: 232, breakpoint: 'sm', collapsed: { mobile: true } }}
+      header={{ height: 60 }}
+      navbar={{ width: 240, breakpoint: 'sm', collapsed: { mobile: true } }}
       padding={0}
-      className="workspace-shell"
     >
-      <AppShell.Header className="workspace-header">
-        <Group h="100%" px="md" justify="space-between">
+      <AppShell.Header>
+        <Group h="100%" px="md" justify="space-between" wrap="nowrap">
           <Group gap="sm">
             <Burger opened={drawerOpened} onClick={toggleDrawer} hiddenFrom="sm" size="sm" />
-            <div className="workspace-mobile-brand">
-              <span className="workspace-brand-mark">GO-AI</span>
-              <Text size="sm" fw={600}>Studio</Text>
-            </div>
+            <Badge variant="light" radius="sm" size="md">GO-AI</Badge>
+            <Text size="sm" fw={600}>Studio</Text>
           </Group>
           <AccountsNavButton onNavigate={closeDrawer} />
         </Group>
       </AppShell.Header>
 
-      <AppShell.Navbar className="workspace-sidebar">
-        <Stack h="100%" p="md">
-          <div className="workspace-brand">
-            <span className="workspace-brand-mark">GO-AI</span>
-            <Text fw={700} size="lg">Studio</Text>
-          </div>
-          <Text className="workspace-section-label" mt="lg" mb="xs">WORKSPACE</Text>
+      <AppShell.Navbar p="md">
+        <Stack h="100%" gap="xs">
+          <Text size="xs" fw={700} c="dimmed" tt="uppercase">
+            Workspace
+          </Text>
           <WorkspaceNavigation />
         </Stack>
       </AppShell.Navbar>
@@ -136,13 +161,15 @@ function WorkspaceShell() {
         title={<Text fw={700}>Carousel Studio</Text>}
         padding="md"
         size="min(88vw, 320px)"
-        className="workspace-mobile-drawer"
       >
-        <Text className="workspace-section-label" mt="sm" mb="xs">WORKSPACE</Text>
-        <WorkspaceNavigation onNavigate={closeDrawer} />
-        <div className="workspace-drawer-account">
-          <AccountsNavButton onNavigate={closeDrawer} />
-        </div>
+        <Stack gap="sm">
+          <Text size="xs" fw={700} c="dimmed" tt="uppercase">
+            Workspace
+          </Text>
+          <WorkspaceNavigation onNavigate={closeDrawer} />
+          <Divider my="xs" />
+          <AccountsNavButton onNavigate={closeDrawer} fullWidth />
+        </Stack>
       </Drawer>
 
       <AppShell.Main className="workspace-main">
@@ -154,22 +181,14 @@ function WorkspaceShell() {
 
 function RouteFallback() {
   return (
-    <div
-      role="status"
-      aria-live="polite"
-      style={{
-        flex: 1,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        fontFamily: 'var(--font-mono)',
-        fontSize: '0.82rem',
-        color: 'var(--color-neutral-muted)',
-        padding: '32px',
-      }}
-    >
-      Loading workspace…
-    </div>
+    <Center p="xl" mih={240} role="status" aria-live="polite">
+      <Group gap="sm">
+        <Loader size="sm" />
+        <Text size="sm" c="dimmed">
+          Loading workspace…
+        </Text>
+      </Group>
+    </Center>
   );
 }
 
@@ -179,31 +198,30 @@ function WorkspaceRoutes() {
     <ErrorBoundary
       resetKey={location.pathname}
       fallback={({ message, reset }) => (
-        <main
-          role="alert"
-          style={{
-            flex: 1,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '32px 16px',
-          }}
-        >
-          <div className="error-boundary-box" style={{ maxWidth: 520, width: '100%' }}>
-            <strong className="error-boundary-title">Workspace View Error</strong>
-            <p style={{ marginTop: 6, marginBottom: 14, color: 'var(--color-text-secondary)' }}>
-              {message || 'Something unexpected interrupted this page. Your saved drafts remain safe.'}
-            </p>
-            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-              <button type="button" className="btn btn-primary btn-sm" onClick={reset}>
-                Reload view
-              </button>
-              <Link to="/" className="btn btn-sm" onClick={reset}>
-                Go to Classic Studio
-              </Link>
-            </div>
-          </div>
-        </main>
+        <Center p="xl" mih={320} role="alert">
+          <Alert
+            color="red"
+            variant="light"
+            title="Workspace View Error"
+            icon={<AlertTriangle size={18} />}
+            maw={520}
+            w="100%"
+          >
+            <Stack gap="sm">
+              <Text size="sm">
+                {message || 'Something unexpected interrupted this page. Your saved drafts remain safe.'}
+              </Text>
+              <Group gap="sm">
+                <Button size="xs" onClick={reset}>
+                  Reload view
+                </Button>
+                <Button component={Link} to="/" size="xs" variant="default" onClick={reset}>
+                  Go to Classic Studio
+                </Button>
+              </Group>
+            </Stack>
+          </Alert>
+        </Center>
       )}
     >
       <Suspense fallback={<RouteFallback />}>
