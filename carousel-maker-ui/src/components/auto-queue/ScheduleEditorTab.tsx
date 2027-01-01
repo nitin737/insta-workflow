@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { ActionIcon, Badge, Button, NativeSelect, Select, Switch, TextInput } from '@mantine/core';
 import {
   ArrowDown,
   ArrowUp,
@@ -115,7 +116,6 @@ export default function ScheduleEditorTab({
   recommendedPillar,
   onApplyRecommendedPillar,
 }: ScheduleEditorTabProps) {
-  const [tzSearch, setTzSearch] = useState('');
   const [pendingTime, setPendingTime] = useState('');
   const [chipError, setChipError] = useState<string | null>(null);
   const [slideCountDrafts, setSlideCountDrafts] = useState<Record<string, string>>({});
@@ -130,7 +130,6 @@ export default function ScheduleEditorTab({
   }, []);
 
   useEffect(() => {
-    setTzSearch('');
     setPendingTime('');
     setChipError(null);
     setSlideCountDrafts({});
@@ -177,17 +176,13 @@ export default function ScheduleEditorTab({
 
   const allTimeZones = useMemo(() => getSupportedTimeZones(), []);
 
-  const filteredTimeZones = useMemo(() => {
-    const query = tzSearch.trim().toLowerCase();
-    const matches = query
-      ? allTimeZones.filter((zone) => zone.toLowerCase().includes(query))
-      : allTimeZones;
+  const timeZoneOptions = useMemo(() => {
     const trimmedCurrent = timezone.trim();
-    if (trimmedCurrent && !matches.includes(trimmedCurrent)) {
-      return [trimmedCurrent, ...matches];
+    if (trimmedCurrent && !allTimeZones.includes(trimmedCurrent)) {
+      return [trimmedCurrent, ...allTimeZones];
     }
-    return matches;
-  }, [allTimeZones, timezone, tzSearch]);
+    return allTimeZones;
+  }, [allTimeZones, timezone]);
 
   const slotTimeChips = useMemo(() => parseSlotTimesChips(slotTimesText), [slotTimesText]);
 
@@ -218,14 +213,14 @@ export default function ScheduleEditorTab({
   if (accounts.length === 0) {
     return (
       <div className="aq-empty-box">
-        <span className="aq-badge aq-badge--warning">STEP 1 OF 2</span>
+        <Badge size="xs" variant="light" color="yellow">STEP 1 OF 2</Badge>
         <h3>Connect an Instagram account first</h3>
         <p className="aq-muted aq-empty-desc">
           Connect an account to configure a daily publishing schedule and rotation.
         </p>
-        <button type="button" className="aq-btn aq-btn--primary" onClick={onOpenAccountsModal}>
+        <Button size="sm" onClick={onOpenAccountsModal}>
           Manage Accounts
-        </button>
+        </Button>
       </div>
     );
   }
@@ -246,11 +241,13 @@ export default function ScheduleEditorTab({
             >
               <span className={`aq-dot ${getAccountHealthDotClass(acc.status)}`} />
               <span>{acc.handle}</span>
-              <span
-                className={`aq-badge ${sched?.enabled ? 'aq-badge--success' : 'aq-badge--neutral'}`}
+              <Badge
+                size="xs"
+                variant="light"
+                color={sched?.enabled ? 'teal' : 'gray'}
               >
                 {sched?.enabled ? `ON · ${sched.generateAtTime} ${zoneBadge}` : 'PAUSED'}
-              </span>
+              </Badge>
             </button>
           );
         })}
@@ -263,11 +260,11 @@ export default function ScheduleEditorTab({
               <CalendarClock size={16} aria-hidden="true" />
               {accountById.get(selectedAccountId)?.handle || 'Account'} Schedule
             </h2>
-            {schedDirty && <span className="aq-badge aq-badge--warning">● Unsaved changes</span>}
+            {schedDirty && <Badge size="xs" variant="light" color="yellow">● Unsaved changes</Badge>}
           </div>
-          <button type="button" className="aq-btn aq-btn--sm" onClick={onOpenAccountsModal}>
+          <Button size="xs" variant="default" onClick={onOpenAccountsModal}>
             Manage Accounts
-          </button>
+          </Button>
         </div>
 
         <form onSubmit={handleScheduleFormSubmit} className="aq-form-stack" noValidate>
@@ -278,43 +275,31 @@ export default function ScheduleEditorTab({
                 Generates tomorrow&apos;s slots at night; posts wait for your approval.
               </p>
             </div>
-            <input
-              type="checkbox"
+            <Switch
               aria-label="Enable Auto-Queue for selected account"
               data-testid="aq-toggle-enabled"
               checked={enabled}
-              onChange={(e) => onQuickToggleEnabled(e.target.checked)}
+              onChange={(e) => onQuickToggleEnabled(e.currentTarget.checked)}
             />
           </div>
 
           <div className="aq-form-grid">
             <div className="aq-field">
-              <label className="aq-label" htmlFor="aq-timezone-input">
-                Timezone
-              </label>
               <div className="aq-tz-control">
-                <input
-                  id="aq-timezone-search"
-                  type="search"
-                  className="aq-input"
-                  aria-label="Filter timezones"
-                  value={tzSearch}
-                  onChange={(e) => setTzSearch(e.target.value)}
-                  placeholder="Search IANA zone (e.g. New_York, Kolkata)…"
-                />
-                <select
+                <Select
                   id="aq-timezone-input"
-                  className="aq-input aq-mono"
+                  label="Timezone"
+                  size="xs"
+                  searchable
+                  allowDeselect={false}
+                  nothingFoundMessage="No matching IANA zone"
                   value={trimmedZone}
-                  onChange={(e) => onChangeTimezone(e.target.value)}
+                  data={timeZoneOptions}
+                  onChange={(val) => {
+                    if (val) onChangeTimezone(val);
+                  }}
                   data-testid="aq-timezone-select"
-                >
-                  {filteredTimeZones.map((zone) => (
-                    <option key={zone} value={zone}>
-                      {zone}
-                    </option>
-                  ))}
-                </select>
+                />
                 {zoneValid ? (
                   <div className="aq-tz-preview" data-testid="aq-tz-preview">
                     <span>Current time in zone:</span>
@@ -329,14 +314,13 @@ export default function ScheduleEditorTab({
               </div>
             </div>
             <div className="aq-field">
-              <label className="aq-label" htmlFor="aq-generate-at-input">
-                Generate Night Before
-              </label>
-              <input
+              <TextInput
                 id="aq-generate-at-input"
-                className="aq-input aq-mono"
+                label="Generate Night Before"
+                size="xs"
+                styles={{ input: { fontFamily: 'var(--mantine-font-family-monospace)' } }}
                 value={generateAtTime}
-                onChange={(e) => onChangeGenerateAtTime(e.target.value)}
+                onChange={(e) => onChangeGenerateAtTime(e.currentTarget.value)}
                 placeholder="20:00"
               />
             </div>
@@ -368,10 +352,12 @@ export default function ScheduleEditorTab({
                   )}
                 </div>
                 <div className="aq-time-chip-adder">
-                  <input
+                  <TextInput
                     id="aq-slot-times-input"
                     type="time"
-                    className="aq-input aq-mono aq-time-chip-input"
+                    size="xs"
+                    className="aq-time-chip-input"
+                    styles={{ input: { fontFamily: 'var(--mantine-font-family-monospace)' } }}
                     value={pendingTime}
                     onChange={(e) => {
                       setPendingTime(e.target.value);
@@ -385,15 +371,15 @@ export default function ScheduleEditorTab({
                     }}
                     aria-label="New publish slot time"
                   />
-                  <button
-                    type="button"
-                    className="aq-btn aq-btn--sm"
+                  <Button
+                    size="xs"
+                    variant="default"
                     onClick={handleAddSlotTime}
                     data-testid="aq-btn-add-slot-time"
+                    leftSection={<Plus size={12} aria-hidden="true" />}
                   >
-                    <Plus size={12} aria-hidden="true" />
                     Add
-                  </button>
+                  </Button>
                 </div>
                 {chipError && (
                   <p className="aq-time-chip-error" role="alert" data-testid="aq-slot-time-error">
@@ -406,9 +392,9 @@ export default function ScheduleEditorTab({
               <label className="aq-label" htmlFor="aq-brand-kit-select">
                 Brand Kit (Optional)
               </label>
-              <select
+              <NativeSelect
                 id="aq-brand-kit-select"
-                className="aq-input"
+                size="xs"
                 value={brandKitId}
                 onChange={(e) => onChangeBrandKitId(e.target.value)}
               >
@@ -418,7 +404,7 @@ export default function ScheduleEditorTab({
                     {kit.name} ({kit.handle})
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
             </div>
           </div>
 
@@ -444,14 +430,14 @@ export default function ScheduleEditorTab({
                     Insights pick: {trimmedRecommendedPillar}
                   </button>
                 )}
-                <button
-                  type="button"
-                  className="aq-btn aq-btn--sm"
+                <Button
+                  size="xs"
+                  variant="default"
                   onClick={onAddRotationStep}
+                  leftSection={<Plus size={12} aria-hidden="true" />}
                 >
-                  <Plus size={12} aria-hidden="true" />
                   Add Step
-                </button>
+                </Button>
               </div>
             </div>
 
@@ -466,15 +452,15 @@ export default function ScheduleEditorTab({
                     >
                       {isCursor ? '▶' : `#${idx + 1}`}
                     </span>
-                    <input
-                      className="aq-input"
+                    <TextInput
+                      size="xs"
                       aria-label={`Rotation step ${idx + 1} pillar`}
                       value={entry.pillar}
                       onChange={(e) => onUpdateRotation(idx, { pillar: e.target.value })}
                       placeholder="Pillar"
                     />
-                    <select
-                      className="aq-input"
+                    <NativeSelect
+                      size="xs"
                       aria-label={`Rotation step ${idx + 1} tone`}
                       value={entry.tone}
                       onChange={(e) => onUpdateRotation(idx, { tone: e.target.value })}
@@ -484,9 +470,9 @@ export default function ScheduleEditorTab({
                           {tone}
                         </option>
                       ))}
-                    </select>
-                    <select
-                      className="aq-input"
+                    </NativeSelect>
+                    <NativeSelect
+                      size="xs"
                       aria-label={`Rotation step ${idx + 1} deck format`}
                       value={entry.deckFormat}
                       onChange={(e) => {
@@ -505,12 +491,13 @@ export default function ScheduleEditorTab({
                           {fmt}
                         </option>
                       ))}
-                    </select>
-                    <input
+                    </NativeSelect>
+                    <TextInput
                       type="number"
+                      size="xs"
                       min={SLIDE_COUNT_MIN}
                       max={SLIDE_COUNT_MAX}
-                      className="aq-input aq-mono"
+                      styles={{ input: { fontFamily: 'var(--mantine-font-family-monospace)' } }}
                       aria-label={`Rotation step ${idx + 1} slide count`}
                       disabled={entry.deckFormat === 'REPO_CARD_LEGACY'}
                       value={
@@ -539,9 +526,9 @@ export default function ScheduleEditorTab({
                       }}
                     />
                     <div className="aq-rotation-actions">
-                      <button
-                        type="button"
-                        className="aq-btn aq-btn--sm aq-btn--ghost"
+                      <ActionIcon
+                        size="sm"
+                        variant="subtle"
                         onClick={() => {
                           setSlideCountError(null);
                           onMoveRotation(idx, -1);
@@ -550,10 +537,10 @@ export default function ScheduleEditorTab({
                         aria-label={`Move step ${idx + 1} up`}
                       >
                         <ArrowUp size={12} aria-hidden="true" />
-                      </button>
-                      <button
-                        type="button"
-                        className="aq-btn aq-btn--sm aq-btn--ghost"
+                      </ActionIcon>
+                      <ActionIcon
+                        size="sm"
+                        variant="subtle"
                         onClick={() => {
                           setSlideCountError(null);
                           onMoveRotation(idx, 1);
@@ -562,10 +549,10 @@ export default function ScheduleEditorTab({
                         aria-label={`Move step ${idx + 1} down`}
                       >
                         <ArrowDown size={12} aria-hidden="true" />
-                      </button>
-                      <button
-                        type="button"
-                        className="aq-btn aq-btn--sm aq-btn--ghost"
+                      </ActionIcon>
+                      <ActionIcon
+                        size="sm"
+                        variant="subtle"
                         onClick={() => {
                           clearSlideCountDraft(entry.id);
                           setSlideCountError(null);
@@ -575,7 +562,7 @@ export default function ScheduleEditorTab({
                         aria-label={`Remove step ${idx + 1}`}
                       >
                         <Trash2 size={12} aria-hidden="true" />
-                      </button>
+                      </ActionIcon>
                     </div>
                   </div>
                 );
@@ -600,33 +587,37 @@ export default function ScheduleEditorTab({
           )}
 
           <div className="aq-actions">
-            <button
+            <Button
               type="submit"
-              className="aq-btn aq-btn--primary"
+              size="sm"
               disabled={isSavingSchedule}
               data-testid="aq-btn-save-schedule"
+              leftSection={
+                isSavingSchedule ? (
+                  <Loader2 size={13} className="auto-icon-spin" aria-hidden="true" />
+                ) : (
+                  <CheckCircle2 size={13} aria-hidden="true" />
+                )
+              }
             >
-              {isSavingSchedule ? (
-                <Loader2 size={13} className="auto-icon-spin" aria-hidden="true" />
-              ) : (
-                <CheckCircle2 size={13} aria-hidden="true" />
-              )}
               Save Schedule
-            </button>
-            <button
-              type="button"
-              className="aq-btn"
+            </Button>
+            <Button
+              size="sm"
+              variant="default"
               disabled={!activeSchedule || isTriggering}
               onClick={onTriggerTomorrow}
               data-testid="aq-btn-trigger-tomorrow"
+              leftSection={
+                isTriggering ? (
+                  <Loader2 size={13} className="auto-icon-spin" aria-hidden="true" />
+                ) : (
+                  <Sparkles size={13} aria-hidden="true" />
+                )
+              }
             >
-              {isTriggering ? (
-                <Loader2 size={13} className="auto-icon-spin" aria-hidden="true" />
-              ) : (
-                <Sparkles size={13} aria-hidden="true" />
-              )}
               Generate Tomorrow Now
-            </button>
+            </Button>
           </div>
         </form>
       </section>

@@ -1,4 +1,5 @@
-import { useRef, type KeyboardEvent, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
+import { Badge, Button, NativeSelect, SegmentedControl, Tabs } from '@mantine/core';
 import { LayoutGrid, Loader2, PanelLeft, RefreshCw, Sparkles } from 'lucide-react';
 import type { InstagramAccount } from '../../services/instaApi';
 import type { AutoQueueInboxLayout } from '../../utils/autoQueueHelpers';
@@ -15,8 +16,6 @@ export const AUTO_QUEUE_PANEL_IDS = {
   backlog: 'aq-panel-backlog',
   schedule: 'aq-panel-schedule',
 } as const satisfies Record<AutoQueueSubTab, string>;
-
-const SUB_TAB_ORDER: readonly AutoQueueSubTab[] = ['inbox', 'backlog', 'schedule'];
 
 export interface AutoQueueToolbarProps {
   subTab: AutoQueueSubTab;
@@ -69,131 +68,97 @@ export default function AutoQueueToolbar({
   windowControls,
   scheduleZoneLabel,
 }: AutoQueueToolbarProps) {
-  const tabRefs = useRef<Record<AutoQueueSubTab, HTMLButtonElement | null>>({
-    inbox: null,
-    backlog: null,
-    schedule: null,
-  });
-
-  const handleTabKeyDown = (
-    event: KeyboardEvent<HTMLButtonElement>,
-    current: AutoQueueSubTab,
-  ) => {
-    const currentIndex = SUB_TAB_ORDER.indexOf(current);
-    let nextIndex = -1;
-    if (event.key === 'ArrowRight') {
-      nextIndex = (currentIndex + 1) % SUB_TAB_ORDER.length;
-    } else if (event.key === 'ArrowLeft') {
-      nextIndex = (currentIndex - 1 + SUB_TAB_ORDER.length) % SUB_TAB_ORDER.length;
-    } else if (event.key === 'Home') {
-      nextIndex = 0;
-    } else if (event.key === 'End') {
-      nextIndex = SUB_TAB_ORDER.length - 1;
-    }
-    if (nextIndex < 0) return;
-
-    event.preventDefault();
-    event.stopPropagation();
-    const nextTab = SUB_TAB_ORDER[nextIndex];
-    if (onSelectTab(nextTab) !== false) {
-      tabRefs.current[nextTab]?.focus();
-    }
-  };
-
   return (
     <div className="aq-subtabs-row">
       {!hideSubTabs && (
-        <div className="aq-subtabs" role="tablist" aria-label="Auto-Queue Views">
-          <button
-            ref={(el) => {
-              tabRefs.current.inbox = el;
-            }}
-            id={AUTO_QUEUE_TAB_IDS.inbox}
-            type="button"
-            role="tab"
-            aria-selected={subTab === 'inbox'}
-            aria-controls={AUTO_QUEUE_PANEL_IDS.inbox}
-            tabIndex={subTab === 'inbox' ? 0 : -1}
-            className={`aq-subtab${subTab === 'inbox' ? ' active' : ''}`}
-            onClick={() => onSelectTab('inbox')}
-            onKeyDown={(e) => handleTabKeyDown(e, 'inbox')}
-          >
-            Review Inbox
-            <span
-              className={`aq-count-chip${blockedCount > 0 ? ' aq-count-chip--err' : awaitingCount > 0 ? ' aq-count-chip--warn' : ''}`}
+        <Tabs
+          value={subTab}
+          onChange={(val) => {
+            if (val) onSelectTab(val as AutoQueueSubTab);
+          }}
+          variant="pills"
+        >
+          <Tabs.List className="aq-subtabs" aria-label="Auto-Queue Views">
+            <Tabs.Tab
+              value="inbox"
+              id={AUTO_QUEUE_TAB_IDS.inbox}
+              aria-controls={AUTO_QUEUE_PANEL_IDS.inbox}
+              rightSection={
+                <Badge
+                  size="xs"
+                  variant="light"
+                  color={blockedCount > 0 ? 'red' : awaitingCount > 0 ? 'yellow' : 'gray'}
+                >
+                  {awaitingCount + blockedCount}
+                </Badge>
+              }
             >
-              {awaitingCount + blockedCount}
-            </span>
-          </button>
-          <button
-            ref={(el) => {
-              tabRefs.current.backlog = el;
-            }}
-            id={AUTO_QUEUE_TAB_IDS.backlog}
-            type="button"
-            role="tab"
-            aria-selected={subTab === 'backlog'}
-            aria-controls={AUTO_QUEUE_PANEL_IDS.backlog}
-            tabIndex={subTab === 'backlog' ? 0 : -1}
-            className={`aq-subtab${subTab === 'backlog' ? ' active' : ''}`}
-            onClick={() => onSelectTab('backlog')}
-            onKeyDown={(e) => handleTabKeyDown(e, 'backlog')}
-          >
-            Topic Backlog
-            {lowFormatsCount > 0 && (
-              <span className="aq-count-chip aq-count-chip--err">{lowFormatsCount} low</span>
-            )}
-          </button>
-          <button
-            ref={(el) => {
-              tabRefs.current.schedule = el;
-            }}
-            id={AUTO_QUEUE_TAB_IDS.schedule}
-            type="button"
-            role="tab"
-            aria-selected={subTab === 'schedule'}
-            aria-controls={AUTO_QUEUE_PANEL_IDS.schedule}
-            tabIndex={subTab === 'schedule' ? 0 : -1}
-            className={`aq-subtab${subTab === 'schedule' ? ' active' : ''}`}
-            onClick={() => onSelectTab('schedule')}
-            onKeyDown={(e) => handleTabKeyDown(e, 'schedule')}
-          >
-            Schedules &amp; Rotation
-            {schedDirty ? (
-              <span className="aq-count-chip aq-count-chip--warn" title="Unsaved changes">
-                ●
-              </span>
-            ) : (
-              <span className="aq-count-chip">{enabledSchedulesCount} ON</span>
-            )}
-          </button>
-        </div>
+              Review Inbox
+            </Tabs.Tab>
+            <Tabs.Tab
+              value="backlog"
+              id={AUTO_QUEUE_TAB_IDS.backlog}
+              aria-controls={AUTO_QUEUE_PANEL_IDS.backlog}
+              rightSection={
+                lowFormatsCount > 0 ? (
+                  <Badge size="xs" variant="light" color="red">
+                    {lowFormatsCount} low
+                  </Badge>
+                ) : undefined
+              }
+            >
+              Topic Backlog
+            </Tabs.Tab>
+            <Tabs.Tab
+              value="schedule"
+              id={AUTO_QUEUE_TAB_IDS.schedule}
+              aria-controls={AUTO_QUEUE_PANEL_IDS.schedule}
+              rightSection={
+                schedDirty ? (
+                  <Badge size="xs" variant="light" color="yellow" title="Unsaved changes">
+                    ●
+                  </Badge>
+                ) : (
+                  <Badge size="xs" variant="light" color="gray">
+                    {enabledSchedulesCount} ON
+                  </Badge>
+                )
+              }
+            >
+              Schedules &amp; Rotation
+            </Tabs.Tab>
+          </Tabs.List>
+        </Tabs>
       )}
 
       <div className="aq-toolbar-right">
         {subTab === 'inbox' && (
-          <div className="aq-layout-seg" role="group" aria-label="Inbox layout">
-            <button
-              type="button"
-              className={`aq-layout-btn${inboxLayout === 'desk' ? ' active' : ''}`}
-              aria-pressed={inboxLayout === 'desk'}
-              data-testid="aq-layout-desk"
-              onClick={() => onSelectLayout('desk')}
-            >
-              <PanelLeft size={13} aria-hidden="true" />
-              Review Desk
-            </button>
-            <button
-              type="button"
-              className={`aq-layout-btn${inboxLayout === 'grid' ? ' active' : ''}`}
-              aria-pressed={inboxLayout === 'grid'}
-              data-testid="aq-layout-grid"
-              onClick={() => onSelectLayout('grid')}
-            >
-              <LayoutGrid size={13} aria-hidden="true" />
-              Broadcast Grid
-            </button>
-          </div>
+          <SegmentedControl
+            size="xs"
+            value={inboxLayout}
+            onChange={(val) => onSelectLayout(val as AutoQueueInboxLayout)}
+            aria-label="Inbox layout"
+            data={[
+              {
+                value: 'desk',
+                label: (
+                  <span data-testid="aq-layout-desk" style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                    <PanelLeft size={13} aria-hidden="true" />
+                    Review Desk
+                  </span>
+                ),
+              },
+              {
+                value: 'grid',
+                label: (
+                  <span data-testid="aq-layout-grid" style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                    <LayoutGrid size={13} aria-hidden="true" />
+                    Broadcast Grid
+                  </span>
+                ),
+              },
+            ]}
+          />
         )}
         {windowControls}
         <span className="aq-window-pill">
@@ -201,8 +166,8 @@ export default function AutoQueueToolbar({
           {windowLabel ?? 'Last 3d → Next 7d'}
           {scheduleZoneLabel ? ` · ${scheduleZoneLabel}` : ''}
         </span>
-        <select
-          className="aq-input aq-input--compact"
+        <NativeSelect
+          size="xs"
           aria-label="Filter slots by account"
           value={slotFilterAccount}
           onChange={(e) => onChangeSlotFilterAccount(e.target.value)}
@@ -213,34 +178,37 @@ export default function AutoQueueToolbar({
               {acc.handle}
             </option>
           ))}
-        </select>
-        <button
-          type="button"
-          className="aq-btn aq-btn--sm"
+        </NativeSelect>
+        <Button
+          size="xs"
+          variant="default"
           onClick={onRefreshSlots}
           disabled={isFetchingSlots}
           title="Refresh queue slots"
+          leftSection={
+            <RefreshCw
+              size={13}
+              className={isFetchingSlots ? 'auto-icon-spin' : ''}
+              aria-hidden="true"
+            />
+          }
         >
-          <RefreshCw
-            size={13}
-            className={isFetchingSlots ? 'auto-icon-spin' : ''}
-            aria-hidden="true"
-          />
           Refresh
-        </button>
-        <button
-          type="button"
-          className="aq-btn aq-btn--primary aq-btn--sm"
+        </Button>
+        <Button
+          size="xs"
           disabled={!canRunToolbarTrigger || isTriggering}
           onClick={onTrigger}
+          leftSection={
+            isTriggering ? (
+              <Loader2 size={13} className="auto-icon-spin" aria-hidden="true" />
+            ) : (
+              <Sparkles size={13} aria-hidden="true" />
+            )
+          }
         >
-          {isTriggering ? (
-            <Loader2 size={13} className="auto-icon-spin" aria-hidden="true" />
-          ) : (
-            <Sparkles size={13} aria-hidden="true" />
-          )}
           {useMultiRunAll ? 'Run All Tomorrow' : 'Generate Tomorrow Now'}
-        </button>
+        </Button>
       </div>
     </div>
   );

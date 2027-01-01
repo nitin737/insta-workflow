@@ -131,8 +131,11 @@ export const formatAutoHandoffNotice = (
 const roundTwoDecimals = (value: number): number => Math.round(value * 100) / 100;
 
 export const computeBreakdownMean = (
-  scores: Readonly<Record<string, number>>,
+  scores: Readonly<Record<string, number>> | null | undefined,
 ): number | null => {
+  if (!scores || typeof scores !== 'object') {
+    return null;
+  }
   const values = Object.values(scores).filter((v) => Number.isFinite(v));
   if (values.length === 0) {
     return null;
@@ -142,7 +145,7 @@ export const computeBreakdownMean = (
 };
 
 export const getTopBreakdownEntry = (
-  scores: Readonly<Record<string, number>>,
+  scores: Readonly<Record<string, number>> | null | undefined,
 ): { key: string; score: number } | null => {
   const rows = buildBreakdownRows(scores);
   if (rows.length === 0) {
@@ -163,9 +166,12 @@ export const clampRingPercent = (score: number, maxScore: number): number => {
  * alphabetically by verbatim key) and derives display metadata.
  */
 export const buildBreakdownRows = (
-  scores: Readonly<Record<string, number>>,
+  scores: Readonly<Record<string, number>> | null | undefined,
   recommendedKey?: string,
 ): BreakdownRow[] => {
+  if (!scores || typeof scores !== 'object') {
+    return [];
+  }
   const entries = Object.entries(scores).filter(([, value]) => Number.isFinite(value));
   if (entries.length === 0) {
     return [];

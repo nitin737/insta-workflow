@@ -1,4 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
+import { Alert, Text } from '@mantine/core';
+import { AlertTriangle } from 'lucide-react';
 
 interface ErrorBoundaryProps {
   children: ReactNode;
@@ -48,15 +50,18 @@ export default class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBo
         });
       }
       return (
-        <div role="alert" className="error-boundary-box">
-          <strong className="error-boundary-title">
-            {this.props.title ?? 'Preview Render Error'}
-          </strong>
-          {this.state.message}
-          <div style={{ marginTop: '8px', opacity: 0.85 }}>
+        <Alert
+          color="red"
+          variant="light"
+          icon={<AlertTriangle size={16} aria-hidden="true" />}
+          title={this.props.title ?? 'Preview Render Error'}
+          role="alert"
+        >
+          <Text size="sm">{this.state.message}</Text>
+          <Text size="xs" c="dimmed" mt={6}>
             {this.props.description ?? 'Check your JSON fields in the editor panel and try again.'}
-          </div>
-        </div>
+          </Text>
+        </Alert>
       );
     }
 

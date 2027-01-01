@@ -1,3 +1,4 @@
+import { SegmentedControl } from '@mantine/core';
 import { ASPECT_RATIO_OPTIONS, type AspectRatio } from '../utils/slideHelpers';
 
 interface AspectRatioToggleProps {
@@ -20,33 +21,29 @@ export default function AspectRatioToggle({
     : ASPECT_RATIO_OPTIONS;
 
   return (
-    <div
-      className="view-mode-selector aspect-ratio-selector"
-      role="group"
+    <SegmentedControl
+      size="xs"
+      value={lockedRatio ?? value}
+      disabled={disabled || lockedRatio !== null}
       aria-label="Slide aspect ratio"
-    >
-      {options.map((option) => {
-        const isLockedOther = lockedRatio !== null && option.value !== lockedRatio;
-        const isActive = lockedRatio !== null ? option.value === lockedRatio : value === option.value;
-        return (
-          <button
-            key={option.value}
-            type="button"
-            className={`btn-toggle ${isActive ? 'active' : ''}`}
-            aria-pressed={isActive}
-            disabled={disabled || isLockedOther || lockedRatio === option.value}
-            onClick={() => onChange(option.value)}
+      className="aspect-ratio-selector"
+      onChange={(next) => onChange(next as AspectRatio)}
+      data={options.map((option) => ({
+        value: option.value,
+        disabled: disabled || (lockedRatio !== null && option.value !== lockedRatio),
+        label: (
+          <span
+            data-testid={`aspect-ratio-${option.value}`}
             title={
               lockedRatio === option.value
                 ? `${option.label} (${option.dimensionsLabel}) — locked for Story`
                 : `${option.label} (${option.dimensionsLabel})`
             }
-            data-testid={`aspect-ratio-${option.value}`}
           >
             {option.label}
-          </button>
-        );
-      })}
-    </div>
+          </span>
+        ),
+      }))}
+    />
   );
 }

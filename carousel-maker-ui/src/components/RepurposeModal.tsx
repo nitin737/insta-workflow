@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { ActionIcon, Alert, Button, Checkbox, Group, Modal, NativeSelect, Select, TextInput } from '@mantine/core';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
@@ -53,15 +53,6 @@ const INITIAL_STATUS: Record<TargetKey, TargetStatus> = {
   REEL: { state: 'idle' },
 };
 
-const FOCUSABLE_SELECTOR = [
-  'a[href]',
-  'button:not([disabled])',
-  'input:not([disabled]):not([type="hidden"])',
-  'select:not([disabled])',
-  'textarea:not([disabled])',
-  '[tabindex]:not([tabindex="-1"])',
-].join(', ');
-
 export default function RepurposeModal({
   sourceJob,
   isOpen,
@@ -73,8 +64,6 @@ export default function RepurposeModal({
   const { isApiOffline } = useInstaApiStatus();
   const titleId = useId();
   const accountSelectId = useId();
-  const dialogRef = useRef<HTMLDivElement | null>(null);
-  const closeBtnRef = useRef<HTMLButtonElement | null>(null);
   const inFlightRef = useRef(false);
 
   const [selectedSlideIndex, setSelectedSlideIndex] = useState(1);
@@ -119,45 +108,6 @@ export default function RepurposeModal({
     setIsRunning(false);
     inFlightRef.current = false;
   }, [isOpen, sourceJob?.jobId]);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    const previousFocus =
-      document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    closeBtnRef.current?.focus();
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !inFlightRef.current) {
-        onClose();
-        return;
-      }
-      if (event.key !== 'Tab' || !dialogRef.current) return;
-      const focusables = Array.from(
-        dialogRef.current.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
-      ).filter((el) => el.offsetParent !== null || el === document.activeElement);
-      if (focusables.length === 0) return;
-      const first = focusables[0];
-      const last = focusables[focusables.length - 1];
-      const active = document.activeElement as HTMLElement | null;
-      if (event.shiftKey) {
-        if (!active || active === first || !dialogRef.current.contains(active)) {
-          event.preventDefault();
-          last.focus();
-        }
-      } else if (!active || active === last || !dialogRef.current.contains(active)) {
-        event.preventDefault();
-        first.focus();
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown);
-      if (previousFocus && previousFocus.isConnected) {
-        previousFocus.focus();
-      }
-    };
-  }, [isOpen, onClose]);
 
   if (!isOpen || !sourceJob) {
     return null;
@@ -231,27 +181,26 @@ export default function RepurposeModal({
 
   const sourceShort = formatShortSourceJobId(sourceJob.jobId);
 
-  return createPortal(
-    <div
-      className="publish-modal-backdrop"
-      role="presentation"
-      onClick={(e) => {
-        if (e.target === e.currentTarget && !inFlightRef.current) {
-          onClose();
-        }
+  return (
+    <Modal
+      opened={isOpen}
+      onClose={() => {
+        if (!inFlightRef.current) onClose();
       }}
+      centered
+      size="lg"
+      zIndex={1100}
+      closeOnClickOutside={!isRunning}
+      closeOnEscape={!isRunning}
+      withCloseButton={false}
+      classNames={{
+        content: 'publish-modal',
+      }}
+      data-testid="repurpose-modal"
     >
-      <div
-        ref={dialogRef}
-        className="publish-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        data-testid="repurpose-modal"
-      >
         <div className="publish-modal-header">
           <div>
-            <h2 id={titleId} className="publish-modal-title">
+            <h2 className="publish-modal-title">
               <Repeat2 size={18} style={{ display: 'inline', verticalAlign: '-3px', marginRight: 6 }} aria-hidden="true" />
               Repurpose Deck {sourceShort}
             </h2>
@@ -260,26 +209,30 @@ export default function RepurposeModal({
               <strong>{sourceJob.topic || 'Untitled carousel'}</strong>.
             </p>
           </div>
-          <button
-            ref={closeBtnRef}
-            type="button"
-            className="publish-modal-close"
+          <ActionIcon
+            variant="subtle"
+            color="gray"
             onClick={onClose}
             disabled={isRunning}
             aria-label="Close repurpose dialog"
             data-testid="btn-repurpose-close"
+            data-autofocus
           >
             <X size={18} aria-hidden="true" />
-          </button>
+          </ActionIcon>
         </div>
 
         <div className="publish-field">
           <span className="publish-label">Source Slide</span>
           {slideTiles.length === 0 ? (
-            <div className="publish-warning-box" role="status">
-              <AlertTriangle size={15} aria-hidden="true" />
-              <span>Source deck has no saved slides to repurpose.</span>
-            </div>
+            <Alert
+              variant="light"
+              color="yellow"
+              icon={<AlertTriangle size={15} aria-hidden="true" />}
+              role="status"
+            >
+              Source deck has no saved slides to repurpose.
+            </Alert>
           ) : (
             <div className="repurpose-slide-grid" role="radiogroup" aria-label="Select source slide">
               {slideTiles.map((tile) => {
@@ -309,10 +262,10 @@ export default function RepurposeModal({
 
         <div className="repurpose-aspect-row">
           <span className="publish-label">Feed Single Aspect</span>
-          <div className="view-mode-selector" role="group" aria-label="Single Image aspect ratio">
-            <button
-              type="button"
-              className={`btn-toggle${singleAspect === '4:5' ? ' active' : ''}`}
+          <Group gap="xs" role="group" aria-label="Single Image aspect ratio">
+            <Button
+              size="xs"
+              variant={singleAspect === '4:5' ? 'filled' : 'default'}
               aria-pressed={singleAspect === '4:5'}
               disabled={isRunning}
               data-testid="repurpose-aspect-4-5"
@@ -322,10 +275,10 @@ export default function RepurposeModal({
               }}
             >
               4:5 (1080×1350)
-            </button>
-            <button
-              type="button"
-              className={`btn-toggle${singleAspect === '1:1' ? ' active' : ''}`}
+            </Button>
+            <Button
+              size="xs"
+              variant={singleAspect === '1:1' ? 'filled' : 'default'}
               aria-pressed={singleAspect === '1:1'}
               disabled={isRunning}
               data-testid="repurpose-aspect-1-1"
@@ -335,76 +288,71 @@ export default function RepurposeModal({
               }}
             >
               1:1 (1080×1080)
-            </button>
-          </div>
+            </Button>
+          </Group>
         </div>
 
         <div className="repurpose-reel-options" data-testid="repurpose-reel-options">
           <div className="repurpose-reel-options-grid">
-            <label className="publish-label" htmlFor={`${titleId}-reel-dur`}>
-              Reel Duration ({MIN_REEL_DURATION_SECONDS}–{MAX_REEL_DURATION_SECONDS}s)
-              <input
-                id={`${titleId}-reel-dur`}
-                type="number"
-                min={MIN_REEL_DURATION_SECONDS}
-                max={MAX_REEL_DURATION_SECONDS}
-                className="channel-handle-input form-input-compact"
-                value={reelDurationDraft}
-                disabled={isRunning}
-                data-testid="repurpose-reel-duration"
-                onChange={(e) => {
-                  setReelDurationDraft(e.target.value);
-                  const parsed = Number.parseInt(e.target.value, 10);
-                  if (Number.isFinite(parsed)) {
-                    setReelDurationSeconds(parsed);
-                  }
-                  setStatuses((prev) => ({ ...prev, REEL: { state: 'idle' } }));
-                }}
-                onBlur={() => {
-                  const clamped = clampReelDurationSeconds(
-                    reelDurationDraft.trim() === ''
-                      ? DEFAULT_REEL_DURATION_SECONDS
-                      : reelDurationDraft,
-                  );
-                  setReelDurationSeconds(clamped);
-                  setReelDurationDraft(String(clamped));
-                }}
-              />
-            </label>
-            <label className="publish-label" htmlFor={`${titleId}-reel-audio`}>
-              Reel Audio Track
-              <select
-                id={`${titleId}-reel-audio`}
-                className="channel-handle-input channel-handle-input--select form-input-compact"
-                value={effectiveReelAudioTrackId}
-                disabled={isRunning || audioTracksQuery.isLoading}
-                data-testid="repurpose-reel-audio"
-                onChange={(e) => {
-                  setReelAudioTrackId(e.target.value);
-                  setStatuses((prev) => ({ ...prev, REEL: { state: 'idle' } }));
-                }}
-              >
-                <option value="none">Silent (No Audio)</option>
-                {(audioTracksQuery.data ?? []).map((track) => (
-                  <option key={track.id} value={track.id}>
-                    {track.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-          <label className="queue-reset-toggle">
-            <input
-              type="checkbox"
-              checked={reelIncludeOutro}
+            <TextInput
+              id={`${titleId}-reel-dur`}
+              label={`Reel Duration (${MIN_REEL_DURATION_SECONDS}–${MAX_REEL_DURATION_SECONDS}s)`}
+              type="number"
+              size="xs"
+              min={MIN_REEL_DURATION_SECONDS}
+              max={MAX_REEL_DURATION_SECONDS}
+              value={reelDurationDraft}
               disabled={isRunning}
+              data-testid="repurpose-reel-duration"
               onChange={(e) => {
-                setReelIncludeOutro(e.target.checked);
+                setReelDurationDraft(e.target.value);
+                const parsed = Number.parseInt(e.target.value, 10);
+                if (Number.isFinite(parsed)) {
+                  setReelDurationSeconds(parsed);
+                }
                 setStatuses((prev) => ({ ...prev, REEL: { state: 'idle' } }));
               }}
+              onBlur={() => {
+                const clamped = clampReelDurationSeconds(
+                  reelDurationDraft.trim() === ''
+                    ? DEFAULT_REEL_DURATION_SECONDS
+                    : reelDurationDraft,
+                );
+                setReelDurationSeconds(clamped);
+                setReelDurationDraft(String(clamped));
+              }}
             />
-            <span>Include 2.5s Brand Kit outro card</span>
-          </label>
+            <NativeSelect
+              id={`${titleId}-reel-audio`}
+              label="Reel Audio Track"
+              size="xs"
+              value={effectiveReelAudioTrackId}
+              disabled={isRunning || audioTracksQuery.isLoading}
+              data-testid="repurpose-reel-audio"
+              onChange={(e) => {
+                setReelAudioTrackId(e.target.value);
+                setStatuses((prev) => ({ ...prev, REEL: { state: 'idle' } }));
+              }}
+              data={[
+                { value: 'none', label: 'Silent (No Audio)' },
+                ...(audioTracksQuery.data ?? []).map((track) => ({
+                  value: track.id,
+                  label: track.label,
+                })),
+              ]}
+            />
+          </div>
+          <Checkbox
+            size="xs"
+            mt="xs"
+            label="Include 2.5s Brand Kit outro card"
+            checked={reelIncludeOutro}
+            disabled={isRunning}
+            onChange={(e) => {
+              setReelIncludeOutro(e.currentTarget.checked);
+              setStatuses((prev) => ({ ...prev, REEL: { state: 'idle' } }));
+            }}
+          />
           {audioTracksQuery.isError && (
             <p className="drawer-readonly-note" data-testid="repurpose-reel-audio-unavailable">
               Audio catalog unavailable — Reel repurpose will use silent stereo AAC.
@@ -413,48 +361,51 @@ export default function RepurposeModal({
         </div>
 
         <div className="publish-field">
-          <label htmlFor={accountSelectId} className="publish-label">
-            Target Instagram Account (optional override)
-          </label>
-          <select
+          <Select
             id={accountSelectId}
-            className="channel-handle-input channel-handle-input--select form-input-compact"
+            label="Target Instagram Account (optional override)"
+            size="xs"
+            allowDeselect={false}
             value={overrideAccountId}
             disabled={isRunning}
-            onChange={(e) => {
-              setOverrideAccountId(e.target.value);
+            data={[
+              { value: '', label: 'Inherit from source deck' },
+              ...accounts.map((acc) => ({
+                value: acc.id,
+                label: `${formatAccountHandle(acc.handle, acc.id)}${acc.status !== 'ACTIVE' ? ` (${acc.status.replace('_', ' ')})` : ''}`,
+              })),
+            ]}
+            onChange={(val) => {
+              setOverrideAccountId(val ?? '');
               setStatuses(INITIAL_STATUS);
             }}
             data-testid="repurpose-account-select"
-          >
-            <option value="">Inherit from source deck</option>
-            {accounts.map((acc) => (
-              <option key={acc.id} value={acc.id}>
-                {formatAccountHandle(acc.handle, acc.id)}
-                {acc.status !== 'ACTIVE' ? ` (${acc.status.replace('_', ' ')})` : ''}
-              </option>
-            ))}
-          </select>
+          />
         </div>
 
         {isApiOffline && (
-          <div className="publish-warning-box" role="alert" data-testid="repurpose-offline-banner">
-            <AlertTriangle size={15} aria-hidden="true" />
-            <span>
-              Backend API is offline. Repurposing is disabled until connectivity returns; your
-              local drafts and Brand Kits remain intact.
-            </span>
-          </div>
+          <Alert
+            variant="light"
+            color="yellow"
+            icon={<AlertTriangle size={15} aria-hidden="true" />}
+            role="alert"
+            data-testid="repurpose-offline-banner"
+          >
+            Backend API is offline. Repurposing is disabled until connectivity returns; your
+            local drafts and Brand Kits remain intact.
+          </Alert>
         )}
 
-        <div className="publish-warning-box" role="status">
-          <AlertTriangle size={15} aria-hidden="true" />
-          <span>
-            Instagram Stories API constraint: Captions and interactive stickers (link, poll,
-            question, music) are not supported. Put your headline and CTA directly inside the safe
-            zone.
-          </span>
-        </div>
+        <Alert
+          variant="light"
+          color="yellow"
+          icon={<AlertTriangle size={15} aria-hidden="true" />}
+          role="status"
+        >
+          Instagram Stories API constraint: Captions and interactive stickers (link, poll,
+          question, music) are not supported. Put your headline and CTA directly inside the safe
+          zone.
+        </Alert>
 
         {hasAnyStatus && (
           <div className="repurpose-results-list" aria-live="polite" data-testid="repurpose-results">
@@ -510,16 +461,16 @@ export default function RepurposeModal({
                     )}
                   </div>
                   {st.state === 'error' && (
-                    <button
-                      type="button"
-                      className="btn btn-sm"
+                    <Button
+                      size="xs"
+                      variant="default"
                       disabled={isRunning || isApiOffline}
                       data-testid={`btn-repurpose-retry-${target.toLowerCase()}`}
+                      leftSection={<RotateCcw size={13} aria-hidden="true" />}
                       onClick={() => void handleRunTargets([target])}
                     >
-                      <RotateCcw size={13} aria-hidden="true" />
                       Retry
-                    </button>
+                    </Button>
                   )}
                 </div>
               );
@@ -528,18 +479,18 @@ export default function RepurposeModal({
         )}
 
         <div className="repurpose-action-grid">
-          <button
-            type="button"
-            className="btn btn-sm"
+          <Button
+            size="xs"
+            variant="default"
             disabled={isRunning || isApiOffline || slideTiles.length === 0 || statuses.STORY.state === 'ok'}
             data-testid="btn-repurpose-story"
             onClick={() => void handleRunTargets(['STORY'])}
           >
             Story (9:16)
-          </button>
-          <button
-            type="button"
-            className="btn btn-sm"
+          </Button>
+          <Button
+            size="xs"
+            variant="default"
             disabled={
               isRunning || isApiOffline || slideTiles.length === 0 || statuses.SINGLE_IMAGE.state === 'ok'
             }
@@ -547,22 +498,22 @@ export default function RepurposeModal({
             onClick={() => void handleRunTargets(['SINGLE_IMAGE'])}
           >
             Feed Single ({singleAspect})
-          </button>
-          <button
-            type="button"
-            className="btn btn-sm"
+          </Button>
+          <Button
+            size="xs"
+            variant="default"
             disabled={
               isRunning || isApiOffline || slideTiles.length === 0 || statuses.REEL.state === 'ok'
             }
             data-testid="btn-repurpose-reel"
+            leftSection={<Film size={14} aria-hidden="true" />}
             onClick={() => void handleRunTargets(['REEL'])}
           >
-            <Film size={14} aria-hidden="true" />
             Reel (9:16)
-          </button>
-          <button
-            type="button"
-            className="btn btn-primary btn-sm"
+          </Button>
+          <Button
+            size="xs"
+            variant="filled"
             disabled={
               isRunning ||
               isApiOffline ||
@@ -570,23 +521,13 @@ export default function RepurposeModal({
               (statuses.STORY.state === 'ok' && statuses.SINGLE_IMAGE.state === 'ok')
             }
             data-testid="btn-repurpose-batch"
+            loading={isRunning}
+            leftSection={!isRunning ? <Sparkles size={14} aria-hidden="true" /> : undefined}
             onClick={() => void handleRunTargets(['STORY', 'SINGLE_IMAGE'])}
           >
-            {isRunning ? (
-              <>
-                <Loader2 size={14} className="auto-icon-spin" aria-hidden="true" />
-                Repurposing…
-              </>
-            ) : (
-              <>
-                <Sparkles size={14} aria-hidden="true" />
-                Story + Feed Single (Batch)
-              </>
-            )}
-          </button>
+            {isRunning ? 'Repurposing…' : 'Story + Feed Single (Batch)'}
+          </Button>
         </div>
-      </div>
-    </div>,
-    document.body,
+    </Modal>
   );
 }

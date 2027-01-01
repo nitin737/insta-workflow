@@ -1,5 +1,17 @@
-import { useEffect, useId, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { useRef, useState } from 'react';
+import {
+  ActionIcon,
+  Alert,
+  Badge,
+  Box,
+  Button,
+  Group,
+  Modal,
+  Skeleton,
+  Stack,
+  Text,
+  Tooltip,
+} from '@mantine/core';
 import {
   AlertTriangle,
   ChevronLeft,
@@ -20,6 +32,81 @@ import { SLIDE_BLOCK_META, SLIDE_BLOCK_TYPES } from '../utils/slideBlockAdapter'
 import { MAX_UPLOAD_SLIDES } from '../services/instaApi';
 
 const DRAG_MIME_TYPE = 'application/x-slide-strip-index';
+
+const formatSlideWarningText = (message: string, slideNumber?: number): string => {
+  if (slideNumber === undefined) return message;
+  const prefix = new RegExp(`^Slide\\s+${slideNumber}\\s+`, 'i');
+  const trimmed = message.replace(prefix, '').trim();
+  if (!trimmed) return message;
+  return trimmed.charAt(0).toUpperCase() + trimmed.slice(1);
+};
+
+const renderWarningTooltipContent = (
+  warnings: readonly LintWarning[],
+  groupBySlide: boolean,
+) => {
+  if (!groupBySlide) {
+    return (
+      <Stack gap={4} p={2}>
+        {warnings.map((w, i) => (
+          <Text key={`${w.ruleId}-${i}`} size="xs" lh={1.35}>
+            • {formatSlideWarningText(w.message, w.slideNumber)}
+          </Text>
+        ))}
+      </Stack>
+    );
+  }
+
+  const bySlide = new Map<number, LintWarning[]>();
+  const general: LintWarning[] = [];
+
+  for (const w of warnings) {
+    if (typeof w.slideNumber === 'number') {
+      const list = bySlide.get(w.slideNumber);
+      if (list) list.push(w);
+      else bySlide.set(w.slideNumber, [w]);
+    } else {
+      general.push(w);
+    }
+  }
+
+  const sortedSlides = Array.from(bySlide.entries()).sort(([a], [b]) => a - b);
+
+  return (
+    <Stack gap={8} p={4}>
+      {sortedSlides.map(([slideNum, items]) => (
+        <Box key={slideNum}>
+          <Text size="xs" fw={700} mb={2}>
+            Slide {slideNum}
+          </Text>
+          <Stack gap={2} pl={10}>
+            {items.map((w, i) => (
+              <Text key={`${w.ruleId}-${i}`} size="xs" lh={1.35}>
+                • {formatSlideWarningText(w.message, slideNum)}
+              </Text>
+            ))}
+          </Stack>
+        </Box>
+      ))}
+      {general.length > 0 && (
+        <Box>
+          {sortedSlides.length > 0 && (
+            <Text size="xs" fw={700} mb={2}>
+              Deck
+            </Text>
+          )}
+          <Stack gap={2} pl={sortedSlides.length > 0 ? 10 : 0}>
+            {general.map((w, i) => (
+              <Text key={`${w.ruleId}-${i}`} size="xs" lh={1.35}>
+                • {w.message}
+              </Text>
+            ))}
+          </Stack>
+        </Box>
+      )}
+    </Stack>
+  );
+};
 
 export interface SlideStripBarProps {
   slides: SlideBlock[];
@@ -46,11 +133,7 @@ export default function SlideStripBar({
   onDeleteSlide,
   onMoveSlide,
 }: SlideStripBarProps) {
-  const modalTitleId = useId();
-  const modalRef = useRef<HTMLDivElement | null>(null);
   const addTriggerRef = useRef<HTMLButtonElement | null>(null);
-  const closeBtnRef = useRef<HTMLButtonElement | null>(null);
-  const wasOpenRef = useRef(false);
 
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [draggingIndex, setDraggingIndex] = useState<number | null>(null);
@@ -63,43 +146,6 @@ export default function SlideStripBar({
     ? 'Fix or auto-repair JSON before editing deck order.'
     : undefined;
 
-  useEffect(() => {
-    if (isAddOpen) {
-      wasOpenRef.current = true;
-      closeBtnRef.current?.focus();
-      const onKeyDown = (e: KeyboardEvent) => {
-        if (e.key === 'Escape') {
-          setIsAddOpen(false);
-          return;
-        }
-        if (e.key === 'Tab' && modalRef.current) {
-          const focusables = Array.from(
-            modalRef.current.querySelectorAll<HTMLElement>(
-              'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
-            ),
-          );
-          if (focusables.length === 0) return;
-          const first = focusables[0];
-          const last = focusables[focusables.length - 1];
-          if (e.shiftKey && document.activeElement === first) {
-            e.preventDefault();
-            last.focus();
-          } else if (!e.shiftKey && document.activeElement === last) {
-            e.preventDefault();
-            first.focus();
-          }
-        }
-      };
-      window.addEventListener('keydown', onKeyDown);
-      return () => window.removeEventListener('keydown', onKeyDown);
-    }
-    if (wasOpenRef.current) {
-      wasOpenRef.current = false;
-      addTriggerRef.current?.focus();
-    }
-    return undefined;
-  }, [isAddOpen]);
-
   const handlePickType = (type: SlideBlockType) => {
     if (mutationsDisabled) return;
     onAddSlide(type);
@@ -108,75 +154,87 @@ export default function SlideStripBar({
 
   return (
     <section className="slide-strip-bar" aria-label="Deck slide sequence">
-      <div className="slide-strip-header">
-        <div className="slide-strip-meta">
-          <span className="section-title">Deck Strip</span>
-          <span className="draft-count-badge" data-testid="slide-strip-count">
+      <Group justify="space-between" align="center" gap="xs" wrap="wrap">
+        <Group gap="xs" align="center">
+          <Text size="xs" fw={700} c="dimmed" tt="uppercase">
+            Deck Strip
+          </Text>
+          <Badge variant="default" size="sm" data-testid="slide-strip-count">
             {slides.length} {slides.length === 1 ? 'slide' : 'slides'}
-          </span>
+          </Badge>
           {lintWarnings.length > 0 && (
-            <span
-              className="slide-strip-lint-badge"
-              role="status"
-              data-testid="slide-strip-lint-summary"
-              title={lintWarnings.map((w) => w.message).join('\n')}
+            <Tooltip
+              label={renderWarningTooltipContent(lintWarnings, true)}
+              multiline
+              maw={360}
+              withArrow
             >
-              <AlertTriangle size={11} aria-hidden="true" />
-              <span>{formatLintSummaryLabel(lintWarnings)}</span>
-            </span>
+              <Badge
+                color="yellow"
+                variant="light"
+                size="sm"
+                leftSection={<AlertTriangle size={11} aria-hidden="true" />}
+                role="status"
+                data-testid="slide-strip-lint-summary"
+              >
+                {formatLintSummaryLabel(lintWarnings)}
+              </Badge>
+            </Tooltip>
           )}
-        </div>
-        <button
+        </Group>
+        <Button
           ref={addTriggerRef}
-          type="button"
-          className="btn btn-primary btn-sm"
+          size="xs"
           onClick={() => setIsAddOpen(true)}
           disabled={mutationsDisabled}
           title={disabledReason}
+          leftSection={<Plus size={13} aria-hidden="true" />}
           data-testid="btn-add-slide"
         >
-          <Plus size={13} aria-hidden="true" />
-          <span>Add Slide</span>
-        </button>
-      </div>
+          Add Slide
+        </Button>
+      </Group>
 
       {jsonError && (
-        <div className="slide-strip-warning" role="alert" data-testid="slide-strip-json-error">
-          <AlertTriangle size={14} aria-hidden="true" />
-          <span>
-            Invalid JSON — keeping your last valid deck intact. Fix or auto-repair JSON before
-            editing, exporting, or uploading.
-          </span>
-        </div>
+        <Alert
+          color="red"
+          variant="light"
+          icon={<AlertTriangle size={14} aria-hidden="true" />}
+          role="alert"
+          data-testid="slide-strip-json-error"
+        >
+          Invalid JSON — keeping your last valid deck intact. Fix or auto-repair JSON before
+          editing, exporting, or uploading.
+        </Alert>
       )}
 
       {exceedsUploadCap && (
-        <div className="slide-strip-warning" role="status" data-testid="slide-strip-upload-cap">
-          <AlertTriangle size={14} aria-hidden="true" />
-          <span>
-            {slides.length} slides — ZIP/PDF exports include all {slides.length} slides, while
-            direct Instagram upload is capped at {MAX_UPLOAD_SLIDES} slides.
-          </span>
-        </div>
+        <Alert
+          color="yellow"
+          variant="light"
+          icon={<AlertTriangle size={14} aria-hidden="true" />}
+          role="status"
+          data-testid="slide-strip-upload-cap"
+        >
+          {slides.length} slides — ZIP/PDF exports include all {slides.length} slides, while direct
+          Instagram upload is capped at {MAX_UPLOAD_SLIDES} slides.
+        </Alert>
       )}
 
       {isLoading ? (
-        <div className="brand-kit-skeleton-stack" role="status" aria-label="Loading deck slides">
-          <div className="brand-kit-skeleton" />
-        </div>
+        <Skeleton height={56} radius="sm" role="status" aria-label="Loading deck slides" />
       ) : slides.length === 0 ? (
         <div className="slide-strip-empty" data-testid="slide-strip-empty">
           <span>No slides in this deck yet. Add your first SlideBlock to start composing.</span>
-          <button
-            type="button"
-            className="btn btn-primary btn-sm"
+          <Button
+            size="xs"
             onClick={() => setIsAddOpen(true)}
             disabled={mutationsDisabled}
             title={disabledReason}
+            leftSection={<Plus size={12} aria-hidden="true" />}
           >
-            <Plus size={12} aria-hidden="true" />
-            <span>Add first slide</span>
-          </button>
+            Add first slide
+          </Button>
         </div>
       ) : (
         <div className="slide-strip-scroll" role="list" aria-label="Reorderable slides">
@@ -260,53 +318,65 @@ export default function SlideStripBar({
                     <span>{meta.shortLabel}</span>
                   </button>
                   {slideWarnings.length > 0 && (
-                    <span
-                      className="slide-strip-item-warning"
-                      role="status"
-                      data-testid={`slide-strip-warning-${num}`}
-                      title={slideWarnings.map((w) => w.message).join('\n')}
-                      aria-label={slideWarnings.map((w) => w.message).join('; ')}
+                    <Tooltip
+                      label={renderWarningTooltipContent(slideWarnings, false)}
+                      multiline
+                      maw={320}
+                      withArrow
                     >
-                      <AlertTriangle size={11} aria-hidden="true" />
-                      <span>{hasOverflowWarning ? 'Overflow' : slideWarnings.length}</span>
-                    </span>
+                      <Badge
+                        size="xs"
+                        variant="light"
+                        color="yellow"
+                        leftSection={<AlertTriangle size={10} aria-hidden="true" />}
+                        role="status"
+                        data-testid={`slide-strip-warning-${num}`}
+                        aria-label={slideWarnings.map((w) => w.message).join('; ')}
+                      >
+                        {hasOverflowWarning ? 'OVF' : slideWarnings.length}
+                      </Badge>
+                    </Tooltip>
                   )}
                 </div>
 
                 <div className="slide-strip-item-actions">
-                  <button
-                    type="button"
-                    className="slide-strip-icon-btn"
+                  <ActionIcon
+                    size="xs"
+                    variant="subtle"
+                    color="gray"
                     aria-label={`Move slide ${num} left`}
                     title={disabledReason ?? 'Move left'}
                     disabled={mutationsDisabled || idx === 0}
                     onClick={() => onMoveSlide(idx, idx - 1)}
                   >
                     <ChevronLeft size={12} aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    className="slide-strip-icon-btn"
+                  </ActionIcon>
+                  <ActionIcon
+                    size="xs"
+                    variant="subtle"
+                    color="gray"
                     aria-label={`Move slide ${num} right`}
                     title={disabledReason ?? 'Move right'}
                     disabled={mutationsDisabled || idx === slides.length - 1}
                     onClick={() => onMoveSlide(idx, idx + 1)}
                   >
                     <ChevronRight size={12} aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    className="slide-strip-icon-btn"
+                  </ActionIcon>
+                  <ActionIcon
+                    size="xs"
+                    variant="subtle"
+                    color="gray"
                     aria-label={`Duplicate slide ${num}`}
                     title={disabledReason ?? 'Duplicate slide'}
                     disabled={mutationsDisabled}
                     onClick={() => onDuplicateSlide(idx)}
                   >
                     <Copy size={11} aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    className="slide-strip-icon-btn slide-strip-icon-btn--danger"
+                  </ActionIcon>
+                  <ActionIcon
+                    size="xs"
+                    variant="subtle"
+                    color="red"
                     aria-label={`Delete slide ${num}`}
                     title={
                       disabledReason ??
@@ -316,7 +386,7 @@ export default function SlideStripBar({
                     onClick={() => onDeleteSlide(idx)}
                   >
                     <Trash2 size={11} aria-hidden="true" />
-                  </button>
+                  </ActionIcon>
                 </div>
               </div>
             );
@@ -324,68 +394,58 @@ export default function SlideStripBar({
         </div>
       )}
 
-      {isAddOpen &&
-        createPortal(
-          <div
-            className="publish-modal-backdrop"
-            role="presentation"
-            onClick={(e) => {
-              if (e.target === e.currentTarget) setIsAddOpen(false);
-            }}
+      <Modal
+        opened={isAddOpen}
+        onClose={() => setIsAddOpen(false)}
+        centered
+        size="lg"
+        zIndex={1100}
+        withCloseButton={false}
+        classNames={{
+          content: 'publish-modal add-slide-modal',
+        }}
+      >
+        <div className="publish-modal-header">
+          <div>
+            <h2 className="publish-modal-title">Add Slide</h2>
+            <p className="publish-modal-subtitle">
+              Choose any of the {SLIDE_BLOCK_TYPES.length} slide layouts to append to your deck.
+            </p>
+          </div>
+          <ActionIcon
+            variant="subtle"
+            color="gray"
+            onClick={() => setIsAddOpen(false)}
+            aria-label="Close add slide dialog"
+            data-autofocus
           >
-            <div
-              ref={modalRef}
-              className="publish-modal add-slide-modal"
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby={modalTitleId}
-            >
-              <div className="publish-modal-header">
-                <div>
-                  <h2 id={modalTitleId} className="publish-modal-title">
-                    Add Slide
-                  </h2>
-                  <p className="publish-modal-subtitle">
-                    Choose any of the {SLIDE_BLOCK_TYPES.length} slide layouts to append to your deck.
-                  </p>
-                </div>
-                <button
-                  ref={closeBtnRef}
-                  type="button"
-                  className="publish-modal-close"
-                  onClick={() => setIsAddOpen(false)}
-                  aria-label="Close add slide dialog"
-                >
-                  <X size={18} aria-hidden="true" />
-                </button>
-              </div>
+            <X size={18} aria-hidden="true" />
+          </ActionIcon>
+        </div>
 
-              <div className="publish-modal-form">
-                <div className="add-slide-grid">
-                  {SLIDE_BLOCK_TYPES.map((type) => {
-                    const meta = SLIDE_BLOCK_META[type];
-                    return (
-                      <button
-                        key={type}
-                        type="button"
-                        className="add-slide-option"
-                        data-add-slide-type={type}
-                        onClick={() => handlePickType(type)}
-                      >
-                        <div className="add-slide-option-title">
-                          <span>{meta.label}</span>
-                          <span className="draft-source-pill">{type}</span>
-                        </div>
-                        <span className="add-slide-option-desc">{meta.description}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-          </div>,
-          document.body,
-        )}
+        <div className="publish-modal-form">
+          <div className="add-slide-grid">
+            {SLIDE_BLOCK_TYPES.map((type) => {
+              const meta = SLIDE_BLOCK_META[type];
+              return (
+                <button
+                  key={type}
+                  type="button"
+                  className="add-slide-option"
+                  data-add-slide-type={type}
+                  onClick={() => handlePickType(type)}
+                >
+                  <div className="add-slide-option-title">
+                    <span>{meta.label}</span>
+                    <span className="draft-source-pill">{type}</span>
+                  </div>
+                  <span className="add-slide-option-desc">{meta.description}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </Modal>
     </section>
   );
 }

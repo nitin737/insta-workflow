@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Button, Select, TextInput } from '@mantine/core';
 import {
   CheckCircle2,
   ChevronLeft,
@@ -169,51 +170,54 @@ export default function InboxFiltersBar({
     <div className="aq-filters-bar" data-testid="aq-inbox-filters-bar">
       {windowControls && (
         <div className="aq-window-controls" aria-label="Date window controls">
-          <button
-            type="button"
-            className="aq-btn aq-btn--sm"
+          <Button
+            size="xs"
+            variant="default"
             disabled={windowControls.disabled}
             onClick={() => windowControls.onShift(-1)}
             data-testid="aq-window-prev"
+            leftSection={<ChevronLeft size={13} aria-hidden="true" />}
           >
-            <ChevronLeft size={13} aria-hidden="true" />
             Prev
-          </button>
-          <button
-            type="button"
-            className="aq-btn aq-btn--sm aq-btn--ghost"
+          </Button>
+          <Button
+            size="xs"
+            variant="subtle"
             disabled={windowControls.disabled}
             onClick={windowControls.onToday}
             data-testid="aq-window-today"
           >
             Today
-          </button>
-          <button
-            type="button"
-            className="aq-btn aq-btn--sm"
+          </Button>
+          <Button
+            size="xs"
+            variant="default"
             disabled={windowControls.disabled}
             onClick={() => windowControls.onShift(1)}
             data-testid="aq-window-next"
+            rightSection={<ChevronRight size={13} aria-hidden="true" />}
           >
             Next
-            <ChevronRight size={13} aria-hidden="true" />
-          </button>
+          </Button>
           <span className="aq-window-label" data-testid="aq-window-label">
             {formatDateWindowLabel(windowControls.window)}
           </span>
-          <select
-            className="aq-input aq-window-span-select"
+          <Select
+            size="xs"
+            w={130}
             aria-label="Date window span"
+            allowDeselect={false}
             value={windowControls.window.span}
             disabled={windowControls.disabled}
-            onChange={(e) =>
-              windowControls.onChangeSpan(e.target.value === '14d' ? '14d' : '10d')
+            data={[
+              { value: '10d', label: '10d (-3/+7)' },
+              { value: '14d', label: '14d (0/+14)' },
+            ]}
+            onChange={(val) =>
+              windowControls.onChangeSpan(val === '14d' ? '14d' : '10d')
             }
             data-testid="aq-window-span"
-          >
-            <option value="10d">10d (-3/+7)</option>
-            <option value="14d">14d (0/+14)</option>
-          </select>
+          />
         </div>
       )}
 
@@ -247,44 +251,45 @@ export default function InboxFiltersBar({
       </div>
 
       <div className="aq-filter-controls-row">
-        <div className="aq-filter-search-wrap">
-          <Search size={13} className="aq-filter-search-icon" aria-hidden="true" />
-          <input
-            type="search"
-            className="aq-input aq-filter-search"
-            value={filters.query}
-            onChange={(e) => onChangeFilters({ ...filters, query: e.target.value })}
-            placeholder="Search topic, @handle, or pillar…"
-            aria-label="Search slots by topic, handle, or pillar"
-            data-testid="aq-filter-search"
-          />
-        </div>
+        <TextInput
+          size="xs"
+          type="search"
+          style={{ flex: 1, minWidth: 200 }}
+          leftSection={<Search size={13} aria-hidden="true" />}
+          value={filters.query}
+          onChange={(e) => onChangeFilters({ ...filters, query: e.currentTarget.value })}
+          placeholder="Search topic, @handle, or pillar…"
+          aria-label="Search slots by topic, handle, or pillar"
+          data-testid="aq-filter-search"
+        />
 
-        <select
-          className="aq-input aq-filter-format-select"
+        <Select
+          size="xs"
+          w={160}
+          allowDeselect={false}
           value={filters.deckFormat}
-          onChange={(e) => onChangeFilters({ ...filters, deckFormat: e.target.value })}
+          onChange={(val) => onChangeFilters({ ...filters, deckFormat: val ?? 'ALL' })}
           aria-label="Filter slots by deck format"
           data-testid="aq-filter-format"
-        >
-          <option value="ALL">All formats</option>
-          {availableDeckFormats.map((fmt) => (
-            <option key={fmt} value={fmt}>
-              {formatShortDeckLabel(fmt as DeckFormat)}
-            </option>
-          ))}
-        </select>
+          data={[
+            { value: 'ALL', label: 'All formats' },
+            ...availableDeckFormats.map((fmt) => ({
+              value: fmt,
+              label: formatShortDeckLabel(fmt as DeckFormat),
+            })),
+          ]}
+        />
 
         {filtersActive && (
-          <button
-            type="button"
-            className="aq-btn aq-btn--sm aq-btn--ghost"
+          <Button
+            size="xs"
+            variant="subtle"
+            leftSection={<X size={12} aria-hidden="true" />}
             onClick={onClearFilters}
             data-testid="aq-clear-filters"
           >
-            <X size={12} aria-hidden="true" />
             Clear filters
-          </button>
+          </Button>
         )}
       </div>
 
@@ -292,29 +297,28 @@ export default function InboxFiltersBar({
         <div className="aq-batch-bar">
           <div className="aq-batch-actions-row">
             {showApproveBatch && (
-              <button
-                type="button"
-                className="aq-btn aq-btn--sm aq-btn--primary"
+              <Button
+                size="xs"
                 disabled={disabled || batchRunning !== null}
                 onClick={() => setConfirmAction('approve')}
                 data-testid="aq-batch-approve-btn"
+                leftSection={<CheckCircle2 size={13} aria-hidden="true" />}
               >
-                <CheckCircle2 size={13} aria-hidden="true" />
                 Approve Ready ({approvableSlots.length})
-              </button>
+              </Button>
             )}
 
             {showRetryBatch && (
-              <button
-                type="button"
-                className="aq-btn aq-btn--sm"
+              <Button
+                size="xs"
+                variant="default"
                 disabled={disabled || batchRunning !== null}
                 onClick={() => setConfirmAction('retry')}
                 data-testid="aq-batch-retry-btn"
+                leftSection={<RotateCcw size={13} aria-hidden="true" />}
               >
-                <RotateCcw size={13} aria-hidden="true" />
                 Retry Failed ({retryableSlots.length})
-              </button>
+              </Button>
             )}
 
             {batchRunning && batchProgress && (
@@ -333,21 +337,20 @@ export default function InboxFiltersBar({
                 and already-approved slots are excluded.
               </span>
               <div className="aq-actions">
-                <button
-                  type="button"
-                  className="aq-btn aq-btn--sm aq-btn--primary"
+                <Button
+                  size="xs"
                   onClick={() => void executeBatch('approve')}
                   data-testid="aq-batch-approve-confirm"
                 >
                   Confirm Approve ({approvableSlots.length})
-                </button>
-                <button
-                  type="button"
-                  className="aq-btn aq-btn--sm aq-btn--ghost"
+                </Button>
+                <Button
+                  size="xs"
+                  variant="subtle"
                   onClick={() => setConfirmAction(null)}
                 >
                   Cancel
-                </button>
+                </Button>
               </div>
             </div>
           )}
@@ -363,21 +366,21 @@ export default function InboxFiltersBar({
                 and published jobs are excluded.
               </span>
               <div className="aq-actions">
-                <button
-                  type="button"
-                  className="aq-btn aq-btn--sm aq-btn--warn"
+                <Button
+                  size="xs"
+                  color="yellow"
                   onClick={() => void executeBatch('retry')}
                   data-testid="aq-batch-retry-confirm"
                 >
                   Confirm Retry ({retryableSlots.length})
-                </button>
-                <button
-                  type="button"
-                  className="aq-btn aq-btn--sm aq-btn--ghost"
+                </Button>
+                <Button
+                  size="xs"
+                  variant="subtle"
                   onClick={() => setConfirmAction(null)}
                 >
                   Cancel
-                </button>
+                </Button>
               </div>
             </div>
           )}
@@ -397,13 +400,13 @@ export default function InboxFiltersBar({
                     ? `, ${batchSummary.result.failed.length} failed (successes kept).`
                     : '.'}
                 </span>
-                <button
-                  type="button"
-                  className="aq-btn aq-btn--sm aq-btn--ghost"
+                <Button
+                  size="xs"
+                  variant="subtle"
                   onClick={() => setBatchSummary(null)}
                 >
                   Dismiss
-                </button>
+                </Button>
               </div>
               {batchSummary.result.failed.length > 0 && (
                 <ul className="aq-batch-failure-list">

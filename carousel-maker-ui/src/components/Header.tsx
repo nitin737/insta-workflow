@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { Badge, Group, Title } from '@mantine/core';
 import ExportBundleButtons from './ExportBundleButtons';
 import type { ExportBundleFormat } from '../utils/exportCarousel';
 
@@ -18,13 +19,17 @@ export default function Header({
   publishAction,
 }: HeaderProps) {
   return (
-    <header>
-      <div className="logo-container">
-        <div className="logo-badge">GO-AI</div>
-        <h1 className="app-title">Instagram Carousel Builder</h1>
-      </div>
+    <header className="studio-header">
+      <Group gap="sm">
+        <Badge variant="light" radius="sm" size="md">
+          GO-AI
+        </Badge>
+        <Title order={4} fw={600}>
+          Instagram Carousel Builder
+        </Title>
+      </Group>
 
-      <div className="header-actions">
+      <Group gap="sm" justify="flex-end" wrap="wrap">
         {publishAction}
         <ExportBundleButtons
           onExportBundle={onExportBundle}
@@ -32,7 +37,7 @@ export default function Header({
           exportedFormat={exportedFormat}
           disabled={disabled}
         />
-      </div>
+      </Group>
     </header>
   );
 }

@@ -1,5 +1,6 @@
-import { useState, type ChangeEvent, type KeyboardEvent, type ReactNode } from 'react';
-import { AlertTriangle, Code2, Loader2, Minimize2, Plus, RefreshCw, SlidersHorizontal, Sparkles, Trash2, Wrench } from 'lucide-react';
+import { useState, type ChangeEvent, type ReactNode } from 'react';
+import { ActionIcon, Alert, Badge, Button, SegmentedControl, Tabs, Textarea, TextInput, Tooltip } from '@mantine/core';
+import { AlertTriangle, Code2, Minimize2, Plus, RefreshCw, SlidersHorizontal, Sparkles, Trash2, Wrench } from 'lucide-react';
 import type {
   BentoGridSlideBlock,
   CarouselData,
@@ -104,10 +105,14 @@ function StringListEditor({
     <div className="form-list-section">
       <div className="panel-label-row">
         <span className="caption-field-label">{label}</span>
-        <button type="button" className="btn btn-sm form-add-btn" onClick={onAdd}>
-          <Plus size={12} aria-hidden="true" />
+        <Button
+          size="xs"
+          variant="default"
+          onClick={onAdd}
+          leftSection={<Plus size={12} aria-hidden="true" />}
+        >
           {addLabel}
-        </button>
+        </Button>
       </div>
       {hint && <p className="caption-field-hint">{hint}</p>}
       {items.length === 0 ? (
@@ -116,25 +121,27 @@ function StringListEditor({
         <div className="form-list-rows">
           {items.map((item, idx) => (
             <div key={idx} className="form-list-row">
-              <input
+              <TextInput
                 type={inputType}
                 id={`${idBase}-${idx}`}
                 aria-label={`${label} ${idx + 1}`}
-                className="channel-handle-input form-input-compact"
+                size="xs"
+                style={{ flex: 1 }}
                 value={item}
                 onChange={(e) => onChange(idx, e.target.value)}
                 placeholder={placeholder}
                 autoComplete="off"
               />
-              <button
-                type="button"
-                className="btn btn-sm form-remove-btn"
+              <ActionIcon
+                size="sm"
+                variant="subtle"
+                color="red"
                 onClick={() => onRemove(idx)}
                 aria-label={`Remove ${label} ${idx + 1}`}
                 title="Remove"
               >
                 <Trash2 size={13} aria-hidden="true" />
-              </button>
+              </ActionIcon>
             </div>
           ))}
         </div>
@@ -213,8 +220,8 @@ export default function TabbedSlideEditor({
     }
     onRawDataChange(nextMapped);
   };
-  const tabCount = isVariableDeck ? deckSlides.length : SLIDE_TABS.length;
   const safeLegacyTab = Math.min(Math.max(1, activeSlideTab), SLIDE_TABS.length) as SlideNumber;
+  const activeTabNum = isVariableDeck ? safeVariableIndex + 1 : safeLegacyTab;
   const activeDisplaySlideNumber = isVariableDeck ? safeVariableIndex + 1 : safeLegacyTab;
   const activeSlideWarnings = getWarningsForSlide(lintWarnings, activeDisplaySlideNumber);
   const currentTab = SLIDE_TABS[safeLegacyTab - 1] ?? SLIDE_TABS[0];
@@ -235,23 +242,6 @@ export default function TabbedSlideEditor({
     }
     setBlockedSnapshot(null);
     onEditorModeChange(nextMode);
-  };
-
-  const handleTabKeyDown = (e: KeyboardEvent<HTMLButtonElement>, index: number) => {
-    if (tabCount === 0) return;
-    if (e.key === 'ArrowRight') {
-      e.preventDefault();
-      e.stopPropagation();
-      const nextNum = ((index + 1) % tabCount) + 1;
-      onActiveSlideTabChange(nextNum);
-      document.getElementById(fieldId(`slide-tab-${nextNum}`))?.focus();
-    } else if (e.key === 'ArrowLeft') {
-      e.preventDefault();
-      e.stopPropagation();
-      const prevNum = ((index - 1 + tabCount) % tabCount) + 1;
-      onActiveSlideTabChange(prevNum);
-      document.getElementById(fieldId(`slide-tab-${prevNum}`))?.focus();
-    }
   };
 
   const setText = (slideKey: SlideKey, field: string, value: string) => {
@@ -291,95 +281,76 @@ export default function TabbedSlideEditor({
     return (
       <div className="form-fields-stack">
         <div className="form-row-2">
-          <div className="form-field">
-            <label className="caption-field-label" htmlFor={fieldId('s1-owner')}>Owner</label>
-            <input
-              id={fieldId('s1-owner')}
-              type="text"
-              className="channel-handle-input form-input-compact"
-              value={getStringField(s1, 'owner')}
-              onChange={(e) => setText('slide1', 'owner', e.target.value)}
-              placeholder="spf13"
-              autoComplete="off"
-            />
-          </div>
-          <div className="form-field">
-            <label className="caption-field-label" htmlFor={fieldId('s1-repo')}>Repo</label>
-            <input
-              id={fieldId('s1-repo')}
-              type="text"
-              className="channel-handle-input form-input-compact"
-              value={getStringField(s1, 'repo')}
-              onChange={(e) => setText('slide1', 'repo', e.target.value)}
-              placeholder="cobra"
-              autoComplete="off"
-            />
-          </div>
-        </div>
-
-        <div className="form-row-2">
-          <div className="form-field">
-            <label className="caption-field-label" htmlFor={fieldId('s1-bigTitle')}>Big Title</label>
-            <input
-              id={fieldId('s1-bigTitle')}
-              type="text"
-              className="channel-handle-input form-input-compact"
-              value={getStringField(s1, 'bigTitle')}
-              onChange={(e) => setText('slide1', 'bigTitle', e.target.value)}
-              placeholder="Cobra"
-              autoComplete="off"
-            />
-          </div>
-          <div className="form-field">
-            <label className="caption-field-label" htmlFor={fieldId('s1-stars')}>Stars</label>
-            <input
-              id={fieldId('s1-stars')}
-              type="text"
-              className="channel-handle-input form-input-compact"
-              value={getStringField(s1, 'stars')}
-              onChange={(e) => setText('slide1', 'stars', e.target.value)}
-              placeholder="44.1k"
-              autoComplete="off"
-            />
-          </div>
-        </div>
-
-        <div className="form-field">
-          <label className="caption-field-label" htmlFor={fieldId('s1-highlightedText')}>Highlighted Language</label>
-          <input
-            id={fieldId('s1-highlightedText')}
-            type="text"
-            className="channel-handle-input form-input-compact"
-            value={getStringField(s1, 'highlightedText')}
-            onChange={(e) => setText('slide1', 'highlightedText', e.target.value)}
-            placeholder="Go (golang)"
+          <TextInput
+            id={fieldId('s1-owner')}
+            label="Owner"
+            size="xs"
+            value={getStringField(s1, 'owner')}
+            onChange={(e) => setText('slide1', 'owner', e.target.value)}
+            placeholder="spf13"
+            autoComplete="off"
+          />
+          <TextInput
+            id={fieldId('s1-repo')}
+            label="Repo"
+            size="xs"
+            value={getStringField(s1, 'repo')}
+            onChange={(e) => setText('slide1', 'repo', e.target.value)}
+            placeholder="cobra"
             autoComplete="off"
           />
         </div>
 
-        <div className="form-field">
-          <label className="caption-field-label" htmlFor={fieldId('s1-description')}>Description</label>
-          <textarea
-            id={fieldId('s1-description')}
-            rows={2}
-            className="channel-handle-input form-textarea-compact"
-            value={getStringField(s1, 'description')}
-            onChange={(e) => setText('slide1', 'description', e.target.value)}
-            placeholder="A Commander for modern Go CLI applications."
+        <div className="form-row-2">
+          <TextInput
+            id={fieldId('s1-bigTitle')}
+            label="Big Title"
+            size="xs"
+            value={getStringField(s1, 'bigTitle')}
+            onChange={(e) => setText('slide1', 'bigTitle', e.target.value)}
+            placeholder="Cobra"
+            autoComplete="off"
+          />
+          <TextInput
+            id={fieldId('s1-stars')}
+            label="Stars"
+            size="xs"
+            value={getStringField(s1, 'stars')}
+            onChange={(e) => setText('slide1', 'stars', e.target.value)}
+            placeholder="44.1k"
+            autoComplete="off"
           />
         </div>
 
-        <div className="form-field">
-          <label className="caption-field-label" htmlFor={fieldId('s1-about')}>About</label>
-          <textarea
-            id={fieldId('s1-about')}
-            rows={2}
-            className="channel-handle-input form-textarea-compact"
-            value={getStringField(s1, 'about')}
-            onChange={(e) => setText('slide1', 'about', e.target.value)}
-            placeholder="Short summary shown beneath description."
-          />
-        </div>
+        <TextInput
+          id={fieldId('s1-highlightedText')}
+          label="Highlighted Language"
+          size="xs"
+          value={getStringField(s1, 'highlightedText')}
+          onChange={(e) => setText('slide1', 'highlightedText', e.target.value)}
+          placeholder="Go (golang)"
+          autoComplete="off"
+        />
+
+        <Textarea
+          id={fieldId('s1-description')}
+          label="Description"
+          size="xs"
+          rows={2}
+          value={getStringField(s1, 'description')}
+          onChange={(e) => setText('slide1', 'description', e.target.value)}
+          placeholder="A Commander for modern Go CLI applications."
+        />
+
+        <Textarea
+          id={fieldId('s1-about')}
+          label="About"
+          size="xs"
+          rows={2}
+          value={getStringField(s1, 'about')}
+          onChange={(e) => setText('slide1', 'about', e.target.value)}
+          placeholder="Short summary shown beneath description."
+        />
 
         <StringListEditor
           idBase={fieldId('s1-tag')}
@@ -396,115 +367,96 @@ export default function TabbedSlideEditor({
         />
 
         <div className="form-row-3">
-          <div className="form-field">
-            <label className="caption-field-label" htmlFor={fieldId('s1-watchers')}>Watchers</label>
-            <input
-              id={fieldId('s1-watchers')}
-              type="number"
-              min="0"
-              step="1"
-              className="channel-handle-input form-input-compact"
-              value={getNumberFieldInput(s1, 'watchers')}
-              onChange={(e) => setNumber('slide1', 'watchers', e)}
-              placeholder="364"
-            />
-          </div>
-          <div className="form-field">
-            <label className="caption-field-label" htmlFor={fieldId('s1-forks')}>Forks</label>
-            <input
-              id={fieldId('s1-forks')}
-              type="number"
-              min="0"
-              step="1"
-              className="channel-handle-input form-input-compact"
-              value={getNumberFieldInput(s1, 'forks')}
-              onChange={(e) => setNumber('slide1', 'forks', e)}
-              placeholder="3154"
-            />
-          </div>
-          <div className="form-field">
-            <label className="caption-field-label" htmlFor={fieldId('s1-contributorsCount')}>Contribs</label>
-            <input
-              id={fieldId('s1-contributorsCount')}
-              type="number"
-              min="0"
-              step="1"
-              className="channel-handle-input form-input-compact"
-              value={getNumberFieldInput(s1, 'contributorsCount')}
-              onChange={(e) => setNumber('slide1', 'contributorsCount', e)}
-              placeholder="280"
-            />
-          </div>
+          <TextInput
+            id={fieldId('s1-watchers')}
+            label="Watchers"
+            type="number"
+            min="0"
+            step="1"
+            size="xs"
+            value={getNumberFieldInput(s1, 'watchers')}
+            onChange={(e) => setNumber('slide1', 'watchers', e)}
+            placeholder="364"
+          />
+          <TextInput
+            id={fieldId('s1-forks')}
+            label="Forks"
+            type="number"
+            min="0"
+            step="1"
+            size="xs"
+            value={getNumberFieldInput(s1, 'forks')}
+            onChange={(e) => setNumber('slide1', 'forks', e)}
+            placeholder="3154"
+          />
+          <TextInput
+            id={fieldId('s1-contributorsCount')}
+            label="Contribs"
+            type="number"
+            min="0"
+            step="1"
+            size="xs"
+            value={getNumberFieldInput(s1, 'contributorsCount')}
+            onChange={(e) => setNumber('slide1', 'contributorsCount', e)}
+            placeholder="280"
+          />
         </div>
 
         <div className="form-row-3">
-          <div className="form-field">
-            <label className="caption-field-label" htmlFor={fieldId('s1-latestRelease')}>Release</label>
-            <input
-              id={fieldId('s1-latestRelease')}
-              type="text"
-              className="channel-handle-input form-input-compact"
-              value={getStringField(s1, 'latestRelease')}
-              onChange={(e) => setText('slide1', 'latestRelease', e.target.value)}
-              placeholder="v1.10.2"
-              autoComplete="off"
-            />
-          </div>
-          <div className="form-field">
-            <label className="caption-field-label" htmlFor={fieldId('s1-license')}>License</label>
-            <input
-              id={fieldId('s1-license')}
-              type="text"
-              className="channel-handle-input form-input-compact"
-              value={getStringField(s1, 'license')}
-              onChange={(e) => setText('slide1', 'license', e.target.value)}
-              placeholder="Apache-2.0"
-              autoComplete="off"
-            />
-          </div>
-          <div className="form-field">
-            <label className="caption-field-label" htmlFor={fieldId('s1-activity')}>Activity</label>
-            <input
-              id={fieldId('s1-activity')}
-              type="text"
-              className="channel-handle-input form-input-compact"
-              value={getStringField(s1, 'activity')}
-              onChange={(e) => setText('slide1', 'activity', e.target.value)}
-              placeholder="Active"
-              autoComplete="off"
-            />
-          </div>
+          <TextInput
+            id={fieldId('s1-latestRelease')}
+            label="Release"
+            size="xs"
+            value={getStringField(s1, 'latestRelease')}
+            onChange={(e) => setText('slide1', 'latestRelease', e.target.value)}
+            placeholder="v1.10.2"
+            autoComplete="off"
+          />
+          <TextInput
+            id={fieldId('s1-license')}
+            label="License"
+            size="xs"
+            value={getStringField(s1, 'license')}
+            onChange={(e) => setText('slide1', 'license', e.target.value)}
+            placeholder="Apache-2.0"
+            autoComplete="off"
+          />
+          <TextInput
+            id={fieldId('s1-activity')}
+            label="Activity"
+            size="xs"
+            value={getStringField(s1, 'activity')}
+            onChange={(e) => setText('slide1', 'activity', e.target.value)}
+            placeholder="Active"
+            autoComplete="off"
+          />
         </div>
 
         <div className="form-row-2">
-          <div className="form-field">
-            <label className="caption-field-label" htmlFor={fieldId('s1-langGoPct')}>Primary Lang %</label>
-            <input
-              id={fieldId('s1-langGoPct')}
-              type="number"
-              min="0"
-              max="100"
-              step="0.1"
-              className="channel-handle-input form-input-compact"
-              value={getNumberFieldInput(s1, 'langGoPct')}
-              onChange={(e) => setNumber('slide1', 'langGoPct', e)}
-              placeholder="98.7"
-            />
-          </div>
-          <div className="form-field">
-            <label className="caption-field-label" htmlFor={fieldId('s1-langOtherPct')}>Other Lang %</label>
-            <input
-              id={fieldId('s1-langOtherPct')}
-              type="number"
-              min="0"
-              max="100"
-              step="0.1"
-              className="channel-handle-input form-input-compact"
-              value={getNumberFieldInput(s1, 'langOtherPct')}
-              onChange={(e) => setNumber('slide1', 'langOtherPct', e)}
-              placeholder="1.3"
-            />
-          </div>
+          <TextInput
+            id={fieldId('s1-langGoPct')}
+            label="Primary Lang %"
+            type="number"
+            min="0"
+            max="100"
+            step="0.1"
+            size="xs"
+            value={getNumberFieldInput(s1, 'langGoPct')}
+            onChange={(e) => setNumber('slide1', 'langGoPct', e)}
+            placeholder="98.7"
+          />
+          <TextInput
+            id={fieldId('s1-langOtherPct')}
+            label="Other Lang %"
+            type="number"
+            min="0"
+            max="100"
+            step="0.1"
+            size="xs"
+            value={getNumberFieldInput(s1, 'langOtherPct')}
+            onChange={(e) => setNumber('slide1', 'langOtherPct', e)}
+            placeholder="1.3"
+          />
         </div>
 
         <StringListEditor
@@ -524,18 +476,15 @@ export default function TabbedSlideEditor({
           }
         />
 
-        <div className="form-field">
-          <label className="caption-field-label" htmlFor={fieldId('s1-bg')}>Background Image Path</label>
-          <input
-            id={fieldId('s1-bg')}
-            type="text"
-            className="channel-handle-input form-input-compact"
-            value={getStringField(s1, 'backgroundImage')}
-            onChange={(e) => setText('slide1', 'backgroundImage', e.target.value)}
-            placeholder="/slide1-bg.jpg"
-            autoComplete="off"
-          />
-        </div>
+        <TextInput
+          id={fieldId('s1-bg')}
+          label="Background Image Path"
+          size="xs"
+          value={getStringField(s1, 'backgroundImage')}
+          onChange={(e) => setText('slide1', 'backgroundImage', e.target.value)}
+          placeholder="/slide1-bg.jpg"
+          autoComplete="off"
+        />
       </div>
     );
   };
@@ -546,41 +495,34 @@ export default function TabbedSlideEditor({
 
     return (
       <div className="form-fields-stack">
-        <div className="form-field">
-          <label className="caption-field-label" htmlFor={fieldId('s2-headline')}>Headline</label>
-          <input
-            id={fieldId('s2-headline')}
-            type="text"
-            className="channel-handle-input form-input-compact"
-            value={getStringField(s2, 'headline')}
-            onChange={(e) => setText('slide2', 'headline', e.target.value)}
-            placeholder="Solve CLI Boilerplate with Zero Friction."
-          />
-        </div>
+        <TextInput
+          id={fieldId('s2-headline')}
+          label="Headline"
+          size="xs"
+          value={getStringField(s2, 'headline')}
+          onChange={(e) => setText('slide2', 'headline', e.target.value)}
+          placeholder="Solve CLI Boilerplate with Zero Friction."
+        />
 
-        <div className="form-field">
-          <label className="caption-field-label" htmlFor={fieldId('s2-pain')}>The Pain</label>
-          <textarea
-            id={fieldId('s2-pain')}
-            rows={3}
-            className="channel-handle-input form-textarea-compact"
-            value={getStringField(s2, 'pain')}
-            onChange={(e) => setText('slide2', 'pain', e.target.value)}
-            placeholder="Describe the developer pain point…"
-          />
-        </div>
+        <Textarea
+          id={fieldId('s2-pain')}
+          label="The Pain"
+          size="xs"
+          rows={3}
+          value={getStringField(s2, 'pain')}
+          onChange={(e) => setText('slide2', 'pain', e.target.value)}
+          placeholder="Describe the developer pain point…"
+        />
 
-        <div className="form-field">
-          <label className="caption-field-label" htmlFor={fieldId('s2-cure')}>The Cure</label>
-          <textarea
-            id={fieldId('s2-cure')}
-            rows={3}
-            className="channel-handle-input form-textarea-compact"
-            value={getStringField(s2, 'cure')}
-            onChange={(e) => setText('slide2', 'cure', e.target.value)}
-            placeholder="Describe how the library solves it…"
-          />
-        </div>
+        <Textarea
+          id={fieldId('s2-cure')}
+          label="The Cure"
+          size="xs"
+          rows={3}
+          value={getStringField(s2, 'cure')}
+          onChange={(e) => setText('slide2', 'cure', e.target.value)}
+          placeholder="Describe how the library solves it…"
+        />
 
         <StringListEditor
           idBase={fieldId('s2-feature')}
@@ -595,18 +537,15 @@ export default function TabbedSlideEditor({
           onRemove={(idx) => onDataChange(removeSlideListItem(data, 'slide2', 'features', idx))}
         />
 
-        <div className="form-field">
-          <label className="caption-field-label" htmlFor={fieldId('s2-bg')}>Background Image Path</label>
-          <input
-            id={fieldId('s2-bg')}
-            type="text"
-            className="channel-handle-input form-input-compact"
-            value={getStringField(s2, 'backgroundImage')}
-            onChange={(e) => setText('slide2', 'backgroundImage', e.target.value)}
-            placeholder="/background.png"
-            autoComplete="off"
-          />
-        </div>
+        <TextInput
+          id={fieldId('s2-bg')}
+          label="Background Image Path"
+          size="xs"
+          value={getStringField(s2, 'backgroundImage')}
+          onChange={(e) => setText('slide2', 'backgroundImage', e.target.value)}
+          placeholder="/background.png"
+          autoComplete="off"
+        />
       </div>
     );
   };
@@ -616,68 +555,58 @@ export default function TabbedSlideEditor({
 
     return (
       <div className="form-fields-stack">
-        <div className="form-field">
-          <label className="caption-field-label" htmlFor={fieldId('s3-headline')}>Headline</label>
-          <input
-            id={fieldId('s3-headline')}
-            type="text"
-            className="channel-handle-input form-input-compact"
-            value={getStringField(s3, 'headline')}
-            onChange={(e) => setText('slide3', 'headline', e.target.value)}
-            placeholder="Standard Library—But Smarter."
-          />
-        </div>
+        <TextInput
+          id={fieldId('s3-headline')}
+          label="Headline"
+          size="xs"
+          value={getStringField(s3, 'headline')}
+          onChange={(e) => setText('slide3', 'headline', e.target.value)}
+          placeholder="Standard Library—But Smarter."
+        />
 
-        <div className="form-field">
-          <label className="caption-field-label" htmlFor={fieldId('s3-beforeCode')}>Before Code (Manual)</label>
-          <textarea
-            id={fieldId('s3-beforeCode')}
-            rows={5}
-            spellCheck={false}
-            className="channel-handle-input form-code-textarea"
-            value={getStringField(s3, 'beforeCode')}
-            onChange={(e) => setText('slide3', 'beforeCode', e.target.value)}
-            placeholder="// Before snippet"
-          />
-        </div>
+        <Textarea
+          id={fieldId('s3-beforeCode')}
+          label="Before Code (Manual)"
+          size="xs"
+          rows={5}
+          spellCheck={false}
+          classNames={{ input: 'form-code-textarea' }}
+          value={getStringField(s3, 'beforeCode')}
+          onChange={(e) => setText('slide3', 'beforeCode', e.target.value)}
+          placeholder="// Before snippet"
+        />
 
-        <div className="form-field">
-          <label className="caption-field-label" htmlFor={fieldId('s3-afterCode')}>After Code (With Library)</label>
-          <textarea
-            id={fieldId('s3-afterCode')}
-            rows={5}
-            spellCheck={false}
-            className="channel-handle-input form-code-textarea"
-            value={getStringField(s3, 'afterCode')}
-            onChange={(e) => setText('slide3', 'afterCode', e.target.value)}
-            placeholder="// After snippet"
-          />
-        </div>
+        <Textarea
+          id={fieldId('s3-afterCode')}
+          label="After Code (With Library)"
+          size="xs"
+          rows={5}
+          spellCheck={false}
+          classNames={{ input: 'form-code-textarea' }}
+          value={getStringField(s3, 'afterCode')}
+          onChange={(e) => setText('slide3', 'afterCode', e.target.value)}
+          placeholder="// After snippet"
+        />
 
-        <div className="form-field">
-          <label className="caption-field-label" htmlFor={fieldId('s3-takeaway')}>Takeaway</label>
-          <textarea
-            id={fieldId('s3-takeaway')}
-            rows={2}
-            className="channel-handle-input form-textarea-compact"
-            value={getStringField(s3, 'takeaway')}
-            onChange={(e) => setText('slide3', 'takeaway', e.target.value)}
-            placeholder="Key developer experience insight…"
-          />
-        </div>
+        <Textarea
+          id={fieldId('s3-takeaway')}
+          label="Takeaway"
+          size="xs"
+          rows={2}
+          value={getStringField(s3, 'takeaway')}
+          onChange={(e) => setText('slide3', 'takeaway', e.target.value)}
+          placeholder="Key developer experience insight…"
+        />
 
-        <div className="form-field">
-          <label className="caption-field-label" htmlFor={fieldId('s3-bg')}>Background Image Path</label>
-          <input
-            id={fieldId('s3-bg')}
-            type="text"
-            className="channel-handle-input form-input-compact"
-            value={getStringField(s3, 'backgroundImage')}
-            onChange={(e) => setText('slide3', 'backgroundImage', e.target.value)}
-            placeholder="/background.png"
-            autoComplete="off"
-          />
-        </div>
+        <TextInput
+          id={fieldId('s3-bg')}
+          label="Background Image Path"
+          size="xs"
+          value={getStringField(s3, 'backgroundImage')}
+          onChange={(e) => setText('slide3', 'backgroundImage', e.target.value)}
+          placeholder="/background.png"
+          autoComplete="off"
+        />
       </div>
     );
   };
@@ -688,31 +617,28 @@ export default function TabbedSlideEditor({
 
     return (
       <div className="form-fields-stack">
-        <div className="form-field">
-          <label className="caption-field-label" htmlFor={fieldId('s4-headline')}>Headline</label>
-          <input
-            id={fieldId('s4-headline')}
-            type="text"
-            className="channel-handle-input form-input-compact"
-            value={getStringField(s4, 'headline')}
-            onChange={(e) => setText('slide4', 'headline', e.target.value)}
-            placeholder="Designed for Real-World Go Projects."
-          />
-        </div>
+        <TextInput
+          id={fieldId('s4-headline')}
+          label="Headline"
+          size="xs"
+          value={getStringField(s4, 'headline')}
+          onChange={(e) => setText('slide4', 'headline', e.target.value)}
+          placeholder="Designed for Real-World Go Projects."
+        />
 
         <div className="form-list-section">
           <div className="panel-label-row">
             <span className="caption-field-label">Points</span>
-            <button
-              type="button"
-              className="btn btn-sm form-add-btn"
+            <Button
+              size="xs"
+              variant="default"
+              leftSection={<Plus size={12} aria-hidden="true" />}
               onClick={() =>
                 onDataChange(addSlideListItem< 'slide4', Slide4Point>(data, 'slide4', 'points', { title: '', desc: '' }))
               }
             >
-              <Plus size={12} aria-hidden="true" />
               Add Point
-            </button>
+            </Button>
           </div>
           {points.length === 0 ? (
             <p className="form-empty-list">No points yet.</p>
@@ -722,20 +648,20 @@ export default function TabbedSlideEditor({
                 <div key={idx} className="form-item-card">
                   <div className="form-item-card-header">
                     <span className="form-item-index">Point {idx + 1}</span>
-                    <button
-                      type="button"
-                      className="btn btn-sm form-remove-btn"
+                    <ActionIcon
+                      size="sm"
+                      variant="subtle"
+                      color="red"
                       onClick={() => onDataChange(removeSlideListItem(data, 'slide4', 'points', idx))}
                       aria-label={`Remove point ${idx + 1}`}
                     >
                       <Trash2 size={13} aria-hidden="true" />
-                    </button>
+                    </ActionIcon>
                   </div>
-                  <input
+                  <TextInput
                     id={fieldId(`s4-point-title-${idx}`)}
                     aria-label={`Point ${idx + 1} title`}
-                    type="text"
-                    className="channel-handle-input form-input-compact"
+                    size="xs"
                     value={typeof pt.title === 'string' ? pt.title : ''}
                     onChange={(e) =>
                       onDataChange(
@@ -746,11 +672,11 @@ export default function TabbedSlideEditor({
                     }
                     placeholder="Title"
                   />
-                  <textarea
+                  <Textarea
                     id={fieldId(`s4-point-desc-${idx}`)}
                     aria-label={`Point ${idx + 1} description`}
+                    size="xs"
                     rows={2}
-                    className="channel-handle-input form-textarea-compact"
                     value={typeof pt.desc === 'string' ? pt.desc : ''}
                     onChange={(e) =>
                       onDataChange(
@@ -767,18 +693,15 @@ export default function TabbedSlideEditor({
           )}
         </div>
 
-        <div className="form-field">
-          <label className="caption-field-label" htmlFor={fieldId('s4-bg')}>Background Image Path</label>
-          <input
-            id={fieldId('s4-bg')}
-            type="text"
-            className="channel-handle-input form-input-compact"
-            value={getStringField(s4, 'backgroundImage')}
-            onChange={(e) => setText('slide4', 'backgroundImage', e.target.value)}
-            placeholder="/background.png"
-            autoComplete="off"
-          />
-        </div>
+        <TextInput
+          id={fieldId('s4-bg')}
+          label="Background Image Path"
+          size="xs"
+          value={getStringField(s4, 'backgroundImage')}
+          onChange={(e) => setText('slide4', 'backgroundImage', e.target.value)}
+          placeholder="/background.png"
+          autoComplete="off"
+        />
       </div>
     );
   };
@@ -790,51 +713,45 @@ export default function TabbedSlideEditor({
 
     return (
       <div className="form-fields-stack">
-        <div className="form-field">
-          <label className="caption-field-label" htmlFor={fieldId('s5-headline')}>Headline</label>
-          <input
-            id={fieldId('s5-headline')}
-            type="text"
-            className="channel-handle-input form-input-compact"
-            value={getStringField(s5, 'headline')}
-            onChange={(e) => setText('slide5', 'headline', e.target.value)}
-            placeholder="Add This to Your Go.mod Today."
-          />
-        </div>
+        <TextInput
+          id={fieldId('s5-headline')}
+          label="Headline"
+          size="xs"
+          value={getStringField(s5, 'headline')}
+          onChange={(e) => setText('slide5', 'headline', e.target.value)}
+          placeholder="Add This to Your Go.mod Today."
+        />
 
-        <div className="form-field">
-          <label className="caption-field-label" htmlFor={fieldId('s5-quickstart')}>Quickstart Command</label>
-          <input
-            id={fieldId('s5-quickstart')}
-            type="text"
-            spellCheck={false}
-            className="channel-handle-input form-input-compact"
-            value={getStringField(s5, 'quickstart')}
-            onChange={(e) => setText('slide5', 'quickstart', e.target.value)}
-            placeholder="go get github.com/spf13/cobra@latest"
-            autoComplete="off"
-          />
-        </div>
+        <TextInput
+          id={fieldId('s5-quickstart')}
+          label="Quickstart Command"
+          size="xs"
+          spellCheck={false}
+          value={getStringField(s5, 'quickstart')}
+          onChange={(e) => setText('slide5', 'quickstart', e.target.value)}
+          placeholder="go get github.com/spf13/cobra@latest"
+          autoComplete="off"
+        />
 
-        <div className="form-field">
-          <label className="caption-field-label" htmlFor={fieldId('s5-minimalSetup')}>Minimal Setup Snippet</label>
-          <textarea
-            id={fieldId('s5-minimalSetup')}
-            rows={5}
-            spellCheck={false}
-            className="channel-handle-input form-code-textarea"
-            value={getStringField(s5, 'minimalSetup')}
-            onChange={(e) => setText('slide5', 'minimalSetup', e.target.value)}
-            placeholder="import ..."
-          />
-        </div>
+        <Textarea
+          id={fieldId('s5-minimalSetup')}
+          label="Minimal Setup Snippet"
+          size="xs"
+          rows={5}
+          spellCheck={false}
+          classNames={{ input: 'form-code-textarea' }}
+          value={getStringField(s5, 'minimalSetup')}
+          onChange={(e) => setText('slide5', 'minimalSetup', e.target.value)}
+          placeholder="import ..."
+        />
 
         <div className="form-list-section">
           <div className="panel-label-row">
             <span className="caption-field-label">Resources</span>
-            <button
-              type="button"
-              className="btn btn-sm form-add-btn"
+            <Button
+              size="xs"
+              variant="default"
+              leftSection={<Plus size={12} aria-hidden="true" />}
               onClick={() =>
                 onDataChange(
                   addSlideListItem<'slide5', Slide5Resource>(data, 'slide5', 'resources', {
@@ -844,9 +761,8 @@ export default function TabbedSlideEditor({
                 )
               }
             >
-              <Plus size={12} aria-hidden="true" />
               Add Resource
-            </button>
+            </Button>
           </div>
           {resources.length === 0 ? (
             <p className="form-empty-list">No resources yet.</p>
@@ -856,21 +772,21 @@ export default function TabbedSlideEditor({
                 <div key={idx} className="form-item-card">
                   <div className="form-item-card-header">
                     <span className="form-item-index">Resource {idx + 1}</span>
-                    <button
-                      type="button"
-                      className="btn btn-sm form-remove-btn"
+                    <ActionIcon
+                      size="sm"
+                      variant="subtle"
+                      color="red"
                       onClick={() => onDataChange(removeSlideListItem(data, 'slide5', 'resources', idx))}
                       aria-label={`Remove resource ${idx + 1}`}
                     >
                       <Trash2 size={13} aria-hidden="true" />
-                    </button>
+                    </ActionIcon>
                   </div>
                   <div className="form-row-2">
-                    <input
+                    <TextInput
                       id={fieldId(`s5-res-label-${idx}`)}
                       aria-label={`Resource ${idx + 1} label`}
-                      type="text"
-                      className="channel-handle-input form-input-compact"
+                      size="xs"
                       value={typeof res.label === 'string' ? res.label : ''}
                       onChange={(e) =>
                         onDataChange(
@@ -885,11 +801,10 @@ export default function TabbedSlideEditor({
                       }
                       placeholder="Docs"
                     />
-                    <input
+                    <TextInput
                       id={fieldId(`s5-res-url-${idx}`)}
                       aria-label={`Resource ${idx + 1} URL`}
-                      type="text"
-                      className="channel-handle-input form-input-compact"
+                      size="xs"
                       value={typeof res.url === 'string' ? res.url : ''}
                       onChange={(e) =>
                         onDataChange(
@@ -914,9 +829,10 @@ export default function TabbedSlideEditor({
         <div className="form-list-section">
           <div className="panel-label-row">
             <span className="caption-field-label">CTAs</span>
-            <button
-              type="button"
-              className="btn btn-sm form-add-btn"
+            <Button
+              size="xs"
+              variant="default"
+              leftSection={<Plus size={12} aria-hidden="true" />}
               onClick={() =>
                 onDataChange(
                   addSlideListItem<'slide5', Slide5Cta>(data, 'slide5', 'ctas', {
@@ -926,9 +842,8 @@ export default function TabbedSlideEditor({
                 )
               }
             >
-              <Plus size={12} aria-hidden="true" />
               Add CTA
-            </button>
+            </Button>
           </div>
           {ctas.length === 0 ? (
             <p className="form-empty-list">No CTAs yet.</p>
@@ -936,11 +851,11 @@ export default function TabbedSlideEditor({
             <div className="form-card-list">
               {ctas.map((cta, idx) => (
                 <div key={idx} className="form-list-row form-cta-row">
-                  <input
+                  <TextInput
                     id={fieldId(`s5-cta-icon-${idx}`)}
                     aria-label={`CTA ${idx + 1} icon`}
-                    type="text"
-                    className="channel-handle-input form-input-compact form-cta-icon-input"
+                    size="xs"
+                    style={{ width: 52 }}
                     value={typeof cta.icon === 'string' ? cta.icon : ''}
                     onChange={(e) =>
                       onDataChange(
@@ -951,11 +866,11 @@ export default function TabbedSlideEditor({
                     }
                     placeholder="⭐"
                   />
-                  <input
+                  <TextInput
                     id={fieldId(`s5-cta-text-${idx}`)}
                     aria-label={`CTA ${idx + 1} text`}
-                    type="text"
-                    className="channel-handle-input form-input-compact"
+                    size="xs"
+                    style={{ flex: 1 }}
                     value={typeof cta.text === 'string' ? cta.text : ''}
                     onChange={(e) =>
                       onDataChange(
@@ -966,32 +881,30 @@ export default function TabbedSlideEditor({
                     }
                     placeholder="Save this post for later."
                   />
-                  <button
-                    type="button"
-                    className="btn btn-sm form-remove-btn"
+                  <ActionIcon
+                    size="sm"
+                    variant="subtle"
+                    color="red"
                     onClick={() => onDataChange(removeSlideListItem(data, 'slide5', 'ctas', idx))}
                     aria-label={`Remove CTA ${idx + 1}`}
                   >
                     <Trash2 size={13} aria-hidden="true" />
-                  </button>
+                  </ActionIcon>
                 </div>
               ))}
             </div>
           )}
         </div>
 
-        <div className="form-field">
-          <label className="caption-field-label" htmlFor={fieldId('s5-bg')}>Background Image Path</label>
-          <input
-            id={fieldId('s5-bg')}
-            type="text"
-            className="channel-handle-input form-input-compact"
-            value={getStringField(s5, 'backgroundImage')}
-            onChange={(e) => setText('slide5', 'backgroundImage', e.target.value)}
-            placeholder="/background.png"
-            autoComplete="off"
-          />
-        </div>
+        <TextInput
+          id={fieldId('s5-bg')}
+          label="Background Image Path"
+          size="xs"
+          value={getStringField(s5, 'backgroundImage')}
+          onChange={(e) => setText('slide5', 'backgroundImage', e.target.value)}
+          placeholder="/background.png"
+          autoComplete="off"
+        />
       </div>
     );
   };
@@ -1082,109 +995,121 @@ export default function TabbedSlideEditor({
         <div className="auto-inline-actions">
           {effectiveError && <span className="json-warning-text">Invalid JSON</span>}
           {!effectiveError && lintWarnings.length > 0 && (
-            <span
-              className="slide-strip-lint-badge"
-              role="status"
-              data-testid="editor-lint-summary"
-              title={lintWarnings.map((w) => w.message).join('\n')}
+            <Tooltip
+              label={lintWarnings.map((w) => w.message).join(' • ')}
+              multiline
+              maw={340}
             >
-              <AlertTriangle size={11} aria-hidden="true" />
-              <span>{formatLintSummaryLabel(lintWarnings)}</span>
-            </span>
+              <Badge
+                size="xs"
+                variant="light"
+                color="yellow"
+                leftSection={<AlertTriangle size={11} aria-hidden="true" />}
+                role="status"
+                data-testid="editor-lint-summary"
+              >
+                {formatLintSummaryLabel(lintWarnings)}
+              </Badge>
+            </Tooltip>
           )}
           {headerActions}
         </div>
       </div>
 
-      <div className="view-mode-selector editor-mode-toggle" role="group" aria-label="Editor mode">
-        <button
-          type="button"
-          className={`btn-toggle editor-mode-btn ${editorMode === 'form' ? 'active' : ''}`}
-          aria-pressed={editorMode === 'form'}
-          onClick={() => handleModeSelect('form')}
-        >
-          <SlidersHorizontal size={13} aria-hidden="true" />
-          Form
-        </button>
-        <button
-          type="button"
-          className={`btn-toggle editor-mode-btn ${editorMode === 'json' ? 'active' : ''}`}
-          aria-pressed={editorMode === 'json'}
-          onClick={() => handleModeSelect('json')}
-        >
-          <Code2 size={13} aria-hidden="true" />
-          Raw JSON
-        </button>
-      </div>
+      <SegmentedControl
+        size="xs"
+        fullWidth
+        value={editorMode}
+        onChange={(val) => handleModeSelect(val as EditorMode)}
+        aria-label="Editor mode"
+        className="editor-mode-toggle"
+        data={[
+          {
+            value: 'form',
+            label: (
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                <SlidersHorizontal size={13} aria-hidden="true" />
+                Form
+              </span>
+            ),
+          },
+          {
+            value: 'json',
+            label: (
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                <Code2 size={13} aria-hidden="true" />
+                Raw JSON
+              </span>
+            ),
+          },
+        ]}
+      />
 
       {editorMode === 'form' ? (
         <div className="form-editor-shell">
-          <div
-            className={`slide-form-tabs ${isVariableDeck ? 'slide-form-tabs--variable' : ''}`}
-            role="tablist"
-            aria-label="Slide tabs"
+          <Tabs
+            value={String(activeTabNum)}
+            onChange={(val) => {
+              if (val) onActiveSlideTabChange(Number(val));
+            }}
+            variant="pills"
           >
-            {isVariableDeck
-              ? deckSlides.map((block, idx) => {
-                  const num = idx + 1;
-                  const meta = SLIDE_BLOCK_META[block.type];
-                  const isActive = safeVariableIndex === idx;
-                  const tabWarnings = getWarningsForSlide(lintWarnings, num);
-                  return (
-                    <button
-                      key={block.id ?? `${block.type}-${idx}`}
-                      id={fieldId(`slide-tab-${num}`)}
-                      type="button"
-                      role="tab"
-                      aria-selected={isActive}
-                      aria-controls={fieldId(`slide-tabpanel-${num}`)}
-                      tabIndex={isActive ? 0 : -1}
-                      className={`slide-form-tab ${isActive ? 'active' : ''} ${tabWarnings.length > 0 ? 'has-warning' : ''}`}
-                      title={`Slide ${num}: ${meta.label} (${block.type})${tabWarnings.length > 0 ? ` — ${tabWarnings.map((w) => w.message).join('; ')}` : ''}`}
-                      onClick={() => onActiveSlideTabChange(num)}
-                      onKeyDown={(e) => handleTabKeyDown(e, idx)}
-                    >
-                      <span>S{num} · {meta.shortLabel}</span>
-                      {tabWarnings.length > 0 && (
-                        <>
-                          <span className="slide-form-tab-warn-dot" aria-hidden="true" />
-                          <span className="sr-only">
-                            {' '}({formatLintSummaryLabel(tabWarnings)})
-                          </span>
-                        </>
-                      )}
-                    </button>
-                  );
-                })
-              : SLIDE_TABS.map((tab, idx) => {
-                  const tabWarnings = getWarningsForSlide(lintWarnings, tab.num);
-                  return (
-                    <button
-                      key={tab.num}
-                      id={fieldId(`slide-tab-${tab.num}`)}
-                      type="button"
-                      role="tab"
-                      aria-selected={safeLegacyTab === tab.num}
-                      aria-controls={fieldId(`slide-tabpanel-${tab.num}`)}
-                      tabIndex={safeLegacyTab === tab.num ? 0 : -1}
-                      className={`slide-form-tab ${safeLegacyTab === tab.num ? 'active' : ''} ${tabWarnings.length > 0 ? 'has-warning' : ''}`}
-                      title={`Slide ${tab.num}: ${tab.label}${tabWarnings.length > 0 ? ` — ${tabWarnings.map((w) => w.message).join('; ')}` : ''}`}
-                      onClick={() => onActiveSlideTabChange(tab.num)}
-                      onKeyDown={(e) => handleTabKeyDown(e, idx)}
-                    >
-                      <span>{tab.shortLabel}</span>
-                      {tabWarnings.length > 0 && (
-                        <>
-                          <span className="slide-form-tab-warn-dot" aria-hidden="true" />
-                          <span className="sr-only">
-                            {' '}({formatLintSummaryLabel(tabWarnings)})
-                          </span>
-                        </>
-                      )}
-                    </button>
-                  );
-                })}
-          </div>
+            <Tabs.List
+              className={`slide-form-tabs ${isVariableDeck ? 'slide-form-tabs--variable' : ''}`}
+              aria-label="Slide tabs"
+            >
+              {isVariableDeck
+                ? deckSlides.map((block, idx) => {
+                    const num = idx + 1;
+                    const meta = SLIDE_BLOCK_META[block.type];
+                    const isActive = safeVariableIndex === idx;
+                    const tabWarnings = getWarningsForSlide(lintWarnings, num);
+                    return (
+                      <Tabs.Tab
+                        key={block.id ?? `${block.type}-${idx}`}
+                        value={String(num)}
+                        id={fieldId(`slide-tab-${num}`)}
+                        aria-controls={fieldId(`slide-tabpanel-${num}`)}
+                        className={`slide-form-tab ${isActive ? 'active' : ''} ${tabWarnings.length > 0 ? 'has-warning' : ''}`}
+                        title={`Slide ${num}: ${meta.label} (${block.type})${tabWarnings.length > 0 ? ` — ${tabWarnings.map((w) => w.message).join('; ')}` : ''}`}
+                      >
+                        <span>S{num} · {meta.shortLabel}</span>
+                        {tabWarnings.length > 0 && (
+                          <>
+                            <span className="slide-form-tab-warn-dot" aria-hidden="true" />
+                            <span className="sr-only">
+                              {' '}({formatLintSummaryLabel(tabWarnings)})
+                            </span>
+                          </>
+                        )}
+                      </Tabs.Tab>
+                    );
+                  })
+                : SLIDE_TABS.map((tab) => {
+                    const tabWarnings = getWarningsForSlide(lintWarnings, tab.num);
+                    return (
+                      <Tabs.Tab
+                        key={tab.num}
+                        value={String(tab.num)}
+                        id={fieldId(`slide-tab-${tab.num}`)}
+                        aria-controls={fieldId(`slide-tabpanel-${tab.num}`)}
+                        className={`slide-form-tab ${safeLegacyTab === tab.num ? 'active' : ''} ${tabWarnings.length > 0 ? 'has-warning' : ''}`}
+                        title={`Slide ${tab.num}: ${tab.label}${tabWarnings.length > 0 ? ` — ${tabWarnings.map((w) => w.message).join('; ')}` : ''}`}
+                      >
+                        <span>{tab.shortLabel}</span>
+                        {tabWarnings.length > 0 && (
+                          <>
+                            <span className="slide-form-tab-warn-dot" aria-hidden="true" />
+                            <span className="sr-only">
+                              {' '}({formatLintSummaryLabel(tabWarnings)})
+                            </span>
+                          </>
+                        )}
+                      </Tabs.Tab>
+                    );
+                  })}
+            </Tabs.List>
+          </Tabs>
 
           <div
             id={fieldId(`slide-tabpanel-${isVariableDeck ? safeVariableIndex + 1 : safeLegacyTab}`)}
@@ -1205,12 +1130,13 @@ export default function TabbedSlideEditor({
               )}
             </div>
             {activeSlideWarnings.length > 0 && (
-              <div
-                className="editor-lint-warning-box"
+              <Alert
+                variant="light"
+                color="yellow"
+                icon={<AlertTriangle size={14} aria-hidden="true" />}
                 role="status"
                 data-testid="editor-slide-lint-warnings"
               >
-                <AlertTriangle size={13} aria-hidden="true" />
                 <ul className="editor-lint-warning-list">
                   {activeSlideWarnings.map((warning, idx) => (
                     <li key={`${warning.ruleId}-${warning.slideNumber ?? 'deck'}-${idx}`}>
@@ -1218,14 +1144,13 @@ export default function TabbedSlideEditor({
                     </li>
                   ))}
                 </ul>
-              </div>
+              </Alert>
             )}
             {onReviseActiveSlide && (
               <div className="slide-ai-toolbar" data-testid="slide-ai-toolbar">
-                <input
+                <TextInput
                   id={fieldId('slide-ai-instruction')}
-                  type="text"
-                  className="channel-handle-input form-input-compact"
+                  size="xs"
                   value={aiInstruction}
                   maxLength={SLIDE_AI_MAX_INSTRUCTION_CHARS}
                   onChange={(e) => setAiInstruction(e.target.value)}
@@ -1234,67 +1159,56 @@ export default function TabbedSlideEditor({
                   disabled={isRevisingSlide || Boolean(effectiveError)}
                 />
                 <div className="slide-ai-actions">
-                  <button
-                    type="button"
-                    className="btn btn-sm"
+                  <Button
+                    size="xs"
+                    variant="default"
                     data-testid="btn-regenerate-slide"
                     disabled={isRevisingSlide || Boolean(effectiveError) || (isVariableDeck ? !activeBlock : false)}
+                    loading={isRevisingSlide && slideRevisionMode === 'REGENERATE'}
+                    leftSection={!(isRevisingSlide && slideRevisionMode === 'REGENERATE') ? <RefreshCw size={12} aria-hidden="true" /> : undefined}
                     onClick={() => void onReviseActiveSlide('REGENERATE', aiInstruction.trim() || undefined)}
                   >
-                    {isRevisingSlide && slideRevisionMode === 'REGENERATE' ? (
-                      <Loader2 size={12} className="spin" aria-hidden="true" />
-                    ) : (
-                      <RefreshCw size={12} aria-hidden="true" />
-                    )}
                     Regenerate this slide
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-sm"
+                  </Button>
+                  <Button
+                    size="xs"
+                    variant="default"
                     data-testid="btn-shorten-slide"
                     disabled={isRevisingSlide || Boolean(effectiveError) || (isVariableDeck ? !activeBlock : false)}
+                    loading={isRevisingSlide && slideRevisionMode === 'SHORTEN'}
+                    leftSection={!(isRevisingSlide && slideRevisionMode === 'SHORTEN') ? <Minimize2 size={12} aria-hidden="true" /> : undefined}
                     onClick={() => void onReviseActiveSlide('SHORTEN', aiInstruction.trim() || undefined)}
                   >
-                    {isRevisingSlide && slideRevisionMode === 'SHORTEN' ? (
-                      <Loader2 size={12} className="spin" aria-hidden="true" />
-                    ) : (
-                      <Minimize2 size={12} aria-hidden="true" />
-                    )}
                     Shorten to fit
-                  </button>
+                  </Button>
                 </div>
                 {slideRevisionError && (
-                  <div
+                  <Alert
+                    variant="light"
+                    color="red"
                     role="alert"
-                    className="slide-ai-error-banner"
                     data-testid="slide-ai-error"
+                    withCloseButton={Boolean(onDismissSlideRevisionError)}
+                    onClose={onDismissSlideRevisionError}
+                    closeButtonLabel="Dismiss slide revision error"
                   >
-                    <span>{slideRevisionError}</span>
-                    {onDismissSlideRevisionError && (
-                      <button
-                        type="button"
-                        className="btn btn-sm"
-                        onClick={onDismissSlideRevisionError}
-                        aria-label="Dismiss slide revision error"
-                      >
-                        ✕
-                      </button>
-                    )}
-                  </div>
+                    {slideRevisionError}
+                  </Alert>
                 )}
                 {slideRevisionWarnings.length > 0 && (
-                  <div
+                  <Alert
+                    variant="light"
+                    color="yellow"
+                    icon={<Sparkles size={14} aria-hidden="true" />}
                     role="status"
-                    className="editor-lint-warning-box"
                     data-testid="slide-ai-warnings"
                   >
-                    <Sparkles size={13} aria-hidden="true" />
                     <ul className="editor-lint-warning-list">
                       {slideRevisionWarnings.map((warning, idx) => (
                         <li key={idx}>{warning}</li>
                       ))}
                     </ul>
-                  </div>
+                  </Alert>
                 )}
               </div>
             )}
@@ -1308,12 +1222,10 @@ export default function TabbedSlideEditor({
         </div>
       ) : (
         <div className="raw-json-panel">
-          <label className="sr-only" htmlFor={jsonTextareaId}>
-            Slide Data (JSON)
-          </label>
-          <textarea
+          <Textarea
             id={jsonTextareaId}
-            className={`textarea-json ${effectiveError ? 'has-error' : ''}`}
+            aria-label="Slide Data (JSON)"
+            classNames={{ input: `textarea-json ${effectiveError ? 'has-error' : ''}` }}
             spellCheck={false}
             value={jsonInput}
             onChange={handleRawJsonChange}
@@ -1321,19 +1233,29 @@ export default function TabbedSlideEditor({
             aria-invalid={Boolean(effectiveError)}
           />
           {effectiveError && (
-            <div role="alert" className="json-error-box">
-              {switchBlockedMessage && <strong>{switchBlockedMessage}</strong>}
-              <span>Error: {effectiveError}</span>
-              <button type="button" className="btn btn-sm" onClick={handleRepairClick}>
-                <Wrench size={12} aria-hidden="true" />
-                Auto-Repair JSON
-              </button>
-            </div>
+            <Alert color="red" variant="light" icon={<AlertTriangle size={14} aria-hidden="true" />}>
+              <div className="json-error-box-inner">
+                {switchBlockedMessage && <strong>{switchBlockedMessage}</strong>}
+                <span>Error: {effectiveError}</span>
+                <Button
+                  size="xs"
+                  variant="default"
+                  onClick={handleRepairClick}
+                  leftSection={<Wrench size={12} aria-hidden="true" />}
+                >
+                  Auto-Repair JSON
+                </Button>
+              </div>
+            </Alert>
           )}
         </div>
       )}
 
-      {copyError && <div role="alert" className="copy-error-text">{copyError}</div>}
+      {copyError && (
+        <Alert color="red" variant="light" mt="xs">
+          {copyError}
+        </Alert>
+      )}
     </div>
   );
 }

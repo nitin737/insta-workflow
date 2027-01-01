@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { Alert, Badge, Button, Group, Tooltip } from '@mantine/core';
 import {
   AlertTriangle,
   Check,
@@ -54,6 +55,15 @@ export interface SlotBadgeProps {
   compact?: boolean;
 }
 
+const TONE_TO_MANTINE_COLOR: Record<string, string> = {
+  danger: 'red',
+  warning: 'yellow',
+  info: 'cyan',
+  sched: 'violet',
+  success: 'teal',
+  neutral: 'gray',
+};
+
 export function SlotBadge({ slot, compact = false }: SlotBadgeProps) {
   const job = slot.job;
   const isErr = isErrorAutoQueueSlot(slot);
@@ -61,40 +71,44 @@ export function SlotBadge({ slot, compact = false }: SlotBadgeProps) {
   const overdue = isOverdueAwaitingSlot(slot);
 
   if (slot.slotState === 'ERROR') {
-    return <span className="aq-badge aq-badge--danger">{slot.errorCode || 'ERROR'}</span>;
+    return <Badge size="xs" variant="light" color="red">{slot.errorCode || 'ERROR'}</Badge>;
   }
   if (isErr) {
-    return <span className="aq-badge aq-badge--danger">{job?.status || 'ERROR'}</span>;
+    return <Badge size="xs" variant="light" color="red">{job?.status || 'ERROR'}</Badge>;
   }
   if (slot.slotState === 'SKIPPED') {
-    return <span className="aq-badge aq-badge--neutral">SKIPPED</span>;
+    return <Badge size="xs" variant="light" color="gray">SKIPPED</Badge>;
   }
   if (isInFlight) {
-    return <span className="aq-badge aq-badge--info">{job?.status}…</span>;
+    return <Badge size="xs" variant="light" color="cyan">{job?.status}…</Badge>;
   }
   if (isDerivedScheduledJob(job)) {
     if (compact) {
       return (
-        <span className="aq-badge-group" title={DERIVED_SCHEDULED_TOOLTIP}>
-          <span className="aq-badge aq-badge--info">APPROVED</span>
-          <span className="aq-badge aq-badge--sched">Scheduled*</span>
-        </span>
+        <Tooltip label={DERIVED_SCHEDULED_TOOLTIP} multiline maw={280}>
+          <Group gap={4} wrap="nowrap">
+            <Badge size="xs" variant="light" color="cyan">APPROVED</Badge>
+            <Badge size="xs" variant="light" color="violet">Scheduled*</Badge>
+          </Group>
+        </Tooltip>
       );
     }
     return (
-      <span className="aq-badge aq-badge--sched" title={DERIVED_SCHEDULED_TOOLTIP}>
-        APPROVED · Scheduled*
-      </span>
+      <Tooltip label={DERIVED_SCHEDULED_TOOLTIP} multiline maw={280}>
+        <Badge size="xs" variant="light" color="violet">
+          APPROVED · Scheduled*
+        </Badge>
+      </Tooltip>
     );
   }
   if (overdue) {
-    return <span className="aq-badge aq-badge--warning">OVERDUE</span>;
+    return <Badge size="xs" variant="light" color="yellow">OVERDUE</Badge>;
   }
   if (job?.status === 'COMPLETED') {
-    return <span className="aq-badge aq-badge--warning">AWAITING</span>;
+    return <Badge size="xs" variant="light" color="yellow">AWAITING</Badge>;
   }
   const tone = getAutoQueueSlotBadgeTone(slot.slotState, job?.status);
-  return <span className={`aq-badge aq-badge--${tone}`}>{job?.status || slot.slotState}</span>;
+  return <Badge size="xs" variant="light" color={TONE_TO_MANTINE_COLOR[tone] ?? 'gray'}>{job?.status || slot.slotState}</Badge>;
 }
 
 export interface SlotReviewPaneProps {
@@ -219,48 +233,44 @@ export default function SlotReviewPane({
           </div>
         </div>
         {job && job.qaScore !== null && job.qaScore >= 0 && (
-          <span className="aq-badge aq-badge--success">QA {job.qaScore}/100</span>
+          <Badge size="xs" variant="light" color="teal">QA {job.qaScore}/100</Badge>
         )}
       </div>
 
       {expiredWarn && (
-        <div className="aq-banner aq-banner--err aq-review-banner" role="alert">
-          <div className="aq-banner-body">
-            <strong>
-              Account token {account.status} ({account.handle})
-            </strong>
+        <Alert
+          color="red"
+          variant="light"
+          title={`Account token ${account.status} (${account.handle})`}
+        >
+          <Group justify="space-between" align="center" gap="xs" wrap="wrap">
             <span>
               Rotate token before approving — publishing will fail at{' '}
               {formatClockInZone(slot.scheduledAt, effectiveZone)} {effectiveZoneLabel}.
             </span>
-          </div>
-          <button type="button" className="aq-btn aq-btn--sm" onClick={onOpenAccountsModal}>
-            Manage Accounts
-          </button>
-        </div>
+            <Button size="xs" variant="default" onClick={onOpenAccountsModal}>
+              Manage Accounts
+            </Button>
+          </Group>
+        </Alert>
       )}
 
       {isErr ? (
         <div className="aq-review-error-wrap">
-          <div className="aq-banner aq-banner--err aq-banner--full">
-            <div className="aq-banner-body">
-              <strong>
-                {slot.slotState === 'ERROR'
-                  ? slot.errorCode || 'ERROR'
-                  : job?.status || 'ERROR'}
-                : {job?.topic || `No topic generated for ${slot.deckFormat || 'slot'}`}
-              </strong>
-              <span>
-                {slot.errorMessage ||
-                  job?.errorMessage ||
-                  'Generation or publishing failed. Retry below or invent a fresh topic.'}
-              </span>
-            </div>
-          </div>
+          <Alert
+            color="red"
+            variant="light"
+            title={`${
+              slot.slotState === 'ERROR' ? slot.errorCode || 'ERROR' : job?.status || 'ERROR'
+            }: ${job?.topic || `No topic generated for ${slot.deckFormat || 'slot'}`}`}
+          >
+            {slot.errorMessage ||
+              job?.errorMessage ||
+              'Generation or publishing failed. Retry below or invent a fresh topic.'}
+          </Alert>
           <div className="aq-actions">
-            <button
-              type="button"
-              className="aq-btn aq-btn--primary"
+            <Button
+              size="sm"
               disabled={Boolean(busyLabel) || isQuotaBlocked || isPublishFailed}
               title={
                 isPublishFailed
@@ -276,19 +286,21 @@ export default function SlotReviewPane({
                   'Gemini invented a topic and queued generation for this slot.',
                 )
               }
+              leftSection={
+                busyLabel === 'Inventing' ? (
+                  <Loader2 size={13} className="auto-icon-spin" aria-hidden="true" />
+                ) : (
+                  <Wand2 size={13} aria-hidden="true" />
+                )
+              }
             >
-              {busyLabel === 'Inventing' ? (
-                <Loader2 size={13} className="auto-icon-spin" aria-hidden="true" />
-              ) : (
-                <Wand2 size={13} aria-hidden="true" />
-              )}
               {isQuotaBlocked
                 ? `Quota reset in ${formatCountdownSeconds(retryCountdownSeconds)}`
                 : 'Invent Topic & Generate (Gemini)'}
-            </button>
-            <button
-              type="button"
-              className="aq-btn"
+            </Button>
+            <Button
+              size="sm"
+              variant="default"
               disabled={Boolean(busyLabel) || mutationBlocked}
               title={regenerateBlockedReason ?? undefined}
               onClick={() =>
@@ -299,21 +311,23 @@ export default function SlotReviewPane({
                   'Re-queued slot generation.',
                 )
               }
+              leftSection={
+                busyLabel === 'Regenerating' ? (
+                  <Loader2 size={13} className="auto-icon-spin" aria-hidden="true" />
+                ) : (
+                  <RotateCcw size={13} aria-hidden="true" />
+                )
+              }
             >
-              {busyLabel === 'Regenerating' ? (
-                <Loader2 size={13} className="auto-icon-spin" aria-hidden="true" />
-              ) : (
-                <RotateCcw size={13} aria-hidden="true" />
-              )}
               Regenerate
-            </button>
-            <button
-              type="button"
-              className="aq-btn aq-btn--ghost"
+            </Button>
+            <Button
+              size="sm"
+              variant="subtle"
               onClick={() => onJumpToBacklog(slot.deckFormat ?? '')}
             >
               Add to Backlog
-            </button>
+            </Button>
           </div>
         </div>
       ) : (
@@ -335,7 +349,7 @@ export default function SlotReviewPane({
             <div>
               {isInFlight ? (
                 <div className="aq-slide-frame aq-skeleton aq-slide-placeholder">
-                  <span className="aq-badge aq-badge--info">{job?.status}…</span>
+                  <Badge size="xs" variant="light" color="cyan">{job?.status}…</Badge>
                   <span className="aq-muted">Smart 10s polling active</span>
                 </div>
               ) : images.length > 0 ? (
@@ -348,34 +362,34 @@ export default function SlotReviewPane({
                     />
                   </div>
                   <div className="aq-review-scrubber">
-                    <button
-                      type="button"
-                      className="aq-btn aq-btn--sm"
+                    <Button
+                      size="xs"
+                      variant="default"
                       disabled={safeSlideIdx === 0}
                       onClick={() => onChangeSlideIdx(Math.max(0, safeSlideIdx - 1))}
+                      leftSection={<ChevronLeft size={13} aria-hidden="true" />}
                     >
-                      <ChevronLeft size={13} aria-hidden="true" />
                       Prev
-                    </button>
+                    </Button>
                     <span className="aq-mono aq-muted">
                       Slide {safeSlideIdx + 1} of {images.length}
                     </span>
-                    <button
-                      type="button"
-                      className="aq-btn aq-btn--sm"
+                    <Button
+                      size="xs"
+                      variant="default"
                       disabled={safeSlideIdx >= images.length - 1}
                       onClick={() => onChangeSlideIdx(Math.min(images.length - 1, safeSlideIdx + 1))}
+                      rightSection={<ChevronRight size={13} aria-hidden="true" />}
                     >
                       Next
-                      <ChevronRight size={13} aria-hidden="true" />
-                    </button>
+                    </Button>
                   </div>
                 </>
               ) : (
                 <div className="aq-slide-frame aq-slide-placeholder">
-                  <span className="aq-badge aq-badge--neutral">
+                  <Badge size="xs" variant="light" color="gray">
                     {slot.slotState === 'SKIPPED' ? 'SKIPPED' : 'NO PREVIEW'}
-                  </span>
+                  </Badge>
                   <span className="aq-muted">Rendered slides appear here when ready.</span>
                 </div>
               )}
@@ -401,18 +415,20 @@ export default function SlotReviewPane({
                   <div className="aq-caption-head">
                     <span className="aq-label">Generated Caption (Read-only)</span>
                     {(job.caption || formattedHashtags) && (
-                      <button
-                        type="button"
-                        className="aq-btn aq-btn--sm aq-btn--ghost"
+                      <Button
+                        size="xs"
+                        variant="subtle"
                         onClick={() => onCopyCaption(slot)}
+                        leftSection={
+                          copied ? (
+                            <Check size={12} aria-hidden="true" />
+                          ) : (
+                            <Copy size={12} aria-hidden="true" />
+                          )
+                        }
                       >
-                        {copied ? (
-                          <Check size={12} aria-hidden="true" />
-                        ) : (
-                          <Copy size={12} aria-hidden="true" />
-                        )}
                         {copied ? 'Copied' : 'Copy Caption'}
-                      </button>
+                      </Button>
                     )}
                   </div>
                   <p className="aq-caption-box">{job.caption || 'No caption generated yet.'}</p>
@@ -467,9 +483,8 @@ export default function SlotReviewPane({
           )}
 
           {slot.slotState === 'SKIPPED' && (
-            <button
-              type="button"
-              className="aq-btn aq-btn--primary aq-btn--sm"
+            <Button
+              size="xs"
               disabled={Boolean(busyLabel) || isQuotaBlocked}
               data-testid={`aq-invent-slot-${slot.id}`}
               onClick={() =>
@@ -480,18 +495,18 @@ export default function SlotReviewPane({
                   'Gemini invented a topic and queued generation for this slot.',
                 )
               }
+              leftSection={<Wand2 size={12} aria-hidden="true" />}
             >
-              <Wand2 size={12} aria-hidden="true" />
               {isQuotaBlocked
                 ? `Retry in ${formatCountdownSeconds(retryCountdownSeconds)}`
                 : 'Invent Topic & Generate'}
-            </button>
+            </Button>
           )}
 
           {canShowRegenerateButton && (
-            <button
-              type="button"
-              className="aq-btn aq-btn--sm"
+            <Button
+              size="xs"
+              variant="default"
               disabled={Boolean(busyLabel) || mutationBlocked}
               title={regenerateBlockedReason ?? undefined}
               onClick={() =>
@@ -502,23 +517,25 @@ export default function SlotReviewPane({
                   'Re-queued slot generation.',
                 )
               }
+              leftSection={
+                busyLabel === 'Regenerating' ? (
+                  <Loader2 size={12} className="auto-icon-spin" aria-hidden="true" />
+                ) : (
+                  <RotateCcw size={12} aria-hidden="true" />
+                )
+              }
             >
-              {busyLabel === 'Regenerating' ? (
-                <Loader2 size={12} className="auto-icon-spin" aria-hidden="true" />
-              ) : (
-                <RotateCcw size={12} aria-hidden="true" />
-              )}
               Regenerate
-            </button>
+            </Button>
           )}
 
           {canShowSkipButton &&
             (confirmingSkip && !mutationBlocked ? (
               <div className="aq-confirm-inline">
                 <span className="aq-muted">Skip slot?</span>
-                <button
-                  type="button"
-                  className="aq-btn aq-btn--danger aq-btn--sm"
+                <Button
+                  size="xs"
+                  color="red"
                   disabled={Boolean(busyLabel)}
                   onClick={() => {
                     onRequestSkipConfirm(null);
@@ -531,52 +548,59 @@ export default function SlotReviewPane({
                   }}
                 >
                   Confirm Skip
-                </button>
-                <button
-                  type="button"
-                  className="aq-btn aq-btn--ghost aq-btn--sm"
+                </Button>
+                <Button
+                  size="xs"
+                  variant="subtle"
                   onClick={() => onRequestSkipConfirm(null)}
                 >
                   Cancel
-                </button>
+                </Button>
               </div>
             ) : (
-              <button
-                type="button"
-                className="aq-btn aq-btn--danger-ghost aq-btn--sm"
+              <Button
+                size="xs"
+                variant="subtle"
+                color="red"
                 disabled={Boolean(busyLabel) || mutationBlocked}
                 title={skipBlockedReason ?? undefined}
                 onClick={() => onRequestSkipConfirm(slot.id)}
+                leftSection={<SkipForward size={12} aria-hidden="true" />}
               >
-                <SkipForward size={12} aria-hidden="true" />
                 Skip
-              </button>
+              </Button>
             ))}
         </div>
 
         {job?.status === 'COMPLETED' ? (
-          <button
-            type="button"
-            className={`aq-btn ${overdue ? 'aq-btn--warn' : 'aq-btn--primary'}`}
+          <Button
+            size="sm"
+            color={overdue ? 'yellow' : undefined}
             disabled={Boolean(busyLabel)}
             data-testid={`aq-approve-${slot.id}`}
             onClick={handleApprove}
+            leftSection={
+              busyLabel === 'Approving' ? (
+                <Loader2 size={13} className="auto-icon-spin" aria-hidden="true" />
+              ) : (
+                <CheckCircle2 size={13} aria-hidden="true" />
+              )
+            }
           >
-            {busyLabel === 'Approving' ? (
-              <Loader2 size={13} className="auto-icon-spin" aria-hidden="true" />
-            ) : (
-              <CheckCircle2 size={13} aria-hidden="true" />
-            )}
             {effectiveApproveLabel}
-          </button>
+          </Button>
         ) : job?.status === 'APPROVED' ? (
-          <span
-            className="aq-badge aq-badge--sched"
-            title={derivedScheduled ? DERIVED_SCHEDULED_TOOLTIP : undefined}
+          <Tooltip
+            label={derivedScheduled ? DERIVED_SCHEDULED_TOOLTIP : undefined}
+            disabled={!derivedScheduled}
+            multiline
+            maw={280}
           >
-            {derivedScheduled ? 'APPROVED · Scheduled*' : 'APPROVED'} · Auto-publishes at{' '}
-            {formatClockInZone(slot.scheduledAt, effectiveZone)} {effectiveZoneLabel}
-          </span>
+            <Badge size="xs" variant="light" color="violet">
+              {derivedScheduled ? 'APPROVED · Scheduled*' : 'APPROVED'} · Auto-publishes at{' '}
+              {formatClockInZone(slot.scheduledAt, effectiveZone)} {effectiveZoneLabel}
+            </Badge>
+          </Tooltip>
         ) : null}
       </div>
 

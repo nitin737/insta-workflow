@@ -1,4 +1,5 @@
-import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useMemo, useState, type FormEvent } from 'react';
+import { ActionIcon, Alert, Badge, Button, Checkbox, Drawer, TextInput } from '@mantine/core';
 import {
   AlertTriangle,
   Calendar,
@@ -43,6 +44,7 @@ import {
   isInFlightGenerationStatus,
   isInFlightJobStatus,
   isReelJob,
+  statusToneToMantineColor,
   toDatetimeLocalValue,
   type CarouselJob,
 } from '../utils/queueHelpers';
@@ -81,15 +83,6 @@ interface QueueJobDrawerProps {
 
 const shortId = (id: string): string => (id.length > 16 ? `${id.slice(0, 12)}…` : id);
 
-const FOCUSABLE_SELECTOR = [
-  'a[href]',
-  'button:not([disabled])',
-  'input:not([disabled]):not([type="hidden"])',
-  'select:not([disabled])',
-  'textarea:not([disabled])',
-  '[tabindex]:not([tabindex="-1"])',
-].join(', ');
-
 export default function QueueJobDrawer({
   job,
   initialScheduleValue,
@@ -117,9 +110,7 @@ export default function QueueJobDrawer({
   suspendKeyboard = false,
 }: QueueJobDrawerProps) {
   const scheduleInputId = useId();
-  const drawerRef = useRef<HTMLElement | null>(null);
   const { accountsById } = useInstagramAccounts();
-  const closeBtnRef = useRef<HTMLButtonElement | null>(null);
   const [scheduleDraft, setScheduleDraft] = useState(initialScheduleValue);
   const [localValidationError, setLocalValidationError] = useState<string | null>(null);
   const [brokenThumb, setBrokenThumb] = useState(false);
@@ -132,56 +123,6 @@ export default function QueueJobDrawer({
     setLocalValidationError(null);
     setBrokenThumb(false);
   }, [job?.jobId, initialScheduleValue]);
-
-  useEffect(() => {
-    if (!isOpen || suspendKeyboard) return;
-    const previousFocus =
-      document.activeElement instanceof HTMLElement ? document.activeElement : null;
-
-    // Move initial focus inside the dialog for keyboard/screen-reader users.
-    const focusTarget = closeBtnRef.current ?? drawerRef.current;
-    focusTarget?.focus();
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        onClose();
-        return;
-      }
-
-      if (event.key !== 'Tab' || !drawerRef.current) return;
-      const focusables = Array.from(
-        drawerRef.current.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
-      ).filter((el) => el.offsetParent !== null || el === document.activeElement);
-
-      if (focusables.length === 0) {
-        event.preventDefault();
-        drawerRef.current.focus();
-        return;
-      }
-
-      const first = focusables[0];
-      const last = focusables[focusables.length - 1];
-      const active = document.activeElement as HTMLElement | null;
-
-      if (event.shiftKey) {
-        if (!active || active === first || !drawerRef.current.contains(active)) {
-          event.preventDefault();
-          last.focus();
-        }
-      } else if (!active || active === last || !drawerRef.current.contains(active)) {
-        event.preventDefault();
-        first.focus();
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown);
-      if (previousFocus && previousFocus.isConnected) {
-        previousFocus.focus();
-      }
-    };
-  }, [isOpen, suspendKeyboard, onClose]);
 
   if (!job) {
     return null;
@@ -231,79 +172,87 @@ export default function QueueJobDrawer({
   };
 
   return (
-    <div
-      className="drawer-backdrop is-open"
-      data-testid="job-drawer-backdrop"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) {
-          onClose();
-        }
+    <Drawer
+      opened={isOpen}
+      onClose={onClose}
+      position="right"
+      size={410}
+      padding={0}
+      withCloseButton={false}
+      closeOnEscape={!suspendKeyboard}
+      trapFocus={!suspendKeyboard}
+      returnFocus
+      zIndex={1000}
+      aria-labelledby="queue-drawer-title"
+      classNames={{
+        content: 'drawer-panel',
+        body: 'drawer-mantine-body',
       }}
+      data-testid="job-drawer"
     >
-      <aside
-        ref={drawerRef}
-        tabIndex={-1}
-        className="drawer-panel"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="queue-drawer-title"
-        data-testid="job-drawer"
-      >
-        <div className="drawer-head">
-          <div className="drawer-head-text">
-            <h2 id="queue-drawer-title" className="drawer-title">
-              {job.topic || 'Untitled carousel'}
-            </h2>
-            <p className="drawer-subtitle" title={job.jobId}>
-              ID: {shortId(job.jobId)}
-            </p>
-          </div>
-          <button
-            ref={closeBtnRef}
-            type="button"
-            className="btn btn-sm drawer-close-btn"
-            onClick={onClose}
-            aria-label="Close job details drawer"
-            data-testid="btn-drawer-close"
-          >
-            <X size={15} aria-hidden="true" />
-          </button>
+      <div className="drawer-head">
+        <div className="drawer-head-text">
+          <h2 id="queue-drawer-title" className="drawer-title">
+            {job.topic || 'Untitled carousel'}
+          </h2>
+          <p className="drawer-subtitle" title={job.jobId}>
+            ID: {shortId(job.jobId)}
+          </p>
         </div>
+        <ActionIcon
+          variant="default"
+          size="sm"
+          className="drawer-close-btn"
+          onClick={onClose}
+          aria-label="Close job details drawer"
+          data-testid="btn-drawer-close"
+          data-autofocus
+        >
+          <X size={15} aria-hidden="true" />
+        </ActionIcon>
+      </div>
 
         <div className="drawer-body">
           {dropTargetDate && (
-            <div className="drawer-drop-banner" role="status" data-testid="drawer-drop-banner">
-              <Calendar size={14} aria-hidden="true" />
-              <span>
-                Dropped onto <strong>{dropTargetDate}</strong>. Review the time below and click{' '}
-                <strong>{job.status === 'APPROVED' ? 'Save Schedule' : 'Approve & Schedule'}</strong>{' '}
-                to persist.
-              </span>
-            </div>
+            <Alert
+              color="cyan"
+              variant="light"
+              role="status"
+              icon={<Calendar size={14} aria-hidden="true" />}
+              data-testid="drawer-drop-banner"
+            >
+              Dropped onto <strong>{dropTargetDate}</strong>. Review the time below and click{' '}
+              <strong>{job.status === 'APPROVED' ? 'Save Schedule' : 'Approve & Schedule'}</strong>{' '}
+              to persist.
+            </Alert>
           )}
 
           {displayError && (
-            <div role="alert" className="queue-action-error" data-testid="drawer-error">
-              <span>{displayError}</span>
-              <button
-                type="button"
-                className="queue-dismiss-btn"
-                aria-label="Dismiss drawer error"
-                onClick={() => {
-                  setLocalValidationError(null);
-                  onDismissError();
-                }}
-              >
-                <X size={14} aria-hidden="true" />
-              </button>
-            </div>
+            <Alert
+              color="red"
+              variant="light"
+              withCloseButton
+              onClose={() => {
+                setLocalValidationError(null);
+                onDismissError();
+              }}
+              data-testid="drawer-error"
+            >
+              {displayError}
+            </Alert>
           )}
 
           {noticeMessage && !displayError && (
-            <div role="status" aria-live="polite" className="queue-action-notice" data-testid="drawer-notice">
-              <CheckCircle2 size={14} aria-hidden="true" />
-              <span>{noticeMessage}</span>
-            </div>
+            <Alert
+              color="teal"
+              variant="light"
+              role="status"
+              aria-live="polite"
+              icon={<CheckCircle2 size={14} aria-hidden="true" />}
+              data-testid="drawer-notice"
+            >
+              {noticeMessage}
+            </Alert>
           )}
 
           <div className="drawer-status-card">
@@ -362,12 +311,14 @@ export default function QueueJobDrawer({
                   </>
                 );
               })()}
-              <span
-                className={`queue-status-badge queue-status-badge--${rawTone}`}
+              <Badge
+                size="xs"
+                variant="light"
+                color={statusToneToMantineColor(rawTone)}
                 data-testid="drawer-raw-status"
               >
                 {getStatusLabel(job.status)}
-              </span>
+              </Badge>
               {derivedScheduled && (
                 <span
                   className="cal-timeline-status ev-scheduled"
@@ -547,10 +498,11 @@ export default function QueueJobDrawer({
                   </button>
                 ))}
               </div>
-              <input
+              <TextInput
                 id={scheduleInputId}
                 type="datetime-local"
-                className="channel-handle-input form-input-compact queue-datetime-input"
+                size="xs"
+                className="queue-datetime-input"
                 value={scheduleDraft}
                 disabled={isBusy}
                 data-testid="drawer-schedule-input"
@@ -572,29 +524,29 @@ export default function QueueJobDrawer({
                   Revert to saved ({formatScheduledAt(job.scheduledAt)})
                 </button>
               )}
-              <button
+              <Button
                 type="submit"
-                className="btn btn-primary btn-sm drawer-save-btn"
+                size="xs"
+                className="drawer-save-btn"
                 disabled={isBusy}
                 aria-busy={isSavingSchedule}
                 data-testid="btn-drawer-save-schedule"
-              >
-                {isSavingSchedule ? (
-                  <>
+                leftSection={
+                  isSavingSchedule ? (
                     <Loader2 size={14} className="auto-icon-spin" aria-hidden="true" />
-                    Saving…
-                  </>
-                ) : (
-                  <>
+                  ) : (
                     <Save size={14} aria-hidden="true" />
-                    {job.status === 'APPROVED'
-                      ? 'Save Schedule'
-                      : scheduleDraft.trim()
-                        ? 'Approve & Schedule'
-                        : 'Approve Immediately'}
-                  </>
-                )}
-              </button>
+                  )
+                }
+              >
+                {isSavingSchedule
+                  ? 'Saving…'
+                  : job.status === 'APPROVED'
+                    ? 'Save Schedule'
+                    : scheduleDraft.trim()
+                      ? 'Approve & Schedule'
+                      : 'Approve Immediately'}
+              </Button>
             </form>
           ) : (
             <section className="drawer-section">
@@ -613,35 +565,32 @@ export default function QueueJobDrawer({
           {job.status === 'PUBLISH_FAILED' && (
             <section className="drawer-section drawer-retry-box">
               <span className="drawer-section-label">Publish Recovery</span>
-              <label className="queue-reset-toggle">
-                <input
-                  type="checkbox"
-                  checked={resetContainer}
-                  disabled={isBusy}
-                  onChange={(e) => onToggleResetContainer(e.target.checked)}
-                />
-                <span>Reset Container ID on retry</span>
-              </label>
-              <button
-                type="button"
-                className="btn btn-sm queue-retry-btn"
+              <Checkbox
+                size="xs"
+                className="queue-reset-toggle"
+                label="Reset Container ID on retry"
+                checked={resetContainer}
+                disabled={isBusy}
+                onChange={(e) => onToggleResetContainer(e.target.checked)}
+              />
+              <Button
+                size="xs"
+                variant="default"
+                className="queue-retry-btn"
                 disabled={isBusy}
                 aria-busy={isRetrying}
                 data-testid="btn-drawer-retry"
                 onClick={() => onRetry(job)}
-              >
-                {isRetrying ? (
-                  <>
+                leftSection={
+                  isRetrying ? (
                     <Loader2 size={14} className="auto-icon-spin" aria-hidden="true" />
-                    Retrying…
-                  </>
-                ) : (
-                  <>
+                  ) : (
                     <RotateCcw size={14} aria-hidden="true" />
-                    Retry Publish
-                  </>
-                )}
-              </button>
+                  )
+                }
+              >
+                {isRetrying ? 'Retrying…' : 'Retry Publish'}
+              </Button>
             </section>
           )}
 
@@ -654,50 +603,51 @@ export default function QueueJobDrawer({
               <span className="drawer-section-label">Manage Job</span>
               <div className="drawer-manage-actions">
                 {onUnschedule && unschedulable && (
-                  <button
-                    type="button"
-                    className="btn btn-sm"
+                  <Button
+                    size="xs"
+                    variant="default"
                     disabled={isBusy}
                     aria-busy={isUnscheduling}
                     data-testid="btn-drawer-unschedule"
                     onClick={() => onUnschedule(job)}
-                  >
-                    {isUnscheduling ? (
-                      <>
+                    leftSection={
+                      isUnscheduling ? (
                         <Loader2 size={14} className="auto-icon-spin" aria-hidden="true" />
-                        Unscheduling…
-                      </>
-                    ) : (
-                      <>
+                      ) : (
                         <Undo2 size={14} aria-hidden="true" />
-                        Unschedule
-                      </>
-                    )}
-                  </button>
+                      )
+                    }
+                  >
+                    {isUnscheduling ? 'Unscheduling…' : 'Unschedule'}
+                  </Button>
                 )}
 
                 {onRequestDelete && (
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-danger-outline"
+                  <Button
+                    size="xs"
+                    variant="outline"
+                    color="red"
                     disabled={!deletable || isBusy}
                     aria-busy={isDeleting}
                     title={deleteDisabledReason ?? 'Delete this job from the Publish Queue'}
                     data-testid="btn-drawer-delete"
                     onClick={() => onRequestDelete(job)}
-                  >
-                    {isDeleting ? (
-                      <>
+                    leftSection={
+                      isDeleting ? (
                         <Loader2 size={14} className="auto-icon-spin" aria-hidden="true" />
-                        {isCancelDelete ? 'Cancelling…' : 'Deleting…'}
-                      </>
-                    ) : (
-                      <>
+                      ) : (
                         <Trash2 size={14} aria-hidden="true" />
-                        {isCancelDelete ? 'Cancel & Delete' : 'Delete Job'}
-                      </>
-                    )}
-                  </button>
+                      )
+                    }
+                  >
+                    {isDeleting
+                      ? isCancelDelete
+                        ? 'Cancelling…'
+                        : 'Deleting…'
+                      : isCancelDelete
+                        ? 'Cancel & Delete'
+                        : 'Delete Job'}
+                  </Button>
                 )}
               </div>
               {unschedulable && onUnschedule && (
@@ -717,32 +667,29 @@ export default function QueueJobDrawer({
 
         <div className="drawer-foot">
           {job.status === 'APPROVED' && (
-            <button
-              type="button"
-              className="btn btn-sm"
+            <Button
+              size="xs"
+              variant="default"
               disabled={isBusy}
               aria-busy={isPublishing}
               data-testid="btn-drawer-publish-now"
               onClick={() => onPublishNow(job)}
-            >
-              {isPublishing ? (
-                <>
+              leftSection={
+                isPublishing ? (
                   <Loader2 size={14} className="auto-icon-spin" aria-hidden="true" />
-                  Publishing…
-                </>
-              ) : (
-                <>
+                ) : (
                   <Send size={14} aria-hidden="true" />
-                  Publish Now
-                </>
-              )}
-            </button>
+                )
+              }
+            >
+              {isPublishing ? 'Publishing…' : 'Publish Now'}
+            </Button>
           )}
 
           {onOpenRepurpose && canRepurposeJob(job) && (
-            <button
-              type="button"
-              className="btn btn-sm"
+            <Button
+              size="xs"
+              variant="default"
               disabled={!hasCarouselJson || isBusy}
               data-testid="btn-drawer-repurpose"
               onClick={() => onOpenRepurpose(job)}
@@ -751,15 +698,16 @@ export default function QueueJobDrawer({
                   ? 'Repurpose this deck into a Story (9:16), Feed Single JPEG, or Reel (9:16)'
                   : 'No saved carousel JSON available to repurpose'
               }
+              leftSection={<Repeat2 size={14} aria-hidden="true" />}
             >
-              <Repeat2 size={14} aria-hidden="true" />
               Repurpose…
-            </button>
+            </Button>
           )}
 
-          <button
-            type="button"
-            className="btn btn-sm queue-reopen-btn"
+          <Button
+            size="xs"
+            variant="default"
+            className="queue-reopen-btn"
             disabled={!hasCarouselJson || isReopening}
             aria-busy={isReopening}
             data-testid="btn-drawer-reopen"
@@ -769,21 +717,17 @@ export default function QueueJobDrawer({
                 ? "Import this job's carousel JSON into Classic Studio"
                 : 'No saved carousel JSON available to reopen in Studio'
             }
-          >
-            {isReopening ? (
-              <>
+            leftSection={
+              isReopening ? (
                 <Loader2 size={14} className="auto-icon-spin" aria-hidden="true" />
-                Opening…
-              </>
-            ) : (
-              <>
+              ) : (
                 <FolderOpen size={14} aria-hidden="true" />
-                Reopen in Studio
-              </>
-            )}
-          </button>
+              )
+            }
+          >
+            {isReopening ? 'Opening…' : 'Reopen in Studio'}
+          </Button>
         </div>
-      </aside>
-    </div>
+    </Drawer>
   );
 }

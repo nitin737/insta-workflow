@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Alert, Badge, Button, Checkbox, Group, NativeSelect, SegmentedControl, TextInput, Tooltip } from '@mantine/core';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
@@ -91,6 +92,7 @@ import {
   resolveJobCalendarAnchor,
   shiftDateKey,
   shiftMonth,
+  statusToneToMantineColor,
   toDatetimeLocalValue,
   toLocalDateKey,
   type QueueActionFeedback,
@@ -943,24 +945,26 @@ export default function QueuePage() {
           <code className="queue-api-chip" title="Configured insta-api base URL">
             {apiBaseUrl}
           </code>
-          <button
-            type="button"
-            className="btn btn-sm"
+          <Button
+            size="xs"
+            variant="default"
             onClick={() => openAccountsModal()}
             data-testid="btn-queue-manage-accounts"
+            leftSection={<Users size={14} aria-hidden="true" />}
           >
-            <Users size={14} aria-hidden="true" />
             Manage accounts
-          </button>
-          <button
-            type="button"
-            className="btn btn-sm"
+          </Button>
+          <Button
+            size="xs"
+            variant="default"
             onClick={() => void refetch()}
             disabled={isFetching}
+            leftSection={
+              <RefreshCw size={14} className={isFetching ? 'auto-icon-spin' : ''} aria-hidden="true" />
+            }
           >
-            <RefreshCw size={14} className={isFetching ? 'auto-icon-spin' : ''} aria-hidden="true" />
             {isFetching ? 'Refreshing…' : 'Refresh'}
-          </button>
+          </Button>
         </div>
       </header>
 
@@ -1068,10 +1072,10 @@ export default function QueuePage() {
                 <label htmlFor={topicInputId} className="queue-form-label">
                   Topic <span className="publish-required">*</span>
                 </label>
-                <input
+                <TextInput
                   id={topicInputId}
                   type="text"
-                  className="channel-handle-input form-input-compact"
+                  size="xs"
                   value={newTopic}
                   onChange={(e) => {
                     setNewTopic(e.target.value);
@@ -1104,9 +1108,9 @@ export default function QueuePage() {
                 <label htmlFor={toneSelectId} className="queue-form-label">
                   Tone <span className="publish-required">*</span>
                 </label>
-                <select
+                <NativeSelect
                   id={toneSelectId}
-                  className="channel-handle-input channel-handle-input--select form-input-compact"
+                  size="xs"
                   value={newTone}
                   onChange={(e) => {
                     setNewTone(e.target.value);
@@ -1119,17 +1123,18 @@ export default function QueuePage() {
                       {opt.label}
                     </option>
                   ))}
-                </select>
+                </NativeSelect>
               </div>
 
               <div className="queue-form-field">
                 <label htmlFor={targetDateInputId} className="queue-form-label">
                   Target Date ({getBrowserTimeZoneShortLabel()}, optional)
                 </label>
-                <input
+                <TextInput
                   id={targetDateInputId}
                   type="datetime-local"
-                  className="channel-handle-input form-input-compact queue-datetime-input"
+                  size="xs"
+                  className="queue-datetime-input"
                   value={newTargetDate}
                   onChange={(e) => {
                     setNewTargetDate(e.target.value);
@@ -1143,10 +1148,10 @@ export default function QueuePage() {
                 <label htmlFor={templateInputId} className="queue-form-label">
                   Template (optional)
                 </label>
-                <input
+                <TextInput
                   id={templateInputId}
                   type="text"
-                  className="channel-handle-input form-input-compact"
+                  size="xs"
                   value={newTemplateName}
                   onChange={(e) => {
                     setNewTemplateName(e.target.value);
@@ -1161,9 +1166,9 @@ export default function QueuePage() {
                 <label htmlFor={brandKitSelectId} className="queue-form-label">
                   Brand Kit (optional)
                 </label>
-                <select
+                <NativeSelect
                   id={brandKitSelectId}
-                  className="channel-handle-input channel-handle-input--select form-input-compact"
+                  size="xs"
                   value={newBrandKitId}
                   onChange={(e) => {
                     setNewBrandKitId(e.target.value);
@@ -1179,16 +1184,16 @@ export default function QueuePage() {
                       {kit.name} ({kit.handle})
                     </option>
                   ))}
-                </select>
+                </NativeSelect>
               </div>
 
               <div className="queue-form-field">
                 <label htmlFor={igAccountSelectId} className="queue-form-label">
                   Instagram Account {newJobRoute.isLockedByBrandKit ? '(locked by kit)' : '(optional)'}
                 </label>
-                <select
+                <NativeSelect
                   id={igAccountSelectId}
-                  className="channel-handle-input channel-handle-input--select form-input-compact"
+                  size="xs"
                   value={
                     newJobRoute.isLockedByBrandKit
                       ? newJobRoute.instagramAccountIdToSend ?? ''
@@ -1212,61 +1217,67 @@ export default function QueuePage() {
                       {acc.status !== 'ACTIVE' ? ` (${acc.status.replace('_', ' ')})` : ''}
                     </option>
                   ))}
-                </select>
+                </NativeSelect>
               </div>
 
               <div className="queue-form-submit-wrap" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <span className="ig-format-chip" title="New queued jobs are generated as multi-slide carousels.">
                   Format: CAROUSEL
                 </span>
-                <button
+                <Button
                   type="submit"
-                  className="btn btn-primary btn-sm queue-submit-job-btn"
+                  size="xs"
+                  className="queue-submit-job-btn"
                   disabled={isSubmittingJob}
                   aria-busy={isSubmittingJob}
                   data-testid="btn-queue-new-job"
-                >
-                  {isSubmittingJob ? (
-                    <>
+                  leftSection={
+                    isSubmittingJob ? (
                       <Loader2 size={14} className="auto-icon-spin" aria-hidden="true" />
-                      Queueing…
-                    </>
-                  ) : (
-                    <>
+                    ) : (
                       <Sparkles size={14} aria-hidden="true" />
-                      Queue Job
-                    </>
-                  )}
-                </button>
+                    )
+                  }
+                >
+                  {isSubmittingJob ? 'Queueing…' : 'Queue Job'}
+                </Button>
               </div>
             </div>
 
             {newJobRoute.warning && (
-              <div className="ig-route-warning-box" role="alert" style={{ marginTop: 8 }}>
-                <AlertTriangle size={14} aria-hidden="true" />
-                <span>{newJobRoute.warning}</span>
-              </div>
+              <Alert
+                variant="light"
+                color="yellow"
+                icon={<AlertTriangle size={14} aria-hidden="true" />}
+                role="alert"
+                mt="xs"
+              >
+                {newJobRoute.warning}
+              </Alert>
             )}
 
             {submitError && (
-              <div role="alert" className="queue-action-error" data-testid="queue-submit-error">
-                <span>{submitError}</span>
-                <button
-                  type="button"
-                  className="queue-dismiss-btn"
-                  onClick={() => setSubmitError(null)}
-                  aria-label="Dismiss job submission error"
-                >
-                  <X size={14} aria-hidden="true" />
-                </button>
-              </div>
+              <Alert
+                color="red"
+                variant="light"
+                withCloseButton
+                onClose={() => setSubmitError(null)}
+                data-testid="queue-submit-error"
+              >
+                {submitError}
+              </Alert>
             )}
 
             {submitNotice && !submitError && (
-              <div role="status" aria-live="polite" className="queue-action-notice">
-                <CheckCircle2 size={14} aria-hidden="true" />
-                <span>{submitNotice}</span>
-              </div>
+              <Alert
+                color="teal"
+                variant="light"
+                role="status"
+                aria-live="polite"
+                icon={<CheckCircle2 size={14} aria-hidden="true" />}
+              >
+                {submitNotice}
+              </Alert>
             )}
           </form>
         </section>
@@ -1340,43 +1351,48 @@ export default function QueuePage() {
 
           <div className="queue-range-toolbar">
             <div className="queue-range-nav">
-              <button
-                type="button"
-                className="btn btn-sm queue-nav-btn"
+              <Button
+                size="xs"
+                variant="default"
+                className="queue-nav-btn"
                 onClick={handlePrevRange}
                 aria-label={viewMode === 'week' ? 'Previous week' : 'Previous month'}
                 data-testid="btn-range-prev"
+                leftSection={<ChevronLeft size={15} aria-hidden="true" />}
               >
-                <ChevronLeft size={15} aria-hidden="true" />
                 Prev
-              </button>
+              </Button>
               <span className="queue-range-title" data-testid="queue-range-title">
                 {activeRange.label}
               </span>
-              <button
-                type="button"
-                className="btn btn-sm queue-nav-btn"
+              <Button
+                size="xs"
+                variant="default"
+                className="queue-nav-btn"
                 onClick={handleNextRange}
                 aria-label={viewMode === 'week' ? 'Next week' : 'Next month'}
                 data-testid="btn-range-next"
+                rightSection={<ChevronRight size={15} aria-hidden="true" />}
               >
                 Next
-                <ChevronRight size={15} aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                className="btn btn-sm"
+              </Button>
+              <Button
+                size="xs"
+                variant="default"
                 onClick={handleJumpToday}
                 disabled={isViewingCurrentRange}
                 data-testid="btn-range-today"
               >
                 Today
-              </button>
+              </Button>
             </div>
 
-            <div className="queue-view-switcher" role="group" aria-label="Queue view mode">
-              {VIEW_MODES.map((mode) => {
-                const isActive = viewMode === mode.key;
+            <SegmentedControl
+              size="xs"
+              value={viewMode}
+              onChange={(val) => setViewMode(val as QueueViewMode)}
+              aria-label="Queue view mode"
+              data={VIEW_MODES.map((mode) => {
                 const Icon =
                   mode.key === 'month'
                     ? CalendarDays
@@ -1385,21 +1401,20 @@ export default function QueuePage() {
                       : mode.key === 'timeline'
                         ? GanttChart
                         : List;
-                return (
-                  <button
-                    key={mode.key}
-                    type="button"
-                    className={`queue-view-btn${isActive ? ' is-active' : ''}`}
-                    aria-pressed={isActive}
-                    data-testid={`view-btn-${mode.key}`}
-                    onClick={() => setViewMode(mode.key)}
-                  >
-                    <Icon size={14} aria-hidden="true" />
-                    <span>{mode.label}</span>
-                  </button>
-                );
+                return {
+                  value: mode.key,
+                  label: (
+                    <span
+                      data-testid={`view-btn-${mode.key}`}
+                      style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
+                    >
+                      <Icon size={14} aria-hidden="true" />
+                      <span>{mode.label}</span>
+                    </span>
+                  ),
+                };
               })}
-            </div>
+            />
           </div>
 
           <p className="queue-derived-note">
@@ -1413,25 +1428,31 @@ export default function QueuePage() {
         </section>
 
         {loadErrorMessage && (
-          <div role="alert" className="alert-banner queue-banner" data-testid="queue-load-error">
-            <span className="queue-banner-text">
-              <WifiOff size={16} aria-hidden="true" />
+          <Alert
+            color="red"
+            variant="light"
+            icon={<WifiOff size={16} aria-hidden="true" />}
+            role="alert"
+            data-testid="queue-load-error"
+            mb="md"
+          >
+            <Group justify="space-between" align="center" wrap="wrap" gap="sm">
               <span>
                 {jobList.length > 0
                   ? `Could not refresh queue: ${loadErrorMessage}`
                   : loadErrorMessage}{' '}
                 Local drafts and Brand Kits remain intact.
               </span>
-            </span>
-            <button
-              type="button"
-              className="btn btn-sm"
-              onClick={() => void refetch()}
-              disabled={isFetching}
-            >
-              Retry Load
-            </button>
-          </div>
+              <Button
+                size="xs"
+                variant="default"
+                onClick={() => void refetch()}
+                disabled={isFetching}
+              >
+                Retry Load
+              </Button>
+            </Group>
+          </Alert>
         )}
 
         {isLoading ? (
@@ -1451,34 +1472,33 @@ export default function QueuePage() {
             </p>
             <div className="queue-empty-actions">
               {accountFilter !== 'ALL' && (
-                <button
-                  type="button"
-                  className="btn btn-sm"
+                <Button
+                  size="xs"
+                  variant="default"
                   data-testid="btn-show-all-accounts"
                   onClick={() => setAccountFilter('ALL')}
                 >
                   Show All Accounts
-                </button>
+                </Button>
               )}
               {statusFilter !== 'ALL' && (
-                <button
-                  type="button"
-                  className="btn btn-sm"
+                <Button
+                  size="xs"
+                  variant="default"
                   data-testid="btn-reset-filters"
                   onClick={() => setStatusFilter('ALL')}
                 >
                   Reset Filters
-                </button>
+                </Button>
               )}
               {!isViewingCurrentRange && (
-                <button
-                  type="button"
-                  className="btn btn-primary btn-sm"
+                <Button
+                  size="xs"
                   data-testid="btn-empty-jump-today"
                   onClick={handleJumpToday}
                 >
                   Jump to Today
-                </button>
+                </Button>
               )}
             </div>
           </div>
@@ -1501,15 +1521,15 @@ export default function QueuePage() {
           <div className="queue-job-list" aria-label="Carousel jobs">
             <div className="queue-bulk-bar" role="region" aria-label="Bulk job actions" data-testid="queue-bulk-bar">
               <div className="queue-bulk-meta">
-                <button
-                  type="button"
-                  className="btn btn-sm"
+                <Button
+                  size="xs"
+                  variant="default"
                   disabled={deletableVisibleFailedIds.length === 0 || isBulkDeleting}
                   data-testid="btn-select-failed"
                   onClick={handleSelectFailed}
                 >
                   Select failed ({deletableVisibleFailedIds.length})
-                </button>
+                </Button>
                 {selectedVisibleJobs.length > 0 && (
                   <span className="queue-bulk-count" data-testid="queue-bulk-count">
                     {selectedVisibleJobs.length} selected
@@ -1518,24 +1538,25 @@ export default function QueuePage() {
               </div>
               {selectedVisibleJobs.length > 0 && (
                 <div className="queue-bulk-actions">
-                  <button
-                    type="button"
-                    className="btn btn-sm"
+                  <Button
+                    size="xs"
+                    variant="default"
                     disabled={isBulkDeleting}
                     onClick={handleClearSelection}
                   >
                     Clear
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-danger-outline"
+                  </Button>
+                  <Button
+                    size="xs"
+                    variant="outline"
+                    color="red"
                     disabled={isBulkDeleting}
                     data-testid="btn-bulk-delete"
                     onClick={() => setBulkConfirmOpen(true)}
+                    leftSection={<Trash2 size={14} aria-hidden="true" />}
                   >
-                    <Trash2 size={14} aria-hidden="true" />
                     Delete Selected ({Math.min(selectedVisibleJobs.length, 50)})
-                  </button>
+                  </Button>
                 </div>
               )}
             </div>
@@ -1605,23 +1626,20 @@ export default function QueuePage() {
                   <div className="queue-job-body">
                     <div className="queue-job-top">
                       <div className="queue-job-title-block">
-                        <label
+                        <Checkbox
+                          size="xs"
                           className="queue-card-select"
                           title={
                             canDeleteJob(job)
                               ? `Select ${job.topic || job.jobId}`
                               : `Cannot bulk delete ${job.status} job`
                           }
-                        >
-                          <input
-                            type="checkbox"
-                            checked={selectedJobIds.has(job.jobId)}
-                            disabled={!canDeleteJob(job) || isBulkDeleting}
-                            aria-label={`Select job ${job.topic || job.jobId}`}
-                            data-testid="checkbox-select-job"
-                            onChange={() => toggleSelectJob(job.jobId)}
-                          />
-                        </label>
+                          checked={selectedJobIds.has(job.jobId)}
+                          disabled={!canDeleteJob(job) || isBulkDeleting}
+                          aria-label={`Select job ${job.topic || job.jobId}`}
+                          data-testid="checkbox-select-job"
+                          onChange={() => toggleSelectJob(job.jobId)}
+                        />
                         <button
                           type="button"
                           className="queue-job-title-trigger"
@@ -1695,17 +1713,20 @@ export default function QueuePage() {
                           </span>
                         )}
                         {hasQaScore && qaTone && (
-                          <span
-                            className={`queue-qa-badge queue-qa-badge--${qaTone}`}
-                            data-testid="qa-score-badge"
-                            title={`Visual QA score: ${job.qaScore}/100`}
-                          >
-                            QA {job.qaScore} · {getQaScoreLabel(job.qaScore as number)}
-                          </span>
+                          <Tooltip label={`Visual QA score: ${job.qaScore}/100`}>
+                            <Badge
+                              size="xs"
+                              variant="light"
+                              color={statusToneToMantineColor(qaTone)}
+                              data-testid="qa-score-badge"
+                            >
+                              QA {job.qaScore} · {getQaScoreLabel(job.qaScore as number)}
+                            </Badge>
+                          </Tooltip>
                         )}
-                        <span className={`queue-status-badge queue-status-badge--${tone}`}>
+                        <Badge size="xs" variant="light" color={statusToneToMantineColor(tone)}>
                           {getStatusLabel(job.status)}
-                        </span>
+                        </Badge>
                         <span
                           className={`queue-dryrun-badge ${job.dryRun ? 'is-dry-run' : 'is-live'}`}
                         >
@@ -1722,19 +1743,24 @@ export default function QueuePage() {
                     )}
 
                     {isInFlight && fallbackError && (
-                      <div className="queue-sse-fallback" role="status" data-testid="sse-fallback-banner">
-                        <span className="queue-banner-text">
-                          <AlertTriangle size={13} aria-hidden="true" />
+                      <Alert
+                        color="yellow"
+                        variant="light"
+                        role="status"
+                        icon={<AlertTriangle size={13} aria-hidden="true" />}
+                        data-testid="sse-fallback-banner"
+                      >
+                        <Group justify="space-between" align="center" gap="xs" wrap="wrap">
                           <span>{fallbackError}</span>
-                        </span>
-                        <button
-                          type="button"
-                          className="btn btn-sm"
-                          onClick={() => retryStream(job.jobId)}
-                        >
-                          Retry Live
-                        </button>
-                      </div>
+                          <Button
+                            size="xs"
+                            variant="default"
+                            onClick={() => retryStream(job.jobId)}
+                          >
+                            Retry Live
+                          </Button>
+                        </Group>
+                      </Alert>
                     )}
 
                     <dl className="queue-meta-grid">
@@ -1799,24 +1825,26 @@ export default function QueuePage() {
                     )}
 
                     {rowError && (
-                      <div role="alert" className="queue-action-error">
-                        <span>{rowError}</span>
-                        <button
-                          type="button"
-                          className="queue-dismiss-btn"
-                          onClick={() => clearActionError(job.jobId)}
-                          aria-label={`Dismiss error for ${job.topic || job.jobId}`}
-                        >
-                          <X size={14} aria-hidden="true" />
-                        </button>
-                      </div>
+                      <Alert
+                        color="red"
+                        variant="light"
+                        withCloseButton
+                        onClose={() => clearActionError(job.jobId)}
+                      >
+                        {rowError}
+                      </Alert>
                     )}
 
                     {rowNotice && !rowError && (
-                      <div role="status" aria-live="polite" className="queue-action-notice">
-                        <CheckCircle2 size={14} aria-hidden="true" />
-                        <span>{rowNotice}</span>
-                      </div>
+                      <Alert
+                        color="teal"
+                        variant="light"
+                        role="status"
+                        aria-live="polite"
+                        icon={<CheckCircle2 size={14} aria-hidden="true" />}
+                      >
+                        {rowNotice}
+                      </Alert>
                     )}
 
                     <div className="queue-job-actions">
@@ -1833,8 +1861,9 @@ export default function QueuePage() {
                             <span className="sr-only">
                               Schedule date and time for {job.topic || job.jobId}
                             </span>
-                            <input
+                            <TextInput
                               type="datetime-local"
+                              size="xs"
                               className="queue-schedule-input"
                               value={scheduleValue}
                               disabled={isBusy}
@@ -1846,84 +1875,80 @@ export default function QueuePage() {
                               }
                             />
                           </label>
-                          <button
+                          <Button
                             type="submit"
-                            className="btn btn-primary btn-sm"
+                            size="xs"
                             disabled={isBusy}
                             aria-busy={pendingAction === 'approve'}
-                          >
-                            {pendingAction === 'approve' ? (
-                              <>
+                            leftSection={
+                              pendingAction === 'approve' ? (
                                 <Loader2 size={14} className="auto-icon-spin" aria-hidden="true" />
-                                {ACTION_PENDING_LABELS.approve}
-                              </>
-                            ) : (
-                              <>
+                              ) : (
                                 <CheckCircle2 size={14} aria-hidden="true" />
-                                {scheduleValue.trim() ? 'Approve & Schedule' : 'Approve'}
-                              </>
-                            )}
-                          </button>
+                              )
+                            }
+                          >
+                            {pendingAction === 'approve'
+                              ? ACTION_PENDING_LABELS.approve
+                              : scheduleValue.trim()
+                                ? 'Approve & Schedule'
+                                : 'Approve'}
+                          </Button>
                         </form>
                       )}
 
                       {job.status === 'APPROVED' && (
-                        <button
-                          type="button"
-                          className="btn btn-primary btn-sm"
+                        <Button
+                          size="xs"
                           disabled={isBusy}
                           aria-busy={pendingAction === 'publish-now'}
                           onClick={() => handlePublishNow(job)}
-                        >
-                          {pendingAction === 'publish-now' ? (
-                            <>
+                          leftSection={
+                            pendingAction === 'publish-now' ? (
                               <Loader2 size={14} className="auto-icon-spin" aria-hidden="true" />
-                              {ACTION_PENDING_LABELS['publish-now']}
-                            </>
-                          ) : (
-                            <>
+                            ) : (
                               <Send size={14} aria-hidden="true" />
-                              Publish Now
-                            </>
-                          )}
-                        </button>
+                            )
+                          }
+                        >
+                          {pendingAction === 'publish-now'
+                            ? ACTION_PENDING_LABELS['publish-now']
+                            : 'Publish Now'}
+                        </Button>
                       )}
 
                       {job.status === 'PUBLISH_FAILED' && (
                         <div className="queue-retry-group">
-                          <label className="queue-reset-toggle">
-                            <input
-                              type="checkbox"
-                              checked={resetContainer}
-                              disabled={isBusy}
-                              onChange={(e) =>
-                                setResetContainerFlags((prev) => ({
-                                  ...prev,
-                                  [job.jobId]: e.target.checked,
-                                }))
-                              }
-                            />
-                            <span>Reset Container</span>
-                          </label>
-                          <button
-                            type="button"
-                            className="btn btn-sm queue-retry-btn"
+                          <Checkbox
+                            size="xs"
+                            className="queue-reset-toggle"
+                            label="Reset Container"
+                            checked={resetContainer}
+                            disabled={isBusy}
+                            onChange={(e) =>
+                              setResetContainerFlags((prev) => ({
+                                ...prev,
+                                [job.jobId]: e.target.checked,
+                              }))
+                            }
+                          />
+                          <Button
+                            size="xs"
+                            variant="default"
+                            className="queue-retry-btn"
                             disabled={isBusy}
                             aria-busy={pendingAction === 'retry'}
                             onClick={() => handleRetry(job)}
-                          >
-                            {pendingAction === 'retry' ? (
-                              <>
+                            leftSection={
+                              pendingAction === 'retry' ? (
                                 <Loader2 size={14} className="auto-icon-spin" aria-hidden="true" />
-                                {ACTION_PENDING_LABELS.retry}
-                              </>
-                            ) : (
-                              <>
+                              ) : (
                                 <RotateCcw size={14} aria-hidden="true" />
-                                Retry
-                              </>
-                            )}
-                          </button>
+                              )
+                            }
+                          >
+                            {pendingAction === 'retry' ? ACTION_PENDING_LABELS.retry : 'Retry'}
+                          </Button>
                         </div>
                       )}
 
@@ -1947,18 +1972,19 @@ export default function QueuePage() {
                         </span>
                       )}
 
-                      <button
-                        type="button"
-                        className="btn btn-sm"
+                      <Button
+                        size="xs"
+                        variant="default"
                         data-testid="btn-row-details"
                         onClick={() => openJobDrawer(job)}
                       >
                         Details
-                      </button>
+                      </Button>
 
-                      <button
-                        type="button"
-                        className="btn btn-sm queue-reopen-btn"
+                      <Button
+                        size="xs"
+                        variant="default"
+                        className="queue-reopen-btn"
                         disabled={!hasCarouselJson || isReopening}
                         aria-busy={isReopening}
                         data-testid="btn-reopen-in-studio"
@@ -1968,32 +1994,31 @@ export default function QueuePage() {
                             : 'No saved carousel JSON available to reopen in Studio'
                         }
                         onClick={() => void handleReopenInStudio(job)}
-                      >
-                        {isReopening ? (
-                          <>
+                        leftSection={
+                          isReopening ? (
                             <Loader2 size={14} className="auto-icon-spin" aria-hidden="true" />
-                            Opening…
-                          </>
-                        ) : (
-                          <>
+                          ) : (
                             <FolderOpen size={14} aria-hidden="true" />
-                            Reopen in Studio
-                          </>
-                        )}
-                      </button>
+                          )
+                        }
+                      >
+                        {isReopening ? 'Opening…' : 'Reopen in Studio'}
+                      </Button>
 
                       {canDeleteJob(job) && job.status !== 'APPROVED' && (
-                        <button
-                          type="button"
-                          className="btn btn-sm btn-danger-outline queue-delete-btn"
+                        <Button
+                          size="xs"
+                          variant="outline"
+                          color="red"
+                          className="queue-delete-btn"
                           disabled={isBusy}
                           aria-label={`${isInFlightGenerationStatus(job.status) ? 'Cancel and delete' : 'Delete'} job ${job.topic || job.jobId}`}
                           data-testid="btn-row-delete"
                           onClick={() => handleRequestDelete(job)}
+                          leftSection={<Trash2 size={14} aria-hidden="true" />}
                         >
-                          <Trash2 size={14} aria-hidden="true" />
                           {isInFlightGenerationStatus(job.status) ? 'Cancel & Delete' : 'Delete'}
-                        </button>
+                        </Button>
                       )}
                     </div>
                   </div>

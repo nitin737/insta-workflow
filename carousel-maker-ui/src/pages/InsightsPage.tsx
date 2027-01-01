@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { Alert, Button, Group, NativeSelect, SegmentedControl, Skeleton, Text, TextInput } from '@mantine/core';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
@@ -141,7 +142,7 @@ function BanditSplitRing() {
           cy="43"
           r={radius}
           fill="none"
-          stroke="#FBBF24"
+          stroke="var(--color-status-warning)"
           strokeWidth="8"
           strokeDasharray={`${exploreLen} ${circumference - exploreLen}`}
           strokeDashoffset={-exploitLen}
@@ -293,14 +294,14 @@ function InsightsLoadingSkeleton() {
   return (
     <div aria-busy="true" aria-label="Loading analytics summary">
       <div className="insights-hero-grid">
-        <div className="insights-skeleton-block insights-skeleton-hero" />
-        <div className="insights-skeleton-block insights-skeleton-hero" />
-        <div className="insights-skeleton-block insights-skeleton-hero" />
-        <div className="insights-skeleton-block insights-skeleton-hero" />
+        <Skeleton height={132} radius="md" />
+        <Skeleton height={132} radius="md" />
+        <Skeleton height={132} radius="md" />
+        <Skeleton height={132} radius="md" />
       </div>
       <div className="insights-breakdown-grid" style={{ marginTop: 20 }}>
-        <div className="insights-skeleton-block insights-skeleton-panel" />
-        <div className="insights-skeleton-block insights-skeleton-panel" />
+        <Skeleton height={240} radius="md" />
+        <Skeleton height={240} radius="md" />
       </div>
     </div>
   );
@@ -611,38 +612,39 @@ export default function InsightsPage() {
         </div>
 
         <div className="insights-header-actions">
-          <button
-            type="button"
-            className="btn"
+          <Button
+            size="sm"
+            variant="default"
             onClick={() => openAccountsModal()}
             data-testid="btn-insights-manage-accounts"
+            leftSection={<Users size={15} aria-hidden="true" />}
           >
-            <Users size={15} aria-hidden="true" />
             Accounts
-          </button>
-          <button
-            type="button"
-            className="btn"
+          </Button>
+          <Button
+            size="sm"
+            variant="default"
             onClick={() => void summaryQuery.refetch()}
             disabled={isRefreshing}
             aria-label="Refresh analytics summary"
+            leftSection={
+              isRefreshing ? (
+                <Loader2 size={15} className="auto-icon-spin" aria-hidden="true" />
+              ) : (
+                <RefreshCw size={15} aria-hidden="true" />
+              )
+            }
           >
-            {isRefreshing ? (
-              <Loader2 size={15} className="auto-icon-spin" aria-hidden="true" />
-            ) : (
-              <RefreshCw size={15} aria-hidden="true" />
-            )}
             Refresh
-          </button>
-          <button
-            type="button"
-            className="btn btn-primary"
+          </Button>
+          <Button
+            size="sm"
             disabled={!summary}
             onClick={() => summary && openInAuto({ pillar: summary.recommendedPillar })}
+            rightSection={<ArrowRight size={15} aria-hidden="true" />}
           >
             Use Recommended
-            <ArrowRight size={15} aria-hidden="true" />
-          </button>
+          </Button>
         </div>
       </header>
 
@@ -669,15 +671,14 @@ export default function InsightsPage() {
                       rotate their token.
                     </span>
                   </div>
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-primary"
+                  <Button
+                    size="xs"
                     onClick={() => openAccountsModal({ rotateAccountId: expiredAccounts[0].id })}
                     data-testid="btn-rotate-expired-token"
+                    leftSection={<KeyRound size={13} aria-hidden="true" />}
                   >
-                    <KeyRound size={13} aria-hidden="true" />
                     Rotate token
-                  </button>
+                  </Button>
                 </div>
               )}
 
@@ -705,17 +706,17 @@ export default function InsightsPage() {
                       Rotate before expiry to avoid PUBLISH_FAILED jobs.
                     </span>
                   </div>
-                  <button
-                    type="button"
-                    className="btn btn-sm"
+                  <Button
+                    size="xs"
+                    variant="default"
                     onClick={() =>
                       openAccountsModal({ rotateAccountId: expiringSoonAccounts[0].id })
                     }
                     data-testid="btn-rotate-expiring-token"
+                    leftSection={<KeyRound size={13} aria-hidden="true" />}
                   >
-                    <KeyRound size={13} aria-hidden="true" />
                     Rotate token
-                  </button>
+                  </Button>
                 </div>
               )}
             </div>
@@ -761,29 +762,34 @@ export default function InsightsPage() {
           )}
 
           {summaryQuery.isError && (
-            <div role="alert" className="alert-banner insights-error-banner">
-              <div className="insights-error-copy">
-                <div className="insights-error-title">
-                  <AlertTriangle size={16} aria-hidden="true" />
-                  <span>Could not load analytics summary</span>
+            <Alert
+              color="red"
+              variant="light"
+              icon={<AlertTriangle size={16} aria-hidden="true" />}
+              title="Could not load analytics summary"
+              role="alert"
+              mb="md"
+            >
+              <Group justify="space-between" align="flex-start" wrap="wrap" gap="sm">
+                <div>
+                  <Text size="sm">
+                    {summaryQuery.error?.message || `Unable to reach ${apiBaseUrl}/api/v1/analytics/summary.`}
+                  </Text>
+                  <Text size="xs" c="dimmed" mt={4}>
+                    Your locally saved drafts, slide JSON, and Brand Kits remain intact.
+                  </Text>
                 </div>
-                <p className="insights-error-detail">
-                  {summaryQuery.error?.message || `Unable to reach ${apiBaseUrl}/api/v1/analytics/summary.`}
-                </p>
-                <p className="insights-error-safe-note">
-                  Your locally saved drafts, slide JSON, and Brand Kits remain intact.
-                </p>
-              </div>
-              <button
-                type="button"
-                className="btn btn-sm"
-                onClick={() => void summaryQuery.refetch()}
-                disabled={isRefreshing}
-              >
-                <RotateCcw size={14} aria-hidden="true" />
-                Retry
-              </button>
-            </div>
+                <Button
+                  size="xs"
+                  variant="default"
+                  leftSection={<RotateCcw size={14} aria-hidden="true" />}
+                  onClick={() => void summaryQuery.refetch()}
+                  disabled={isRefreshing}
+                >
+                  Retry
+                </Button>
+              </Group>
+            </Alert>
           )}
 
           {isInitialLoading && <InsightsLoadingSkeleton />}
@@ -802,14 +808,13 @@ export default function InsightsPage() {
                       80% Exploit top engagement · 20% Explore default pillars to avoid local optima.
                     </p>
                     <div className="insights-spotlight-actions">
-                      <button
-                        type="button"
-                        className="btn btn-primary btn-sm"
+                      <Button
+                        size="xs"
                         onClick={() => openInAuto({ pillar: summary.recommendedPillar })}
+                        rightSection={<ArrowRight size={14} aria-hidden="true" />}
                       >
                         Open in /auto
-                        <ArrowRight size={14} aria-hidden="true" />
-                      </button>
+                      </Button>
                     </div>
                   </div>
                   <BanditSplitRing />
@@ -869,22 +874,21 @@ export default function InsightsPage() {
                   </p>
                   <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
                     {selectedAccount && (
-                      <button
-                        type="button"
-                        className="btn"
+                      <Button
+                        size="sm"
+                        variant="default"
                         onClick={() => setAccountFilter('ALL')}
                       >
                         Show All Accounts
-                      </button>
+                      </Button>
                     )}
-                    <button
-                      type="button"
-                      className="btn btn-primary"
+                    <Button
+                      size="sm"
                       onClick={() => openInAuto({ pillar: summary.recommendedPillar })}
+                      rightSection={<ArrowRight size={15} aria-hidden="true" />}
                     >
                       Open /auto with {summary.recommendedPillar}
-                      <ArrowRight size={15} aria-hidden="true" />
-                    </button>
+                    </Button>
                   </div>
                 </section>
               ) : (
@@ -894,24 +898,16 @@ export default function InsightsPage() {
                       <div className="insights-section-eyebrow">Performance Averages</div>
                       <h2 className="insights-section-heading">Engagement Breakdowns</h2>
                     </div>
-                    <div className="insights-segmented" role="group" aria-label="Breakdown chart mode">
-                      <button
-                        type="button"
-                        className={`insights-seg-btn ${chartMode === 'bars' ? 'active' : ''}`}
-                        aria-pressed={chartMode === 'bars'}
-                        onClick={() => setChartMode('bars')}
-                      >
-                        Bars
-                      </button>
-                      <button
-                        type="button"
-                        className={`insights-seg-btn ${chartMode === 'radial' ? 'active' : ''}`}
-                        aria-pressed={chartMode === 'radial'}
-                        onClick={() => setChartMode('radial')}
-                      >
-                        Radial
-                      </button>
-                    </div>
+                    <SegmentedControl
+                      size="xs"
+                      value={chartMode}
+                      onChange={(val) => setChartMode(val as ChartMode)}
+                      aria-label="Breakdown chart mode"
+                      data={[
+                        { value: 'bars', label: 'Bars' },
+                        { value: 'radial', label: 'Radial' },
+                      ]}
+                    />
                   </div>
 
                   <div className="insights-breakdown-grid">
@@ -1025,9 +1021,9 @@ export default function InsightsPage() {
 
                 <div className="insights-field">
                   <label htmlFor="discovery-tone-select">Tone</label>
-                  <select
+                  <NativeSelect
                     id="discovery-tone-select"
-                    className="insights-select"
+                    size="xs"
                     value={discoveryTone}
                     onChange={(e) => {
                       setDiscoveryTone(e.target.value);
@@ -1039,62 +1035,57 @@ export default function InsightsPage() {
                         {option.label}
                       </option>
                     ))}
-                  </select>
+                  </NativeSelect>
                 </div>
 
                 <div className="insights-field">
                   <label htmlFor="discovery-limit-input">Limit (1–10)</label>
-                  <input
+                  <TextInput
                     id="discovery-limit-input"
                     type="number"
+                    size="xs"
                     min={1}
                     max={10}
                     step="1"
-                    className="insights-input"
                     value={discoveryLimitInput}
                     onChange={(e) => setDiscoveryLimitInput(e.target.value)}
                     aria-describedby="discovery-limit-hint"
                   />
                 </div>
 
-                <button
+                <Button
                   type="submit"
-                  className="btn btn-primary"
+                  size="sm"
                   disabled={isDiscoveryBusy}
                   aria-busy={isPreviewLoading}
-                >
-                  {isPreviewLoading ? (
-                    <>
+                  leftSection={
+                    isPreviewLoading ? (
                       <Loader2 size={15} className="auto-icon-spin" aria-hidden="true" />
-                      Previewing…
-                    </>
-                  ) : (
-                    <>
+                    ) : (
                       <Compass size={15} aria-hidden="true" />
-                      Preview Candidates
-                    </>
-                  )}
-                </button>
+                    )
+                  }
+                >
+                  {isPreviewLoading ? 'Previewing…' : 'Preview Candidates'}
+                </Button>
 
-                <button
-                  type="button"
-                  className="btn insights-btn-violet"
+                <Button
+                  size="sm"
+                  color="violet"
+                  className="insights-btn-violet"
                   disabled={isDiscoveryBusy}
                   aria-busy={isTriggerLoading}
                   onClick={runTrigger}
-                >
-                  {isTriggerLoading ? (
-                    <>
+                  leftSection={
+                    isTriggerLoading ? (
                       <Loader2 size={15} className="auto-icon-spin" aria-hidden="true" />
-                      Queueing…
-                    </>
-                  ) : (
-                    <>
+                    ) : (
                       <Play size={14} aria-hidden="true" />
-                      Queue Batch
-                    </>
-                  )}
-                </button>
+                    )
+                  }
+                >
+                  {isTriggerLoading ? 'Queueing…' : 'Queue Batch'}
+                </Button>
               </form>
 
               <div className="insights-endpoint-bar">
@@ -1105,27 +1096,30 @@ export default function InsightsPage() {
               </div>
 
               {discoveryError && (
-                <div role="alert" className="alert-banner insights-error-banner">
-                  <div className="insights-error-copy">
-                    <div className="insights-error-title">
-                      <AlertTriangle size={16} aria-hidden="true" />
-                      <span>{discoveryError.title}</span>
+                <Alert
+                  color="red"
+                  variant="light"
+                  icon={<AlertTriangle size={16} aria-hidden="true" />}
+                  title={discoveryError.title}
+                >
+                  <Group justify="space-between" align="flex-start" gap="sm" wrap="wrap">
+                    <div>
+                      <p className="insights-error-detail">{discoveryError.message}</p>
+                      <p className="insights-error-safe-note">
+                        Your locally saved drafts, slide JSON, and Brand Kits remain intact.
+                      </p>
                     </div>
-                    <p className="insights-error-detail">{discoveryError.message}</p>
-                    <p className="insights-error-safe-note">
-                      Your locally saved drafts, slide JSON, and Brand Kits remain intact.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    className="btn btn-sm"
-                    disabled={isDiscoveryBusy}
-                    onClick={handleRetryDiscovery}
-                  >
-                    <RotateCcw size={14} aria-hidden="true" />
-                    Retry
-                  </button>
-                </div>
+                    <Button
+                      size="xs"
+                      variant="default"
+                      disabled={isDiscoveryBusy}
+                      onClick={handleRetryDiscovery}
+                      leftSection={<RotateCcw size={14} aria-hidden="true" />}
+                    >
+                      Retry
+                    </Button>
+                  </Group>
+                </Alert>
               )}
 
               {queuedBatch && (
@@ -1276,14 +1270,14 @@ export default function InsightsPage() {
                             <span className="insights-candidate-hint">
                               Preserves unsaved drafts &amp; Brand Kits
                             </span>
-                            <button
-                              type="button"
-                              className="btn btn-sm"
+                            <Button
+                              size="xs"
+                              variant="default"
                               onClick={() => handoff && openInAuto(handoff)}
+                              rightSection={<ArrowRight size={13} aria-hidden="true" />}
                             >
                               Open in /auto
-                              <ArrowRight size={13} aria-hidden="true" />
-                            </button>
+                            </Button>
                           </div>
                         </article>
                       );

@@ -1,6 +1,6 @@
-import { useRef, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
+import { Badge, Button, Drawer } from '@mantine/core';
 import { ArrowLeft } from 'lucide-react';
-import { useDialogFocus } from '../../hooks/useDialogFocus';
 import type { AutoQueueSchedule, AutoQueueSlot } from '../../services/autoQueueApi';
 import type { DeckFormat, InstagramAccount } from '../../services/instaApi';
 import {
@@ -94,8 +94,6 @@ export default function ReviewDesk({
   onClearFilters,
   filtersBar,
 }: ReviewDeskProps) {
-  const mobileSheetRef = useRef<HTMLDivElement | null>(null);
-  const sheetCloseBtnRef = useRef<HTMLButtonElement | null>(null);
   const isSheetVisible = isMobileViewport && mobileSheetOpen && Boolean(selectedSlot);
 
   const selectedSlotTz = selectedSlot
@@ -114,13 +112,6 @@ export default function ReviewDesk({
       ? 'Approve & Publish Now'
       : formatApproveButtonLabel(selectedSlot.scheduledAt, selectedSlotTz, browserTimeZone)
     : undefined;
-
-  useDialogFocus({
-    isOpen: isSheetVisible,
-    dialogRef: mobileSheetRef,
-    initialFocusRef: sheetCloseBtnRef,
-    onEscape: onCloseMobileSheet,
-  });
 
   return (
     <>
@@ -147,20 +138,20 @@ export default function ReviewDesk({
 
       {slotsByDay.length === 0 && isFiltered ? (
         <div className="aq-empty-box" data-testid="aq-filtered-empty">
-          <span className="aq-badge aq-badge--neutral">0 MATCHES</span>
+          <Badge size="xs" variant="light" color="gray">0 MATCHES</Badge>
           <h3>No slots match your filters</h3>
           <p className="aq-muted aq-empty-desc">
             Try widening your status, format, or search query to see scheduled slots.
           </p>
           {onClearFilters && (
-            <button
-              type="button"
-              className="aq-btn aq-btn--sm"
+            <Button
+              size="xs"
+              variant="default"
               onClick={onClearFilters}
               data-testid="aq-filtered-empty-clear"
             >
               Clear filters
-            </button>
+            </Button>
           )}
         </div>
       ) : (
@@ -257,26 +248,31 @@ export default function ReviewDesk({
       )}
 
       {/* Mobile Detail Sheet (<= 900px) — reuses SlotReviewPane for full action parity */}
-      {isSheetVisible && selectedSlot && (
-        <div
-          ref={mobileSheetRef}
-          tabIndex={-1}
-          className="aq-mobile-sheet"
-          role="dialog"
-          aria-modal="true"
+      {selectedSlot && (
+        <Drawer
+          opened={isSheetVisible}
+          onClose={onCloseMobileSheet}
+          position="right"
+          size="100%"
+          padding={0}
+          withCloseButton={false}
+          zIndex={1050}
           aria-label="Slot Review Sheet"
+          classNames={{
+            content: 'aq-mobile-sheet',
+          }}
           data-testid="aq-mobile-sheet"
         >
           <div className="aq-mobile-sheet-head">
-            <button
-              ref={sheetCloseBtnRef}
-              type="button"
-              className="aq-btn aq-btn--sm aq-btn--ghost"
+            <Button
+              size="xs"
+              variant="subtle"
               onClick={onCloseMobileSheet}
+              data-autofocus
+              leftSection={<ArrowLeft size={14} aria-hidden="true" />}
             >
-              <ArrowLeft size={14} aria-hidden="true" />
               Back to Inbox
-            </button>
+            </Button>
             <SlotBadge slot={selectedSlot} />
           </div>
           <div className="aq-mobile-sheet-body">
@@ -304,7 +300,7 @@ export default function ReviewDesk({
               hideKbdHint
             />
           </div>
-        </div>
+        </Drawer>
       )}
     </>
   );

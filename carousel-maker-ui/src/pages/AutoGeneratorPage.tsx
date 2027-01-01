@@ -8,9 +8,11 @@ import {
   type FormEvent,
   type TouchEvent,
 } from 'react';
+import { Alert, Badge, Button, Group, NativeSelect, Tabs, TextInput } from '@mantine/core';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { jsonrepair } from 'jsonrepair';
+import { readStorage, writeStorage } from '../utils/storage';
 import ConfirmDialog from '../components/ConfirmDialog';
 import { buildAutoQueueRedirectTarget } from '../utils/autoQueueTimezoneHelpers';
 import {
@@ -177,22 +179,6 @@ const TONE_OPTIONS = [
   { value: 'deep-dive', label: 'Deep Dive' },
   { value: 'storytelling', label: 'Storytelling' },
 ];
-
-const readStorage = (key: string, fallback: string): string => {
-  try {
-    return localStorage.getItem(key) ?? fallback;
-  } catch {
-    return fallback;
-  }
-};
-
-const writeStorage = (key: string, value: string): void => {
-  try {
-    localStorage.setItem(key, value);
-  } catch {
-    // Ignore storage quota or private-mode errors
-  }
-};
 
 const parseCarouselObject = (raw: string): GeneratedCarouselPayload =>
   parseStrictCarouselObject(raw) as GeneratedCarouselPayload;
@@ -502,7 +488,7 @@ export default function AutoGeneratorPage() {
 
   const effectiveReelAudioTrackId =
     !audioTracksQuery.isError &&
-    audioTracksQuery.data?.some((track) => track.id === reelAudioTrackId)
+      audioTracksQuery.data?.some((track) => track.id === reelAudioTrackId)
       ? reelAudioTrackId
       : 'none';
 
@@ -688,17 +674,17 @@ export default function AutoGeneratorPage() {
     generateMutation.mutate(
       isNonRepoFormat
         ? {
-            repoInput: repoUrl,
-            pillar,
-            tone,
-            deckFormat,
-            slideCount,
-          }
+          repoInput: repoUrl,
+          pillar,
+          tone,
+          deckFormat,
+          slideCount,
+        }
         : {
-            repoInput: repoUrl,
-            pillar,
-            tone,
-          },
+          repoInput: repoUrl,
+          pillar,
+          tone,
+        },
     );
   };
 
@@ -1063,451 +1049,404 @@ export default function AutoGeneratorPage() {
       <header className="auto-page-header">
         <div className="logo-container">
           <div className="logo-badge auto-logo-badge">AUTO-GEN</div>
-          <h1 className="app-title">Auto Carousel Generator</h1>
-          <Link
-            to="/auto-queue"
-            className="aq-inline-route-link"
-            data-testid="link-manage-auto-queue"
-          >
-            Manage daily schedule in Auto-Queue →
-          </Link>
+          <div className="auto-page-heading">
+            <p className="auto-page-eyebrow">AI WORKSPACE</p>
+            <h1 className="app-title">Auto Carousel Generator</h1>
+            <p className="auto-page-subtitle">
+              Turn a repository or topic into a ready-to-review carousel.
+            </p>
+            <Link
+              to="/auto-queue"
+              className="aq-inline-route-link"
+              data-testid="link-manage-auto-queue"
+            >
+              Manage daily schedule in Auto-Queue →
+            </Link>
+          </div>
         </div>
 
         <div className="header-actions">
-            <PublishToInstagramAction
-              defaultTopic={defaultPublishTopic}
-              defaultCaption={mediaFormat === 'STORY' ? '' : safeCaption}
-              defaultHashtags={mediaFormat === 'STORY' ? '' : formattedHashtags}
-              aspectRatio={aspectRatio}
-              mediaFormat={mediaFormat === 'REEL' ? 'CAROUSEL' : mediaFormat}
-              slideIndex={effectiveActiveSlide}
-              totalSlides={effectiveTotalSlides}
-              slides={stripSlides}
-              overflowBySlide={activeOverflowBySlide}
-              lintWarnings={lintWarnings}
-              backgroundColor={brandKits.activeTokens.bgHex}
-              baseFileName={resolveBaseFileName()}
-              activeBrandKit={brandKits.activeKit}
-              disabled={mediaFormat === 'REEL' || !data || isExporting || Boolean(jsonError)}
-            />
-            <ExportBundleButtons
-              onExportBundle={handleExportBundle}
-              exportingFormat={exportingFormat}
-              exportedFormat={exportedFormat}
-              disabled={!data || isSingleExporting}
-            />
+          <PublishToInstagramAction
+            defaultTopic={defaultPublishTopic}
+            defaultCaption={mediaFormat === 'STORY' ? '' : safeCaption}
+            defaultHashtags={mediaFormat === 'STORY' ? '' : formattedHashtags}
+            aspectRatio={aspectRatio}
+            mediaFormat={mediaFormat === 'REEL' ? 'CAROUSEL' : mediaFormat}
+            slideIndex={effectiveActiveSlide}
+            totalSlides={effectiveTotalSlides}
+            slides={stripSlides}
+            overflowBySlide={activeOverflowBySlide}
+            lintWarnings={lintWarnings}
+            backgroundColor={brandKits.activeTokens.bgHex}
+            baseFileName={resolveBaseFileName()}
+            activeBrandKit={brandKits.activeKit}
+            disabled={mediaFormat === 'REEL' || !data || isExporting || Boolean(jsonError)}
+          />
+          <ExportBundleButtons
+            onExportBundle={handleExportBundle}
+            exportingFormat={exportingFormat}
+            exportedFormat={exportedFormat}
+            disabled={!data || isSingleExporting}
+          />
         </div>
       </header>
 
-      <div className="mobile-tabs" role="tablist" aria-label="Auto generator view">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mobileTab === 'editor'}
-          className={`mobile-tab-btn ${mobileTab === 'editor' ? 'active' : ''}`}
-          onClick={() => setMobileTab('editor')}
-        >
-          Generator
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mobileTab === 'preview'}
-          className={`mobile-tab-btn ${mobileTab === 'preview' ? 'active' : ''}`}
-          onClick={() => setMobileTab('preview')}
-        >
-          Preview
-        </button>
-      </div>
+      <Tabs
+        value={mobileTab}
+        onChange={(val) => {
+          if (val) setMobileTab(val as 'editor' | 'preview');
+        }}
+        className="mobile-tabs"
+      >
+        <Tabs.List grow aria-label="Auto generator view">
+          <Tabs.Tab value="editor">Generator</Tabs.Tab>
+          <Tabs.Tab value="preview">Preview</Tabs.Tab>
+        </Tabs.List>
+      </Tabs>
 
       <div className="main-container" data-mobile-tab={mobileTab}>
         <aside className="editor-panel" aria-label="Auto Carousel Generator Controls">
-          <DraftLibraryBar
-            drafts={draftLibrary.drafts}
-            activeDraft={draftLibrary.activeDraft}
-            isDirty={isDirty}
-            isLoading={draftLibrary.isLoading}
-            isSaving={draftLibrary.isSaving}
-            storeError={draftLibrary.storeError}
-            isCorrupt={draftLibrary.isCorrupt}
-            statusNotice={draftLibrary.statusNotice}
-            hasJsonError={Boolean(jsonError)}
-            hasValidData={Boolean(data) && !jsonError}
-            defaultDraftName={deriveDefaultDraftName({
-              data,
-              topic: repoUrl.trim() || undefined,
-              fallback: 'Auto Carousel',
-            })}
-            onSave={handleSaveActiveDraft}
-            onSaveAsNew={handleSaveAsNewDraft}
-            onRenameDraft={async (id, name) => {
-              await draftLibrary.renameDraft(id, name);
-            }}
-            onDuplicateDraft={async (id) => {
-              await draftLibrary.duplicateDraft(id);
-            }}
-            onDeleteDraft={draftLibrary.deleteDraft}
-            onOpenDraft={handleOpenDraft}
-            onRefresh={draftLibrary.refreshDrafts}
-            onResetCorruptStore={draftLibrary.resetCorruptStore}
-            onDismissError={draftLibrary.clearStoreError}
-          />
-
-          <BrandKitBar
-            kits={brandKits.kits}
-            activeKit={brandKits.activeKit}
-            isLoading={brandKits.isLoading}
-            isSaving={brandKits.isSaving}
-            storeError={brandKits.storeError}
-            isCorrupt={brandKits.isCorrupt}
-            statusNotice={brandKits.statusNotice}
-            apiOffline={instaApiStatus.isApiOffline}
-            isCheckingApi={instaApiStatus.isCheckingApi}
-            onRetryApi={() => void instaApiStatus.recheckApi()}
-            onDismissApiOffline={instaApiStatus.dismissApiOffline}
-            onSelectKit={(id) => void handleSelectBrandKit(id)}
-            onCreateKit={async (input) => {
-              const created = await brandKits.createKit(input);
-              if (draftLibrary.activeDraft) {
-                const attached = await draftLibrary.attachBrandKitToActiveDraft(created.id);
-                if (attached) {
-                  setHandle(created.handle);
-                }
-              } else {
-                setHandle(created.handle);
-              }
-              return created;
-            }}
-            onUpdateKit={async (id, input) => {
-              const updated = await brandKits.updateKit(id, input);
-              setHandle(updated.handle);
-              return updated;
-            }}
-            onDuplicateKit={brandKits.duplicateKit}
-            onDeleteKit={async (id) => {
-              const result = await brandKits.deleteKit(id);
-              if (draftLibrary.activeDraft?.brandKitId === result.deletedId) {
-                await draftLibrary.attachBrandKitToActiveDraft(
-                  result.nextActiveKitId === DEFAULT_BRAND_KIT_ID ? null : result.nextActiveKitId,
-                );
-              }
-              if (brandKits.activeKit.id === result.deletedId) {
-                setHandle(result.nextActiveKit.handle);
-              }
-              return result;
-            }}
-            onResetCorruptStore={brandKits.resetCorruptStore}
-            onDismissError={brandKits.clearStoreError}
-          />
-
           <form
             className="auto-generator-card"
             onSubmit={
               mediaFormat === 'REEL'
                 ? (e) => {
-                    e.preventDefault();
-                    void handleQueueReel();
-                  }
+                  e.preventDefault();
+                  void handleQueueReel();
+                }
                 : handleGenerate
             }
             noValidate
           >
-            <div className="panel-section">
-              <span className="section-title">Media Format</span>
-              <div className="media-format-pills" role="radiogroup" aria-label="Media format">
-                {MEDIA_FORMAT_OPTIONS.map((opt) => {
-                  const isActive = mediaFormat === opt.value;
-                  return (
-                    <button
-                      key={opt.value}
-                      type="button"
-                      role="radio"
-                      aria-checked={isActive}
-                      data-testid={`media-format-${opt.value.toLowerCase()}`}
-                      className={`media-format-pill${isActive ? ' is-active' : ''}${
-                        opt.value === 'STORY'
-                          ? ' is-story'
-                          : opt.value === 'REEL'
-                            ? ' is-reel'
-                            : ''
-                      }`}
-                      onClick={() => handleMediaFormatChange(opt.value)}
-                    >
-                      <span className="media-format-pill-label">{opt.label}</span>
-                      <span className="media-format-pill-desc">{opt.description}</span>
-                    </button>
-                  );
-                })}
+            <div className="auto-form-intro">
+              <span className="auto-form-kicker">NEW CAROUSEL</span>
+              <strong>Build it in three quick steps</strong>
+              <p>Choose the output, describe the source, then generate.</p>
+            </div>
+
+            <section className="auto-form-step">
+              <div className="auto-form-step-heading">
+                <span className="auto-step-number">1</span>
+                <div>
+                  <h2>Choose your format</h2>
+                  <p>Set the canvas and deck shape for this post.</p>
+                </div>
               </div>
-              {mediaFormat === 'STORY' && (
-                <div className="publish-warning-box" role="status" data-testid="auto-story-oq3-notice">
-                  <span>
+              <div className="panel-section">
+                <span className="section-title">Media Format</span>
+                <div className="media-format-pills" role="radiogroup" aria-label="Media format">
+                  {MEDIA_FORMAT_OPTIONS.map((opt) => {
+                    const isActive = mediaFormat === opt.value;
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        role="radio"
+                        aria-checked={isActive}
+                        data-testid={`media-format-${opt.value.toLowerCase()}`}
+                        className={`media-format-pill${isActive ? ' is-active' : ''}${opt.value === 'STORY'
+                            ? ' is-story'
+                            : opt.value === 'REEL'
+                              ? ' is-reel'
+                              : ''
+                          }`}
+                        onClick={() => handleMediaFormatChange(opt.value)}
+                      >
+                        <span className="media-format-pill-label">{opt.label}</span>
+                        <span className="media-format-pill-desc">{opt.description}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                {mediaFormat === 'STORY' && (
+                  <Alert
+                    variant="light"
+                    color="yellow"
+                    icon={<AlertTriangle size={14} aria-hidden="true" />}
+                    role="status"
+                    data-testid="auto-story-oq3-notice"
+                  >
                     Instagram Stories API constraint: Captions and interactive stickers (link,
                     poll, question, music) are not supported. Put your headline and CTA directly
                     inside the safe zone.
-                  </span>
-                </div>
-              )}
-              {mediaFormat === 'REEL' && (
-                <div className="reel-controls-panel" data-testid="auto-reel-controls">
-                  <div className="auto-options-grid">
-                    <div className="panel-section">
-                      <label className="section-title" htmlFor="auto-reel-duration-input">
-                        Duration ({MIN_REEL_DURATION_SECONDS}–{MAX_REEL_DURATION_SECONDS}s)
-                      </label>
-                      <input
-                        id="auto-reel-duration-input"
-                        type="number"
-                        min={MIN_REEL_DURATION_SECONDS}
-                        max={MAX_REEL_DURATION_SECONDS}
-                        step={1}
-                        className="channel-handle-input"
-                        value={reelDurationDraft}
-                        data-testid="auto-reel-duration-input"
-                        onChange={(e) => {
-                          setReelDurationDraft(e.target.value);
-                          const parsed = Number.parseInt(e.target.value, 10);
-                          if (Number.isFinite(parsed)) {
-                            setReelDurationSeconds(parsed);
-                          }
-                        }}
-                        onBlur={() => {
-                          const clamped = clampReelDurationSeconds(
-                            reelDurationDraft.trim() === ''
-                              ? DEFAULT_REEL_DURATION_SECONDS
-                              : reelDurationDraft,
-                          );
-                          setReelDurationSeconds(clamped);
-                          setReelDurationDraft(String(clamped));
-                        }}
-                      />
+                  </Alert>
+                )}
+                {mediaFormat === 'REEL' && (
+                  <div className="reel-controls-panel" data-testid="auto-reel-controls">
+                    <div className="auto-options-grid">
+                      <div className="panel-section">
+                        <label className="section-title" htmlFor="auto-reel-duration-input">
+                          Duration ({MIN_REEL_DURATION_SECONDS}–{MAX_REEL_DURATION_SECONDS}s)
+                        </label>
+                        <TextInput
+                          id="auto-reel-duration-input"
+                          type="number"
+                          size="xs"
+                          min={MIN_REEL_DURATION_SECONDS}
+                          max={MAX_REEL_DURATION_SECONDS}
+                          step={1}
+                          value={reelDurationDraft}
+                          data-testid="auto-reel-duration-input"
+                          onChange={(e) => {
+                            setReelDurationDraft(e.target.value);
+                            const parsed = Number.parseInt(e.target.value, 10);
+                            if (Number.isFinite(parsed)) {
+                              setReelDurationSeconds(parsed);
+                            }
+                          }}
+                          onBlur={() => {
+                            const clamped = clampReelDurationSeconds(
+                              reelDurationDraft.trim() === ''
+                                ? DEFAULT_REEL_DURATION_SECONDS
+                                : reelDurationDraft,
+                            );
+                            setReelDurationSeconds(clamped);
+                            setReelDurationDraft(String(clamped));
+                          }}
+                        />
+                      </div>
+                      <div className="panel-section">
+                        <label className="section-title" htmlFor="auto-reel-audio-select">
+                          Audio Track
+                        </label>
+                        <NativeSelect
+                          id="auto-reel-audio-select"
+                          size="xs"
+                          value={effectiveReelAudioTrackId}
+                          disabled={audioTracksQuery.isLoading}
+                          data-testid="auto-reel-audio-select"
+                          onChange={(e) => setReelAudioTrackId(e.target.value)}
+                        >
+                          <option value="none">Silent (No Audio)</option>
+                          {(audioTracksQuery.data ?? []).map((track) => (
+                            <option key={track.id} value={track.id}>
+                              {track.label}
+                              {track.durationSeconds > 0
+                                ? ` (${track.durationSeconds.toFixed(0)}s)`
+                                : ''}
+                            </option>
+                          ))}
+                        </NativeSelect>
+                      </div>
                     </div>
-                    <div className="panel-section">
-                      <label className="section-title" htmlFor="auto-reel-audio-select">
-                        Audio Track
-                      </label>
-                      <select
-                        id="auto-reel-audio-select"
-                        className="channel-handle-input channel-handle-input--select"
-                        value={effectiveReelAudioTrackId}
-                        disabled={audioTracksQuery.isLoading}
-                        data-testid="auto-reel-audio-select"
-                        onChange={(e) => setReelAudioTrackId(e.target.value)}
+                    <p className="auto-field-hint" data-testid="auto-reel-aspect-lock">
+                      Aspect ratio locked to <code>9:16</code> (<code>1080×1920</code> H.264/AAC MP4).
+                    </p>
+                    {audioTracksQuery.isError && (
+                      <Alert
+                        variant="light"
+                        color="yellow"
+                        icon={<AlertTriangle size={14} aria-hidden="true" />}
+                        role="status"
+                        data-testid="auto-reel-audio-unavailable"
                       >
-                        <option value="none">Silent (No Audio)</option>
-                        {(audioTracksQuery.data ?? []).map((track) => (
-                          <option key={track.id} value={track.id}>
-                            {track.label}
-                            {track.durationSeconds > 0
-                              ? ` (${track.durationSeconds.toFixed(0)}s)`
-                              : ''}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-                  <p className="auto-field-hint" data-testid="auto-reel-aspect-lock">
-                    Aspect ratio locked to <code>9:16</code> (<code>1080×1920</code> H.264/AAC MP4).
-                  </p>
-                  {audioTracksQuery.isError && (
-                    <div
-                      className="publish-warning-box"
-                      role="status"
-                      data-testid="auto-reel-audio-unavailable"
-                    >
-                      <AlertTriangle size={14} aria-hidden="true" />
-                      <span>
                         Audio track catalog unavailable ({audioTracksQuery.error.message}). Local
                         drafts and Brand Kits remain intact — you can still queue a silent Reel.
-                      </span>
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-
-            <div className={isNonRepoFormat ? 'auto-options-grid' : 'panel-section'}>
-              <div className="panel-section">
-                <label className="section-title" htmlFor="auto-deck-format-select">Deck Format</label>
-                <select
-                  id="auto-deck-format-select"
-                  className="channel-handle-input channel-handle-input--select"
-                  value={deckFormat}
-                  onChange={(e) => {
-                    const nextFormat = parseDeckFormat(e.target.value);
-                    setDeckFormat(nextFormat);
-                    if (isNonRepoDeckFormat(nextFormat)) {
-                      setSlideCount((prev) =>
-                        Number.isInteger(prev) && prev >= MIN_DECK_SLIDE_COUNT && prev <= MAX_DECK_SLIDE_COUNT
-                          ? prev
-                          : DEFAULT_NON_REPO_SLIDE_COUNT,
-                      );
-                    }
-                    if (generateMutation.error) {
-                      generateMutation.reset();
-                    }
-                  }}
-                >
-                  {DECK_FORMAT_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
+                      </Alert>
+                    )}
+                  </div>
+                )}
               </div>
+            </section>
 
-              {isNonRepoFormat && (
+            <section className="auto-form-step">
+              <div className="auto-form-step-heading">
+                <span className="auto-step-number">2</span>
+                <div>
+                  <h2>Describe the source</h2>
+                  <p>Use a GitHub repository or a short topic brief.</p>
+                </div>
+              </div>
+              <div className={isNonRepoFormat ? 'auto-options-grid' : 'panel-section'}>
                 <div className="panel-section">
-                  <label className="section-title" htmlFor="auto-slide-count-select">Target Slides</label>
-                  <select
-                    id="auto-slide-count-select"
-                    className="channel-handle-input channel-handle-input--select"
-                    value={String(slideCount)}
+                  <label className="section-title" htmlFor="auto-deck-format-select">Deck Format</label>
+                  <NativeSelect
+                    id="auto-deck-format-select"
+                    size="xs"
+                    value={deckFormat}
                     onChange={(e) => {
-                      setSlideCount(parseDeckSlideCount(e.target.value));
+                      const nextFormat = parseDeckFormat(e.target.value);
+                      setDeckFormat(nextFormat);
+                      if (isNonRepoDeckFormat(nextFormat)) {
+                        setSlideCount((prev) =>
+                          Number.isInteger(prev) && prev >= MIN_DECK_SLIDE_COUNT && prev <= MAX_DECK_SLIDE_COUNT
+                            ? prev
+                            : DEFAULT_NON_REPO_SLIDE_COUNT,
+                        );
+                      }
                       if (generateMutation.error) {
                         generateMutation.reset();
                       }
                     }}
                   >
-                    {SLIDE_COUNT_OPTIONS.map((count) => (
-                      <option key={count} value={String(count)}>
-                        {count} Slides
+                    {DECK_FORMAT_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
                       </option>
                     ))}
-                  </select>
+                  </NativeSelect>
                 </div>
-              )}
-            </div>
 
-            <label className="section-title auto-section-accent" htmlFor="auto-repo-url-input">
-              {isNonRepoFormat || mediaFormat === 'REEL' ? 'Topic Brief' : 'GitHub Repository URL'}
-            </label>
-            <input
-              type="text"
-              id="auto-repo-url-input"
-              className={`channel-handle-input ${apiErrorCode === 'VALIDATION' ? 'auto-input-error' : ''}`}
-              value={repoUrl}
-              onChange={(e) => {
-                setRepoUrl(e.target.value);
-                if (generateMutation.error) {
-                  generateMutation.reset();
+                {isNonRepoFormat && (
+                  <div className="panel-section">
+                    <label className="section-title" htmlFor="auto-slide-count-select">Target Slides</label>
+                    <NativeSelect
+                      id="auto-slide-count-select"
+                      size="xs"
+                      value={String(slideCount)}
+                      onChange={(e) => {
+                        setSlideCount(parseDeckSlideCount(e.target.value));
+                        if (generateMutation.error) {
+                          generateMutation.reset();
+                        }
+                      }}
+                    >
+                      {SLIDE_COUNT_OPTIONS.map((count) => (
+                        <option key={count} value={String(count)}>
+                          {count} Slides
+                        </option>
+                      ))}
+                    </NativeSelect>
+                  </div>
+                )}
+              </div>
+
+              <label className="section-title auto-section-accent" htmlFor="auto-repo-url-input">
+                {isNonRepoFormat || mediaFormat === 'REEL' ? 'Topic Brief' : 'GitHub Repository URL'}
+              </label>
+              <TextInput
+                type="text"
+                id="auto-repo-url-input"
+                size="xs"
+                error={apiErrorCode === 'VALIDATION'}
+                value={repoUrl}
+                onChange={(e) => {
+                  setRepoUrl(e.target.value);
+                  if (generateMutation.error) {
+                    generateMutation.reset();
+                  }
+                }}
+                placeholder={
+                  isNonRepoFormat || mediaFormat === 'REEL'
+                    ? 'e.g. Event-driven retries in Go'
+                    : 'https://github.com/spf13/cobra'
                 }
-              }}
-              placeholder={
-                isNonRepoFormat || mediaFormat === 'REEL'
-                  ? 'e.g. Event-driven retries in Go'
-                  : 'https://github.com/spf13/cobra'
-              }
-              autoComplete="off"
-              aria-describedby="auto-repo-hint"
-              aria-invalid={apiErrorCode === 'VALIDATION'}
-            />
-            <p id="auto-repo-hint" className="auto-field-hint">
-              {isNonRepoFormat || mediaFormat === 'REEL' ? (
-                <>Enter any free-text topic brief — no GitHub URL required.</>
-              ) : (
-                <>Accepts full GitHub URLs or <code>owner/repo</code> shorthand.</>
-              )}
-            </p>
+                autoComplete="off"
+                aria-describedby="auto-repo-hint"
+                aria-invalid={apiErrorCode === 'VALIDATION'}
+              />
+              <p id="auto-repo-hint" className="auto-field-hint">
+                {isNonRepoFormat || mediaFormat === 'REEL' ? (
+                  <>Enter any free-text topic brief — no GitHub URL required.</>
+                ) : (
+                  <>Accepts full GitHub URLs or <code>owner/repo</code> shorthand.</>
+                )}
+              </p>
 
-            <div className="auto-options-grid">
-              <div className="panel-section">
-                <label className="section-title" htmlFor="auto-pillar-input">Pillar</label>
-                <PillarCombobox
-                  id="auto-pillar-input"
-                  className="channel-handle-input"
-                  value={pillar}
-                  options={PILLAR_SUGGESTIONS}
-                  onChange={setPillar}
-                  placeholder="Go Bites"
-                />
+              <div className="auto-options-grid">
+                <div className="panel-section">
+                  <label className="section-title" htmlFor="auto-pillar-input">Pillar</label>
+                  <PillarCombobox
+                    id="auto-pillar-input"
+                    className="channel-handle-input"
+                    value={pillar}
+                    options={PILLAR_SUGGESTIONS}
+                    onChange={setPillar}
+                    placeholder="Go Bites"
+                  />
+                </div>
+
+                <div className="panel-section">
+                  <label className="section-title" htmlFor="auto-tone-select">Tone</label>
+                  <NativeSelect
+                    id="auto-tone-select"
+                    size="xs"
+                    value={tone}
+                    onChange={(e) => setTone(e.target.value)}
+                  >
+                    <option value="">Default (Educational)</option>
+                    {toneOptions.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </NativeSelect>
+                </div>
               </div>
+            </section>
 
-              <div className="panel-section">
-                <label className="section-title" htmlFor="auto-tone-select">Tone</label>
-                <select
-                  id="auto-tone-select"
-                  className="channel-handle-input channel-handle-input--select"
-                  value={tone}
-                  onChange={(e) => setTone(e.target.value)}
-                >
-                  <option value="">Default (Educational)</option>
-                  {toneOptions.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
+            <section className="auto-form-step auto-form-step--action">
+              <div className="auto-form-step-heading">
+                <span className="auto-step-number">3</span>
+                <div>
+                  <h2>Generate and review</h2>
+                  <p>Your generated slide data will appear in the preview.</p>
+                </div>
               </div>
-            </div>
-
-            <div className="auto-action-row">
-              {mediaFormat === 'REEL' ? (
-                <button
-                  type="submit"
-                  id="btn-queue-reel"
-                  data-testid="btn-queue-reel"
-                  className="btn btn-primary auto-generate-btn"
-                  disabled={isQueueingReel}
-                  aria-busy={isQueueingReel}
-                >
-                  {isQueueingReel ? (
-                    <>
-                      <Loader2 size={16} className="auto-icon-spin" aria-hidden="true" />
-                      Queueing Reel…
-                    </>
-                  ) : (
-                    <>
-                      <Film size={16} aria-hidden="true" />
-                      Queue Reel (Async)
-                    </>
-                  )}
-                </button>
-              ) : (
-                <button
-                  type="submit"
-                  id="btn-generate-json"
-                  className="btn btn-primary auto-generate-btn"
-                  disabled={isGenerating}
-                  aria-busy={isGenerating}
-                >
-                  {isGenerating ? (
-                    <>
-                      <Loader2 size={16} className="auto-icon-spin" aria-hidden="true" />
-                      Generating…
-                    </>
-                  ) : (
-                    <>
-                      <Sparkles size={16} aria-hidden="true" />
-                      Generate JSON
-                    </>
-                  )}
-                </button>
-              )}
-              {isGenerating && mediaFormat !== 'REEL' && (
-                <button
-                  type="button"
-                  id="btn-cancel-generate"
-                  className="btn"
-                  onClick={handleCancelGenerate}
-                >
-                  <X size={14} aria-hidden="true" />
-                  Cancel
-                </button>
-              )}
-            </div>
+              <div className="auto-action-row">
+                {mediaFormat === 'REEL' ? (
+                  <Button
+                    type="submit"
+                    id="btn-queue-reel"
+                    data-testid="btn-queue-reel"
+                    size="sm"
+                    className="auto-generate-btn"
+                    disabled={isQueueingReel}
+                    aria-busy={isQueueingReel}
+                    leftSection={
+                      isQueueingReel ? (
+                        <Loader2 size={16} className="auto-icon-spin" aria-hidden="true" />
+                      ) : (
+                        <Film size={16} aria-hidden="true" />
+                      )
+                    }
+                  >
+                    {isQueueingReel ? 'Queueing Reel…' : 'Queue Reel (Async)'}
+                  </Button>
+                ) : (
+                  <Button
+                    type="submit"
+                    id="btn-generate-json"
+                    size="sm"
+                    className="auto-generate-btn"
+                    disabled={isGenerating}
+                    aria-busy={isGenerating}
+                    leftSection={
+                      isGenerating ? (
+                        <Loader2 size={16} className="auto-icon-spin" aria-hidden="true" />
+                      ) : (
+                        <Sparkles size={16} aria-hidden="true" />
+                      )
+                    }
+                  >
+                    {isGenerating ? 'Generating…' : 'Generate JSON'}
+                  </Button>
+                )}
+                {isGenerating && mediaFormat !== 'REEL' && (
+                  <Button
+                    id="btn-cancel-generate"
+                    size="sm"
+                    variant="default"
+                    onClick={handleCancelGenerate}
+                    leftSection={<X size={14} aria-hidden="true" />}
+                  >
+                    Cancel
+                  </Button>
+                )}
+              </div>
+            </section>
 
             {mediaFormat === 'REEL' && reelQueueError && (
-              <div role="alert" className="auto-status-error" data-testid="auto-reel-queue-error">
+              <Alert color="red" variant="light" data-testid="auto-reel-queue-error">
                 {reelQueueError}
-              </div>
+              </Alert>
             )}
             {mediaFormat === 'REEL' && reelQueueResult && !reelQueueError && (
-              <div
+              <Alert
+                color="teal"
+                variant="light"
                 role="status"
                 aria-live="polite"
-                className="auto-status-ok"
                 data-testid="auto-reel-queue-success"
               >
                 Queued Reel job <code>#{reelQueueResult.jobId.slice(0, 8)}</code> (9:16,{' '}
@@ -1515,11 +1454,11 @@ export default function AutoGeneratorPage() {
                 <Link to={`/queue?jobId=${encodeURIComponent(reelQueueResult.jobId)}`}>
                   Open in Queue →
                 </Link>
-              </div>
+              </Alert>
             )}
 
             {apiError && (
-              <div role="alert" className="auto-status-error" data-testid="auto-api-error">
+              <Alert color="red" variant="light" data-testid="auto-api-error">
                 <div>
                   {apiError}
                   {(data || draftLibrary.activeDraft) && (
@@ -1527,39 +1466,39 @@ export default function AutoGeneratorPage() {
                   )}
                 </div>
                 {quotaDetails && (
-                  <div className="auto-quota-meta" data-testid="auto-quota-details">
+                  <Group gap={6} mt={6} wrap="wrap" data-testid="auto-quota-details">
                     {quotaDetails.model && (
-                      <span className="auto-quota-chip">Model: {quotaDetails.model}</span>
+                      <Badge size="xs" variant="light" color="red">Model: {quotaDetails.model}</Badge>
                     )}
                     {quotaDetails.limit !== undefined && (
-                      <span className="auto-quota-chip">Limit: {quotaDetails.limit}</span>
+                      <Badge size="xs" variant="light" color="red">Limit: {quotaDetails.limit}</Badge>
                     )}
                     {(retryCountdownSeconds !== null || quotaDetails.retryIn) && (
-                      <span className="auto-quota-chip">
+                      <Badge size="xs" variant="light" color="yellow">
                         {retryCountdownSeconds !== null
                           ? retryCountdownSeconds > 0
                             ? `Retry in: ${formatRetryDuration(retryCountdownSeconds)}`
                             : 'Ready to retry'
                           : `Retry in: ${quotaDetails.retryIn}`}
-                      </span>
+                      </Badge>
                     )}
-                  </div>
+                  </Group>
                 )}
-              </div>
+              </Alert>
             )}
             {statusMessage && !apiError && (
-              <div role="status" aria-live="polite" className="auto-status-ok">
+              <Alert color="teal" variant="light" role="status" aria-live="polite">
                 {statusMessage}
-              </div>
+              </Alert>
             )}
           </form>
 
           <div className="panel-section">
             <label className="section-title" htmlFor="auto-handle-input">Developer Handle</label>
-            <input
+            <TextInput
               type="text"
               id="auto-handle-input"
-              className="channel-handle-input"
+              size="xs"
               value={handle}
               onChange={(e) => setHandle(e.target.value)}
               placeholder="@golang_verse…"
@@ -1569,9 +1508,9 @@ export default function AutoGeneratorPage() {
 
           <div className="panel-section">
             <label className="section-title" htmlFor="auto-header-theme-select">Header Theme Style</label>
-            <select
+            <NativeSelect
               id="auto-header-theme-select"
-              className="channel-handle-input channel-handle-input--select"
+              size="xs"
               value={headerTheme}
               onChange={(e) => setHeaderTheme(e.target.value)}
             >
@@ -1580,75 +1519,21 @@ export default function AutoGeneratorPage() {
               <option value="terminal">Command-Line Prompt</option>
               <option value="brutalist">Neo-Brutalist Border</option>
               <option value="minimal-nav">Minimalist IDE Navbar</option>
-            </select>
+            </NativeSelect>
           </div>
 
           <div className="panel-section">
             <label className="section-title" htmlFor="auto-filename-input">Custom Export Filename (Optional)</label>
-            <input
+            <TextInput
               type="text"
               id="auto-filename-input"
-              className="channel-handle-input"
+              size="xs"
               value={customFileName}
               onChange={(e) => setCustomFileName(e.target.value)}
               placeholder="e.g. cobra_carousel"
               autoComplete="off"
             />
           </div>
-
-          <TabbedSlideEditor
-            idPrefix="auto"
-            jsonTextareaId="auto-json-input"
-            editorMode={editorMode}
-            onEditorModeChange={handleEditorModeChange}
-            activeSlideTab={activeSlideTab}
-            onActiveSlideTabChange={setActiveSlideTab}
-            data={data}
-            onDataChange={handleDataChange}
-            jsonInput={jsonInput}
-            onJsonInputChange={handleJsonInputChange}
-            onRepairJson={handleRepairJson}
-            jsonError={jsonError}
-            jsonPlaceholder="Click Generate JSON above or paste slide JSON here…"
-            copyError={copyError}
-            lintWarnings={lintWarnings}
-            headerActions={
-              <>
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  onClick={handleCopyJson}
-                  disabled={!jsonInput.trim()}
-                >
-                  {isJsonCopied ? <Check size={12} aria-hidden="true" /> : <Copy size={12} aria-hidden="true" />}
-                  {isJsonCopied ? 'Copied!' : 'Copy'}
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  onClick={handleClearJson}
-                  disabled={!jsonInput.trim()}
-                >
-                  <Trash2 size={12} aria-hidden="true" />
-                  Clear
-                </button>
-              </>
-            }
-          />
-
-          {(safeCaption || formattedHashtags) && (
-            <div className="auto-meta-card">
-              <div className="panel-label-row">
-                <span className="section-title">Caption &amp; Hashtags</span>
-                <button type="button" className="btn btn-sm" onClick={handleCopyCaption}>
-                  {isCaptionCopied ? <Check size={12} aria-hidden="true" /> : <Copy size={12} aria-hidden="true" />}
-                  {isCaptionCopied ? 'Copied!' : 'Copy Post Text'}
-                </button>
-              </div>
-              {safeCaption && <p className="auto-caption-text">{safeCaption}</p>}
-              {formattedHashtags && <p className="auto-hashtags-text">{formattedHashtags}</p>}
-            </div>
-          )}
 
           <div className="editor-footer">
             Connected API: <code className="auto-api-badge">{apiBaseUrl}</code>
@@ -1657,43 +1542,33 @@ export default function AutoGeneratorPage() {
 
         <main className="preview-area">
           {exportError && (
-            <div role="alert" className="alert-banner">
-              <span>{exportError}</span>
-              <button
-                type="button"
-                className="btn btn-sm"
-                onClick={() => setExportError(null)}
-                aria-label="Dismiss export error"
-              >
-                <X size={14} aria-hidden="true" />
-              </button>
-            </div>
+            <Alert
+              color="red"
+              variant="light"
+              mb="sm"
+              withCloseButton
+              onClose={() => setExportError(null)}
+            >
+              {exportError}
+            </Alert>
           )}
 
           <div className="preview-header">
-            <div className="preview-title">
-              {!data
-                ? 'Slides Preview'
-                : deckSlides
-                  ? `Slides Preview (${effectiveTotalSlides} Slides · Variable Deck)`
-                  : 'Slides Preview (5 Slide System)'}
-            </div>
-
             <div className="view-mode-selector">
-              <button
-                type="button"
-                className={`btn-toggle ${viewMode === 'grid' ? 'active' : ''}`}
+              <Button
+                size="xs"
+                variant={viewMode === 'grid' ? 'filled' : 'default'}
                 onClick={() => setViewMode('grid')}
               >
                 Grid View
-              </button>
-              <button
-                type="button"
-                className={`btn-toggle ${viewMode === 'simulator' ? 'active' : ''}`}
+              </Button>
+              <Button
+                size="xs"
+                variant={viewMode === 'simulator' ? 'filled' : 'default'}
                 onClick={() => setViewMode('simulator')}
               >
                 Instagram Swiper
-              </button>
+              </Button>
             </div>
 
             <AspectRatioToggle
@@ -1711,33 +1586,34 @@ export default function AutoGeneratorPage() {
             />
 
             {aspectRatio === '9:16' && (
-              <button
-                type="button"
-                className={`btn btn-sm btn-safe-zone${showSafeZone ? ' is-active' : ''}`}
+              <Button
+                size="xs"
+                variant={showSafeZone ? 'filled' : 'default'}
+                className="btn-safe-zone"
                 aria-pressed={showSafeZone}
                 data-testid="auto-btn-toggle-safe-zone"
                 title="Toggle 250px Story safe-zone guides (always stripped on export)"
                 onClick={() => setShowSafeZone((prev) => !prev)}
               >
                 {showSafeZone ? 'Safe Zone: ON' : 'Safe Zone: OFF'}
-              </button>
+              </Button>
             )}
 
-            <button
-              type="button"
-              className="btn btn-sm"
+            <Button
+              size="xs"
+              variant="default"
               data-testid="auto-btn-export-jpeg"
               disabled={isExporting || !data}
               onClick={() => exportSingleSlideJpeg(effectiveActiveSlide)}
               title="Export active slide as sRGB JPEG (<= 8 MB, chrome-free)"
             >
               Export JPEG
-            </button>
+            </Button>
 
             <div className="view-controls">
-              <select
+              <NativeSelect
                 id="auto-download-single-select"
-                className="btn-select"
+                size="xs"
                 aria-label="Download single slide"
                 disabled={isExporting || !data}
                 onChange={(e) => {
@@ -1763,19 +1639,170 @@ export default function AutoGeneratorPage() {
                     <option value="5">Slide 5 (Get Started &amp; CTAs)</option>
                   </>
                 )}
-              </select>
-              <button
-                type="button"
-                className="btn btn-sm"
+              </NativeSelect>
+              <Button
+                size="xs"
+                variant="default"
                 onClick={() => setIsScalingActive((prev) => !prev)}
                 disabled={!data}
               >
                 {isScalingActive
                   ? `Toggle Actual Size (${formatSlideDimensions(aspectRatio)})`
                   : 'Toggle Fit to Screen'}
-              </button>
+              </Button>
             </div>
           </div>
+
+          <section className="auto-review-grid" aria-label="Generated content review">
+            <div className="auto-library-panel">
+              <div className="auto-library-panel-heading">
+                <span className="section-title">Project Context</span>
+                <p>Restore a draft or apply a saved Brand Kit before finalizing.</p>
+              </div>
+              <DraftLibraryBar
+                drafts={draftLibrary.drafts}
+                activeDraft={draftLibrary.activeDraft}
+                isDirty={isDirty}
+                isLoading={draftLibrary.isLoading}
+                isSaving={draftLibrary.isSaving}
+                storeError={draftLibrary.storeError}
+                isCorrupt={draftLibrary.isCorrupt}
+                statusNotice={draftLibrary.statusNotice}
+                hasJsonError={Boolean(jsonError)}
+                hasValidData={Boolean(data) && !jsonError}
+                defaultDraftName={deriveDefaultDraftName({
+                  data,
+                  topic: repoUrl.trim() || undefined,
+                  fallback: 'Auto Carousel',
+                })}
+                onSave={handleSaveActiveDraft}
+                onSaveAsNew={handleSaveAsNewDraft}
+                onRenameDraft={async (id, name) => {
+                  await draftLibrary.renameDraft(id, name);
+                }}
+                onDuplicateDraft={async (id) => {
+                  await draftLibrary.duplicateDraft(id);
+                }}
+                onDeleteDraft={draftLibrary.deleteDraft}
+                onOpenDraft={handleOpenDraft}
+                onRefresh={draftLibrary.refreshDrafts}
+                onResetCorruptStore={draftLibrary.resetCorruptStore}
+                onDismissError={draftLibrary.clearStoreError}
+              />
+
+              <BrandKitBar
+                kits={brandKits.kits}
+                activeKit={brandKits.activeKit}
+                isLoading={brandKits.isLoading}
+                isSaving={brandKits.isSaving}
+                storeError={brandKits.storeError}
+                isCorrupt={brandKits.isCorrupt}
+                statusNotice={brandKits.statusNotice}
+                apiOffline={instaApiStatus.isApiOffline}
+                isCheckingApi={instaApiStatus.isCheckingApi}
+                onRetryApi={() => void instaApiStatus.recheckApi()}
+                onDismissApiOffline={instaApiStatus.dismissApiOffline}
+                onSelectKit={(id) => void handleSelectBrandKit(id)}
+                onCreateKit={async (input) => {
+                  const created = await brandKits.createKit(input);
+                  if (draftLibrary.activeDraft) {
+                    const attached = await draftLibrary.attachBrandKitToActiveDraft(created.id);
+                    if (attached) setHandle(created.handle);
+                  } else {
+                    setHandle(created.handle);
+                  }
+                  return created;
+                }}
+                onUpdateKit={async (id, input) => {
+                  const updated = await brandKits.updateKit(id, input);
+                  setHandle(updated.handle);
+                  return updated;
+                }}
+                onDuplicateKit={brandKits.duplicateKit}
+                onDeleteKit={async (id) => {
+                  const result = await brandKits.deleteKit(id);
+                  if (draftLibrary.activeDraft?.brandKitId === result.deletedId) {
+                    await draftLibrary.attachBrandKitToActiveDraft(
+                      result.nextActiveKitId === DEFAULT_BRAND_KIT_ID ? null : result.nextActiveKitId,
+                    );
+                  }
+                  if (brandKits.activeKit.id === result.deletedId) {
+                    setHandle(result.nextActiveKit.handle);
+                  }
+                  return result;
+                }}
+                onResetCorruptStore={brandKits.resetCorruptStore}
+                onDismissError={brandKits.clearStoreError}
+              />
+            </div>
+
+            <div className="auto-slide-content-panel">
+              <TabbedSlideEditor
+                idPrefix="auto"
+                jsonTextareaId="auto-json-input"
+                editorMode={editorMode}
+                onEditorModeChange={handleEditorModeChange}
+                activeSlideTab={activeSlideTab}
+                onActiveSlideTabChange={setActiveSlideTab}
+                data={data}
+                onDataChange={handleDataChange}
+                jsonInput={jsonInput}
+                onJsonInputChange={handleJsonInputChange}
+                onRepairJson={handleRepairJson}
+                jsonError={jsonError}
+                jsonPlaceholder="Click Generate JSON above or paste slide JSON here…"
+                copyError={copyError}
+                lintWarnings={lintWarnings}
+                headerActions={
+                  <>
+                    <Button
+                      size="xs"
+                      variant="default"
+                      onClick={handleCopyJson}
+                      disabled={!jsonInput.trim()}
+                      leftSection={
+                        isJsonCopied ? <Check size={12} aria-hidden="true" /> : <Copy size={12} aria-hidden="true" />
+                      }
+                    >
+                      {isJsonCopied ? 'Copied!' : 'Copy'}
+                    </Button>
+                    <Button
+                      size="xs"
+                      variant="default"
+                      onClick={handleClearJson}
+                      disabled={!jsonInput.trim()}
+                      leftSection={<Trash2 size={12} aria-hidden="true" />}
+                    >
+                      Clear
+                    </Button>
+                  </>
+                }
+              />
+            </div>
+
+            {(safeCaption || formattedHashtags) && (
+              <div className="auto-meta-card auto-caption-panel">
+                <div className="panel-label-row">
+                  <div>
+                    <span className="section-title">Caption &amp; Hashtags</span>
+                    <p>Ready-to-post copy for the generated carousel.</p>
+                  </div>
+                  <Button
+                    size="xs"
+                    variant="default"
+                    onClick={handleCopyCaption}
+                    leftSection={
+                      isCaptionCopied ? <Check size={12} aria-hidden="true" /> : <Copy size={12} aria-hidden="true" />
+                    }
+                  >
+                    {isCaptionCopied ? 'Copied!' : 'Copy'}
+                  </Button>
+                </div>
+                {safeCaption && <p className="auto-caption-text">{safeCaption}</p>}
+                {formattedHashtags && <p className="auto-hashtags-text">{formattedHashtags}</p>}
+              </div>
+            )}
+          </section>
 
           {!data ? (
             <div className="auto-empty-state">
@@ -1817,15 +1844,16 @@ export default function AutoGeneratorPage() {
 
               {viewMode === 'simulator' && (
                 <div className="simulator-navigation">
-                  <button
-                    type="button"
+                  <Button
+                    size="xs"
+                    variant="default"
                     className="btn-nav"
                     disabled={effectiveActiveSlide === 1}
                     onClick={() => setActiveSlide((prev) => Math.max(1, Math.min(prev, effectiveTotalSlides) - 1))}
+                    leftSection={<ChevronLeft size={16} aria-hidden="true" />}
                   >
-                    <ChevronLeft size={16} aria-hidden="true" />
                     Prev
-                  </button>
+                  </Button>
                   <div className="simulator-center">
                     <span className="simulator-indicator">
                       Slide {effectiveActiveSlide} of {effectiveTotalSlides}
@@ -1847,15 +1875,16 @@ export default function AutoGeneratorPage() {
                       })}
                     </div>
                   </div>
-                  <button
-                    type="button"
+                  <Button
+                    size="xs"
+                    variant="default"
                     className="btn-nav"
                     disabled={effectiveActiveSlide === effectiveTotalSlides}
                     onClick={() => setActiveSlide((prev) => Math.min(effectiveTotalSlides, prev + 1))}
+                    rightSection={<ChevronRight size={16} aria-hidden="true" />}
                   >
                     Next
-                    <ChevronRight size={16} aria-hidden="true" />
-                  </button>
+                  </Button>
                 </div>
               )}
 

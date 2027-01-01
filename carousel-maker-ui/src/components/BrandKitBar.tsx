@@ -1,13 +1,11 @@
 import { useId, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
-import { createPortal } from 'react-dom';
-import { useDialogFocus } from '../hooks/useDialogFocus';
+import { ActionIcon, Alert, Button, Checkbox, ColorInput, Modal, NativeSelect, Skeleton, Stack, TextInput } from '@mantine/core';
 import {
   AlertTriangle,
   Check,
   CheckCircle2,
   Copy,
   Layers,
-  Loader2,
   Palette,
   Pencil,
   Plus,
@@ -153,9 +151,6 @@ export default function BrandKitBar({
   const [modalError, setModalError] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const manageTriggerRef = useRef<HTMLButtonElement | null>(null);
-  const manageCloseRef = useRef<HTMLButtonElement | null>(null);
-  const manageDialogRef = useRef<HTMLDivElement>(null);
-  const editDialogRef = useRef<HTMLDivElement>(null);
   const nameInputRef = useRef<HTMLInputElement | null>(null);
 
   const isBuiltIn = activeKit.id === DEFAULT_BRAND_KIT_ID;
@@ -163,29 +158,6 @@ export default function BrandKitBar({
     () => evaluateContrastAa(form.accent, form.bgHex),
     [form.accent, form.bgHex],
   );
-
-  useDialogFocus({
-    isOpen: isManageModalOpen,
-    dialogRef: manageDialogRef,
-    initialFocusRef: manageCloseRef,
-    onEscape: () => {
-      if (isSaving) return;
-      if (confirmDeleteId) {
-        setConfirmDeleteId(null);
-        return;
-      }
-      setIsManageModalOpen(false);
-    },
-  });
-
-  useDialogFocus({
-    isOpen: isModalOpen,
-    dialogRef: editDialogRef,
-    initialFocusRef: nameInputRef,
-    onEscape: () => {
-      if (!isSaving) setIsModalOpen(false);
-    },
-  });
 
   const openCreateModal = () => {
     setEditingKitId(null);
@@ -329,29 +301,29 @@ export default function BrandKitBar({
           </div>
           <div className="brand-kit-offline-actions">
             {onRetryApi && (
-              <button
-                type="button"
-                className="btn btn-sm"
+              <Button
+                size="xs"
+                variant="default"
                 onClick={onRetryApi}
                 disabled={isCheckingApi}
               >
                 {isCheckingApi ? 'Checking…' : 'Retry'}
-              </button>
+              </Button>
             )}
             {onDismissApiOffline && (
-              <button type="button" className="btn btn-sm" onClick={onDismissApiOffline}>
+              <Button size="xs" variant="default" onClick={onDismissApiOffline}>
                 Dismiss
-              </button>
+              </Button>
             )}
           </div>
         </div>
       )}
 
       {isLoading ? (
-        <div className="brand-kit-skeleton-stack" role="status" aria-label="Loading local Brand Kits">
-          <div className="brand-kit-skeleton" />
-          <div className="brand-kit-skeleton" style={{ height: 34 }} />
-        </div>
+        <Stack gap="xs" role="status" aria-label="Loading local Brand Kits">
+          <Skeleton height={44} radius="sm" />
+          <Skeleton height={34} radius="sm" />
+        </Stack>
       ) : (
         <>
           <div className="brand-kit-active-preview">
@@ -427,23 +399,21 @@ export default function BrandKitBar({
           </div>
 
           <div className="panel-section">
-            <label htmlFor={selectId} className="sr-only">
-              Active Brand Kit
-            </label>
-            <select
+            <NativeSelect
               id={selectId}
-              className="channel-handle-input channel-handle-input--select form-input-compact"
+              aria-label="Active Brand Kit"
+              size="xs"
               value={activeKit.id}
               disabled={isLoading || isSaving}
               onChange={(e) => onSelectKit(e.target.value)}
-            >
-              <option value={DEFAULT_BRAND_KIT_ID}>Go-AI Tech Neon (Built-in)</option>
-              {kits.map((kit) => (
-                <option key={kit.id} value={kit.id}>
-                  {kit.name} ({kit.handle})
-                </option>
-              ))}
-            </select>
+              data={[
+                { value: DEFAULT_BRAND_KIT_ID, label: 'Go-AI Tech Neon (Built-in)' },
+                ...kits.map((kit) => ({
+                  value: kit.id,
+                  label: `${kit.name} (${kit.handle})`,
+                })),
+              ]}
+            />
           </div>
 
           {kits.length === 0 && (
@@ -452,15 +422,15 @@ export default function BrandKitBar({
                 <strong>No custom Brand Kits saved yet.</strong> Studio falls back to{' '}
                 <strong>Go-AI Tech Neon</strong>.
               </span>
-              <button
-                type="button"
-                className="btn btn-sm btn-primary"
+              <Button
+                size="xs"
+                variant="filled"
                 onClick={openCreateModal}
                 disabled={isSaving}
+                leftSection={<Plus size={12} aria-hidden="true" />}
               >
-                <Plus size={12} aria-hidden="true" />
-                <span>Create your first Brand Kit</span>
-              </button>
+                Create your first Brand Kit
+              </Button>
             </div>
           )}
         </>
@@ -468,35 +438,35 @@ export default function BrandKitBar({
 
       <div className="brand-kit-actions-row">
         {kits.length > 0 && (
-          <button
-            type="button"
-            className="btn btn-primary btn-sm"
+          <Button
+            size="xs"
+            variant="filled"
             onClick={openCreateModal}
             disabled={isSaving}
+            leftSection={<Plus size={13} aria-hidden="true" />}
           >
-            <Plus size={13} aria-hidden="true" />
-            <span>New Kit</span>
-          </button>
+            New Kit
+          </Button>
         )}
-        <button
-          type="button"
-          className="btn btn-sm"
+        <Button
+          size="xs"
+          variant="default"
           onClick={() => openEditModalForKit(activeKit)}
           disabled={isSaving || isLoading}
+          leftSection={<Pencil size={12} aria-hidden="true" />}
         >
-          <Pencil size={12} aria-hidden="true" />
-          <span>{isBuiltIn ? 'Customize' : 'Edit'}</span>
-        </button>
-        <button
+          {isBuiltIn ? 'Customize' : 'Edit'}
+        </Button>
+        <Button
           ref={manageTriggerRef}
-          type="button"
-          className="btn btn-sm"
+          size="xs"
+          variant="default"
           onClick={openManageModal}
           disabled={isSaving}
+          leftSection={<Layers size={12} aria-hidden="true" />}
         >
-          <Layers size={12} aria-hidden="true" />
-          <span>Manage</span>
-        </button>
+          Manage
+        </Button>
       </div>
 
       <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 6 }}>
@@ -526,42 +496,44 @@ export default function BrandKitBar({
           </div>
           <div className="draft-error-actions">
             {isCorrupt && (
-              <button
-                type="button"
-                className="btn btn-sm btn-danger-outline"
+              <Button
+                size="xs"
+                variant="outline"
+                color="red"
                 onClick={() => void onResetCorruptStore()}
                 disabled={isSaving}
+                leftSection={<RotateCcw size={12} aria-hidden="true" />}
               >
-                <RotateCcw size={12} aria-hidden="true" />
                 Reset Brand Kits
-              </button>
+              </Button>
             )}
-            <button type="button" className="btn btn-sm" onClick={onDismissError}>
+            <Button size="xs" variant="default" onClick={onDismissError}>
               Dismiss
-            </button>
+            </Button>
           </div>
         </div>
       )}
 
-      {isManageModalOpen &&
-        createPortal(
-          <div
-            className="publish-modal-backdrop"
-            role="presentation"
-            onClick={(e) => {
-              if (e.target === e.currentTarget && !isSaving) {
-                setIsManageModalOpen(false);
-              }
-            }}
-          >
-            <div
-              ref={manageDialogRef}
-              tabIndex={-1}
-              className="publish-modal brand-kit-manage-modal"
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby={manageTitleId}
-            >
+      <Modal
+        opened={isManageModalOpen}
+        onClose={() => {
+          if (isSaving) return;
+          if (confirmDeleteId) {
+            setConfirmDeleteId(null);
+            return;
+          }
+          setIsManageModalOpen(false);
+        }}
+        centered
+        size="lg"
+        zIndex={1100}
+        closeOnClickOutside={!isSaving}
+        closeOnEscape={!isSaving}
+        withCloseButton={false}
+        classNames={{
+          content: 'publish-modal brand-kit-manage-modal',
+        }}
+      >
               <div className="publish-modal-header">
                 <div>
                   <h2 id={manageTitleId} className="publish-modal-title">
@@ -571,16 +543,16 @@ export default function BrandKitBar({
                     Duplicate, switch, edit, or safely remove locally persisted profiles.
                   </p>
                 </div>
-                <button
-                  ref={manageCloseRef}
-                  type="button"
-                  className="publish-modal-close"
+                <ActionIcon
+                  variant="subtle"
+                  color="gray"
                   onClick={() => setIsManageModalOpen(false)}
                   disabled={isSaving}
                   aria-label="Close manage brand kits dialog"
+                  data-autofocus
                 >
                   <X size={18} aria-hidden="true" />
-                </button>
+                </ActionIcon>
               </div>
 
               <div className="publish-modal-form">
@@ -591,13 +563,13 @@ export default function BrandKitBar({
                       <span>{modalError}</span>
                     </div>
                     <div className="draft-error-actions">
-                      <button
-                        type="button"
-                        className="btn btn-sm"
+                      <Button
+                        size="xs"
+                        variant="default"
                         onClick={() => setModalError(null)}
                       >
                         Dismiss
-                      </button>
+                      </Button>
                     </div>
                   </div>
                 )}
@@ -610,19 +582,20 @@ export default function BrandKitBar({
                     </div>
                     <div className="draft-error-actions">
                       {isCorrupt && (
-                        <button
-                          type="button"
-                          className="btn btn-sm btn-danger-outline"
+                        <Button
+                          size="xs"
+                          variant="outline"
+                          color="red"
                           onClick={() => void onResetCorruptStore()}
                           disabled={isSaving}
+                          leftSection={<RotateCcw size={12} aria-hidden="true" />}
                         >
-                          <RotateCcw size={12} aria-hidden="true" />
                           Reset Brand Kits
-                        </button>
+                        </Button>
                       )}
-                      <button type="button" className="btn btn-sm" onClick={onDismissError}>
+                      <Button size="xs" variant="default" onClick={onDismissError}>
                         Dismiss
-                      </button>
+                      </Button>
                     </div>
                   </div>
                 )}
@@ -635,10 +608,10 @@ export default function BrandKitBar({
                 )}
 
                 {isLoading ? (
-                  <div className="brand-kit-skeleton-stack" role="status" aria-label="Loading Brand Kits">
-                    <div className="brand-kit-skeleton brand-kit-skeleton--card" />
-                    <div className="brand-kit-skeleton brand-kit-skeleton--card" />
-                  </div>
+                  <Stack gap="xs" role="status" aria-label="Loading Brand Kits">
+                    <Skeleton height={68} radius="sm" />
+                    <Skeleton height={68} radius="sm" />
+                  </Stack>
                 ) : (
                   <div className="draft-list" role="list" aria-label="Saved Brand Kits">
                     <div
@@ -685,43 +658,44 @@ export default function BrandKitBar({
 
                         <div className="draft-list-item-actions">
                           {activeKit.id !== DEFAULT_BRAND_KIT_ID && (
-                            <button
-                              type="button"
-                              className="btn btn-sm"
+                            <Button
+                              size="xs"
+                              variant="default"
                               onClick={() => onSelectKit(DEFAULT_BRAND_KIT_ID)}
                               disabled={isSaving}
+                              leftSection={<Check size={12} aria-hidden="true" />}
                             >
-                              <Check size={12} aria-hidden="true" />
                               Apply
-                            </button>
+                            </Button>
                           )}
-                          <button
-                            type="button"
-                            className="btn btn-sm"
+                          <Button
+                            size="xs"
+                            variant="default"
                             onClick={() => openEditModalForKit(DEFAULT_BRAND_KIT)}
                             disabled={isSaving}
+                            leftSection={<Pencil size={12} aria-hidden="true" />}
                           >
-                            <Pencil size={12} aria-hidden="true" />
                             Customize
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-sm"
+                          </Button>
+                          <Button
+                            size="xs"
+                            variant="default"
                             onClick={() => void handleDuplicate(DEFAULT_BRAND_KIT_ID)}
                             disabled={isSaving}
+                            leftSection={<Copy size={12} aria-hidden="true" />}
                           >
-                            <Copy size={12} aria-hidden="true" />
                             Duplicate
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-sm btn-danger-outline"
+                          </Button>
+                          <Button
+                            size="xs"
+                            variant="outline"
+                            color="red"
                             disabled
                             title="Built-in starter kit cannot be deleted."
+                            leftSection={<Trash2 size={12} aria-hidden="true" />}
                           >
-                            <Trash2 size={12} aria-hidden="true" />
                             Delete
-                          </button>
+                          </Button>
                         </div>
                       </div>
                     </div>
@@ -734,15 +708,15 @@ export default function BrandKitBar({
                           Create a reusable kit or duplicate <strong>Go-AI Tech Neon</strong> to
                           customize your handle, palette, fonts, and CTA.
                         </span>
-                        <button
-                          type="button"
-                          className="btn btn-primary btn-sm"
+                        <Button
+                          size="xs"
+                          variant="filled"
                           onClick={openCreateModal}
                           disabled={isSaving}
+                          leftSection={<Plus size={13} aria-hidden="true" />}
                         >
-                          <Plus size={13} aria-hidden="true" />
                           Create your first Brand Kit
-                        </button>
+                        </Button>
                       </div>
                     ) : (
                       kits.map((kit) => {
@@ -809,37 +783,39 @@ export default function BrandKitBar({
 
                               <div className="draft-list-item-actions">
                                 {!isActive && (
-                                  <button
-                                    type="button"
-                                    className="btn btn-sm"
+                                  <Button
+                                    size="xs"
+                                    variant="default"
                                     onClick={() => onSelectKit(kit.id)}
                                     disabled={isSaving}
+                                    leftSection={<Check size={12} aria-hidden="true" />}
                                   >
-                                    <Check size={12} aria-hidden="true" />
                                     Apply
-                                  </button>
+                                  </Button>
                                 )}
-                                <button
-                                  type="button"
-                                  className="btn btn-sm"
+                                <Button
+                                  size="xs"
+                                  variant="default"
                                   onClick={() => openEditModalForKit(kit)}
                                   disabled={isSaving}
+                                  leftSection={<Pencil size={12} aria-hidden="true" />}
                                 >
-                                  <Pencil size={12} aria-hidden="true" />
                                   Edit
-                                </button>
-                                <button
-                                  type="button"
-                                  className="btn btn-sm"
+                                </Button>
+                                <Button
+                                  size="xs"
+                                  variant="default"
                                   onClick={() => void handleDuplicate(kit.id)}
                                   disabled={isSaving}
+                                  leftSection={<Copy size={12} aria-hidden="true" />}
                                 >
-                                  <Copy size={12} aria-hidden="true" />
                                   Duplicate
-                                </button>
-                                <button
-                                  type="button"
-                                  className="btn btn-sm btn-danger-outline"
+                                </Button>
+                                <Button
+                                  size="xs"
+                                  variant="outline"
+                                  color="red"
+                                  leftSection={<Trash2 size={12} aria-hidden="true" />}
                                   onClick={() => {
                                     setModalError(null);
                                     setConfirmDeleteId(isConfirming ? null : kit.id);
@@ -851,9 +827,8 @@ export default function BrandKitBar({
                                       : `Delete ${kit.name}`
                                   }
                                 >
-                                  <Trash2 size={12} aria-hidden="true" />
                                   Delete
-                                </button>
+                                </Button>
                               </div>
                             </div>
 
@@ -871,22 +846,23 @@ export default function BrandKitBar({
                                   intact.
                                 </span>
                                 <div className="draft-confirm-actions">
-                                  <button
-                                    type="button"
-                                    className="btn btn-sm"
+                                  <Button
+                                    size="xs"
+                                    variant="default"
                                     onClick={() => setConfirmDeleteId(null)}
                                     disabled={isSaving}
                                   >
                                     Cancel
-                                  </button>
-                                  <button
-                                    type="button"
-                                    className="btn btn-sm btn-danger-outline"
+                                  </Button>
+                                  <Button
+                                    size="xs"
+                                    variant="outline"
+                                    color="red"
                                     onClick={() => void handleConfirmDelete(kit.id)}
                                     disabled={isSaving}
                                   >
                                     {isSaving ? 'Deleting…' : 'Confirm Delete'}
-                                  </button>
+                                  </Button>
                                 </div>
                               </div>
                             )}
@@ -898,49 +874,42 @@ export default function BrandKitBar({
                 )}
 
                 <div className="publish-modal-footer">
-                  <button
-                    type="button"
-                    className="btn"
+                  <Button
+                    size="sm"
+                    variant="default"
                     onClick={openCreateModal}
                     disabled={isSaving}
+                    leftSection={<Plus size={14} aria-hidden="true" />}
                   >
-                    <Plus size={14} aria-hidden="true" />
                     New Brand Kit
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-primary"
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="filled"
                     onClick={() => setIsManageModalOpen(false)}
                     disabled={isSaving}
                   >
                     Done
-                  </button>
+                  </Button>
                 </div>
               </div>
-            </div>
-          </div>,
-          document.body,
-        )}
+      </Modal>
 
-      {isModalOpen &&
-        createPortal(
-          <div
-            className="publish-modal-backdrop"
-            role="presentation"
-            onClick={(e) => {
-              if (e.target === e.currentTarget && !isSaving) {
-                setIsModalOpen(false);
-              }
-            }}
-          >
-            <div
-              ref={editDialogRef}
-              tabIndex={-1}
-              className="publish-modal brand-kit-modal"
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby={modalTitleId}
-            >
+      <Modal
+        opened={isModalOpen}
+        onClose={() => {
+          if (!isSaving) setIsModalOpen(false);
+        }}
+        centered
+        size="xl"
+        zIndex={1150}
+        closeOnClickOutside={!isSaving}
+        closeOnEscape={!isSaving}
+        withCloseButton={false}
+        classNames={{
+          content: 'publish-modal brand-kit-modal',
+        }}
+      >
               <div className="publish-modal-header">
                 <div>
                   <h2 id={modalTitleId} className="publish-modal-title">
@@ -951,15 +920,16 @@ export default function BrandKitBar({
                     account ID link is saved — never access tokens.
                   </p>
                 </div>
-                <button
-                  type="button"
-                  className="publish-modal-close"
+                <ActionIcon
+                  variant="subtle"
+                  color="gray"
                   onClick={() => setIsModalOpen(false)}
                   disabled={isSaving}
                   aria-label="Close brand kit dialog"
+                  data-autofocus
                 >
                   <X size={18} aria-hidden="true" />
-                </button>
+                </ActionIcon>
               </div>
 
               <form className="publish-modal-form" onSubmit={(e) => void handleSubmit(e)} noValidate>
@@ -972,14 +942,12 @@ export default function BrandKitBar({
 
                 <div className="form-row-2">
                   <div className="publish-field">
-                    <label htmlFor={nameId} className="publish-label">
-                      Kit Name <span className="publish-required">*</span>
-                    </label>
-                    <input
+                    <TextInput
                       ref={nameInputRef}
                       id={nameId}
-                      type="text"
-                      className="channel-handle-input form-input-compact"
+                      label="Kit Name"
+                      required
+                      size="xs"
                       value={form.name}
                       onChange={(e) => {
                         setForm((prev) => ({ ...prev, name: e.target.value }));
@@ -990,13 +958,10 @@ export default function BrandKitBar({
                     />
                   </div>
                   <div className="publish-field">
-                    <label htmlFor={handleId} className="publish-label">
-                      Handle
-                    </label>
-                    <input
+                    <TextInput
                       id={handleId}
-                      type="text"
-                      className="channel-handle-input form-input-compact"
+                      label="Handle"
+                      size="xs"
                       value={form.handle}
                       onChange={(e) => setForm((prev) => ({ ...prev, handle: e.target.value }))}
                       placeholder="@neural.systems"
@@ -1007,13 +972,10 @@ export default function BrandKitBar({
 
                 <div className="form-row-2">
                   <div className="publish-field">
-                    <label htmlFor={initialsId} className="publish-label">
-                      Initials
-                    </label>
-                    <input
+                    <TextInput
                       id={initialsId}
-                      type="text"
-                      className="channel-handle-input form-input-compact"
+                      label="Initials"
+                      size="xs"
                       maxLength={4}
                       value={form.initials}
                       onChange={(e) => setForm((prev) => ({ ...prev, initials: e.target.value }))}
@@ -1022,13 +984,10 @@ export default function BrandKitBar({
                     />
                   </div>
                   <div className="publish-field">
-                    <label htmlFor={ctaId} className="publish-label">
-                      Default Footer CTA
-                    </label>
-                    <input
+                    <TextInput
                       id={ctaId}
-                      type="text"
-                      className="channel-handle-input form-input-compact"
+                      label="Default Footer CTA"
+                      size="xs"
                       value={form.ctaFooter}
                       onChange={(e) => setForm((prev) => ({ ...prev, ctaFooter: e.target.value }))}
                       placeholder="Swipe →"
@@ -1112,114 +1071,46 @@ export default function BrandKitBar({
                 </div>
 
                 <div className="brand-kit-color-grid">
-                  <div className="publish-field">
-                    <label htmlFor={accentId} className="publish-label">
-                      Primary Accent
-                    </label>
-                    <div className="brand-kit-color-field">
-                      <input
-                        type="color"
-                        className="brand-kit-color-picker"
-                        value={/^#[0-9A-Fa-f]{6}$/.test(form.accent) ? form.accent : '#00ADD8'}
-                        onChange={(e) =>
-                          setForm((prev) => ({ ...prev, accent: e.target.value.toUpperCase() }))
-                        }
-                        aria-label="Pick primary accent color"
-                      />
-                      <input
-                        id={accentId}
-                        type="text"
-                        className="channel-handle-input form-input-compact"
-                        value={form.accent}
-                        onChange={(e) => setForm((prev) => ({ ...prev, accent: e.target.value }))}
-                      />
-                    </div>
-                  </div>
-
-                  <div className="publish-field">
-                    <label htmlFor={secondaryId} className="publish-label">
-                      Secondary Accent
-                    </label>
-                    <div className="brand-kit-color-field">
-                      <input
-                        type="color"
-                        className="brand-kit-color-picker"
-                        value={
-                          /^#[0-9A-Fa-f]{6}$/.test(form.secondaryAccent)
-                            ? form.secondaryAccent
-                            : '#8B5CF6'
-                        }
-                        onChange={(e) =>
-                          setForm((prev) => ({
-                            ...prev,
-                            secondaryAccent: e.target.value.toUpperCase(),
-                          }))
-                        }
-                        aria-label="Pick secondary accent color"
-                      />
-                      <input
-                        id={secondaryId}
-                        type="text"
-                        className="channel-handle-input form-input-compact"
-                        value={form.secondaryAccent}
-                        onChange={(e) =>
-                          setForm((prev) => ({ ...prev, secondaryAccent: e.target.value }))
-                        }
-                      />
-                    </div>
-                  </div>
-
-                  <div className="publish-field">
-                    <label htmlFor={bgId} className="publish-label">
-                      Slide Background
-                    </label>
-                    <div className="brand-kit-color-field">
-                      <input
-                        type="color"
-                        className="brand-kit-color-picker"
-                        value={/^#[0-9A-Fa-f]{6}$/.test(form.bgHex) ? form.bgHex : '#0B0F19'}
-                        onChange={(e) =>
-                          setForm((prev) => ({ ...prev, bgHex: e.target.value.toUpperCase() }))
-                        }
-                        aria-label="Pick slide background color"
-                      />
-                      <input
-                        id={bgId}
-                        type="text"
-                        className="channel-handle-input form-input-compact"
-                        value={form.bgHex}
-                        onChange={(e) => setForm((prev) => ({ ...prev, bgHex: e.target.value }))}
-                      />
-                    </div>
-                  </div>
-
-                  <div className="publish-field">
-                    <label htmlFor={surfaceId} className="publish-label">
-                      Card Surface
-                    </label>
-                    <div className="brand-kit-color-field">
-                      <input
-                        type="color"
-                        className="brand-kit-color-picker"
-                        value={
-                          /^#[0-9A-Fa-f]{6}$/.test(form.surfaceHex) ? form.surfaceHex : '#1E293B'
-                        }
-                        onChange={(e) =>
-                          setForm((prev) => ({ ...prev, surfaceHex: e.target.value.toUpperCase() }))
-                        }
-                        aria-label="Pick card surface color"
-                      />
-                      <input
-                        id={surfaceId}
-                        type="text"
-                        className="channel-handle-input form-input-compact"
-                        value={form.surfaceHex}
-                        onChange={(e) =>
-                          setForm((prev) => ({ ...prev, surfaceHex: e.target.value }))
-                        }
-                      />
-                    </div>
-                  </div>
+                  <ColorInput
+                    id={accentId}
+                    label="Primary Accent"
+                    size="xs"
+                    value={form.accent}
+                    onChange={(val) =>
+                      setForm((prev) => ({ ...prev, accent: val.toUpperCase() }))
+                    }
+                    swatches={['#00ADD8', '#22D3EE', '#5E6AD2', '#C2410C', '#1D4ED8', '#0F766E']}
+                  />
+                  <ColorInput
+                    id={secondaryId}
+                    label="Secondary Accent"
+                    size="xs"
+                    value={form.secondaryAccent}
+                    onChange={(val) =>
+                      setForm((prev) => ({ ...prev, secondaryAccent: val.toUpperCase() }))
+                    }
+                    swatches={['#8B5CF6', '#A78BFA', '#34D399', '#FBBF24']}
+                  />
+                  <ColorInput
+                    id={bgId}
+                    label="Slide Background"
+                    size="xs"
+                    value={form.bgHex}
+                    onChange={(val) =>
+                      setForm((prev) => ({ ...prev, bgHex: val.toUpperCase() }))
+                    }
+                    swatches={['#0B0F19', '#0C0E12', '#F5F3EE', '#111827']}
+                  />
+                  <ColorInput
+                    id={surfaceId}
+                    label="Card Surface"
+                    size="xs"
+                    value={form.surfaceHex}
+                    onChange={(val) =>
+                      setForm((prev) => ({ ...prev, surfaceHex: val.toUpperCase() }))
+                    }
+                    swatches={['#1E293B', '#111827', '#13161C', '#FFFFFF']}
+                  />
                 </div>
 
                 <div
@@ -1267,43 +1158,35 @@ export default function BrandKitBar({
 
                 <div className="form-row-2">
                   <div className="publish-field">
-                    <label htmlFor={bgStyleId} className="publish-label">
-                      Background Style
-                    </label>
-                    <select
+                    <NativeSelect
                       id={bgStyleId}
-                      className="channel-handle-input channel-handle-input--select form-input-compact"
+                      label="Background Style"
+                      size="xs"
                       value={form.bgStyle}
                       onChange={(e) =>
                         setForm((prev) => ({ ...prev, bgStyle: e.target.value as BrandBgStyle }))
                       }
-                    >
-                      {BG_STYLE_OPTIONS.map((opt) => (
-                        <option key={opt.value} value={opt.value}>
-                          {opt.label}
-                        </option>
-                      ))}
-                    </select>
+                      data={BG_STYLE_OPTIONS.map((opt) => ({
+                        value: opt.value,
+                        label: opt.label,
+                      }))}
+                    />
                   </div>
 
                   <div className="publish-field">
-                    <label htmlFor={fontPairId} className="publish-label">
-                      Font Pairing
-                    </label>
-                    <select
+                    <NativeSelect
                       id={fontPairId}
-                      className="channel-handle-input channel-handle-input--select form-input-compact"
+                      label="Font Pairing"
+                      size="xs"
                       value={form.fontPair}
                       onChange={(e) =>
                         setForm((prev) => ({ ...prev, fontPair: e.target.value as BrandFontPair }))
                       }
-                    >
-                      {FONT_PAIR_OPTIONS.map((opt) => (
-                        <option key={opt.value} value={opt.value}>
-                          {opt.label}
-                        </option>
-                      ))}
-                    </select>
+                      data={FONT_PAIR_OPTIONS.map((opt) => ({
+                        value: opt.value,
+                        label: opt.label,
+                      }))}
+                    />
                   </div>
                 </div>
 
@@ -1321,29 +1204,31 @@ export default function BrandKitBar({
                       Manage accounts
                     </button>
                   </div>
-                  <select
+                  <NativeSelect
                     id={igAccountId}
-                    className="channel-handle-input channel-handle-input--select form-input-compact"
+                    size="xs"
                     value={form.instagramAccountId}
                     onChange={(e) =>
                       setForm((prev) => ({ ...prev, instagramAccountId: e.target.value }))
                     }
                     disabled={isSaving}
                     data-testid="select-brandkit-ig-account"
-                  >
-                    <option value="">None (unlinked)</option>
-                    {form.instagramAccountId && !accountsById.has(form.instagramAccountId) && (
-                      <option value={form.instagramAccountId}>
-                        Linked account ({form.instagramAccountId.slice(0, 8)}) · offline/unavailable
-                      </option>
-                    )}
-                    {accounts.map((acc) => (
-                      <option key={acc.id} value={acc.id}>
-                        {formatAccountHandle(acc.handle, acc.id)}
-                        {acc.status !== 'ACTIVE' ? ` (${acc.status.replace('_', ' ')})` : ''}
-                      </option>
-                    ))}
-                  </select>
+                    data={[
+                      { value: '', label: 'None (unlinked)' },
+                      ...(form.instagramAccountId && !accountsById.has(form.instagramAccountId)
+                        ? [
+                            {
+                              value: form.instagramAccountId,
+                              label: `Linked account (${form.instagramAccountId.slice(0, 8)}) · offline/unavailable`,
+                            },
+                          ]
+                        : []),
+                      ...accounts.map((acc) => ({
+                        value: acc.id,
+                        label: `${formatAccountHandle(acc.handle, acc.id)}${acc.status !== 'ACTIVE' ? ` (${acc.status.replace('_', ' ')})` : ''}`,
+                      })),
+                    ]}
+                  />
                   <span className="ig-token-helper">
                     Applies to new jobs only. Queued and approved jobs keep their snapshotted
                     account.
@@ -1354,13 +1239,15 @@ export default function BrandKitBar({
                       : null;
                     if (selected && (selected.status === 'EXPIRED' || selected.status === 'DISCONNECTED')) {
                       return (
-                        <div className="ig-route-warning-box" role="alert">
-                          <AlertTriangle size={14} aria-hidden="true" />
-                          <span>
-                            This account cannot publish right now ({selected.status}). Rotate its
-                            token before approving jobs.
-                          </span>
-                        </div>
+                        <Alert
+                          variant="light"
+                          color="yellow"
+                          icon={<AlertTriangle size={14} aria-hidden="true" />}
+                          role="alert"
+                        >
+                          This account cannot publish right now ({selected.status}). Rotate its
+                          token before approving jobs.
+                        </Alert>
                       );
                     }
                     return null;
@@ -1383,60 +1270,48 @@ export default function BrandKitBar({
                       />
                     </label>
                     {form.logoDataUrl && (
-                      <button
-                        type="button"
-                        className="btn btn-sm"
+                      <Button
+                        size="xs"
+                        variant="default"
                         onClick={() => setForm((prev) => ({ ...prev, logoDataUrl: '' }))}
                       >
                         Remove Logo
-                      </button>
+                      </Button>
                     )}
                   </div>
                 </div>
 
-                <label htmlFor={defaultId} className="publish-checkbox-row">
-                  <input
-                    id={defaultId}
-                    type="checkbox"
-                    checked={form.isDefault}
-                    onChange={(e) => setForm((prev) => ({ ...prev, isDefault: e.target.checked }))}
-                  />
-                  <span>Use as default kit when drafts have no attached brand</span>
-                </label>
+                <Checkbox
+                  id={defaultId}
+                  size="xs"
+                  label="Use as default kit when drafts have no attached brand"
+                  checked={form.isDefault}
+                  onChange={(e) => setForm((prev) => ({ ...prev, isDefault: e.target.checked }))}
+                />
 
                 <div className="publish-modal-footer">
-                  <button
-                    type="button"
-                    className="btn"
+                  <Button
+                    size="sm"
+                    variant="default"
                     onClick={() => setIsModalOpen(false)}
                     disabled={isSaving}
                   >
                     Cancel
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="submit"
-                    className="btn btn-primary"
+                    size="sm"
+                    variant="filled"
                     disabled={isSaving}
                     aria-busy={isSaving}
+                    loading={isSaving}
+                    leftSection={!isSaving ? <Save size={14} aria-hidden="true" /> : undefined}
                   >
-                    {isSaving ? (
-                      <>
-                        <Loader2 size={14} className="auto-icon-spin" aria-hidden="true" />
-                        Saving…
-                      </>
-                    ) : (
-                      <>
-                        <Save size={14} aria-hidden="true" />
-                        {editingKitId ? 'Save Changes' : 'Save Brand Kit'}
-                      </>
-                    )}
-                  </button>
+                    {isSaving ? 'Saving…' : editingKitId ? 'Save Changes' : 'Save Brand Kit'}
+                  </Button>
                 </div>
               </form>
-            </div>
-          </div>,
-          document.body,
-        )}
+      </Modal>
     </section>
   );
 }
