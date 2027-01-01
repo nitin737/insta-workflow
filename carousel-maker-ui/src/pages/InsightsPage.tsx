@@ -51,6 +51,7 @@ import {
   formatEngagementScore,
   formatScoreDelta,
   getTopBreakdownEntry,
+  hasValidPillarSamples,
   isSafeExternalHttpUrl,
   mapPillarToDiscoveryLanguage,
   parseDiscoveryLimitInput,
@@ -547,6 +548,7 @@ export default function InsightsPage() {
   const summary = summaryQuery.data;
   const isInitialLoading = summaryQuery.isPending && !summary;
   const isRefreshing = summaryQuery.isFetching;
+  const hasPillarSamples = hasValidPillarSamples(summary?.avgEngagementByPillar);
 
   const pillarRows = useMemo(
     () =>
@@ -638,8 +640,10 @@ export default function InsightsPage() {
           </Button>
           <Button
             size="sm"
-            disabled={!summary}
-            onClick={() => summary && openInAuto({ pillar: summary.recommendedPillar })}
+            disabled={!summary || !hasPillarSamples}
+            onClick={() =>
+              summary && hasPillarSamples && openInAuto({ pillar: summary.recommendedPillar })
+            }
             rightSection={<ArrowRight size={15} aria-hidden="true" />}
           >
             Use Recommended
@@ -802,17 +806,24 @@ export default function InsightsPage() {
                       <Sparkles size={13} aria-hidden="true" />
                       <span>Recommended Next Pillar</span>
                     </div>
-                    <h2 className="insights-spotlight-title">{summary.recommendedPillar}</h2>
+                    <h2 className="insights-spotlight-title">
+                      {hasPillarSamples ? summary.recommendedPillar : 'Insufficient data'}
+                    </h2>
                     <p className="insights-spotlight-sub">
-                      80% Exploit top engagement · 20% Explore default pillars to avoid local optima.
+                      {hasPillarSamples
+                        ? '80% Exploit top engagement · 20% Explore default pillars to avoid local optima.'
+                        : 'Capture posts with a valid pillar before a performance-backed recommendation appears.'}
                     </p>
                     <div className="insights-spotlight-actions">
                       <Button
                         size="xs"
-                        onClick={() => openInAuto({ pillar: summary.recommendedPillar })}
+                        disabled={!hasPillarSamples}
+                        onClick={() =>
+                          hasPillarSamples && openInAuto({ pillar: summary.recommendedPillar })
+                        }
                         rightSection={<ArrowRight size={14} aria-hidden="true" />}
                       >
-                        Open in /auto
+                        {hasPillarSamples ? 'Open in /auto' : 'No recommendation yet'}
                       </Button>
                     </div>
                   </div>
@@ -869,7 +880,10 @@ export default function InsightsPage() {
                     <code>POST /api/v1/analytics/insights</code> or scheduled collection, pillar and
                     tone engagement breakdowns will appear here. In the meantime, you can start in{' '}
                     <strong>/auto</strong> using the default recommendation:{' '}
-                    <strong>{summary.recommendedPillar}</strong>.
+                    {hasPillarSamples
+                      ? <strong>{summary.recommendedPillar}</strong>
+                      : <strong>No performance-backed recommendation is available</strong>}
+                    .
                   </p>
                   <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
                     {selectedAccount && (
@@ -883,10 +897,15 @@ export default function InsightsPage() {
                     )}
                     <Button
                       size="sm"
-                      onClick={() => openInAuto({ pillar: summary.recommendedPillar })}
+                      disabled={!hasPillarSamples}
+                      onClick={() =>
+                        hasPillarSamples && openInAuto({ pillar: summary.recommendedPillar })
+                      }
                       rightSection={<ArrowRight size={15} aria-hidden="true" />}
                     >
-                      Open /auto with {summary.recommendedPillar}
+                      {hasPillarSamples
+                        ? `Open /auto with ${summary.recommendedPillar}`
+                        : 'No pillar recommendation yet'}
                     </Button>
                   </div>
                 </section>

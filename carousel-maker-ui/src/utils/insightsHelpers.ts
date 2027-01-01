@@ -144,6 +144,17 @@ export const computeBreakdownMean = (
   return roundTwoDecimals(sum / values.length);
 };
 
+export const hasValidPillarSamples = (
+  scores: Readonly<Record<string, number>> | null | undefined,
+): boolean => {
+  if (!scores || typeof scores !== 'object') {
+    return false;
+  }
+  return Object.entries(scores).some(
+    ([key, value]) => key.trim().length > 0 && Number.isFinite(value),
+  );
+};
+
 export const getTopBreakdownEntry = (
   scores: Readonly<Record<string, number>> | null | undefined,
 ): { key: string; score: number } | null => {

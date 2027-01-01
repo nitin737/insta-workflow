@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { fetchAnalyticsSummary } from '../services/instaApi';
+import { hasValidPillarSamples } from '../utils/insightsHelpers';
 
 export const AUTO_QUEUE_INSIGHTS_KEY = ['analytics-summary'] as const;
 const INSIGHTS_STALE_TIME_MS = 5 * 60_000;
@@ -43,11 +44,12 @@ export function useAutoQueueInsights(
         });
         const pillar =
           typeof summary?.recommendedPillar === 'string' ? summary.recommendedPillar.trim() : '';
+        const hasPillarSamples = hasValidPillarSamples(summary?.avgEngagementByPillar);
         const totalSamples =
           typeof summary?.totalSamples === 'number' && Number.isFinite(summary.totalSamples)
             ? summary.totalSamples
             : 0;
-        if (totalSamples <= 0 || !pillar) {
+        if (totalSamples <= 0 || !pillar || !hasPillarSamples) {
           return { recommendedPillar: null, totalSamples: 0 };
         }
         return { recommendedPillar: pillar, totalSamples };

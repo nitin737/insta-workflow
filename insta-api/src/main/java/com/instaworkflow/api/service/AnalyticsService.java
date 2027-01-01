@@ -143,6 +143,25 @@ public class AnalyticsService {
     }
 
     public PostInsight recordManualInsight(PostInsight insight) {
+        if (insight == null) {
+            throw new IllegalArgumentException("Insight is required.");
+        }
+        if (insight.getJobId() != null) {
+            Job job = jobRepository.findById(insight.getJobId())
+                    .orElseThrow(() -> new IllegalArgumentException("Job not found: " + insight.getJobId()));
+            if (isBlank(insight.getPillar())) {
+                insight.setPillar(job.getPillar());
+            }
+            if (isBlank(insight.getTone())) {
+                insight.setTone(job.getTone());
+            }
+            if (insight.getInstagramAccountId() == null) {
+                insight.setInstagramAccountId(job.getInstagramAccountId());
+            }
+        }
+        if (isBlank(insight.getPillar())) {
+            throw new IllegalArgumentException("A pillar is required for analytics insights.");
+        }
         insight.setEngagementScore(computeEngagementScore(
                 insight.getReach(), insight.getSaved(), insight.getShares(),
                 insight.getLikes(), insight.getComments()));
@@ -199,6 +218,10 @@ public class AnalyticsService {
             throw new IllegalArgumentException("'" + field + "' must be >= 0.");
         }
         return value;
+    }
+
+    private static boolean isBlank(String value) {
+        return value == null || value.isBlank();
     }
 
     public static double computeEngagementScore(int reach, int saved, int shares, int likes, int comments) {

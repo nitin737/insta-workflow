@@ -1,6 +1,9 @@
 package com.instaworkflow.api;
 
 import com.instaworkflow.api.entity.PostInsight;
+import com.instaworkflow.api.entity.Job;
+import com.instaworkflow.api.entity.JobStatus;
+import com.instaworkflow.api.repository.JobRepository;
 import com.instaworkflow.api.repository.PostInsightRepository;
 import com.instaworkflow.api.service.AnalyticsService;
 import org.junit.jupiter.api.BeforeEach;
@@ -55,6 +58,9 @@ class AnalyticsSummaryTests {
     private PostInsightRepository postInsightRepository;
 
     @Autowired
+    private JobRepository jobRepository;
+
+    @Autowired
     private AnalyticsService analyticsService;
 
     @Autowired
@@ -65,6 +71,7 @@ class AnalyticsSummaryTests {
     @BeforeEach
     void setUp() {
         postInsightRepository.deleteAll();
+        jobRepository.deleteAll();
         mockMvc = MockMvcBuilders.webAppContextSetup(webApplicationContext).build();
     }
 
@@ -148,6 +155,34 @@ class AnalyticsSummaryTests {
         assertThat(summary.avgEngagementByPillar()).isEmpty();
         assertThat(summary.avgEngagementByTone()).isEmpty();
         assertThat(DEFAULT_PILLARS).contains(summary.recommendedPillar());
+    }
+
+    @Test
+    void manualInsightWithJobResolvesMissingPillarAndToneFromJob() {
+        Job job = new Job("metadata-source", JobStatus.PUBLISHED);
+        job.setPillar("Go Bites");
+        job.setTone("educational");
+        job = jobRepository.saveAndFlush(job);
+
+        PostInsight insight = new PostInsight();
+        insight.setJobId(job.getId());
+        insight.setReach(100);
+
+        PostInsight saved = analyticsService.recordManualInsight(insight);
+
+        assertThat(saved.getPillar()).isEqualTo("Go Bites");
+        assertThat(saved.getTone()).isEqualTo("educational");
+    }
+
+    @Test
+    void manualInsightWithoutJobMetadataIsRejected() {
+        PostInsight insight = new PostInsight();
+        insight.setReach(100);
+
+        assertThat(org.assertj.core.api.Assertions.catchThrowable(
+                () -> analyticsService.recordManualInsight(insight)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("pillar");
     }
 
     @Test

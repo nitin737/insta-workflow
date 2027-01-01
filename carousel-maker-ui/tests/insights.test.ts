@@ -18,6 +18,7 @@ import {
   formatEngagementScore,
   formatScoreDelta,
   getTopBreakdownEntry,
+  hasValidPillarSamples,
   parseAutoHandoffState,
 } from '../src/utils/insightsHelpers.ts';
 import { normalizeHashRoutePath } from '../src/utils/queueHelpers.ts';
@@ -272,6 +273,13 @@ describe('/auto non-destructive handoff helpers', () => {
 });
 
 describe('breakdown helpers', () => {
+  it('requires at least one nonblank pillar with a finite score', () => {
+    assert.equal(hasValidPillarSamples({}), false);
+    assert.equal(hasValidPillarSamples({ '   ': 12 }), false);
+    assert.equal(hasValidPillarSamples({ 'Go Bites': Number.NaN }), false);
+    assert.equal(hasValidPillarSamples({ 'Go Bites': 12 }), true);
+  });
+
   it('sorts descending by score, tie-breaks alphabetically, preserves casing, and marks recommended', () => {
     const rows = buildBreakdownRows(
       {
