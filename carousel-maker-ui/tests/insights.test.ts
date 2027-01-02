@@ -6,19 +6,24 @@ import {
   collectAnalyticsInsights,
   fetchAnalyticsPosts,
   fetchAnalyticsSummary,
+  fetchAnalyticsTrends,
+  recordManualPostInsight,
   validateAnalyticsPostList,
   validateAnalyticsSummary,
   validateCollectionResult,
+  validateTrendBucketList,
 } from '../src/services/instaApi.ts';
 import {
   DISCOVERY_TONE_OPTIONS,
   applyAutoHandoffToFields,
   buildAutoHandoffState,
   buildBreakdownRows,
+  buildManualInsightPayload,
   buildMetricBreakdownRows,
   buildToneSelectOptions,
   clampRingPercent,
   computeBreakdownMean,
+  computeInsightsDateWindow,
   filterAndSortAnalyticsPosts,
   formatAutoHandoffNotice,
   formatCapturedTimestamp,
@@ -682,6 +687,155 @@ describe('Story 2 per-post analytics explorer helpers & API client', () => {
     assert.equal(formatMediaFormatLabel('SINGLE_IMAGE'), 'Single Image');
     assert.equal(formatMediaFormatLabel('STORY'), 'Story');
     assert.equal(formatMediaFormatLabel('REEL'), 'Reel');
+    assert.equal(formatMediaFormatLabel('UNKNOWN'), 'Unknown');
     assert.equal(formatMediaFormatLabel(null), '—');
+  });
+});
+
+describe('Story 3 date windows, trends client, and manual insight logging', () => {
+  it('computes [from, to) YYYY-MM-DD windows in caller timezone and null for all', () => {
+    const fixed = new Date('2027-01-02T01:00:00Z'); // 2027-01-02 06:30 in Asia/Kolkata
+    assert.deepEqual(computeInsightsDateWindow('7d', fixed, 'Asia/Kolkata'), {
+      from: '2026-12-27',
+      to: '2027-01-03',
+      tz: 'Asia/Kolkata',
+    });
+    assert.deepEqual(computeInsightsDateWindow('30d', fixed, 'UTC'), {
+      from: '2026-12-04',
+      to: '2027-01-03',
+      tz: 'UTC',
+    });
+    assert.equal(computeInsightsDateWindow('all', fixed, 'UTC'), null);
+  });
+
+  it('validates trend buckets and passes query params to /api/v1/analytics/trends', async () => {
+    let seenUrl = '';
+    const buckets = await fetchAnalyticsTrends({
+      baseUrl: 'http://localhost:8081/',
+      instagramAccountId: 'acc-1',
+      from: '2027-01-01',
+      to: '2027-01-04',
+      tz: 'UTC',
+      fetchImpl: async (input) => {
+        seenUrl = String(input);
+        return new Response(
+          JSON.stringify([
+            {
+              date: '2027-01-01',
+              postCount: 1,
+              views: 120,
+              reach: 60,
+              likes: 5,
+              comments: 1,
+              saved: 1,
+              shares: 0,
+              avgEngagementScore: 16.67,
+            },
+          ]),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      },
+    });
+    assert.equal(buckets.length, 1);
+    const parsedUrl = new URL(seenUrl);
+    assert.equal(parsedUrl.pathname, '/api/v1/analytics/trends');
+    assert.equal(parsedUrl.searchParams.get('from'), '2027-01-01');
+    assert.equal(parsedUrl.searchParams.get('to'), '2027-01-04');
+    assert.equal(parsedUrl.searchParams.get('tz'), 'UTC');
+
+    // When from/to are omitted, tz is still forwarded so backend defaults 30d window in caller tz
+    let defaultWindowUrl = '';
+    await fetchAnalyticsTrends({
+      baseUrl: 'http://localhost:8081/',
+      tz: 'Asia/Kolkata',
+      fetchImpl: async (input) => {
+        defaultWindowUrl = String(input);
+        return new Response('[]', {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      },
+    });
+    assert.equal(new URL(defaultWindowUrl).searchParams.get('tz'), 'Asia/Kolkata');
+
+    assert.throws(
+      () => validateTrendBucketList([{ date: '', postCount: 0, views: 0, reach: 0, likes: 0, comments: 0, saved: 0, shares: 0, avgEngagementScore: 0 }]),
+      (err: unknown) => err instanceof InstaApiError && err.code === 'INVALID_RESPONSE',
+    );
+  });
+
+  it('validates manual insight payloads, maps views -> impressions, and handles POST errors', async () => {
+    const missing = buildManualInsightPayload({
+      jobId: '',
+      instagramAccountId: '',
+      instagramMediaId: '',
+      pillar: '   ',
+      tone: 'educational',
+      views: '100',
+      reach: '50',
+      likes: '5',
+      comments: '1',
+      saved: '0',
+      shares: '0',
+    });
+    assert.equal(missing.ok, false);
+
+    const negative = buildManualInsightPayload({
+      jobId: '',
+      instagramAccountId: '',
+      instagramMediaId: '',
+      pillar: 'Go Bites',
+      tone: 'educational',
+      views: '-5',
+      reach: '50',
+      likes: '5',
+      comments: '1',
+      saved: '0',
+      shares: '0',
+    });
+    assert.equal(negative.ok, false);
+
+    const valid = buildManualInsightPayload({
+      jobId: '',
+      instagramAccountId: 'acc-1',
+      instagramMediaId: 'm-123',
+      pillar: 'Go Bites',
+      tone: 'educational',
+      views: '500',
+      reach: '250',
+      likes: '20',
+      comments: '2',
+      saved: '5',
+      shares: '3',
+    });
+    assert.equal(valid.ok, true);
+    if (!valid.ok) return;
+    assert.equal(valid.payload.impressions, 500);
+
+    let sentBody = '';
+    await recordManualPostInsight(valid.payload, {
+      baseUrl: 'http://localhost:8081',
+      fetchImpl: async (_input, init) => {
+        sentBody = String(init?.body ?? '');
+        return new Response(JSON.stringify({ id: 'insight-1' }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      },
+    });
+    assert.equal(JSON.parse(sentBody).impressions, 500);
+
+    await assert.rejects(
+      () =>
+        recordManualPostInsight(valid.payload, {
+          baseUrl: 'http://localhost:8081',
+          fetchImpl: async () =>
+            new Response(JSON.stringify({ error: 'A pillar is required' }), { status: 400 }),
+        }),
+      (err: unknown) =>
+        err instanceof InstaApiError &&
+        err.status === 400 &&
+        err.message.includes('pillar'),
+    );
   });
 });

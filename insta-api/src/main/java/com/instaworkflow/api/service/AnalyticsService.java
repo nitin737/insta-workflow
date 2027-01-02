@@ -18,7 +18,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.DoubleSummaryStatistics;
@@ -63,6 +66,9 @@ public class AnalyticsService {
             "Go Concurrency",
             "Go Perf",
             "Go CLI");
+
+    private static final int DEFAULT_TREND_DAYS = 30;
+    private static final int MAX_TREND_DAYS = 366;
 
     private final JobRepository jobRepository;
     private final PostInsightRepository insightRepository;
@@ -337,11 +343,20 @@ public class AnalyticsService {
     }
 
     public AnalyticsSummary getSummary() {
-        return getSummary(null);
+        return getSummary(null, null, null, null);
     }
 
     public AnalyticsSummary getSummary(UUID instagramAccountId) {
-        List<PostInsight> rows = findInsights(instagramAccountId);
+        return getSummary(instagramAccountId, null, null, null);
+    }
+
+    public AnalyticsSummary getSummary(
+            UUID instagramAccountId,
+            String from,
+            String to,
+            String tz) {
+        DateWindow window = parseDateWindow(from, to, tz);
+        List<PostInsight> rows = filterByDateWindow(findInsights(instagramAccountId), window);
         List<PostInsight> latestRows = selectLatestSnapshotsPerPost(rows);
 
         // Preserve legacy all-row averages and totalSamples for backward compatibility (INV-2).
@@ -358,6 +373,16 @@ public class AnalyticsService {
         MetricAverages averages = computeAverages(latestRows);
         Map<String, GroupMetrics> pillarMetrics = computeGroupMetrics(latestRows, PostInsight::getPillar);
         Map<String, GroupMetrics> toneMetrics = computeGroupMetrics(latestRows, PostInsight::getTone);
+        Map<UUID, Job> jobsById = loadJobsById(latestRows);
+        Map<String, GroupMetrics> formatMetrics = computeGroupMetrics(
+                latestRows,
+                insight -> {
+                    Job job = insight.getJobId() != null ? jobsById.get(insight.getJobId()) : null;
+                    if (job == null || isBlank(job.getMediaFormat())) {
+                        return "UNKNOWN";
+                    }
+                    return job.getMediaFormat().trim().toUpperCase(Locale.ROOT);
+                });
 
         return new AnalyticsSummary(
                 rows.size(),
@@ -369,7 +394,83 @@ public class AnalyticsService {
                 totals,
                 averages,
                 pillarMetrics,
-                toneMetrics);
+                toneMetrics,
+                formatMetrics);
+    }
+
+    /**
+     * Computes daily cumulative buckets using each unique post's latest snapshot
+     * captured strictly before that bucket's end ({@code [start, end)} in {@code tz}),
+     * so duplicate snapshots or carried-forward days never double-count posts.
+     */
+    public List<TrendBucket> getTrends(
+            UUID instagramAccountId,
+            String from,
+            String to,
+            String tz) {
+        DateWindow explicitWindow = parseDateWindow(from, to, tz);
+        ZoneId zone = explicitWindow != null ? explicitWindow.zone() : TimestampParser.parseZoneIdOrUtc(tz);
+
+        LocalDate startDate;
+        LocalDate endExclusive;
+        if (explicitWindow == null) {
+            LocalDate today = LocalDate.now(zone);
+            startDate = today.minusDays(DEFAULT_TREND_DAYS - 1L);
+            endExclusive = today.plusDays(1L);
+        } else {
+            startDate = explicitWindow.from().atZone(zone).toLocalDate();
+            var toZoned = explicitWindow.to().atZone(zone);
+            endExclusive = toZoned.toLocalTime().equals(LocalTime.MIDNIGHT)
+                    ? toZoned.toLocalDate()
+                    : toZoned.toLocalDate().plusDays(1L);
+            if (!startDate.isBefore(endExclusive)) {
+                endExclusive = startDate.plusDays(1L);
+            }
+        }
+
+        long bucketCount = ChronoUnit.DAYS.between(startDate, endExclusive);
+        if (bucketCount > MAX_TREND_DAYS) {
+            throw new IllegalArgumentException(
+                    "Trend range cannot exceed " + MAX_TREND_DAYS + " days.");
+        }
+
+        Instant finalBucketEnd = endExclusive.atStartOfDay(zone).toInstant();
+        List<PostInsight> candidates = findInsights(instagramAccountId).stream()
+                .filter(row -> row.getCapturedAt() != null && row.getCapturedAt().isBefore(finalBucketEnd))
+                .sorted(Comparator
+                        .comparing(PostInsight::getCapturedAt)
+                        .thenComparing(row -> row.getId() != null ? row.getId().toString() : ""))
+                .toList();
+
+        Map<String, PostInsight> runningLatest = new LinkedHashMap<>();
+        int cursor = 0;
+        List<TrendBucket> buckets = new ArrayList<>((int) bucketCount);
+        for (LocalDate day = startDate; day.isBefore(endExclusive); day = day.plusDays(1)) {
+            Instant bucketEnd = day.plusDays(1).atStartOfDay(zone).toInstant();
+            while (cursor < candidates.size() && candidates.get(cursor).getCapturedAt().isBefore(bucketEnd)) {
+                PostInsight next = candidates.get(cursor++);
+                String key = postDedupeKey(next);
+                PostInsight existing = runningLatest.get(key);
+                if (existing == null || isNewerSnapshot(next, existing)) {
+                    runningLatest.put(key, next);
+                }
+            }
+
+            List<PostInsight> active = new ArrayList<>(runningLatest.values());
+            MetricTotals totals = computeTotals(active);
+            MetricAverages averages = computeAverages(active);
+            buckets.add(new TrendBucket(
+                    day.toString(),
+                    active.size(),
+                    totals.views(),
+                    totals.reach(),
+                    totals.likes(),
+                    totals.comments(),
+                    totals.saved(),
+                    totals.shares(),
+                    averages.engagementScore()));
+        }
+        return buckets;
     }
 
     private MetricTotals computeTotals(List<PostInsight> latestRows) {
@@ -485,16 +586,7 @@ public class AnalyticsService {
             return List.of();
         }
 
-        Set<UUID> jobIds = latestRows.stream()
-                .map(PostInsight::getJobId)
-                .filter(Objects::nonNull)
-                .collect(Collectors.toSet());
-        Map<UUID, Job> jobsById = new HashMap<>();
-        if (!jobIds.isEmpty()) {
-            for (Job job : jobRepository.findAllById(jobIds)) {
-                jobsById.put(job.getId(), job);
-            }
-        }
+        Map<UUID, Job> jobsById = loadJobsById(latestRows);
 
         List<AnalyticsPostRow> mapped = new ArrayList<>(latestRows.size());
         for (PostInsight row : latestRows) {
@@ -658,6 +750,20 @@ public class AnalyticsService {
             return null;
         }
         return job.getScheduledAt() != null ? job.getScheduledAt() : job.getCreatedAt();
+    }
+
+    private Map<UUID, Job> loadJobsById(List<PostInsight> insights) {
+        Set<UUID> jobIds = insights.stream()
+                .map(PostInsight::getJobId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        Map<UUID, Job> jobsById = new HashMap<>();
+        if (!jobIds.isEmpty()) {
+            for (Job job : jobRepository.findAllById(jobIds)) {
+                jobsById.put(job.getId(), job);
+            }
+        }
+        return jobsById;
     }
 
     private List<PostInsight> findInsights(UUID instagramAccountId) {
@@ -829,7 +935,20 @@ public class AnalyticsService {
             MetricTotals totals,
             MetricAverages averages,
             Map<String, GroupMetrics> pillarMetrics,
-            Map<String, GroupMetrics> toneMetrics) {
+            Map<String, GroupMetrics> toneMetrics,
+            Map<String, GroupMetrics> formatMetrics) {
+    }
+
+    public record TrendBucket(
+            String date,
+            int postCount,
+            long views,
+            long reach,
+            long likes,
+            long comments,
+            long saved,
+            long shares,
+            double avgEngagementScore) {
     }
 
     public record DateWindow(Instant from, Instant to, ZoneId zone) {

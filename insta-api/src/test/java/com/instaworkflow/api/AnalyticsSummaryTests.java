@@ -441,6 +441,87 @@ class AnalyticsSummaryTests {
     }
 
     @Test
+    void summarySupportsDateWindowAndFormatMetricsWithUnknownBucket() throws Exception {
+        Job carouselJob = new Job("go-carousel", JobStatus.PUBLISHED);
+        carouselJob.setMediaFormat("CAROUSEL");
+        carouselJob = jobRepository.saveAndFlush(carouselJob);
+
+        Job reelJob = new Job("go-reel", JobStatus.PUBLISHED);
+        reelJob.setMediaFormat("REEL");
+        reelJob = jobRepository.saveAndFlush(reelJob);
+
+        // Inside Asia/Kolkata [2027-01-01, 2027-01-03): 2026-12-31T18:30:00Z .. 2027-01-02T18:30:00Z
+        saveSnapshot(carouselJob.getId(), null, "m1", "Go Bites", "educational", 200, 100, 10, 1, 2, 1,
+                Instant.parse("2027-01-01T10:00:00Z"));
+        saveSnapshot(reelJob.getId(), null, "m2", "Go Bites", "punchy", 600, 300, 30, 3, 6, 2,
+                Instant.parse("2027-01-02T10:00:00Z"));
+        // Orphan row (no job -> UNKNOWN)
+        saveSnapshot(null, null, "m3", "Rust Systems", "deep-dive", 100, 50, 5, 0, 1, 0,
+                Instant.parse("2027-01-02T12:00:00Z"));
+        // Outside window (must be excluded)
+        saveSnapshot(UUID.randomUUID(), null, "m4", "AI Systems", "educational", 9999, 999, 99, 9, 9, 9,
+                Instant.parse("2027-01-05T10:00:00Z"));
+
+        mockMvc.perform(get("/api/v1/analytics/summary")
+                        .param("from", "2027-01-01")
+                        .param("to", "2027-01-03")
+                        .param("tz", "Asia/Kolkata"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalSamples", is(3)))
+                .andExpect(jsonPath("$.totalPosts", is(3)))
+                .andExpect(jsonPath("$.totals.views", is(900)))
+                .andExpect(jsonPath("$.formatMetrics['CAROUSEL'].postCount", is(1)))
+                .andExpect(jsonPath("$.formatMetrics['CAROUSEL'].avgViews", is(200.0)))
+                .andExpect(jsonPath("$.formatMetrics['REEL'].postCount", is(1)))
+                .andExpect(jsonPath("$.formatMetrics['REEL'].avgViews", is(600.0)))
+                .andExpect(jsonPath("$.formatMetrics['UNKNOWN'].postCount", is(1)))
+                .andExpect(jsonPath("$.formatMetrics['UNKNOWN'].avgViews", is(100.0)));
+
+        mockMvc.perform(get("/api/v1/analytics/summary")
+                        .param("from", "2027-01-05")
+                        .param("to", "2027-01-01"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").isNotEmpty());
+    }
+
+    @Test
+    void trendsEndpointCarriesForwardLatestSnapshotPerPostWithoutDoubleCounting() throws Exception {
+        UUID jobId = UUID.randomUUID();
+        saveSnapshot(jobId, null, "m-trend", "Go Bites", "educational", 100, 50, 4, 1, 1, 0,
+                Instant.parse("2027-01-01T08:00:00Z"));
+        // Same-day newer snapshot must replace earlier 100, never add to 200
+        saveSnapshot(jobId, null, "m-trend", "Go Bites", "educational", 120, 60, 5, 1, 1, 0,
+                Instant.parse("2027-01-01T18:00:00Z"));
+        // Day 3 snapshot updates the post from 120 -> 250
+        saveSnapshot(jobId, null, "m-trend", "Go Bites", "educational", 250, 100, 10, 2, 3, 1,
+                Instant.parse("2027-01-03T10:00:00Z"));
+
+        mockMvc.perform(get("/api/v1/analytics/trends")
+                        .param("from", "2027-01-01")
+                        .param("to", "2027-01-04")
+                        .param("tz", "UTC"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()", is(3)))
+                .andExpect(jsonPath("$[0].date", is("2027-01-01")))
+                .andExpect(jsonPath("$[0].postCount", is(1)))
+                .andExpect(jsonPath("$[0].views", is(120)))
+                .andExpect(jsonPath("$[1].date", is("2027-01-02")))
+                .andExpect(jsonPath("$[1].postCount", is(1)))
+                .andExpect(jsonPath("$[1].views", is(120)))
+                .andExpect(jsonPath("$[2].date", is("2027-01-03")))
+                .andExpect(jsonPath("$[2].postCount", is(1)))
+                .andExpect(jsonPath("$[2].views", is(250)));
+
+        // Range > 366 days must fail loudly with 400
+        mockMvc.perform(get("/api/v1/analytics/trends")
+                        .param("from", "2025-01-01")
+                        .param("to", "2027-01-01")
+                        .param("tz", "UTC"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").isNotEmpty());
+    }
+
+    @Test
     void manualInsightWithJobResolvesMissingPillarAndToneFromJob() {
         Job job = new Job("metadata-source", JobStatus.PUBLISHED);
         job.setPillar("Go Bites");

@@ -1601,6 +1601,7 @@ export interface AnalyticsSummary {
   averages?: MetricAverages;
   pillarMetrics?: Record<string, GroupMetrics>;
   toneMetrics?: Record<string, GroupMetrics>;
+  formatMetrics?: Record<string, GroupMetrics>;
 }
 
 const requireFiniteMetric = (
@@ -1784,6 +1785,9 @@ export const validateAnalyticsSummary = (raw: unknown): AnalyticsSummary => {
   if (raw.toneMetrics !== undefined) {
     summary.toneMetrics = validateGroupMetricsMap(raw.toneMetrics, 'toneMetrics');
   }
+  if (raw.formatMetrics !== undefined) {
+    summary.formatMetrics = validateGroupMetricsMap(raw.formatMetrics, 'formatMetrics');
+  }
 
   return summary;
 };
@@ -1814,17 +1818,39 @@ export const validateCollectionResult = (raw: unknown): CollectionResult => {
 
 export interface FetchAnalyticsSummaryOptions extends QueueRequestOptions {
   instagramAccountId?: string | null;
+  from?: string | null;
+  to?: string | null;
+  tz?: string | null;
 }
 
 export const fetchAnalyticsSummary = async (
   options: FetchAnalyticsSummaryOptions = {},
 ): Promise<AnalyticsSummary> => {
-  const baseUrl = getInstaApiBaseUrl(options.baseUrl);
+  const from = typeof options.from === 'string' ? options.from.trim() : '';
+  const to = typeof options.to === 'string' ? options.to.trim() : '';
+  if ((from && !to) || (!from && to)) {
+    throw new InstaApiError(
+      "Both 'from' and 'to' query parameters are required when filtering analytics summary by date range.",
+      'VALIDATION',
+    );
+  }
+  const params = new URLSearchParams();
   const instagramAccountId =
     typeof options.instagramAccountId === 'string' ? options.instagramAccountId.trim() : '';
-  const url = instagramAccountId
-    ? `${baseUrl}/api/v1/analytics/summary?${new URLSearchParams({ instagramAccountId }).toString()}`
-    : `${baseUrl}/api/v1/analytics/summary`;
+  if (instagramAccountId) {
+    params.set('instagramAccountId', instagramAccountId);
+  }
+  if (from && to) {
+    params.set('from', from);
+    params.set('to', to);
+    const tz = options.tz?.trim() || getBrowserTimeZone();
+    if (tz) {
+      params.set('tz', tz);
+    }
+  }
+  const baseUrl = getInstaApiBaseUrl(options.baseUrl);
+  const query = params.toString();
+  const url = query ? `${baseUrl}/api/v1/analytics/summary?${query}` : `${baseUrl}/api/v1/analytics/summary`;
   const { data } = await requestInstaApiJson(
     url,
     { method: 'GET' },
@@ -2000,6 +2026,136 @@ export const fetchAnalyticsPosts = async (
     DEFAULT_QUEUE_TIMEOUT_MS,
   );
   return validateAnalyticsPostList(data);
+};
+
+export interface TrendBucket {
+  date: string;
+  postCount: number;
+  views: number;
+  reach: number;
+  likes: number;
+  comments: number;
+  saved: number;
+  shares: number;
+  avgEngagementScore: number;
+}
+
+export interface FetchAnalyticsTrendsOptions extends QueueRequestOptions {
+  instagramAccountId?: string | null;
+  from?: string | null;
+  to?: string | null;
+  tz?: string | null;
+}
+
+export const validateTrendBucket = (raw: unknown): TrendBucket => {
+  if (!isPlainObject(raw)) {
+    throw new InstaApiError(
+      'API returned an unexpected trend bucket: expected an object.',
+      'INVALID_RESPONSE',
+    );
+  }
+  const date = typeof raw.date === 'string' ? raw.date.trim() : '';
+  if (!date) {
+    throw new InstaApiError(
+      "API returned an unexpected trend bucket: 'date' must be a non-blank string.",
+      'INVALID_RESPONSE',
+    );
+  }
+  const postCount = raw.postCount;
+  if (typeof postCount !== 'number' || !Number.isInteger(postCount) || postCount < 0) {
+    throw new InstaApiError(
+      "API returned an unexpected trend bucket: 'postCount' must be a non-negative integer.",
+      'INVALID_RESPONSE',
+    );
+  }
+  return {
+    date,
+    postCount,
+    views: requireNonNegativeNumber(raw, 'views'),
+    reach: requireNonNegativeNumber(raw, 'reach'),
+    likes: requireNonNegativeNumber(raw, 'likes'),
+    comments: requireNonNegativeNumber(raw, 'comments'),
+    saved: requireNonNegativeNumber(raw, 'saved'),
+    shares: requireNonNegativeNumber(raw, 'shares'),
+    avgEngagementScore: requireNonNegativeNumber(raw, 'avgEngagementScore'),
+  };
+};
+
+export const validateTrendBucketList = (raw: unknown): TrendBucket[] => {
+  if (!Array.isArray(raw)) {
+    throw new InstaApiError(
+      'API returned an unexpected analytics trends response: expected a JSON array.',
+      'INVALID_RESPONSE',
+    );
+  }
+  return raw.map((item) => validateTrendBucket(item));
+};
+
+export const fetchAnalyticsTrends = async (
+  options: FetchAnalyticsTrendsOptions = {},
+): Promise<TrendBucket[]> => {
+  const from = typeof options.from === 'string' ? options.from.trim() : '';
+  const to = typeof options.to === 'string' ? options.to.trim() : '';
+  if ((from && !to) || (!from && to)) {
+    throw new InstaApiError(
+      "Both 'from' and 'to' query parameters are required when filtering trends by date range.",
+      'VALIDATION',
+    );
+  }
+  const params = new URLSearchParams();
+  if (typeof options.instagramAccountId === 'string' && options.instagramAccountId.trim()) {
+    params.set('instagramAccountId', options.instagramAccountId.trim());
+  }
+  if (from && to) {
+    params.set('from', from);
+    params.set('to', to);
+  }
+  const tz = options.tz?.trim() || getBrowserTimeZone();
+  if (tz) {
+    params.set('tz', tz);
+  }
+  const baseUrl = getInstaApiBaseUrl(options.baseUrl);
+  const query = params.toString();
+  const url = query ? `${baseUrl}/api/v1/analytics/trends?${query}` : `${baseUrl}/api/v1/analytics/trends`;
+  const { data } = await requestInstaApiJson(
+    url,
+    { method: 'GET' },
+    options,
+    DEFAULT_QUEUE_TIMEOUT_MS,
+  );
+  return validateTrendBucketList(data);
+};
+
+export interface CreatePostInsightPayload {
+  jobId?: string | null;
+  instagramAccountId?: string | null;
+  instagramMediaId?: string | null;
+  pillar?: string | null;
+  tone?: string | null;
+  impressions: number;
+  reach: number;
+  saved: number;
+  shares: number;
+  likes: number;
+  comments: number;
+}
+
+export const recordManualPostInsight = async (
+  payload: CreatePostInsightPayload,
+  options: QueueRequestOptions = {},
+): Promise<Record<string, unknown>> => {
+  const baseUrl = getInstaApiBaseUrl(options.baseUrl);
+  const { data } = await requestInstaApiJson(
+    `${baseUrl}/api/v1/analytics/insights`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    },
+    options,
+    DEFAULT_QUEUE_TIMEOUT_MS,
+  );
+  return isPlainObject(data) ? data : {};
 };
 
 export const DEFAULT_DISCOVERY_LIMIT = 5;

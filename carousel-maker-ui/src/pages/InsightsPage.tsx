@@ -13,6 +13,7 @@ import {
   KeyRound,
   Loader2,
   Play,
+  PlusCircle,
   Radar,
   RefreshCw,
   RotateCcw,
@@ -24,8 +25,11 @@ import PillarCombobox from '../components/PillarCombobox';
 import InsightsBreakdownPanel, {
   type BreakdownChartMode,
 } from '../components/insights/InsightsBreakdownPanel';
+import InsightsFormatBreakdown from '../components/insights/InsightsFormatBreakdown';
 import InsightsMetricsStrip from '../components/insights/InsightsMetricsStrip';
 import InsightsPostExplorer from '../components/insights/InsightsPostExplorer';
+import InsightsTrendChart from '../components/insights/InsightsTrendChart';
+import LogInsightModal from '../components/insights/LogInsightModal';
 import {
   formatAccountHandle,
   formatExpiryCountdown,
@@ -40,6 +44,7 @@ import {
   collectAnalyticsInsights,
   fetchAnalyticsPosts,
   fetchAnalyticsSummary,
+  fetchAnalyticsTrends,
   fetchDiscoveryPreview,
   getInstaApiBaseUrl,
   triggerDiscovery,
@@ -48,14 +53,17 @@ import {
   type CarouselJob,
   type CollectionResult,
   type DiscoveryCandidate,
+  type TrendBucket,
 } from '../services/instaApi';
 import {
   DISCOVERY_PILLAR_SUGGESTIONS,
   DISCOVERY_QUICK_LANGS,
+  INSIGHTS_DATE_RANGE_OPTIONS,
   buildAutoHandoffState,
   buildCandidateAutoHandoff,
   buildMetricBreakdownRows,
   buildToneSelectOptions,
+  computeInsightsDateWindow,
   formatDiscoveryLangCode,
   formatEngagementScore,
   getTopBreakdownEntry,
@@ -65,11 +73,13 @@ import {
   parseDiscoveryLimitInput,
   summarizeDiscoveryCoverage,
   type AutoGeneratorHandoff,
+  type InsightsDateRangePreset,
   type InsightsMetricKey,
 } from '../utils/insightsHelpers';
 
 const ANALYTICS_SUMMARY_QUERY_KEY = ['analytics-summary'] as const;
 const ANALYTICS_POSTS_QUERY_KEY = ['analytics-posts'] as const;
+const ANALYTICS_TRENDS_QUERY_KEY = ['analytics-trends'] as const;
 const QUEUE_QUERY_KEY_PREFIX = ['carousel-jobs'] as const;
 
 type ChartMode = BreakdownChartMode;
@@ -145,6 +155,9 @@ export default function InsightsPage() {
   const [chartMode, setChartMode] = useState<ChartMode>('bars');
   const [pillarMetric, setPillarMetric] = useState<InsightsMetricKey>('engagementScore');
   const [toneMetric, setToneMetric] = useState<InsightsMetricKey>('engagementScore');
+  const [dateRange, setDateRange] = useState<InsightsDateRangePreset>('30d');
+  const [isLogModalOpen, setIsLogModalOpen] = useState(false);
+  const [logSuccessNotice, setLogSuccessNotice] = useState<string | null>(null);
   const [collectResult, setCollectResult] = useState<CollectionResult | null>(null);
   const [collectError, setCollectError] = useState<string | null>(null);
   const [discoveryPillar, setDiscoveryPillar] = useState<string>(DEFAULT_PILLAR);
@@ -194,17 +207,53 @@ export default function InsightsPage() {
     }
   }, [selectedAccountId, isAccountsLoading, isAccountsError, accountsById]);
 
+  const dateWindow = useMemo(() => computeInsightsDateWindow(dateRange), [dateRange]);
+  const windowQueryKey = dateWindow ? `${dateWindow.from}:${dateWindow.to}:${dateWindow.tz}` : 'ALL';
+  const rangeLabel =
+    dateRange === 'all' ? 'All time' : `Last ${dateRange}`;
+
+  const invalidateAllAnalytics = () => {
+    void queryClient.invalidateQueries({ queryKey: ANALYTICS_SUMMARY_QUERY_KEY });
+    void queryClient.invalidateQueries({ queryKey: ANALYTICS_POSTS_QUERY_KEY });
+    void queryClient.invalidateQueries({ queryKey: ANALYTICS_TRENDS_QUERY_KEY });
+  };
+
   const summaryQuery = useQuery<AnalyticsSummary, Error>({
-    queryKey: [...ANALYTICS_SUMMARY_QUERY_KEY, selectedAccountId ?? 'ALL'],
+    queryKey: [...ANALYTICS_SUMMARY_QUERY_KEY, selectedAccountId ?? 'ALL', windowQueryKey],
     queryFn: ({ signal }) =>
-      fetchAnalyticsSummary({ instagramAccountId: selectedAccountId, signal }),
+      fetchAnalyticsSummary({
+        instagramAccountId: selectedAccountId,
+        from: dateWindow?.from,
+        to: dateWindow?.to,
+        tz: dateWindow?.tz,
+        signal,
+      }),
     retry: false,
   });
 
   const postsQuery = useQuery<AnalyticsPostRow[], Error>({
-    queryKey: [...ANALYTICS_POSTS_QUERY_KEY, selectedAccountId ?? 'ALL'],
+    queryKey: [...ANALYTICS_POSTS_QUERY_KEY, selectedAccountId ?? 'ALL', windowQueryKey],
     queryFn: ({ signal }) =>
-      fetchAnalyticsPosts({ instagramAccountId: selectedAccountId, signal }),
+      fetchAnalyticsPosts({
+        instagramAccountId: selectedAccountId,
+        from: dateWindow?.from,
+        to: dateWindow?.to,
+        tz: dateWindow?.tz,
+        signal,
+      }),
+    retry: false,
+  });
+
+  const trendsQuery = useQuery<TrendBucket[], Error>({
+    queryKey: [...ANALYTICS_TRENDS_QUERY_KEY, selectedAccountId ?? 'ALL', windowQueryKey],
+    queryFn: ({ signal }) =>
+      fetchAnalyticsTrends({
+        instagramAccountId: selectedAccountId,
+        from: dateWindow?.from,
+        to: dateWindow?.to,
+        tz: dateWindow?.tz,
+        signal,
+      }),
     retry: false,
   });
 
@@ -217,8 +266,7 @@ export default function InsightsPage() {
     onSuccess: (result) => {
       setCollectResult(result);
       setCollectError(null);
-      void queryClient.invalidateQueries({ queryKey: ANALYTICS_SUMMARY_QUERY_KEY });
-      void queryClient.invalidateQueries({ queryKey: ANALYTICS_POSTS_QUERY_KEY });
+      invalidateAllAnalytics();
     },
     onError: (err) => {
       setCollectResult(null);
@@ -510,6 +558,18 @@ export default function InsightsPage() {
           <Button
             size="sm"
             variant="default"
+            onClick={() => {
+              setLogSuccessNotice(null);
+              setIsLogModalOpen(true);
+            }}
+            data-testid="btn-insights-log-insight"
+            leftSection={<PlusCircle size={15} aria-hidden="true" />}
+          >
+            Log Insight
+          </Button>
+          <Button
+            size="sm"
+            variant="default"
             onClick={() => collectMutation.mutate()}
             disabled={collectMutation.isPending}
             aria-busy={collectMutation.isPending}
@@ -530,11 +590,12 @@ export default function InsightsPage() {
             onClick={() => {
               void summaryQuery.refetch();
               void postsQuery.refetch();
+              void trendsQuery.refetch();
             }}
-            disabled={isRefreshing || postsQuery.isFetching}
+            disabled={isRefreshing || postsQuery.isFetching || trendsQuery.isFetching}
             aria-label="Refresh analytics summary"
             leftSection={
-              isRefreshing || postsQuery.isFetching ? (
+              isRefreshing || postsQuery.isFetching || trendsQuery.isFetching ? (
                 <Loader2 size={15} className="auto-icon-spin" aria-hidden="true" />
               ) : (
                 <RefreshCw size={15} aria-hidden="true" />
@@ -630,42 +691,80 @@ export default function InsightsPage() {
             </div>
           )}
 
-          {accounts.length > 0 && (
-            <div
-              className="ig-account-filter-row"
-              role="group"
-              aria-label="Filter insights by Instagram account"
-              style={{ marginBottom: 16 }}
-            >
-              <span className="ig-account-filter-label">Account:</span>
-              <div className="ig-account-filter-pills">
-                <button
-                  type="button"
-                  className={`queue-filter-pill${accountFilter === 'ALL' ? ' is-active' : ''}`}
-                  aria-pressed={accountFilter === 'ALL'}
-                  data-testid="insights-account-filter-all"
-                  onClick={() => setAccountFilter('ALL')}
-                >
-                  All
-                </button>
-                {accounts.map((acc) => {
-                  const isActive = accountFilter === acc.id;
-                  const tone = getHealthStatusTone(acc.status);
-                  return (
-                    <button
-                      key={acc.id}
-                      type="button"
-                      className={`queue-filter-pill${isActive ? ' is-active' : ''}`}
-                      aria-pressed={isActive}
-                      data-testid={`insights-account-filter-${acc.id}`}
-                      onClick={() => setAccountFilter(acc.id)}
-                    >
-                      <span className={`ig-status-dot ig-status-dot--sm ig-status-dot--${tone}`} />
-                      <span>{formatAccountHandle(acc.handle, acc.id)}</span>
-                    </button>
-                  );
-                })}
+          <div className="insights-filter-bar">
+            {accounts.length > 0 && (
+              <div
+                className="ig-account-filter-row"
+                role="group"
+                aria-label="Filter insights by Instagram account"
+              >
+                <span className="ig-account-filter-label">Account:</span>
+                <div className="ig-account-filter-pills">
+                  <button
+                    type="button"
+                    className={`queue-filter-pill${accountFilter === 'ALL' ? ' is-active' : ''}`}
+                    aria-pressed={accountFilter === 'ALL'}
+                    data-testid="insights-account-filter-all"
+                    onClick={() => setAccountFilter('ALL')}
+                  >
+                    All
+                  </button>
+                  {accounts.map((acc) => {
+                    const isActive = accountFilter === acc.id;
+                    const tone = getHealthStatusTone(acc.status);
+                    return (
+                      <button
+                        key={acc.id}
+                        type="button"
+                        className={`queue-filter-pill${isActive ? ' is-active' : ''}`}
+                        aria-pressed={isActive}
+                        data-testid={`insights-account-filter-${acc.id}`}
+                        onClick={() => setAccountFilter(acc.id)}
+                      >
+                        <span className={`ig-status-dot ig-status-dot--sm ig-status-dot--${tone}`} />
+                        <span>{formatAccountHandle(acc.handle, acc.id)}</span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
+            )}
+
+            <div
+              className="insights-range-control"
+              role="group"
+              aria-label="Analytics date range"
+            >
+              <span className="ig-account-filter-label">Window:</span>
+              <SegmentedControl
+                size="xs"
+                value={dateRange}
+                onChange={(val) => setDateRange(val as InsightsDateRangePreset)}
+                data={INSIGHTS_DATE_RANGE_OPTIONS.map((opt) => ({
+                  value: opt.value,
+                  label: opt.label,
+                }))}
+                data-testid="insights-date-range"
+              />
+            </div>
+          </div>
+
+          {logSuccessNotice && (
+            <div
+              role="status"
+              aria-live="polite"
+              className="insights-success-banner"
+              data-testid="insights-log-success"
+            >
+              <div className="insights-success-copy">
+                <div className="insights-success-title">
+                  <CheckCircle2 size={16} aria-hidden="true" />
+                  <span>{logSuccessNotice}</span>
+                </div>
+              </div>
+              <Button size="xs" variant="default" onClick={() => setLogSuccessNotice(null)}>
+                Dismiss
+              </Button>
             </div>
           )}
 
@@ -935,6 +1034,19 @@ export default function InsightsPage() {
                 </section>
               )}
             </>
+          )}
+
+          <InsightsTrendChart
+            buckets={trendsQuery.data ?? []}
+            isLoading={trendsQuery.isPending && !trendsQuery.data}
+            isError={trendsQuery.isError}
+            errorMessage={trendsQuery.error?.message}
+            onRetry={() => void trendsQuery.refetch()}
+            rangeLabel={dateRange === 'all' ? 'Last 30 days (default)' : rangeLabel}
+          />
+
+          {summary && summary.totalSamples > 0 && (
+            <InsightsFormatBreakdown formatMetrics={summary.formatMetrics} />
           )}
 
           <InsightsPostExplorer
@@ -1291,6 +1403,17 @@ export default function InsightsPage() {
           </section>
         </main>
       </div>
+
+      <LogInsightModal
+        opened={isLogModalOpen}
+        onClose={() => setIsLogModalOpen(false)}
+        accounts={accounts}
+        defaultAccountId={selectedAccountId}
+        onSuccess={() => {
+          setLogSuccessNotice('Insight snapshot saved. KPIs, trends, and posts refreshed.');
+          invalidateAllAnalytics();
+        }}
+      />
     </div>
   );
 }

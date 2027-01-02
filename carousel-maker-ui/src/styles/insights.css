@@ -1421,6 +1421,80 @@
   cursor: pointer;
 }
 
+/* Date Range & Filter Bar */
+.insights-filter-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.insights-range-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+/* Performance Trends SVG Chart */
+.insights-trend-readout {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.insights-trend-readout-value {
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.insights-trend-svg-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.insights-trend-svg {
+  width: 100%;
+  min-width: 480px;
+  height: auto;
+  display: block;
+}
+
+.insights-trend-axis-label {
+  fill: var(--color-neutral-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+/* Log Insight Modal */
+.insights-log-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.insights-log-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.insights-log-metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (max-width: 640px) {
+  .insights-log-grid,
+  .insights-log-metrics-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (max-width: 960px) {
   .insights-posts-toolbar {
     grid-template-columns: repeat(2, minmax(0, 1fr));

@@ -586,9 +586,165 @@ export const formatMediaFormatLabel = (raw: string | null | undefined): string =
       return 'Story';
     case 'REEL':
       return 'Reel';
+    case 'UNKNOWN':
+      return 'Unknown';
     default:
       return '—';
   }
+};
+
+export type InsightsDateRangePreset = '7d' | '30d' | '90d' | 'all';
+
+export const INSIGHTS_DATE_RANGE_OPTIONS: ReadonlyArray<{
+  value: InsightsDateRangePreset;
+  label: string;
+}> = [
+  { value: '7d', label: '7d' },
+  { value: '30d', label: '30d' },
+  { value: '90d', label: '90d' },
+  { value: 'all', label: 'All' },
+];
+
+export interface InsightsDateWindow {
+  from: string;
+  to: string;
+  tz: string;
+}
+
+const formatYmdInTimeZone = (date: Date, timeZone: string): string => {
+  try {
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(date);
+    const y = parts.find((p) => p.type === 'year')?.value ?? '1970';
+    const m = parts.find((p) => p.type === 'month')?.value ?? '01';
+    const d = parts.find((p) => p.type === 'day')?.value ?? '01';
+    return `${y}-${m}-${d}`;
+  } catch {
+    return date.toISOString().slice(0, 10);
+  }
+};
+
+const addCalendarDays = (ymd: string, deltaDays: number): string => {
+  const [y, m, d] = ymd.split('-').map((n) => Number.parseInt(n, 10));
+  const dt = new Date(Date.UTC(y, m - 1, d + deltaDays));
+  return dt.toISOString().slice(0, 10);
+};
+
+/**
+ * Computes `[from, to)` YYYY-MM-DD query bounds in the caller's timezone
+ * (inclusive of today). Returns `null` for `'all'`.
+ */
+export const computeInsightsDateWindow = (
+  preset: InsightsDateRangePreset,
+  now: Date = new Date(),
+  timeZone: string = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
+): InsightsDateWindow | null => {
+  if (preset === 'all') {
+    return null;
+  }
+  const days = preset === '7d' ? 7 : preset === '90d' ? 90 : 30;
+  const today = formatYmdInTimeZone(now, timeZone);
+  return {
+    from: addCalendarDays(today, -(days - 1)),
+    to: addCalendarDays(today, 1),
+    tz: timeZone || 'UTC',
+  };
+};
+
+export interface ManualInsightFormValues {
+  jobId: string;
+  instagramAccountId: string;
+  instagramMediaId: string;
+  pillar: string;
+  tone: string;
+  views: string;
+  reach: string;
+  likes: string;
+  comments: string;
+  saved: string;
+  shares: string;
+}
+
+export interface ParsedManualInsightResult {
+  ok: true;
+  payload: {
+    jobId: string | null;
+    instagramAccountId: string | null;
+    instagramMediaId: string | null;
+    pillar: string | null;
+    tone: string | null;
+    impressions: number;
+    reach: number;
+    likes: number;
+    comments: number;
+    saved: number;
+    shares: number;
+  };
+}
+
+export interface ParsedManualInsightError {
+  ok: false;
+  error: string;
+}
+
+const parseNonNegativeIntInput = (
+  raw: string,
+  label: string,
+): { ok: true; value: number } | { ok: false; error: string } => {
+  const trimmed = raw.trim();
+  if (!trimmed) return { ok: true, value: 0 };
+  if (!/^\d+$/.test(trimmed)) {
+    return { ok: false, error: `${label} must be a non-negative whole number.` };
+  }
+  const value = Number.parseInt(trimmed, 10);
+  if (!Number.isSafeInteger(value) || value < 0) {
+    return { ok: false, error: `${label} must be a non-negative whole number.` };
+  }
+  return { ok: true, value };
+};
+
+export const buildManualInsightPayload = (
+  form: ManualInsightFormValues,
+): ParsedManualInsightResult | ParsedManualInsightError => {
+  const jobId = form.jobId.trim() || null;
+  const pillar = form.pillar.trim() || null;
+  if (!jobId && !pillar) {
+    return { ok: false, error: 'Select a published job or enter a pillar.' };
+  }
+
+  const views = parseNonNegativeIntInput(form.views, 'Views');
+  if (!views.ok) return views;
+  const reach = parseNonNegativeIntInput(form.reach, 'Reach');
+  if (!reach.ok) return reach;
+  const likes = parseNonNegativeIntInput(form.likes, 'Likes');
+  if (!likes.ok) return likes;
+  const comments = parseNonNegativeIntInput(form.comments, 'Comments');
+  if (!comments.ok) return comments;
+  const saved = parseNonNegativeIntInput(form.saved, 'Saves');
+  if (!saved.ok) return saved;
+  const shares = parseNonNegativeIntInput(form.shares, 'Shares');
+  if (!shares.ok) return shares;
+
+  return {
+    ok: true,
+    payload: {
+      jobId,
+      instagramAccountId: form.instagramAccountId.trim() || null,
+      instagramMediaId: form.instagramMediaId.trim() || null,
+      pillar,
+      tone: form.tone.trim() || null,
+      impressions: views.value,
+      reach: reach.value,
+      likes: likes.value,
+      comments: comments.value,
+      saved: saved.value,
+      shares: shares.value,
+    },
+  };
 };
 
 const toEpochMs = (iso: string | null | undefined): number => {

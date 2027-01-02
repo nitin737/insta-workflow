@@ -26,8 +26,20 @@ public class AnalyticsController {
 
     @GetMapping("/summary")
     public ResponseEntity<AnalyticsService.AnalyticsSummary> getSummary(
-            @RequestParam(value = "instagramAccountId", required = false) UUID instagramAccountId) {
-        return ResponseEntity.ok(analyticsService.getSummary(instagramAccountId));
+            @RequestParam(value = "instagramAccountId", required = false) UUID instagramAccountId,
+            @RequestParam(value = "from", required = false) String from,
+            @RequestParam(value = "to", required = false) String to,
+            @RequestParam(value = "tz", required = false) String tz) {
+        return ResponseEntity.ok(analyticsService.getSummary(instagramAccountId, from, to, tz));
+    }
+
+    @GetMapping("/trends")
+    public ResponseEntity<List<AnalyticsService.TrendBucket>> getTrends(
+            @RequestParam(value = "instagramAccountId", required = false) UUID instagramAccountId,
+            @RequestParam(value = "from", required = false) String from,
+            @RequestParam(value = "to", required = false) String to,
+            @RequestParam(value = "tz", required = false) String tz) {
+        return ResponseEntity.ok(analyticsService.getTrends(instagramAccountId, from, to, tz));
     }
 
     @GetMapping("/posts")
