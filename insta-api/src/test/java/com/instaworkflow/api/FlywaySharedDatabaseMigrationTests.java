@@ -59,6 +59,8 @@ class FlywaySharedDatabaseMigrationTests {
                         id UUID PRIMARY KEY,
                         tenant_id BIGINT,
                         topic VARCHAR(255),
+                        pillar VARCHAR(255),
+                        tone VARCHAR(255),
                         scheduled_at TIMESTAMP,
                         created_at TIMESTAMP,
                         updated_at TIMESTAMP
@@ -89,6 +91,9 @@ class FlywaySharedDatabaseMigrationTests {
                     CREATE TABLE post_insights (
                         id UUID PRIMARY KEY,
                         job_id UUID,
+                        instagram_media_id VARCHAR(255),
+                        pillar VARCHAR(255),
+                        tone VARCHAR(255),
                         impressions INTEGER NOT NULL,
                         reach INTEGER NOT NULL,
                         saved INTEGER NOT NULL,
@@ -99,6 +104,12 @@ class FlywaySharedDatabaseMigrationTests {
                         captured_at TIMESTAMP
                     )
                     """);
+            UUID jobId = UUID.randomUUID();
+            UUID insightId = UUID.randomUUID();
+            stmt.execute("INSERT INTO jobs (id, tenant_id, topic, pillar, tone) VALUES ('"
+                    + jobId + "', 1, 'spf13/cobra', 'Go Bites', 'educational')");
+            stmt.execute("INSERT INTO post_insights (id, job_id, pillar, tone, impressions, reach, saved, shares, likes, comments, engagement_score) VALUES ('"
+                    + insightId + "', '" + jobId + "', '   ', NULL, 100, 50, 1, 0, 2, 0, 10.0)");
         }
 
         Flyway flyway = Flyway.configure()
@@ -110,6 +121,14 @@ class FlywaySharedDatabaseMigrationTests {
 
         var result = flyway.migrate();
         assertThat(result.migrationsExecuted).isGreaterThanOrEqualTo(4);
+
+        try (Connection conn = DriverManager.getConnection(jdbcUrl, "sa", "");
+             Statement stmt = conn.createStatement();
+             var rs = stmt.executeQuery("SELECT pillar, tone FROM post_insights")) {
+            assertThat(rs.next()).isTrue();
+            assertThat(rs.getString("pillar")).isEqualTo("Go Bites");
+            assertThat(rs.getString("tone")).isEqualTo("educational");
+        }
     }
 
     private static Properties loadProperties(Path path) throws Exception {

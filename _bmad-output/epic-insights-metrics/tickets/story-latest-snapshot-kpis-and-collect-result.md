@@ -24,7 +24,7 @@ baseline_revision: "40d2df7da050354ad75e4470bba439430a1309f4"
 | INV-4 | `AnalyticsService.java` (`computeEngagementScore` `long` overload) | `AnalyticsSummaryTests` (`totals.engagementScore = 23.0`) | PASS — existing weighted formula unchanged. |
 | INV-5 | `InsightsMetricsStrip.tsx`, `InsightsBreakdownPanel.tsx`, `insights.css` | `AnalyticsSummaryTests` + `oxlint --deny-warnings` + `DESIGN.md` token usage | PASS — no raw tokens exposed; `SecretRedactor` unchanged. |
 | INV-6 | `AnalyticsService.java`, `AnalyticsController.java` | `AnalyticsSummaryTests.summaryScopesMetricsToAccountAndRejectsMalformedAccountUuid` | PASS — account scoping isolated; bad UUID returns `400`. |
-| INV-7 | `V11__add_post_insights_lookup_indexes.sql` | `FlywaySharedDatabaseMigrationTests.migrateSucceedsWhenSharedDatabaseAlreadyHasForeignServiceTables` | PASS — all 11 migrations (including V11) executed on H2 `MODE=PostgreSQL` (`now at version v11`). Note: `migrateSucceedsWhenPreE02TablesAlreadyExist` failed pre-existing on `V10__backfill_post_insight_metadata.sql` (`Column "PILLAR" not found`). |
+| INV-7 | `V11__add_post_insights_lookup_indexes.sql`, `FlywaySharedDatabaseMigrationTests.java` | `FlywaySharedDatabaseMigrationTests` (both tests) | PASS — all 11 migrations (including `V10` backfill and `V11` lookup indexes) applied cleanly on both shared-DB and pre-E02 H2 `MODE=PostgreSQL` fixtures. |
 
 ## Review
 
@@ -36,4 +36,4 @@ baseline_revision: "40d2df7da050354ad75e4470bba439430a1309f4"
   4. `[Low]` `docs/specs/automation_spec.md` updated with additive `/summary` fields, dedupe rule, and `V11__add_post_insights_lookup_indexes.sql`.
   5. `[Verification]` Added `selectLatestSnapshotsBreaksEqualTimestampTiesByLargestId` in `AnalyticsSummaryTests.java`, HTTP `500` mapping check for `collectAnalyticsInsights`, `formatMetricDelta` rounding assertions, `onMutate` banner clear on re-collect, and responsive `repeat(auto-fit, minmax(156px, 1fr))` KPI grid.
 - **Unverified items:** Live browser E2E check against running `insta-api` + DB (Collect Now double-click + responsive visual check at `390px`/`1280px`) marked `NOT VERIFIED`.
-- **Pre-existing failure (out of scope):** `FlywaySharedDatabaseMigrationTests.migrateSucceedsWhenPreE02TablesAlreadyExist` fails in `V10__backfill_post_insight_metadata.sql` (`Column "PILLAR" not found` on pre-E02 synthetic schema without `pillar`/`tone` columns).
+- **Follow-up resolved:** Fixed `FlywaySharedDatabaseMigrationTests.migrateSucceedsWhenPreE02TablesAlreadyExist` by adding the real pre-E02 `jobs.pillar`/`tone` and `post_insights.instagram_media_id`/`pillar`/`tone` columns (plus a `V10` backfill assertion) while leaving committed `V10__backfill_post_insight_metadata.sql` untouched to preserve Flyway checksums.
