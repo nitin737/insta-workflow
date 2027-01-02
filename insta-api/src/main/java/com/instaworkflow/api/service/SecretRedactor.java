@@ -13,7 +13,7 @@ public final class SecretRedactor {
     private static final Pattern BEARER_TOKEN_PATTERN =
             Pattern.compile("(?i)\\b(bearer\\s+)[A-Za-z0-9._\\-~+/]+=*");
     private static final Pattern META_TOKEN_PREFIX_PATTERN =
-            Pattern.compile("(?:EAA|IGQ|IGAA)[A-Za-z0-9_-]{16,}");
+            Pattern.compile("(?:EAA|IGQ|IGAA|THAA|THQ)[A-Za-z0-9_-]{16,}");
     private static final Pattern GEMINI_API_KEY_PATTERN =
             Pattern.compile("AIza[0-9A-Za-z_-]{35}");
     private static final Pattern WEBHOOK_URL_SECRET_PATTERN =
