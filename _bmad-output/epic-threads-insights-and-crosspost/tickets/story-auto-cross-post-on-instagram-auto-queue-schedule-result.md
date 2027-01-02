@@ -1,7 +1,10 @@
 ---
+title: "Auto-Cross-Post on Instagram AutoQueueSchedule"
+ticket: 2
 status: done
-baseline_revision: c8a560cd448ecf939a96dd08ec19ce503eaedfad
-story_id: 2
+interactive: true
+review: medium
+baseline_revision: "c8a560cd448ecf939a96dd08ec19ce503eaedfad"
 covers: ["REQ-04", "REQ-05", "REQ-06"]
 okrs: ["OKR-2"]
 invariants: ["INV-2", "INV-3", "INV-4", "INV-5"]

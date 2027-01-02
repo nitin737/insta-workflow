@@ -1,7 +1,10 @@
 ---
+title: "Threads Insights UI (/insights)"
+ticket: 1
 status: done
-baseline_revision: 0835cdc438d0cf1ed770add6d5c42b4a39aba7e2
-story_id: 1
+interactive: true
+review: medium
+baseline_revision: "0835cdc438d0cf1ed770add6d5c42b4a39aba7e2"
 covers: ["REQ-01", "REQ-02", "REQ-03"]
 okrs: ["OKR-1"]
 invariants: ["INV-1", "INV-5"]

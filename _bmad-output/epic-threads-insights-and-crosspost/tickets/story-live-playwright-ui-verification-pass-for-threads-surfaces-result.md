@@ -1,7 +1,10 @@
 ---
+title: "Live Playwright UI verification pass for Threads surfaces"
+ticket: 3
 status: done
-baseline_revision: fe3a297d43f723a83492dd08c360c97bbd6e1d4b
-story_id: 3
+interactive: true
+review: medium
+baseline_revision: "fe3a297d43f723a83492dd08c360c97bbd6e1d4b"
 covers: ["REQ-07"]
 okrs: ["OKR-3"]
 invariants: ["INV-1", "INV-5"]
