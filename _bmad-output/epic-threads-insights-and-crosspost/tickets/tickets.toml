@@ -1,0 +1,85 @@
+next_id = 4
+
+[[entry]]
+id = 1
+type = "story"
+title = "Threads Insights UI (/insights)"
+description = "Wire already-shipped platform (INSTAGRAM | THREADS | ALL) and threadsAccountId analytics query parameters into instaApi.ts and InsightsPage, displaying Threads badges, media IDs, and format buckets while preserving Instagram defaults."
+verify = "Run carousel-maker-ui unit tests, typecheck, lint, and build confirming platform/threadsAccountId serialization, conflicting-param validation, Threads row badges/search, and unchanged IG defaults."
+covers = ["REQ-01", "REQ-02", "REQ-03"]
+okrs = ["OKR-1"]
+invariants = ["INV-1", "INV-5"]
+context = [
+  "carousel-maker-ui/src/services/instaApi.ts",
+  "carousel-maker-ui/src/pages/InsightsPage.tsx",
+  "carousel-maker-ui/src/components/insights/InsightsPostExplorer.tsx",
+  "carousel-maker-ui/src/components/insights/InsightsFormatBreakdown.tsx",
+  "carousel-maker-ui/src/utils/insightsHelpers.ts",
+  "carousel-maker-ui/src/services/threadsApi.ts",
+  "insta-api/src/main/java/com/instaworkflow/api/controller/AnalyticsController.java",
+  "insta-api/src/main/java/com/instaworkflow/api/service/AnalyticsService.java"
+]
+references = [
+  "parent — _bmad-output/epic-threads-insights-and-crosspost/epic-threads-insights-and-crosspost.md",
+  "design — carousel-maker-ui/DESIGN.md"
+]
+after = []
+hitl = false
+risk = "low"
+refine = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "Auto-Cross-Post on Instagram AutoQueueSchedule"
+description = "Add additive Flyway V14 columns (auto_cross_post_to_threads, threads_account_id) to auto_queue_schedules so Instagram Auto-Queue jobs snapshot opt-in Threads cross-posting with threadsStatus left NULL until human approval."
+verify = "Run insta-api fastTest (including H2 V14 migration, WebApplicationContext MockMvc tests, and ThreadsAccountService 409 delete guard) plus carousel-maker-ui tests, typecheck, lint, and build."
+covers = ["REQ-04", "REQ-05", "REQ-06"]
+okrs = ["OKR-2"]
+invariants = ["INV-2", "INV-3", "INV-4", "INV-5"]
+context = [
+  "insta-api/src/main/resources/db/migration/V7__auto_queue_schedules.sql",
+  "insta-api/src/main/java/com/instaworkflow/api/entity/AutoQueueSchedule.java",
+  "insta-api/src/main/java/com/instaworkflow/api/repository/AutoQueueScheduleRepository.java",
+  "insta-api/src/main/java/com/instaworkflow/api/dto/autoqueue/AutoQueueScheduleResponse.java",
+  "insta-api/src/main/java/com/instaworkflow/api/dto/autoqueue/UpsertAutoQueueScheduleRequest.java",
+  "insta-api/src/main/java/com/instaworkflow/api/service/AutoQueueService.java",
+  "insta-api/src/main/java/com/instaworkflow/api/service/ThreadsAccountService.java",
+  "carousel-maker-ui/src/services/autoQueueApi.ts",
+  "carousel-maker-ui/src/utils/autoQueueHelpers.ts",
+  "carousel-maker-ui/src/hooks/useAutoQueueController.ts",
+  "carousel-maker-ui/src/components/auto-queue/ScheduleEditorTab.tsx",
+  "docs/specs/automation_spec.md"
+]
+references = [
+  "parent — _bmad-output/epic-threads-insights-and-crosspost/epic-threads-insights-and-crosspost.md",
+  "spec — docs/specs/automation_spec.md"
+]
+after = [1]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 3
+type = "story"
+title = "Live Playwright UI verification pass for Threads surfaces"
+description = "Run a live Playwright verification pass across Threads Accounts + quota badge, Brand Kit Threads link, QueueJobDrawer cross-post & STORY disabled state, /auto-queue?platform=threads composer, IG schedule cross-post toggle, and /insights platform switcher at 1440x900 and 390x844."
+verify = "Playwright run finishes with zero uncaught console errors, no horizontal overflow at 1440x900 or 390x844, verified AA contrast and focus traps, and findings recorded in the Story 3 result receipt."
+covers = ["REQ-07"]
+okrs = ["OKR-3"]
+invariants = ["INV-1", "INV-5"]
+context = [
+  "carousel-maker-ui/DESIGN.md",
+  "carousel-maker-ui/src/components/ThreadsAccountsSection.tsx",
+  "carousel-maker-ui/src/pages/InsightsPage.tsx",
+  "carousel-maker-ui/src/components/auto-queue/ScheduleEditorTab.tsx"
+]
+references = [
+  "parent — _bmad-output/epic-threads-insights-and-crosspost/epic-threads-insights-and-crosspost.md",
+  "design — carousel-maker-ui/DESIGN.md"
+]
+after = [1, 2]
+hitl = false
+risk = "low"
+refine = true
