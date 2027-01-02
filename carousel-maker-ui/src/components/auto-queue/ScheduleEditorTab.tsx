@@ -270,13 +270,13 @@ export default function ScheduleEditorTab({
         <form onSubmit={handleScheduleFormSubmit} className="aq-form-stack" noValidate>
           <div className="aq-toggle-row">
             <div>
-              <div className="aq-toggle-title">Auto-Queue Enabled</div>
+              <div className="aq-toggle-title">Planner Enabled</div>
               <p className="aq-muted">
                 Generates tomorrow&apos;s slots at night; posts wait for your approval.
               </p>
             </div>
             <Switch
-              aria-label="Enable Auto-Queue for selected account"
+              aria-label="Enable Planner for selected account"
               data-testid="aq-toggle-enabled"
               checked={enabled}
               onChange={(e) => onQuickToggleEnabled(e.currentTarget.checked)}

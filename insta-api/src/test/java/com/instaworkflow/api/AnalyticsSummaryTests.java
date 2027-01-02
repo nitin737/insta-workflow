@@ -446,6 +446,10 @@ class AnalyticsSummaryTests {
         carouselJob.setMediaFormat("CAROUSEL");
         carouselJob = jobRepository.saveAndFlush(carouselJob);
 
+        Job blankFormatJob = new Job("go-legacy-blank", JobStatus.PUBLISHED);
+        blankFormatJob.setMediaFormat(" ");
+        blankFormatJob = jobRepository.saveAndFlush(blankFormatJob);
+
         Job reelJob = new Job("go-reel", JobStatus.PUBLISHED);
         reelJob.setMediaFormat("REEL");
         reelJob = jobRepository.saveAndFlush(reelJob);
@@ -453,6 +457,9 @@ class AnalyticsSummaryTests {
         // Inside Asia/Kolkata [2027-01-01, 2027-01-03): 2026-12-31T18:30:00Z .. 2027-01-02T18:30:00Z
         saveSnapshot(carouselJob.getId(), null, "m1", "Go Bites", "educational", 200, 100, 10, 1, 2, 1,
                 Instant.parse("2027-01-01T10:00:00Z"));
+        // Real job with blank mediaFormat aligns with /posts -> CAROUSEL
+        saveSnapshot(blankFormatJob.getId(), null, "m1b", "Go Bites", "educational", 400, 200, 20, 2, 4, 1,
+                Instant.parse("2027-01-01T12:00:00Z"));
         saveSnapshot(reelJob.getId(), null, "m2", "Go Bites", "punchy", 600, 300, 30, 3, 6, 2,
                 Instant.parse("2027-01-02T10:00:00Z"));
         // Orphan row (no job -> UNKNOWN)
@@ -467,11 +474,11 @@ class AnalyticsSummaryTests {
                         .param("to", "2027-01-03")
                         .param("tz", "Asia/Kolkata"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.totalSamples", is(3)))
-                .andExpect(jsonPath("$.totalPosts", is(3)))
-                .andExpect(jsonPath("$.totals.views", is(900)))
-                .andExpect(jsonPath("$.formatMetrics['CAROUSEL'].postCount", is(1)))
-                .andExpect(jsonPath("$.formatMetrics['CAROUSEL'].avgViews", is(200.0)))
+                .andExpect(jsonPath("$.totalSamples", is(4)))
+                .andExpect(jsonPath("$.totalPosts", is(4)))
+                .andExpect(jsonPath("$.totals.views", is(1300)))
+                .andExpect(jsonPath("$.formatMetrics['CAROUSEL'].postCount", is(2)))
+                .andExpect(jsonPath("$.formatMetrics['CAROUSEL'].avgViews", is(300.0)))
                 .andExpect(jsonPath("$.formatMetrics['REEL'].postCount", is(1)))
                 .andExpect(jsonPath("$.formatMetrics['REEL'].avgViews", is(600.0)))
                 .andExpect(jsonPath("$.formatMetrics['UNKNOWN'].postCount", is(1)))

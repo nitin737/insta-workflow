@@ -274,7 +274,7 @@ export default function SlotReviewPane({
               disabled={Boolean(busyLabel) || isQuotaBlocked || isPublishFailed}
               title={
                 isPublishFailed
-                  ? 'Publish-failed jobs must be retried via Regenerate or managed in Publish Queue.'
+                  ? 'Publish-failed jobs must be retried via Regenerate or managed in Queue.'
                   : undefined
               }
               data-testid={`aq-invent-slot-${slot.id}`}
@@ -458,7 +458,7 @@ export default function SlotReviewPane({
                     </div>
                   )}
                   <p className="aq-muted aq-edit-hint">
-                    Need caption/slide edits, Studio reopen, or Repurpose? Use{' '}
+                    Need caption/slide edits, Editor reopen, or Repurpose? Use{' '}
                     <strong>Open in Queue</strong> below.
                   </p>
                 </>

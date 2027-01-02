@@ -79,7 +79,7 @@ export const inspectJobCarouselJson = (
   if (typeof carouselJson !== 'string' || !carouselJson.trim()) {
     return {
       state: 'missing',
-      error: 'This job has no saved carousel JSON to reopen in Studio.',
+      error: 'This job has no saved carousel JSON to reopen in Editor.',
     };
   }
 

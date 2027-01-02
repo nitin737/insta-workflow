@@ -323,7 +323,7 @@ export default function DraftLibraryBar({
                     {activeDraft ? 'Save as New Draft' : 'Save Draft'}
                   </h2>
                   <p className="publish-modal-subtitle">
-                    Stored locally in your browser&apos;s <code>IndexedDB</code> — shared across Classic Studio and Auto-Generate.
+                    Stored locally in your browser&apos;s <code>IndexedDB</code> — shared across Editor and Generate.
                   </p>
                 </div>
                 <ActionIcon

@@ -298,7 +298,7 @@ describe('autoQueueHelpers', () => {
   it('guards skip/regenerate actions when linked job is APPROVED, PUBLISHING, or PUBLISHED', () => {
     for (const status of ['APPROVED', 'PUBLISHING', 'PUBLISHED']) {
       assert.equal(isSlotActionBlockedByJobStatus({ job: { status } }), true);
-      assert.match(getSlotMutationBlockedReason({ job: { status } }, 'skip') ?? '', /Publish Queue/);
+      assert.match(getSlotMutationBlockedReason({ job: { status } }, 'skip') ?? '', /in Queue/);
       assert.match(
         getSlotMutationBlockedReason({ job: { status } }, 'regenerate') ?? '',
         new RegExp(status),

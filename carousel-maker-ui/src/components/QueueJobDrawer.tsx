@@ -629,7 +629,7 @@ export default function QueueJobDrawer({
                     color="red"
                     disabled={!deletable || isBusy}
                     aria-busy={isDeleting}
-                    title={deleteDisabledReason ?? 'Delete this job from the Publish Queue'}
+                    title={deleteDisabledReason ?? 'Delete this job from the Queue'}
                     data-testid="btn-drawer-delete"
                     onClick={() => onRequestDelete(job)}
                     leftSection={
@@ -714,8 +714,8 @@ export default function QueueJobDrawer({
             onClick={() => onReopenInStudio(job)}
             title={
               hasCarouselJson
-                ? "Import this job's carousel JSON into Classic Studio"
-                : 'No saved carousel JSON available to reopen in Studio'
+                ? "Import this job's carousel JSON into Editor"
+                : 'No saved carousel JSON available to reopen in Editor'
             }
             leftSection={
               isReopening ? (
@@ -725,7 +725,7 @@ export default function QueueJobDrawer({
               )
             }
           >
-            {isReopening ? 'Opening…' : 'Reopen in Studio'}
+            {isReopening ? 'Opening…' : 'Reopen in Editor'}
           </Button>
         </div>
     </Drawer>

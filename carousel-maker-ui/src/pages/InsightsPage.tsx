@@ -537,7 +537,7 @@ export default function InsightsPage() {
       <header className="insights-page-header">
         <div className="insights-header-meta">
           <div className="logo-container">
-            <h1 className="app-title">Discovery &amp; Insights</h1>
+            <h1 className="app-title">Analytics</h1>
           </div>
           <span className="insights-badge insights-badge-neutral" title={`API: ${apiBaseUrl}`}>
             <span className={`insights-api-dot ${apiStatus.dotClass}`} aria-hidden="true" />
@@ -1269,7 +1269,7 @@ export default function InsightsPage() {
                     )}
                   </div>
                   <Link to="/queue" className="btn btn-sm insights-queue-link">
-                    View in /queue
+                    View in Queue
                     <ArrowRight size={14} aria-hidden="true" />
                   </Link>
                 </div>

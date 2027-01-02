@@ -937,7 +937,7 @@ export default function QueuePage() {
     <div className="queue-page-shell">
       <header className="queue-page-header">
         <div className="logo-container">
-          <h1 className="app-title">Publish &amp; Schedule Queue</h1>
+          <h1 className="app-title">Queue</h1>
         </div>
 
         <div className="header-actions queue-header-actions">
@@ -1989,8 +1989,8 @@ export default function QueuePage() {
                         data-testid="btn-reopen-in-studio"
                         title={
                           hasCarouselJson
-                            ? "Import this job's carousel JSON into Classic Studio as an editable draft"
-                            : 'No saved carousel JSON available to reopen in Studio'
+                            ? "Import this job's carousel JSON into Editor as an editable draft"
+                            : 'No saved carousel JSON available to reopen in Editor'
                         }
                         onClick={() => void handleReopenInStudio(job)}
                         leftSection={
@@ -2001,7 +2001,7 @@ export default function QueuePage() {
                           )
                         }
                       >
-                        {isReopening ? 'Opening…' : 'Reopen in Studio'}
+                        {isReopening ? 'Opening…' : 'Reopen in Editor'}
                       </Button>
 
                       {canDeleteJob(job) && job.status !== 'APPROVED' && (
@@ -2074,7 +2074,7 @@ export default function QueuePage() {
           deleteTargetJob
             ? deleteTargetJob && isInFlightGenerationStatus(deleteTargetJob.status)
               ? `Cancel generation and permanently delete "${deleteTargetJob.topic || shortId(deleteTargetJob.jobId)}"?`
-              : `Permanently delete "${deleteTargetJob.topic || shortId(deleteTargetJob.jobId)}" from the Publish Queue?`
+              : `Permanently delete "${deleteTargetJob.topic || shortId(deleteTargetJob.jobId)}" from the Queue?`
             : ''
         }
         confirmLabel={
@@ -2116,7 +2116,7 @@ export default function QueuePage() {
                 </div>
               )}
               <div>
-                Any repurposed Stories, Single Images, or Reels will be kept. If linked to an Auto-Queue slot, that slot will be marked SKIPPED.
+                Any repurposed Stories, Single Images, or Reels will be kept. If linked to a Planner slot, that slot will be marked SKIPPED.
               </div>
             </>
           ) : undefined
@@ -2128,7 +2128,7 @@ export default function QueuePage() {
       <ConfirmDialog
         isOpen={bulkConfirmOpen}
         title={`Delete ${Math.min(selectedVisibleJobs.length, 50)} selected job(s)?`}
-        message="Permanently remove the selected jobs from the Publish Queue. Protected jobs (PUBLISHING, PUBLISHED) are skipped automatically."
+        message="Permanently remove the selected jobs from the Queue. Protected jobs (PUBLISHING, PUBLISHED) are skipped automatically."
         confirmLabel={`Delete ${Math.min(selectedVisibleJobs.length, 50)} Job(s)`}
         busyConfirmLabel="Deleting…"
         cancelLabel="Cancel"
@@ -2145,7 +2145,7 @@ export default function QueuePage() {
               <div>Only the first 50 selected jobs will be deleted in this request.</div>
             )}
             <div>
-              Linked Auto-Queue slots will be marked SKIPPED. Repurposed child items will be kept.
+              Linked Planner slots will be marked SKIPPED. Repurposed child items will be kept.
             </div>
           </>
         }

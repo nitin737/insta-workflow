@@ -804,7 +804,7 @@ export const getDeleteDisabledReason = (job: Pick<CarouselJob, 'status'>): strin
   if (canDeleteJob(job)) return null;
   switch (job.status) {
     case 'PUBLISHED':
-      return 'Published posts are kept for Insights analytics.';
+      return 'Published posts are kept for Analytics.';
     case 'PUBLISHING':
       return 'Cannot delete while publishing to Instagram.';
     default:

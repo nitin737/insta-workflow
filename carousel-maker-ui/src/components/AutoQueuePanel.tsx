@@ -57,7 +57,7 @@ export default function AutoQueuePanel(props: AutoQueuePanelProps = {}) {
           <Badge size="xs" variant="light" color="yellow">STEP 1 OF 2</Badge>
           <h3>Connect an Instagram account first</h3>
           <p className="aq-muted aq-empty-desc">
-            Daily Auto-Queue runs per account so each handle gets its own daily slot rotation and
+            Planner runs per account so each handle gets its own daily slot rotation and
             Brand Kit.
           </p>
           <Button
@@ -189,7 +189,7 @@ export default function AutoQueuePanel(props: AutoQueuePanelProps = {}) {
               )}
             </Stack>
             <Group gap="xs">
-              {c.feedbackError.includes('Publish Queue') && c.selectedSlot?.jobId && (
+              {c.feedbackError.includes('in Queue') && c.selectedSlot?.jobId && (
                 <Button
                   component={Link}
                   to={`/queue?jobId=${encodeURIComponent(c.selectedSlot.jobId)}`}
@@ -277,7 +277,7 @@ export default function AutoQueuePanel(props: AutoQueuePanelProps = {}) {
                 aria-busy="true"
                 data-testid="aq-slots-skeleton"
               >
-                <span className="aq-sr-only">Loading Auto-Queue slots…</span>
+                <span className="aq-sr-only">Loading Planner slots…</span>
                 <div
                   className="aq-bcast-grid"
                   style={{
@@ -334,7 +334,7 @@ export default function AutoQueuePanel(props: AutoQueuePanelProps = {}) {
                 aria-busy="true"
                 data-testid="aq-slots-skeleton"
               >
-                <span className="aq-sr-only">Loading Auto-Queue slots…</span>
+                <span className="aq-sr-only">Loading Planner slots…</span>
                 <Stack gap="xs" aria-hidden="true">
                   {[0, 1, 2, 3].map((idx) => (
                     <div key={`skel-desk-${idx}`} className="aq-skeleton-card aq-skeleton-card--desk">

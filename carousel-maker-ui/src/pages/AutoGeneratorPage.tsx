@@ -1263,14 +1263,14 @@ export default function AutoGeneratorPage() {
   return (
     <div className="auto-page-shell">
       <Header
-        title="Auto Carousel Generator"
+        title="Generate"
         subtitle={
           <Link
             to="/auto-queue"
             className="aq-inline-route-link"
             data-testid="link-manage-auto-queue"
           >
-            Manage daily schedule in Auto-Queue →
+            Manage daily schedule in Planner →
           </Link>
         }
         onExportBundle={handleExportBundle}
@@ -1313,7 +1313,7 @@ export default function AutoGeneratorPage() {
       </Tabs>
 
       <div className="main-container" data-mobile-tab={mobileTab}>
-        <aside className="editor-panel" aria-label="Auto Carousel Generator Controls">
+        <aside className="editor-panel" aria-label="Generate Controls">
           <DraftLibraryBar
             drafts={draftLibrary.drafts}
             activeDraft={draftLibrary.activeDraft}

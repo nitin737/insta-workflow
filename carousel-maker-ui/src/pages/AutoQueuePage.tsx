@@ -30,14 +30,14 @@ export default function AutoQueuePage() {
       <header className="aq-page-header">
         <div className="logo-container">
           <div>
-            <h1 className="app-title">Daily Auto-Queue</h1>
+            <h1 className="app-title">Planner</h1>
             <p className="aq-page-header-subtitle">
               Per-account schedules, night-before generation, and review desk.
             </p>
           </div>
         </div>
         <Link to="/auto" className="aq-inline-route-link" data-testid="link-open-manual-generator">
-          Manual Generator →
+          Generate →
         </Link>
       </header>
 

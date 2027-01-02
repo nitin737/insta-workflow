@@ -1047,6 +1047,12 @@ h1.app-title {
   }
 }
 
+/* Prevent Windows Chromium native <select> glyph bleed below Mantine NativeSelect inputs */
+.mantine-NativeSelect-input {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

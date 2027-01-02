@@ -49,11 +49,11 @@ if (normalizedHashRoute) {
 }
 
 const routes = [
-  { to: '/', label: 'Classic Studio', icon: Layers3, end: true },
-  { to: '/auto', label: 'Auto-Generate', icon: Sparkles, end: false },
-  { to: '/auto-queue', label: 'Auto-Queue', icon: CalendarClock, end: false },
-  { to: '/queue', label: 'Publish Queue', icon: ListChecks, end: false },
-  { to: '/insights', label: 'Insights', icon: BarChart3, end: false },
+  { to: '/', label: 'Editor', icon: Layers3, end: true },
+  { to: '/auto', label: 'Generate', icon: Sparkles, end: false },
+  { to: '/auto-queue', label: 'Planner', icon: CalendarClock, end: false },
+  { to: '/queue', label: 'Queue', icon: ListChecks, end: false },
+  { to: '/insights', label: 'Analytics', icon: BarChart3, end: false },
 ] as const;
 
 function AccountsNavButton({
@@ -83,8 +83,14 @@ function AccountsNavButton({
       }}
       title={title}
       data-testid="btn-nav-accounts"
+      style={{ flexShrink: 0 }}
     >
-      Instagram accounts
+      <Text component="span" size="sm" visibleFrom="sm">
+        Instagram accounts
+      </Text>
+      <Text component="span" size="sm" hiddenFrom="sm">
+        Accounts
+      </Text>
     </Button>
   );
 }
@@ -136,11 +142,11 @@ function WorkspaceShell() {
       padding={0}
     >
       <AppShell.Header>
-        <Group h="100%" px="md" justify="space-between" wrap="nowrap">
-          <Group gap="sm">
+        <Group h="100%" px="md" justify="space-between" wrap="nowrap" gap="xs">
+          <Group gap="xs" wrap="nowrap" style={{ minWidth: 0 }}>
             <Burger opened={drawerOpened} onClick={toggleDrawer} hiddenFrom="sm" size="sm" />
-            <Badge variant="light" radius="sm" size="md">GO-AI</Badge>
-            <Text size="sm" fw={600}>Studio</Text>
+            <Badge variant="light" radius="sm" size="md" style={{ flexShrink: 0 }}>GO-AI</Badge>
+            <Text size="sm" fw={600} truncate="end">Studio</Text>
           </Group>
           <AccountsNavButton onNavigate={closeDrawer} />
         </Group>
@@ -216,7 +222,7 @@ function WorkspaceRoutes() {
                   Reload view
                 </Button>
                 <Button component={Link} to="/" size="xs" variant="default" onClick={reset}>
-                  Go to Classic Studio
+                  Go to Editor
                 </Button>
               </Group>
             </Stack>

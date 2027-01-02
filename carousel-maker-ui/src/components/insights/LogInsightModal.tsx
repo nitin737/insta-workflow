@@ -173,6 +173,9 @@ export default function LogInsightModal({
                 </option>
               ))}
             </NativeSelect>
+            <Text size="xs" c="dimmed">
+              Shows published jobs from the 20 most recent items.
+            </Text>
           </div>
 
           <div className="insights-field">

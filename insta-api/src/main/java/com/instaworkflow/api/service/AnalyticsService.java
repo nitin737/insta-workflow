@@ -378,10 +378,10 @@ public class AnalyticsService {
                 latestRows,
                 insight -> {
                     Job job = insight.getJobId() != null ? jobsById.get(insight.getJobId()) : null;
-                    if (job == null || isBlank(job.getMediaFormat())) {
+                    if (job == null) {
                         return "UNKNOWN";
                     }
-                    return job.getMediaFormat().trim().toUpperCase(Locale.ROOT);
+                    return MediaFormat.defaultIfNull(job.getMediaFormat());
                 });
 
         return new AnalyticsSummary(

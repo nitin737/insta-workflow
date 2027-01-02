@@ -64,7 +64,7 @@ export const getSlotMutationBlockedReason = (
   if (!isSlotActionBlockedByJobStatus(slot)) return null;
   const status = slot.job?.status;
   const verb = action === 'regenerate' ? 'regenerating' : 'skipping';
-  return `Linked job is ${status}. Manage or cancel it in Publish Queue before ${verb}.`;
+  return `Linked job is ${status}. Manage or cancel it in Queue before ${verb}.`;
 };
 
 export const formatShortDeckLabel = (fmt: DeckFormat): string =>

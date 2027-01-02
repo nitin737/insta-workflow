@@ -1153,7 +1153,7 @@ export function useAutoQueueController(options: UseAutoQueueControllerOptions = 
         setTimezone(saved.timezone);
         setBrandKitId(saved.brandKitId ?? '');
         setEnabled(saved.enabled);
-        setFeedbackNotice('Saved Daily Auto-Queue schedule.');
+        setFeedbackNotice('Saved Planner schedule.');
         void queryClient.invalidateQueries({ queryKey: AUTO_QUEUE_SLOTS_KEY });
       } catch (err) {
         reportError(err, 'Failed to save schedule.');
@@ -1534,7 +1534,7 @@ export function useAutoQueueController(options: UseAutoQueueControllerOptions = 
       setRotation((prev) =>
         prev.map((item, i) => (i === targetIdx ? { ...item, pillar: trimmed } : item)),
       );
-      setFeedbackNotice(`Applied Insights pick "${trimmed}" to rotation step #${targetIdx + 1}.`);
+      setFeedbackNotice(`Applied Analytics pick "${trimmed}" to rotation step #${targetIdx + 1}.`);
     },
     [activeSchedule?.rotationCursor, rotation.length],
   );

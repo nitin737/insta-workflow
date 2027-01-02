@@ -370,7 +370,7 @@ export default function PublishToInstagramAction({
                   <div>
                     <div className="publish-success-title">
                       Uploaded {result.imageUrls.length}{' '}
-                      {result.imageUrls.length === 1 ? 'slide' : 'slides'} to Publish Queue
+                      {result.imageUrls.length === 1 ? 'slide' : 'slides'} to Queue
                     </div>
                     <div className="publish-success-meta">
                       Job ID: <code>{result.jobId}</code>
@@ -405,7 +405,7 @@ export default function PublishToInstagramAction({
 
                 <div className="publish-modal-footer">
                   <Button variant="default" size="sm" onClick={closeModal}>
-                    Stay in Studio
+                    Stay in Editor
                   </Button>
                   <Button
                     component={Link}
@@ -415,7 +415,7 @@ export default function PublishToInstagramAction({
                     onClick={closeModal}
                     rightSection={<ArrowRight size={15} aria-hidden="true" />}
                   >
-                    Open in Publish Queue
+                    Open in Queue
                   </Button>
                 </div>
               </div>

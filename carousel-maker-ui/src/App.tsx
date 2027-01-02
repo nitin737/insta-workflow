@@ -905,6 +905,7 @@ export default function App() {
   return (
     <>
       <Header
+        title="Editor"
         onExportBundle={handleExportBundle}
         exportingFormat={exportingFormat}
         exportedFormat={exportedFormat}

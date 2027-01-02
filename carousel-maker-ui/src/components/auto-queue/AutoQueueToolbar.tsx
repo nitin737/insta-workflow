@@ -78,7 +78,7 @@ export default function AutoQueueToolbar({
           }}
           variant="pills"
         >
-          <Tabs.List className="aq-subtabs" aria-label="Auto-Queue Views">
+          <Tabs.List className="aq-subtabs" aria-label="Planner Views">
             <Tabs.Tab
               value="inbox"
               id={AUTO_QUEUE_TAB_IDS.inbox}
