@@ -1,7 +1,7 @@
 ---
 title: "Studio and Auto-Queue UI for Threads"
 ticket: 3
-status: built
+status: done
 interactive: true
 review: medium
 baseline_revision: "a0258997ed8311ac6f1d36e7caddcbfb1d2dabaa"

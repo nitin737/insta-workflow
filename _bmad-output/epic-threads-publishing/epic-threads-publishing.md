@@ -1,7 +1,7 @@
 ---
 type: epic
 title: "Threads publishing and auto-generated text posts"
-status: in-progress
+status: done
 covers: []
 okrs: ["OKR-1", "OKR-2", "OKR-3", "OKR-4"]
 invariants: ["INV-1", "INV-2", "INV-3", "INV-4", "INV-5", "INV-6"]

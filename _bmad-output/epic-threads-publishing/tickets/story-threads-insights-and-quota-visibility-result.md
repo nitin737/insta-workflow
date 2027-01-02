@@ -1,7 +1,7 @@
 ---
 title: "Threads insights and publishing quota visibility"
 ticket: 4
-status: built
+status: done
 interactive: true
 review: medium
 baseline_revision: "6fbe8b1d61917298834935c5042b815a459eed58"

@@ -1,7 +1,7 @@
 ---
 title: "Auto-generated standalone Threads text posts (Threads Auto-Queue)"
 ticket: 2
-status: built
+status: done
 interactive: true
 review: medium
 baseline_revision: "4c6ae902f24b010ee0299d4b366005794b861a40"
