@@ -1,7 +1,7 @@
 ---
 title: "Latest-snapshot KPIs, Collect Now, and metric breakdowns"
 ticket: "1"
-status: built
+status: done
 interactive: true
 review: "medium"
 baseline_revision: "40d2df7da050354ad75e4470bba439430a1309f4"

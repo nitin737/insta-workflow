@@ -1,6 +1,7 @@
 ---
 type: epic
 title: "Insights Raw Metrics, Per-Post Explorer, Trends & Manual Logging"
+status: done
 covers: []
 okrs: ["OKR-1", "OKR-2", "OKR-3"]
 invariants: ["INV-1", "INV-2", "INV-3", "INV-4", "INV-5", "INV-6", "INV-7"]

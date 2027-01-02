@@ -1,7 +1,7 @@
 ---
 title: "Per-post performance explorer linked to Queue"
 ticket: "2"
-status: built
+status: done
 interactive: true
 review: "medium"
 baseline_revision: "01c80a0f2a6923be2c07cf6c1bea1c3b94748500"

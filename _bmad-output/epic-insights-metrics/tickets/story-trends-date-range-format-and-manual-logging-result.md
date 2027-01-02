@@ -1,7 +1,7 @@
 ---
 title: "Trends, date-range filter, format split, and manual logging"
 ticket: "3"
-status: built
+status: done
 interactive: true
 review: "medium"
 baseline_revision: "1434739dbc6c8bc38244d96d59776d39b1dc6d4b"
