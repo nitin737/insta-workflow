@@ -18,6 +18,8 @@ public record AutoQueueScheduleResponse(
         int rotationCursor,
         Instant nextGenerateAt,
         List<Instant> nextSlotTimes,
+        boolean autoCrossPostToThreads,
+        UUID threadsAccountId,
         Instant createdAt,
         Instant updatedAt) {
 }

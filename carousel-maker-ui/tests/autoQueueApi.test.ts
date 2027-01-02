@@ -8,6 +8,7 @@ import {
   inventAutoQueueTopics,
   patchAutoQueueTopic,
   patchAutoQueueTopicStatus,
+  upsertAutoQueueSchedule,
 } from '../src/services/autoQueueApi.ts';
 
 const originalFetch = globalThis.fetch;
@@ -200,5 +201,42 @@ describe('autoQueueApi', () => {
     ];
     const partialPatches = computeTopicOrderSwapPatches(partialTie, 0, 1);
     assert.deepEqual(partialPatches, [{ topicId: 'a', sortOrder: 6 }]);
+  });
+
+  it('sends autoCrossPostToThreads and threadsAccountId in upsertAutoQueueSchedule', async () => {
+    let seenUrl = '';
+    let seenMethod = '';
+    let seenBody: unknown = null;
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      seenUrl = String(input);
+      seenMethod = init?.method ?? '';
+      seenBody = init?.body ? JSON.parse(String(init.body)) : null;
+      return new Response(
+        JSON.stringify({
+          id: 'sched-1',
+          autoCrossPostToThreads: true,
+          threadsAccountId: 'th-1',
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      );
+    }) as typeof fetch;
+
+    const payload = {
+      brandKitId: null,
+      enabled: true,
+      autoCrossPostToThreads: true,
+      threadsAccountId: 'th-1',
+      timezone: 'Asia/Kolkata',
+      slotTimes: ['09:00'],
+      generateAtTime: '20:00',
+      rotation: [{ pillar: 'Go Bites', tone: 'educational', deckFormat: 'TUTORIAL' as const, slideCount: 6 }],
+    };
+
+    const saved = await upsertAutoQueueSchedule('ig-1', payload, { baseUrl: 'http://localhost:8081/' });
+    assert.equal(seenUrl, 'http://localhost:8081/api/v1/auto-queue/schedules/ig-1');
+    assert.equal(seenMethod, 'PUT');
+    assert.deepEqual(seenBody, payload);
+    assert.equal(saved.autoCrossPostToThreads, true);
+    assert.equal(saved.threadsAccountId, 'th-1');
   });
 });

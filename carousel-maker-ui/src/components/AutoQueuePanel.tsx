@@ -565,6 +565,11 @@ export default function AutoQueuePanel(props: AutoQueuePanelProps = {}) {
             onOpenAccountsModal={() => c.openAccountsModal()}
             recommendedPillar={c.recommendedPillar}
             onApplyRecommendedPillar={c.handleApplyRecommendedPillarToRotation}
+            threadsAccounts={c.threadsAccounts}
+            autoCrossPostToThreads={c.autoCrossPostToThreads}
+            onChangeAutoCrossPostToThreads={c.setAutoCrossPostToThreads}
+            threadsAccountId={c.threadsAccountId}
+            onChangeThreadsAccountId={c.setThreadsAccountId}
           />
         </div>
       )}

@@ -148,6 +148,24 @@ describe('autoQueueHelpers', () => {
     };
     assert.equal(isScheduleDraftDirty({ ...base, slotTimesText: '18:00, 09:00' }, base), false);
     assert.equal(isScheduleDraftDirty({ ...base, generateAtTime: '21:00' }, base), true);
+    assert.equal(
+      isScheduleDraftDirty({ ...base, autoCrossPostToThreads: true }, base),
+      true,
+    );
+    assert.equal(
+      isScheduleDraftDirty(
+        { ...base, autoCrossPostToThreads: false, threadsAccountId: 'th-stale' },
+        base,
+      ),
+      false,
+    );
+    assert.equal(
+      isScheduleDraftDirty(
+        { ...base, autoCrossPostToThreads: true, threadsAccountId: 'th-2' },
+        { ...base, autoCrossPostToThreads: true, threadsAccountId: 'th-1' },
+      ),
+      true,
+    );
   });
 
   it('builds chronological broadcast matrix rows merging slots and configured Today/Tomorrow times', () => {

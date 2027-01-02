@@ -28,6 +28,8 @@ export interface AutoQueueSchedule {
   rotationCursor: number;
   nextGenerateAt: string;
   nextSlotTimes: string[];
+  autoCrossPostToThreads?: boolean;
+  threadsAccountId?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -40,6 +42,8 @@ export interface UpsertAutoQueueSchedulePayload {
   generateAtTime: string;
   rotation: RotationEntry[];
   rotationCursor?: number;
+  autoCrossPostToThreads?: boolean;
+  threadsAccountId?: string | null;
 }
 
 export interface AutoQueueTopic {

@@ -51,6 +51,12 @@ public class AutoQueueSchedule {
     @Column(name = "rotation_cursor", nullable = false)
     private int rotationCursor;
 
+    @Column(name = "auto_cross_post_to_threads", nullable = false)
+    private boolean autoCrossPostToThreads;
+
+    @Column(name = "threads_account_id")
+    private UUID threadsAccountId;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
@@ -88,6 +94,12 @@ public class AutoQueueSchedule {
 
     public int getRotationCursor() { return rotationCursor; }
     public void setRotationCursor(int rotationCursor) { this.rotationCursor = rotationCursor; }
+
+    public boolean isAutoCrossPostToThreads() { return autoCrossPostToThreads; }
+    public void setAutoCrossPostToThreads(boolean autoCrossPostToThreads) { this.autoCrossPostToThreads = autoCrossPostToThreads; }
+
+    public UUID getThreadsAccountId() { return threadsAccountId; }
+    public void setThreadsAccountId(UUID threadsAccountId) { this.threadsAccountId = threadsAccountId; }
 
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }

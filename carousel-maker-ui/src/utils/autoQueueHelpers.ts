@@ -729,6 +729,8 @@ export interface ScheduleDraftSnapshot {
   slotTimesText: string;
   generateAtTime: string;
   rotation: readonly RotationEntry[];
+  autoCrossPostToThreads?: boolean;
+  threadsAccountId?: string;
 }
 
 export const isScheduleDraftDirty = (
@@ -736,6 +738,10 @@ export const isScheduleDraftDirty = (
   baseline: ScheduleDraftSnapshot,
 ): boolean => {
   if (draft.enabled !== baseline.enabled) return true;
+  if (Boolean(draft.autoCrossPostToThreads) !== Boolean(baseline.autoCrossPostToThreads)) return true;
+  const draftThreadsId = draft.autoCrossPostToThreads ? (draft.threadsAccountId ?? '').trim() : '';
+  const baseThreadsId = baseline.autoCrossPostToThreads ? (baseline.threadsAccountId ?? '').trim() : '';
+  if (draftThreadsId !== baseThreadsId) return true;
   if (draft.brandKitId.trim() !== baseline.brandKitId.trim()) return true;
   if (draft.timezone.trim() !== baseline.timezone.trim()) return true;
   if (draft.generateAtTime.trim() !== baseline.generateAtTime.trim()) return true;

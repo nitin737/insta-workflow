@@ -20,4 +20,6 @@ public interface AutoQueueScheduleRepository extends JpaRepository<AutoQueueSche
     Optional<AutoQueueSchedule> findByIdAndTenantId(UUID id, Long tenantId);
 
     boolean existsByInstagramAccountId(UUID instagramAccountId);
+
+    boolean existsByThreadsAccountId(UUID threadsAccountId);
 }

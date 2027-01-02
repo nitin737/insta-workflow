@@ -32,6 +32,7 @@ import com.instaworkflow.api.repository.AutoQueueTopicRepository;
 import com.instaworkflow.api.repository.BrandKitRepository;
 import com.instaworkflow.api.repository.InstagramAccountRepository;
 import com.instaworkflow.api.repository.JobRepository;
+import com.instaworkflow.api.repository.ThreadsAccountRepository;
 import jakarta.annotation.PreDestroy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -82,6 +83,7 @@ public class AutoQueueService {
     private final InstagramAccountRepository accountRepository;
     private final BrandKitRepository brandKitRepository;
     private final JobRepository jobRepository;
+    private final ThreadsAccountRepository threadsAccountRepository;
     private final GenerationService generationService;
     private final GitHubMetadataService gitHubMetadataService;
     private final AutoQueueTopicInventionService topicInventionService;
@@ -101,6 +103,7 @@ public class AutoQueueService {
             InstagramAccountRepository accountRepository,
             BrandKitRepository brandKitRepository,
             JobRepository jobRepository,
+            ThreadsAccountRepository threadsAccountRepository,
             GenerationService generationService,
             GitHubMetadataService gitHubMetadataService,
             AutoQueueTopicInventionService topicInventionService,
@@ -114,6 +117,7 @@ public class AutoQueueService {
         this.accountRepository = accountRepository;
         this.brandKitRepository = brandKitRepository;
         this.jobRepository = jobRepository;
+        this.threadsAccountRepository = threadsAccountRepository;
         this.generationService = generationService;
         this.gitHubMetadataService = gitHubMetadataService;
         this.topicInventionService = topicInventionService;
@@ -144,12 +148,47 @@ public class AutoQueueService {
             Clock clock,
             long interJobDelayMs,
             Executor workerExecutor) {
+        this(
+                scheduleRepository,
+                topicRepository,
+                slotRepository,
+                accountRepository,
+                brandKitRepository,
+                jobRepository,
+                null,
+                generationService,
+                gitHubMetadataService,
+                topicInventionService,
+                notificationService,
+                instagramProperties,
+                clock,
+                interJobDelayMs,
+                workerExecutor);
+    }
+
+    public AutoQueueService(
+            AutoQueueScheduleRepository scheduleRepository,
+            AutoQueueTopicRepository topicRepository,
+            AutoQueueSlotRepository slotRepository,
+            InstagramAccountRepository accountRepository,
+            BrandKitRepository brandKitRepository,
+            JobRepository jobRepository,
+            ThreadsAccountRepository threadsAccountRepository,
+            GenerationService generationService,
+            GitHubMetadataService gitHubMetadataService,
+            AutoQueueTopicInventionService topicInventionService,
+            NotificationService notificationService,
+            InstagramProperties instagramProperties,
+            Clock clock,
+            long interJobDelayMs,
+            Executor workerExecutor) {
         this.scheduleRepository = scheduleRepository;
         this.topicRepository = topicRepository;
         this.slotRepository = slotRepository;
         this.accountRepository = accountRepository;
         this.brandKitRepository = brandKitRepository;
         this.jobRepository = jobRepository;
+        this.threadsAccountRepository = threadsAccountRepository;
         this.generationService = generationService;
         this.gitHubMetadataService = gitHubMetadataService;
         this.topicInventionService = topicInventionService;
@@ -201,6 +240,11 @@ public class AutoQueueService {
             }
         }
 
+        if (req.threadsAccountId() != null && threadsAccountRepository != null
+                && threadsAccountRepository.findByIdAndTenantId(req.threadsAccountId(), DEFAULT_TENANT_ID).isEmpty()) {
+            throw new IllegalArgumentException("Threads account '" + req.threadsAccountId() + "' was not found.");
+        }
+
         String timezone = (req.timezone() == null || req.timezone().isBlank())
                 ? DEFAULT_TIMEZONE
                 : req.timezone().trim();
@@ -229,6 +273,15 @@ public class AutoQueueService {
 
         schedule.setBrandKitId(brandKitId);
         schedule.setEnabled(req.enabled() != null ? req.enabled() : schedule.isEnabled());
+        boolean nextCrossPost = req.autoCrossPostToThreads() != null
+                ? req.autoCrossPostToThreads()
+                : schedule.isAutoCrossPostToThreads();
+        schedule.setAutoCrossPostToThreads(nextCrossPost);
+        if (!nextCrossPost) {
+            schedule.setThreadsAccountId(null);
+        } else if (req.autoCrossPostToThreads() != null || req.threadsAccountId() != null) {
+            schedule.setThreadsAccountId(req.threadsAccountId());
+        }
         schedule.setTimezone(timezone);
         schedule.setSlotTimesJson(writeJson(slotTimes));
         schedule.setGenerateAtTime(generateAtTime);
@@ -788,6 +841,19 @@ public class AutoQueueService {
 
         try {
             Job job = generationService.processGeneration(genRequest, DEFAULT_TENANT_ID);
+            if (schedule.isAutoCrossPostToThreads() && !"STORY".equalsIgnoreCase(job.getMediaFormat())) {
+                UUID resolvedThreadsAccountId = schedule.getThreadsAccountId();
+                if (resolvedThreadsAccountId == null && schedule.getBrandKitId() != null) {
+                    resolvedThreadsAccountId = brandKitRepository
+                            .findByIdAndTenantId(schedule.getBrandKitId(), DEFAULT_TENANT_ID)
+                            .map(BrandKitEntity::getThreadsAccountId)
+                            .orElse(null);
+                }
+                job.setPublishToThreads(true);
+                job.setThreadsAccountId(resolvedThreadsAccountId);
+                // Leave threadsStatus NULL until human approval (GenerationService.approveJob promotes it to PENDING).
+                job = jobRepository.save(job);
+            }
             slot.setJobId(job.getId());
             slot.setSlotState(AutoQueueSlotState.QUEUED);
             slot.setErrorCode(null);
@@ -915,6 +981,8 @@ public class AutoQueueService {
                 s.getRotationCursor(),
                 nextGenerateAt,
                 nextSlotTimes,
+                s.isAutoCrossPostToThreads(),
+                s.getThreadsAccountId(),
                 s.getCreatedAt(),
                 s.getUpdatedAt());
     }

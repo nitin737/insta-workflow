@@ -6,6 +6,7 @@ import com.instaworkflow.api.dto.ThreadsAccountResponse;
 import com.instaworkflow.api.entity.InstagramAccountDerivedStatus;
 import com.instaworkflow.api.entity.InstagramAccountStoredStatus;
 import com.instaworkflow.api.entity.ThreadsAccount;
+import com.instaworkflow.api.repository.AutoQueueScheduleRepository;
 import com.instaworkflow.api.repository.BrandKitRepository;
 import com.instaworkflow.api.repository.JobRepository;
 import com.instaworkflow.api.repository.ThreadsAccountRepository;
@@ -37,6 +38,7 @@ public class ThreadsAccountService {
     private final JobRepository jobRepository;
     private final ThreadsAutoQueueScheduleRepository scheduleRepository;
     private final ThreadsAutoQueueTopicRepository topicRepository;
+    private final AutoQueueScheduleRepository autoQueueScheduleRepository;
     private final ThreadsTokenCryptoService cryptoService;
     private final Clock clock;
 
@@ -47,8 +49,17 @@ public class ThreadsAccountService {
             JobRepository jobRepository,
             ThreadsAutoQueueScheduleRepository scheduleRepository,
             ThreadsAutoQueueTopicRepository topicRepository,
+            AutoQueueScheduleRepository autoQueueScheduleRepository,
             ThreadsTokenCryptoService cryptoService) {
-        this(accountRepository, brandKitRepository, jobRepository, scheduleRepository, topicRepository, cryptoService, Clock.systemUTC());
+        this(
+                accountRepository,
+                brandKitRepository,
+                jobRepository,
+                scheduleRepository,
+                topicRepository,
+                autoQueueScheduleRepository,
+                cryptoService,
+                Clock.systemUTC());
     }
 
     public ThreadsAccountService(
@@ -57,7 +68,7 @@ public class ThreadsAccountService {
             JobRepository jobRepository,
             ThreadsTokenCryptoService cryptoService,
             Clock clock) {
-        this(accountRepository, brandKitRepository, jobRepository, null, null, cryptoService, clock);
+        this(accountRepository, brandKitRepository, jobRepository, null, null, null, cryptoService, clock);
     }
 
     public ThreadsAccountService(
@@ -68,11 +79,32 @@ public class ThreadsAccountService {
             ThreadsAutoQueueTopicRepository topicRepository,
             ThreadsTokenCryptoService cryptoService,
             Clock clock) {
+        this(
+                accountRepository,
+                brandKitRepository,
+                jobRepository,
+                scheduleRepository,
+                topicRepository,
+                null,
+                cryptoService,
+                clock);
+    }
+
+    public ThreadsAccountService(
+            ThreadsAccountRepository accountRepository,
+            BrandKitRepository brandKitRepository,
+            JobRepository jobRepository,
+            ThreadsAutoQueueScheduleRepository scheduleRepository,
+            ThreadsAutoQueueTopicRepository topicRepository,
+            AutoQueueScheduleRepository autoQueueScheduleRepository,
+            ThreadsTokenCryptoService cryptoService,
+            Clock clock) {
         this.accountRepository = accountRepository;
         this.brandKitRepository = brandKitRepository;
         this.jobRepository = jobRepository;
         this.scheduleRepository = scheduleRepository;
         this.topicRepository = topicRepository;
+        this.autoQueueScheduleRepository = autoQueueScheduleRepository;
         this.cryptoService = cryptoService;
         this.clock = clock != null ? clock : Clock.systemUTC();
     }
@@ -248,9 +280,10 @@ public class ThreadsAccountService {
         if (brandKitRepository.existsByThreadsAccountId(id)
                 || jobRepository.existsByThreadsAccountId(id)
                 || (scheduleRepository != null && scheduleRepository.existsByThreadsAccountId(id))
-                || (topicRepository != null && topicRepository.existsByThreadsAccountId(id))) {
+                || (topicRepository != null && topicRepository.existsByThreadsAccountId(id))
+                || (autoQueueScheduleRepository != null && autoQueueScheduleRepository.existsByThreadsAccountId(id))) {
             throw new ConflictException(
-                    "Threads account '" + id + "' cannot be deleted while referenced by a Brand Kit, Job, or Threads Auto-Queue schedule/topic.");
+                    "Threads account '" + id + "' cannot be deleted while referenced by a Brand Kit, Job, or Auto-Queue schedule/topic.");
         }
 
         try {

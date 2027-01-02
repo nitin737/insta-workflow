@@ -11,6 +11,11 @@ import {
   type DeckFormat,
 } from '../services/instaApi';
 import {
+  THREADS_ACCOUNTS_QUERY_KEY,
+  fetchThreadsAccounts,
+  type ThreadsAccount,
+} from '../services/threadsApi';
+import {
   createAutoQueueTopics,
   deleteAutoQueueTopic,
   fetchAutoQueueSchedules,
@@ -96,6 +101,7 @@ export const AUTO_QUEUE_TONE_CHOICES = [
 const EMPTY_SCHEDULES: AutoQueueSchedule[] = [];
 const EMPTY_SLOTS: AutoQueueSlot[] = [];
 const EMPTY_TOPICS: AutoQueueTopic[] = [];
+const EMPTY_THREADS_ACCOUNTS: ThreadsAccount[] = [];
 
 export type AutoQueueSubTab = 'inbox' | 'backlog' | 'schedule';
 export type AutoQueuePendingNav =
@@ -117,6 +123,8 @@ const createBaselineSnapshot = (schedule: AutoQueueSchedule | null): ScheduleDra
     return {
       enabled: schedule.enabled,
       brandKitId: schedule.brandKitId ?? '',
+      autoCrossPostToThreads: Boolean(schedule.autoCrossPostToThreads),
+      threadsAccountId: schedule.threadsAccountId ?? '',
       timezone: schedule.timezone || DEFAULT_AUTO_QUEUE_TIMEZONE,
       slotTimesText: schedule.slotTimes.join(', '),
       generateAtTime: schedule.generateAtTime || DEFAULT_AUTO_QUEUE_GENERATE_AT,
@@ -128,6 +136,8 @@ const createBaselineSnapshot = (schedule: AutoQueueSchedule | null): ScheduleDra
   return {
     enabled: false,
     brandKitId: '',
+    autoCrossPostToThreads: false,
+    threadsAccountId: '',
     timezone: DEFAULT_AUTO_QUEUE_TIMEZONE,
     slotTimesText: DEFAULT_AUTO_QUEUE_SLOT_TIMES.join(', '),
     generateAtTime: DEFAULT_AUTO_QUEUE_GENERATE_AT,
@@ -282,6 +292,8 @@ export function useAutoQueueController(options: UseAutoQueueControllerOptions = 
   );
   const [enabled, setEnabled] = useState(false);
   const [brandKitId, setBrandKitId] = useState('');
+  const [autoCrossPostToThreads, setAutoCrossPostToThreads] = useState(false);
+  const [threadsAccountId, setThreadsAccountId] = useState('');
   const [timezone, setTimezone] = useState(DEFAULT_AUTO_QUEUE_TIMEZONE);
   const [slotTimesText, setSlotTimesText] = useState(DEFAULT_AUTO_QUEUE_SLOT_TIMES.join(', '));
   const [generateAtTime, setGenerateAtTime] = useState(DEFAULT_AUTO_QUEUE_GENERATE_AT);
@@ -361,7 +373,14 @@ export function useAutoQueueController(options: UseAutoQueueControllerOptions = 
     queryFn: ({ signal }) => fetchAutoQueueSchedules({ signal }),
   });
 
+  const threadsAccountsQuery = useQuery({
+    queryKey: THREADS_ACCOUNTS_QUERY_KEY,
+    queryFn: ({ signal }) => fetchThreadsAccounts({ signal }),
+    retry: false,
+  });
+
   const schedules = schedulesQuery.data ?? EMPTY_SCHEDULES;
+  const threadsAccounts = threadsAccountsQuery.data ?? EMPTY_THREADS_ACCOUNTS;
 
   const activeQueryTimeZone = useMemo(() => {
     if (slotFilterAccount !== 'ALL') {
@@ -474,6 +493,8 @@ export function useAutoQueueController(options: UseAutoQueueControllerOptions = 
     setBaselineSnapshot(snapshot);
     setEnabled(snapshot.enabled);
     setBrandKitId(snapshot.brandKitId);
+    setAutoCrossPostToThreads(Boolean(snapshot.autoCrossPostToThreads));
+    setThreadsAccountId(snapshot.threadsAccountId ?? '');
     setTimezone(snapshot.timezone);
     setSlotTimesText(snapshot.slotTimesText);
     setGenerateAtTime(snapshot.generateAtTime);
@@ -484,12 +505,23 @@ export function useAutoQueueController(options: UseAutoQueueControllerOptions = 
     () => ({
       enabled,
       brandKitId,
+      autoCrossPostToThreads,
+      threadsAccountId,
       timezone,
       slotTimesText,
       generateAtTime,
       rotation: stripRotationEditorIds(rotation),
     }),
-    [enabled, brandKitId, timezone, slotTimesText, generateAtTime, rotation],
+    [
+      enabled,
+      brandKitId,
+      autoCrossPostToThreads,
+      threadsAccountId,
+      timezone,
+      slotTimesText,
+      generateAtTime,
+      rotation,
+    ],
   );
 
   const schedDirty =
@@ -1134,6 +1166,8 @@ export function useAutoQueueController(options: UseAutoQueueControllerOptions = 
         const saved = await upsertAutoQueueSchedule(selectedAccountId, {
           brandKitId: brandKitId.trim() || null,
           enabled,
+          autoCrossPostToThreads,
+          threadsAccountId: autoCrossPostToThreads ? threadsAccountId.trim() || null : null,
           timezone: resolvedTimezone,
           slotTimes: parsedSlots,
           generateAtTime: generateAtTime.trim(),
@@ -1152,6 +1186,8 @@ export function useAutoQueueController(options: UseAutoQueueControllerOptions = 
         setGenerateAtTime(saved.generateAtTime);
         setTimezone(saved.timezone);
         setBrandKitId(saved.brandKitId ?? '');
+        setAutoCrossPostToThreads(Boolean(saved.autoCrossPostToThreads));
+        setThreadsAccountId(saved.threadsAccountId ?? '');
         setEnabled(saved.enabled);
         setFeedbackNotice('Saved Planner schedule.');
         void queryClient.invalidateQueries({ queryKey: AUTO_QUEUE_SLOTS_KEY });
@@ -1162,6 +1198,7 @@ export function useAutoQueueController(options: UseAutoQueueControllerOptions = 
       }
     },
     [
+      autoCrossPostToThreads,
       brandKitId,
       clearFeedback,
       enabled,
@@ -1171,6 +1208,7 @@ export function useAutoQueueController(options: UseAutoQueueControllerOptions = 
       rotation,
       selectedAccountId,
       slotTimesText,
+      threadsAccountId,
       timezone,
     ],
   );
@@ -1706,6 +1744,11 @@ export function useAutoQueueController(options: UseAutoQueueControllerOptions = 
     enabled,
     brandKitId,
     setBrandKitId,
+    threadsAccounts,
+    autoCrossPostToThreads,
+    setAutoCrossPostToThreads,
+    threadsAccountId,
+    setThreadsAccountId,
     timezone,
     setTimezone,
     slotTimesText,

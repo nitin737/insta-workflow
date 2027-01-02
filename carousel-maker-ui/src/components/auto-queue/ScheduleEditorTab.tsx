@@ -14,6 +14,7 @@ import {
 import { AUTO_QUEUE_TONE_CHOICES } from '../../hooks/useAutoQueueController';
 import type { AutoQueueSchedule } from '../../services/autoQueueApi';
 import { DECK_FORMATS, type DeckFormat, type InstagramAccount } from '../../services/instaApi';
+import type { ThreadsAccount } from '../../services/threadsApi';
 import type { BrandKit } from '../../utils/brandKitStore';
 import {
   formatInstantInZone,
@@ -65,6 +66,11 @@ export interface ScheduleEditorTabProps {
   onOpenAccountsModal: () => void;
   recommendedPillar?: string | null;
   onApplyRecommendedPillar?: (pillar: string) => void;
+  threadsAccounts?: readonly ThreadsAccount[];
+  autoCrossPostToThreads?: boolean;
+  onChangeAutoCrossPostToThreads?: (next: boolean) => void;
+  threadsAccountId?: string;
+  onChangeThreadsAccountId?: (id: string) => void;
 }
 
 const SLIDE_COUNT_MIN = 3;
@@ -115,6 +121,11 @@ export default function ScheduleEditorTab({
   onOpenAccountsModal,
   recommendedPillar,
   onApplyRecommendedPillar,
+  threadsAccounts = [],
+  autoCrossPostToThreads = false,
+  onChangeAutoCrossPostToThreads,
+  threadsAccountId = '',
+  onChangeThreadsAccountId,
 }: ScheduleEditorTabProps) {
   const [pendingTime, setPendingTime] = useState('');
   const [chipError, setChipError] = useState<string | null>(null);
@@ -282,6 +293,52 @@ export default function ScheduleEditorTab({
               onChange={(e) => onQuickToggleEnabled(e.currentTarget.checked)}
             />
           </div>
+
+          {onChangeAutoCrossPostToThreads && (
+            <div className="aq-toggle-row">
+              <div>
+                <div className="aq-toggle-title">Also cross-post to Threads</div>
+                <p className="aq-muted">
+                  Marks generated Instagram carousels for Threads cross-posting; nothing publishes
+                  until you approve each slot.
+                </p>
+              </div>
+              <Switch
+                aria-label="Also cross-post generated slots to Threads"
+                data-testid="aq-toggle-crosspost-threads"
+                checked={autoCrossPostToThreads}
+                onChange={(e) => onChangeAutoCrossPostToThreads(e.currentTarget.checked)}
+              />
+            </div>
+          )}
+
+          {onChangeAutoCrossPostToThreads && autoCrossPostToThreads && (
+            <div className="aq-field">
+              <label className="aq-label" htmlFor="aq-threads-account-select">
+                Threads Account Override (Optional)
+              </label>
+              <NativeSelect
+                id="aq-threads-account-select"
+                size="xs"
+                value={threadsAccountId}
+                onChange={(e) => onChangeThreadsAccountId?.(e.currentTarget.value)}
+                data-testid="aq-threads-account-select"
+              >
+                <option value="">Use Brand Kit / global default</option>
+                {threadsAccountId &&
+                  !threadsAccounts.some((acc) => acc.id === threadsAccountId) && (
+                    <option value={threadsAccountId}>
+                      Unavailable account ({threadsAccountId})
+                    </option>
+                  )}
+                {threadsAccounts.map((acc) => (
+                  <option key={acc.id} value={acc.id}>
+                    {acc.handle} ({acc.status.replace('_', ' ')})
+                  </option>
+                ))}
+              </NativeSelect>
+            </div>
+          )}
 
           <div className="aq-form-grid">
             <div className="aq-field">
