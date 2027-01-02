@@ -1,5 +1,7 @@
 import { useId, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { ActionIcon, Alert, Button, Checkbox, ColorInput, Modal, NativeSelect, Skeleton, Stack, TextInput } from '@mantine/core';
+import { useQuery } from '@tanstack/react-query';
+import { THREADS_ACCOUNTS_QUERY_KEY, fetchThreadsAccounts } from '../services/threadsApi';
 import {
   AlertTriangle,
   Check,
@@ -86,6 +88,7 @@ interface KitFormState {
   themePreset: BrandThemePreset;
   ctaFooter: string;
   instagramAccountId: string;
+  threadsAccountId: string;
   isDefault: boolean;
 }
 
@@ -103,6 +106,7 @@ const toFormState = (kit: BrandKit): KitFormState => ({
   themePreset: kit.themePreset ?? 'obsidian-bento',
   ctaFooter: kit.ctaFooter,
   instagramAccountId: kit.instagramAccountId ?? '',
+  threadsAccountId: kit.threadsAccountId ?? '',
   isDefault: kit.isDefault,
 });
 
@@ -139,9 +143,24 @@ export default function BrandKitBar({
   const bgStyleId = useId();
   const fontPairId = useId();
   const igAccountId = useId();
+  const threadsAccountSelectId = useId();
   const ctaId = useId();
   const defaultId = useId();
   const { accounts, accountsById, openAccountsModal } = useInstagramAccounts();
+  const threadsAccountsQuery = useQuery({
+    queryKey: THREADS_ACCOUNTS_QUERY_KEY,
+    queryFn: () => fetchThreadsAccounts(),
+    staleTime: 60_000,
+    retry: false,
+  });
+  const threadsAccounts = useMemo(
+    () => threadsAccountsQuery.data ?? [],
+    [threadsAccountsQuery.data],
+  );
+  const threadsAccountsById = useMemo(
+    () => new Map(threadsAccounts.map((acc) => [acc.id, acc])),
+    [threadsAccounts],
+  );
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isManageModalOpen, setIsManageModalOpen] = useState(false);
@@ -261,6 +280,7 @@ export default function BrandKitBar({
       themePreset: form.themePreset,
       ctaFooter: form.ctaFooter.trim() || DEFAULT_BRAND_KIT.ctaFooter,
       instagramAccountId: form.instagramAccountId.trim() ? form.instagramAccountId.trim() : null,
+      threadsAccountId: form.threadsAccountId.trim() ? form.threadsAccountId.trim() : null,
       isDefault: form.isDefault,
     };
 
@@ -1252,6 +1272,38 @@ export default function BrandKitBar({
                     }
                     return null;
                   })()}
+                </div>
+
+                <div className="publish-field">
+                  <NativeSelect
+                    id={threadsAccountSelectId}
+                    label="Linked Threads Account (optional)"
+                    size="xs"
+                    value={form.threadsAccountId}
+                    onChange={(e) =>
+                      setForm((prev) => ({ ...prev, threadsAccountId: e.target.value }))
+                    }
+                    disabled={isSaving}
+                    data-testid="select-brandkit-threads-account"
+                    data={[
+                      { value: '', label: 'None (unlinked)' },
+                      ...(form.threadsAccountId && !threadsAccountsById.has(form.threadsAccountId)
+                        ? [
+                            {
+                              value: form.threadsAccountId,
+                              label: `Linked Threads (${form.threadsAccountId.slice(0, 8)}) · offline/unavailable`,
+                            },
+                          ]
+                        : []),
+                      ...threadsAccounts.map((acc) => ({
+                        value: acc.id,
+                        label: `${formatAccountHandle(acc.handle, acc.id)}${acc.status !== 'ACTIVE' ? ` (${acc.status.replace('_', ' ')})` : ''}`,
+                      })),
+                    ]}
+                  />
+                  <span className="ig-token-helper">
+                    Default Threads account used when cross-posting jobs using this Brand Kit.
+                  </span>
                 </div>
 
                 <div className="publish-field">

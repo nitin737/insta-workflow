@@ -48,6 +48,7 @@ import {
   getTimeZoneShortLabel,
   isSameTimeZone,
 } from '../../utils/autoQueueTimezoneHelpers';
+import ThreadsTextSlotComposer from './ThreadsTextSlotComposer';
 import '../../styles/auto-queue-v2-inbox.css';
 
 export interface SlotBadgeProps {
@@ -346,6 +347,24 @@ export default function SlotReviewPane({
           )}
 
           <div className="aq-review-body">
+            {job && (job.mediaFormat || '').toUpperCase() === 'THREADS_TEXT' ? (
+              <div style={{ gridColumn: '1 / -1' }}>
+                <span className="aq-label">Topic</span>
+                <div className="aq-review-topic" style={{ marginBottom: 12 }}>
+                  {job.topic || 'Threads text post'}
+                </div>
+                <ThreadsTextSlotComposer
+                  jobId={job.jobId}
+                  initialText={job.threadsText ?? ''}
+                  readOnly={
+                    job.threadsStatus === 'PUBLISHING' ||
+                    job.threadsStatus === 'PUBLISHED'
+                  }
+                  onSaved={() => onAfterApprove?.()}
+                />
+              </div>
+            ) : (
+            <>
             <div>
               {isInFlight ? (
                 <div className="aq-slide-frame aq-skeleton aq-slide-placeholder">
@@ -466,6 +485,8 @@ export default function SlotReviewPane({
                 <p className="aq-muted">No job linked to this slot yet.</p>
               )}
             </div>
+            </>
+            )}
           </div>
         </>
       )}

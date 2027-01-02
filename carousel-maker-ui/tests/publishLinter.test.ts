@@ -13,6 +13,10 @@ import {
   getLongestLineLength,
   getWarningsForSlide,
   lintCarouselBeforePublish,
+  lintThreadsText,
+  countUniqueThreadsUrls,
+  THREADS_TEXT_MAX_CHARS,
+  THREADS_TEXT_MAX_URLS,
   normalizeHashtags,
 } from '../src/utils/publishLinter.ts';
 import {
@@ -432,5 +436,43 @@ describe('SLIDE_OVERFLOW rule and parity overflow helpers', () => {
       ),
       true,
     );
+  });
+});
+
+describe('lintThreadsText', () => {
+  it('accepts blank text when optional and rejects blank when required', () => {
+    const optional = lintThreadsText('   ', { requireNonBlank: false });
+    assert.equal(optional.isValid, true);
+    assert.equal(optional.charCount, 0);
+
+    const required = lintThreadsText('   ', { requireNonBlank: true });
+    assert.equal(required.isValid, false);
+    assert.equal(required.issues[0]?.code, 'EMPTY');
+  });
+
+  it('passes at exactly 500 chars and blocks at 501 chars', () => {
+    const exact = 'a'.repeat(THREADS_TEXT_MAX_CHARS);
+    assert.equal(lintThreadsText(exact).isValid, true);
+
+    const over = 'a'.repeat(THREADS_TEXT_MAX_CHARS + 1);
+    const res = lintThreadsText(over);
+    assert.equal(res.isValid, false);
+    assert.equal(res.charCount, 501);
+    assert.equal(res.issues[0]?.code, 'TOO_LONG');
+  });
+
+  it('deduplicates URLs case-insensitively and blocks > 5 unique URLs', () => {
+    assert.equal(
+      countUniqueThreadsUrls('https://A.dev/x. https://a.dev/x https://b.dev'),
+      2,
+    );
+    const five = Array.from({ length: THREADS_TEXT_MAX_URLS }, (_, i) => `https://ex${i}.dev`).join(' ');
+    assert.equal(lintThreadsText(five).isValid, true);
+
+    const six = `${five} https://ex5.dev`;
+    const res = lintThreadsText(six);
+    assert.equal(res.isValid, false);
+    assert.equal(res.uniqueUrlCount, 6);
+    assert.equal(res.issues[0]?.code, 'TOO_MANY_URLS');
   });
 });

@@ -11,6 +11,7 @@ import com.instaworkflow.api.service.ThreadsTextHelper;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.CrossOrigin;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -75,8 +76,17 @@ public class ThreadsPublishController {
             job.setThreadsAccountId(request.threadsAccountId());
         }
         job.setPublishToThreads(true);
-        job.setThreadsStatus(ThreadsPublishStatus.PENDING);
         job.setThreadsErrorMessage(null);
+
+        if (Boolean.TRUE.equals(request != null ? request.queueOnly() : null)) {
+            if (Boolean.TRUE.equals(request.markPending())) {
+                job.setThreadsStatus(ThreadsPublishStatus.PENDING);
+            }
+            jobRepository.save(job);
+            return ResponseEntity.ok(toResponse(job));
+        }
+
+        job.setThreadsStatus(ThreadsPublishStatus.PENDING);
         jobRepository.save(job);
 
         try {
@@ -113,6 +123,33 @@ public class ThreadsPublishController {
         return ResponseEntity.ok(toResponse(job));
     }
 
+    @PatchMapping("/{jobId}/threads-text")
+    public ResponseEntity<?> updateThreadsText(
+            @PathVariable UUID jobId,
+            @RequestBody(required = false) UpdateThreadsTextRequest request) {
+        Job job = jobRepository.findById(jobId).orElse(null);
+        if (job == null) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(Map.of("error", "Job '" + jobId + "' was not found."));
+        }
+        if (job.getThreadsStatus() == ThreadsPublishStatus.PUBLISHING
+                || job.getThreadsStatus() == ThreadsPublishStatus.PUBLISHED) {
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(Map.of("error", "Cannot edit Threads text while status is " + job.getThreadsStatus() + "."));
+        }
+        String rawText = request != null ? request.text() : null;
+        boolean requireNonBlank = "THREADS_TEXT".equalsIgnoreCase(job.getMediaFormat());
+        try {
+            ThreadsTextHelper.validateExplicitText(rawText, requireNonBlank);
+        } catch (IllegalArgumentException ex) {
+            return ResponseEntity.badRequest()
+                    .body(Map.of("error", SecretRedactor.redact(ex.getMessage())));
+        }
+        job.setThreadsText(rawText == null || rawText.isBlank() ? null : rawText.trim());
+        jobRepository.save(job);
+        return ResponseEntity.ok(toResponse(job));
+    }
+
     private Map<String, Object> toResponse(Job job) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("jobId", job.getId().toString());
@@ -128,5 +165,11 @@ public class ThreadsPublishController {
         return body;
     }
 
-    public record PublishThreadsRequest(UUID threadsAccountId, String text) {}
+    public record PublishThreadsRequest(
+            UUID threadsAccountId,
+            String text,
+            Boolean queueOnly,
+            Boolean markPending) {}
+
+    public record UpdateThreadsTextRequest(String text) {}
 }

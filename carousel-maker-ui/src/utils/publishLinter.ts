@@ -224,3 +224,84 @@ export const formatLintSummaryLabel = (warnings: readonly LintWarning[] | undefi
   if (count === 0) return '';
   return count === 1 ? '1 warning' : `${count} warnings`;
 };
+
+export const THREADS_TEXT_MAX_CHARS = 500;
+export const THREADS_TEXT_MAX_URLS = 5;
+
+export type ThreadsLintIssueCode = 'EMPTY' | 'TOO_LONG' | 'TOO_MANY_URLS';
+
+export interface ThreadsLintIssue {
+  code: ThreadsLintIssueCode;
+  severity: 'error' | 'warning';
+  message: string;
+}
+
+export interface ThreadsTextLintResult {
+  charCount: number;
+  maxChars: number;
+  uniqueUrlCount: number;
+  maxUrls: number;
+  isValid: boolean;
+  issues: ThreadsLintIssue[];
+}
+
+const THREADS_URL_RE = /https?:\/\/[^\s<>"')]+/gi;
+
+export const countUniqueThreadsUrls = (text: string): number => {
+  if (typeof text !== 'string' || !text.trim()) return 0;
+  const seen = new Set<string>();
+  const matches = text.match(THREADS_URL_RE);
+  if (!matches) return 0;
+  for (const raw of matches) {
+    const cleaned = raw.replace(/[.,;:!?]+$/, '').toLowerCase();
+    if (cleaned) seen.add(cleaned);
+  }
+  return seen.size;
+};
+
+/**
+ * Validates Threads post text against Meta's 500-char and 5 unique URL limits.
+ * Set `requireNonBlank = true` for standalone `THREADS_TEXT` posts.
+ */
+export const lintThreadsText = (
+  text: string,
+  options: { requireNonBlank?: boolean } = {},
+): ThreadsTextLintResult => {
+  const trimmed = typeof text === 'string' ? text.trim() : '';
+  const charCount = trimmed.length;
+  const uniqueUrlCount = countUniqueThreadsUrls(trimmed);
+  const issues: ThreadsLintIssue[] = [];
+
+  if (charCount === 0) {
+    if (options.requireNonBlank) {
+      issues.push({
+        code: 'EMPTY',
+        severity: 'error',
+        message: 'Threads post text cannot be empty.',
+      });
+    }
+  } else if (charCount > THREADS_TEXT_MAX_CHARS) {
+    issues.push({
+      code: 'TOO_LONG',
+      severity: 'error',
+      message: `Threads text is ${charCount} / ${THREADS_TEXT_MAX_CHARS} chars (Meta rejects > ${THREADS_TEXT_MAX_CHARS}).`,
+    });
+  }
+
+  if (uniqueUrlCount > THREADS_TEXT_MAX_URLS) {
+    issues.push({
+      code: 'TOO_MANY_URLS',
+      severity: 'error',
+      message: `${uniqueUrlCount} unique URLs exceeds Threads limit of ${THREADS_TEXT_MAX_URLS}.`,
+    });
+  }
+
+  return {
+    charCount,
+    maxChars: THREADS_TEXT_MAX_CHARS,
+    uniqueUrlCount,
+    maxUrls: THREADS_TEXT_MAX_URLS,
+    isValid: issues.every((i) => i.severity !== 'error'),
+    issues,
+  };
+};

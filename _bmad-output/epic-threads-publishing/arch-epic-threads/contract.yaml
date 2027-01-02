@@ -164,6 +164,27 @@ paths:
         '409':
           description: threadsStatus is not PUBLISH_FAILED
 
+  /api/v1/carousels/{jobId}/threads-text:
+    parameters:
+      - $ref: '#/components/parameters/JobId'
+    patch:
+      summary: Update draft Threads text without triggering publish
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateThreadsTextRequest'
+      responses:
+        '200':
+          description: Updated job Threads text
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Cannot edit Threads text while PUBLISHING or PUBLISHED
+
   /api/v1/threads-auto-queue/schedules:
     get:
       summary: List Threads Auto-Queue schedules
@@ -382,6 +403,13 @@ components:
       type: object
       properties:
         threadsAccountId: { type: [string, 'null'], format: uuid }
+        text: { type: [string, 'null'], maxLength: 500 }
+        queueOnly: { type: boolean, default: false }
+        markPending: { type: boolean, default: false }
+
+    UpdateThreadsTextRequest:
+      type: object
+      properties:
         text: { type: [string, 'null'], maxLength: 500 }
 
     ThreadsAutoQueueSchedule:

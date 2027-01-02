@@ -46,8 +46,10 @@ import type { SlideBlock } from '../types/carousel';
 import {
   formatLintSummaryLabel,
   lintCarouselBeforePublish,
+  lintThreadsText,
   type LintWarning,
 } from '../utils/publishLinter';
+import { publishJobToThreads } from '../services/threadsApi';
 import { getBrowserTimeZoneShortLabel } from '../utils/dateTime';
 import {
   getFormatChipVariant,
@@ -133,8 +135,11 @@ export default function PublishToInstagramAction({
   const [scheduledAt, setScheduledAt] = useState('');
   const [approveImmediately, setApproveImmediately] = useState(false);
   const [explicitAccountId, setExplicitAccountId] = useState('');
+  const [alsoPublishThreads, setAlsoPublishThreads] = useState(false);
+  const [threadsText, setThreadsText] = useState('');
   const [phase, setPhase] = useState<UploadPhase>('idle');
   const [error, setError] = useState<string | null>(null);
+  const [threadsFeedback, setThreadsFeedback] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const [result, setResult] = useState<CarouselJob | null>(null);
 
   const route = resolvePublishRoute({
@@ -162,6 +167,9 @@ export default function PublishToInstagramAction({
         })
       : lintWarnings;
 
+  const threadsLint = lintThreadsText(threadsText, { requireNonBlank: false });
+  const threadsBlocked = alsoPublishThreads && !isStory && !threadsLint.isValid;
+
   const openModal = () => {
     setTopic(defaultTopic.trim());
     setPillar(defaultPillar.trim() || DEFAULT_PILLAR);
@@ -171,8 +179,11 @@ export default function PublishToInstagramAction({
     setScheduledAt('');
     setApproveImmediately(false);
     setExplicitAccountId('');
+    setAlsoPublishThreads(false);
+    setThreadsText('');
     setPhase('idle');
     setError(null);
+    setThreadsFeedback(null);
     setResult(null);
     setIsOpen(true);
   };
@@ -192,6 +203,11 @@ export default function PublishToInstagramAction({
       setError(
         `Direct upload is limited to ${MAX_UPLOAD_SLIDES} slides (deck has ${totalSlides}). Remove extra slides or export ZIP/PDF instead.`,
       );
+      return;
+    }
+
+    if (threadsBlocked) {
+      setError(threadsLint.issues.map((i) => i.message).join(' '));
       return;
     }
 
@@ -274,6 +290,36 @@ export default function PublishToInstagramAction({
 
       setResult(createdJob);
       void queryClient.invalidateQueries({ queryKey: ['carousel-jobs'] });
+
+      if (alsoPublishThreads && !isStory) {
+        const deferPublish = !approveImmediately || Boolean(normalizedSchedule);
+        try {
+          const threadsRes = await publishJobToThreads(createdJob.jobId, {
+            threadsAccountId: activeBrandKit?.threadsAccountId ?? null,
+            text: threadsText.trim() || null,
+            queueOnly: deferPublish,
+            markPending: approveImmediately && Boolean(normalizedSchedule),
+          });
+          setThreadsFeedback({
+            kind: threadsRes.threadsStatus === 'PUBLISH_FAILED' ? 'err' : 'ok',
+            text: deferPublish
+              ? approveImmediately
+                ? 'Threads cross-post queued for the scheduled time.'
+                : 'Threads cross-post attached — approve the job in Queue to publish.'
+              : threadsRes.threadsDryRun
+                ? 'Threads dry-run validated payload (threads_publish skipped).'
+                : `Threads status: ${threadsRes.threadsStatus ?? 'PENDING'}.`,
+          });
+          void queryClient.invalidateQueries({ queryKey: ['carousel-jobs'] });
+        } catch (threadsErr: unknown) {
+          setThreadsFeedback({
+            kind: 'err',
+            text: `Instagram upload succeeded, but Threads queueing failed: ${
+              threadsErr instanceof Error ? threadsErr.message : 'Unexpected error.'
+            } Open in Queue to retry Threads without re-uploading.`,
+          });
+        }
+      }
     } catch (err: unknown) {
       if (err instanceof InstaApiError || err instanceof Error) {
         setError(err.message);
@@ -400,6 +446,24 @@ export default function PublishToInstagramAction({
                     Stored image URLs are not public <code>https://</code> URLs. Enable{' '}
                     <code>USE_CLOUDINARY=true</code> on <code>insta-api</code> before publishing
                     to Instagram.
+                  </Alert>
+                )}
+
+                {threadsFeedback && (
+                  <Alert
+                    variant="light"
+                    color={threadsFeedback.kind === 'err' ? 'yellow' : 'teal'}
+                    icon={
+                      threadsFeedback.kind === 'err' ? (
+                        <AlertTriangle size={16} aria-hidden="true" />
+                      ) : (
+                        <CheckCircle2 size={16} aria-hidden="true" />
+                      )
+                    }
+                    role={threadsFeedback.kind === 'err' ? 'alert' : 'status'}
+                    data-testid="publish-threads-feedback"
+                  >
+                    {threadsFeedback.text}
                   </Alert>
                 )}
 
@@ -670,6 +734,36 @@ export default function PublishToInstagramAction({
                   disabled={isBusy}
                 />
 
+                <div className="publish-field" data-testid="publish-threads-section">
+                  <Checkbox
+                    size="xs"
+                    label="Also publish to Threads"
+                    checked={!isStory && alsoPublishThreads}
+                    disabled={isBusy || isStory}
+                    onChange={(e) => setAlsoPublishThreads(e.currentTarget.checked)}
+                    data-testid="toggle-publish-threads"
+                  />
+                  {isStory ? (
+                    <span className="ig-token-helper">
+                      STORY (9:16) format is not supported on Meta Threads.
+                    </span>
+                  ) : alsoPublishThreads ? (
+                    <>
+                      <Textarea
+                        size="xs"
+                        rows={3}
+                        label={`Threads Text Override (${threadsLint.charCount} / ${threadsLint.maxChars} · ${threadsLint.uniqueUrlCount}/${threadsLint.maxUrls} URLs)`}
+                        value={threadsText}
+                        disabled={isBusy}
+                        onChange={(e) => setThreadsText(e.currentTarget.value)}
+                        placeholder="Optional — leave blank to derive <= 500-char summary from Instagram caption"
+                        error={!threadsLint.isValid ? threadsLint.issues.map((i) => i.message).join(' ') : undefined}
+                        data-testid="input-publish-threads-text"
+                      />
+                    </>
+                  ) : null}
+                </div>
+
                 <div className="publish-modal-footer">
                   <Button variant="default" size="sm" onClick={closeModal} disabled={isBusy}>
                     Cancel
@@ -678,7 +772,7 @@ export default function PublishToInstagramAction({
                     type="submit"
                     variant="filled"
                     size="sm"
-                    disabled={isBusy || exceedsUploadCap}
+                    disabled={isBusy || exceedsUploadCap || threadsBlocked}
                     aria-busy={isBusy}
                     loading={isBusy}
                     leftSection={!isBusy ? <Send size={15} aria-hidden="true" /> : undefined}

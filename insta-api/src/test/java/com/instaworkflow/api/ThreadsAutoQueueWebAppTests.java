@@ -286,5 +286,57 @@ class ThreadsAutoQueueWebAppTests {
         mockMvc.perform(post("/api/v1/threads-auto-queue/slots/" + slotId + "/skip"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.slotState", is("SKIPPED")));
+
+        // 10. BrandKit persists threadsAccountId and PATCH /threads-text validates 500-char limit
+        String kitId = "kit-threads-" + UUID.randomUUID();
+        mockMvc.perform(put("/api/v1/brand-kits/" + kitId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "name": "Threads Brand",
+                                  "handle": "@threads_brand",
+                                  "threadsAccountId": "%s"
+                                }
+                                """.formatted(account.getId())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.threadsAccountId", is(account.getId().toString())));
+
+        mockMvc.perform(delete("/api/v1/brand-kits/" + kitId))
+                .andExpect(status().isNoContent());
+
+        Job draftJob = new Job("Editable draft", JobStatus.COMPLETED);
+        draftJob.setTenantId(1L);
+        draftJob.setThreadsAccountId(account.getId());
+        draftJob.setMediaFormat("THREADS_TEXT");
+        draftJob.setPublishToThreads(true);
+        draftJob.setThreadsText("Initial draft");
+        draftJob = jobRepository.saveAndFlush(draftJob);
+
+        mockMvc.perform(patch("/api/v1/carousels/" + draftJob.getId() + "/threads-text")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"text\":\"Updated short Threads draft.\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.threadsText", is("Updated short Threads draft.")));
+
+        mockMvc.perform(patch("/api/v1/carousels/" + draftJob.getId() + "/threads-text")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"text\":\"" + "z".repeat(501) + "\"}"))
+                .andExpect(status().isBadRequest());
+
+        // queueOnly=true attaches Threads cross-post without running immediate publish
+        mockMvc.perform(post("/api/v1/carousels/" + draftJob.getId() + "/publish-threads")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"text\":\"Queued only draft.\",\"queueOnly\":true,\"markPending\":false}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.publishToThreads", is(true)))
+                .andExpect(jsonPath("$.threadsText", is("Queued only draft.")))
+                .andExpect(jsonPath("$.threadsStatus").doesNotExist());
+
+        draftJob.setThreadsStatus(com.instaworkflow.api.entity.ThreadsPublishStatus.PUBLISHED);
+        jobRepository.saveAndFlush(draftJob);
+        mockMvc.perform(patch("/api/v1/carousels/" + draftJob.getId() + "/threads-text")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"text\":\"Should conflict.\"}"))
+                .andExpect(status().isConflict());
     }
 }

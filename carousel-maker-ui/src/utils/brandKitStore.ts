@@ -96,6 +96,7 @@ export interface BrandKit {
   themePreset?: BrandThemePreset;
   ctaFooter: string;
   instagramAccountId?: string | null;
+  threadsAccountId?: string | null;
   isDefault: boolean;
   createdAt: string;
   updatedAt: string;
@@ -133,6 +134,7 @@ export interface CreateBrandKitInput {
   themePreset?: BrandThemePreset;
   ctaFooter?: string;
   instagramAccountId?: string | null;
+  threadsAccountId?: string | null;
   isDefault?: boolean;
 }
 
@@ -150,6 +152,7 @@ export interface UpdateBrandKitInput {
   themePreset?: BrandThemePreset;
   ctaFooter?: string;
   instagramAccountId?: string | null;
+  threadsAccountId?: string | null;
   isDefault?: boolean;
 }
 
@@ -457,6 +460,11 @@ export const buildNewBrandKitRecord = (
       typeof input.instagramAccountId === 'string' ? input.instagramAccountId.trim() : null;
     record.instagramAccountId = cleaned && cleaned.length > 0 ? cleaned : null;
   }
+  if (input.threadsAccountId !== undefined) {
+    const cleaned =
+      typeof input.threadsAccountId === 'string' ? input.threadsAccountId.trim() : null;
+    record.threadsAccountId = cleaned && cleaned.length > 0 ? cleaned : null;
+  }
 
   return record;
 };
@@ -490,6 +498,9 @@ export const buildDuplicateBrandKitRecord = (
   }
   if (source.instagramAccountId !== undefined) {
     copy.instagramAccountId = source.instagramAccountId;
+  }
+  if (source.threadsAccountId !== undefined) {
+    copy.threadsAccountId = source.threadsAccountId;
   }
   return copy;
 };
@@ -571,6 +582,11 @@ export const applyBrandKitUpdate = (
     const cleaned =
       typeof input.instagramAccountId === 'string' ? input.instagramAccountId.trim() : null;
     updated.instagramAccountId = cleaned && cleaned.length > 0 ? cleaned : null;
+  }
+  if (input.threadsAccountId !== undefined) {
+    const cleaned =
+      typeof input.threadsAccountId === 'string' ? input.threadsAccountId.trim() : null;
+    updated.threadsAccountId = cleaned && cleaned.length > 0 ? cleaned : null;
   }
 
   return updated;
@@ -671,6 +687,21 @@ export const validateBrandKitRecord = (raw: unknown): BrandKit => {
     record.instagramAccountId = null;
   } else if (typeof raw.instagramAccountId === 'string' && raw.instagramAccountId.trim()) {
     record.instagramAccountId = raw.instagramAccountId.trim();
+  }
+  if (
+    raw.threadsAccountId !== undefined &&
+    raw.threadsAccountId !== null &&
+    typeof raw.threadsAccountId !== 'string'
+  ) {
+    throw new BrandKitStoreError(
+      'CORRUPT',
+      'Saved Brand Kit record contains an invalid threadsAccountId.',
+    );
+  }
+  if (raw.threadsAccountId === null) {
+    record.threadsAccountId = null;
+  } else if (typeof raw.threadsAccountId === 'string' && raw.threadsAccountId.trim()) {
+    record.threadsAccountId = raw.threadsAccountId.trim();
   }
 
   return record;

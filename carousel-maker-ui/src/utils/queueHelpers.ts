@@ -61,6 +61,12 @@ export interface CarouselJob {
   videoSizeBytes?: number | null;
   audioTrackId?: string | null;
   reelSpecJson?: string | null;
+  publishToThreads?: boolean;
+  threadsAccountId?: string | null;
+  threadsStatus?: string | null;
+  threadsText?: string | null;
+  threadsMediaId?: string | null;
+  threadsErrorMessage?: string | null;
 }
 
 export type QueueFilterKey =

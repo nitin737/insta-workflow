@@ -1,6 +1,8 @@
 import { useCallback, useMemo, useRef } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { SegmentedControl } from '@mantine/core';
 import AutoQueuePanel from '../components/AutoQueuePanel';
+import ThreadsAutoQueuePanel from '../components/auto-queue/ThreadsAutoQueuePanel';
 import {
   buildAutoQueueSearchParams,
   parseAutoQueueSearchParams,
@@ -10,6 +12,8 @@ import '../styles/auto-queue-v2-tz.css';
 
 export default function AutoQueuePage() {
   const [searchParams, setSearchParams] = useSearchParams();
+  const platform: 'instagram' | 'threads' =
+    searchParams.get('platform') === 'threads' ? 'threads' : 'instagram';
   const urlState = useMemo(() => parseAutoQueueSearchParams(searchParams), [searchParams]);
   const searchParamsRef = useRef(searchParams);
   searchParamsRef.current = searchParams;
@@ -36,15 +40,39 @@ export default function AutoQueuePage() {
             </p>
           </div>
         </div>
-        <Link to="/auto" className="aq-inline-route-link" data-testid="link-open-manual-generator">
-          Generate →
-        </Link>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+          <SegmentedControl
+            size="xs"
+            value={platform}
+            onChange={(val) => {
+              const next = val === 'threads' ? 'threads' : 'instagram';
+              const updated = new URLSearchParams(searchParamsRef.current);
+              if (next === 'threads') updated.set('platform', 'threads');
+              else updated.delete('platform');
+              searchParamsRef.current = updated;
+              setSearchParams(updated, { replace: false });
+            }}
+            data={[
+              { label: 'Instagram', value: 'instagram' },
+              { label: 'Threads', value: 'threads' },
+            ]}
+            aria-label="Planner platform switcher"
+            data-testid="aq-platform-switcher"
+          />
+          <Link to="/auto" className="aq-inline-route-link" data-testid="link-open-manual-generator">
+            Generate →
+          </Link>
+        </div>
       </header>
 
-      <AutoQueuePanel
-        urlState={urlState}
-        onUrlStateChange={handleUrlStateChange}
-      />
+      {platform === 'threads' ? (
+        <ThreadsAutoQueuePanel />
+      ) : (
+        <AutoQueuePanel
+          urlState={urlState}
+          onUrlStateChange={handleUrlStateChange}
+        />
+      )}
     </div>
   );
 }

@@ -7,6 +7,7 @@ import com.instaworkflow.api.dto.BrandThemePayload;
 import com.instaworkflow.api.entity.BrandKitEntity;
 import com.instaworkflow.api.repository.BrandKitRepository;
 import com.instaworkflow.api.repository.InstagramAccountRepository;
+import com.instaworkflow.api.repository.ThreadsAccountRepository;
 import com.instaworkflow.api.service.SecretRedactor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -44,14 +45,17 @@ public class BrandKitController {
 
     private final BrandKitRepository brandKitRepository;
     private final InstagramAccountRepository instagramAccountRepository;
+    private final ThreadsAccountRepository threadsAccountRepository;
     private final ObjectMapper objectMapper = new ObjectMapper()
             .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
 
     public BrandKitController(
             BrandKitRepository brandKitRepository,
-            InstagramAccountRepository instagramAccountRepository) {
+            InstagramAccountRepository instagramAccountRepository,
+            ThreadsAccountRepository threadsAccountRepository) {
         this.brandKitRepository = brandKitRepository;
         this.instagramAccountRepository = instagramAccountRepository;
+        this.threadsAccountRepository = threadsAccountRepository;
     }
 
     @GetMapping
@@ -185,6 +189,28 @@ public class BrandKitController {
             }
         }
 
+        boolean hasThreadsAccountId = root.has("threadsAccountId");
+        UUID resolvedThreadsAccountId = existing.map(BrandKitEntity::getThreadsAccountId).orElse(null);
+        if (hasThreadsAccountId) {
+            JsonNode threadsNode = root.get("threadsAccountId");
+            if (threadsNode.isNull()) {
+                resolvedThreadsAccountId = null;
+            } else if (!threadsNode.isTextual() || threadsNode.asText().isBlank()) {
+                return badRequest("Brand Kit 'threadsAccountId' must be a valid UUID or null.");
+            } else {
+                final UUID parsedThreadsId;
+                try {
+                    parsedThreadsId = UUID.fromString(threadsNode.asText().trim());
+                } catch (IllegalArgumentException ex) {
+                    return badRequest("Brand Kit 'threadsAccountId' must be a valid UUID or null.");
+                }
+                if (threadsAccountRepository.findByIdAndTenantId(parsedThreadsId, DEFAULT_TENANT_ID).isEmpty()) {
+                    return badRequest("Threads account '" + parsedThreadsId + "' was not found.");
+                }
+                resolvedThreadsAccountId = parsedThreadsId;
+            }
+        }
+
         if (existing.isEmpty() && brandKitRepository.existsById(id)) {
             return ResponseEntity.status(409).body(Map.of("error", "Brand Kit id is already in use."));
         }
@@ -220,6 +246,7 @@ public class BrandKitController {
         entity.setId(id);
         entity.setTenantId(DEFAULT_TENANT_ID);
         entity.setInstagramAccountId(resolvedInstagramAccountId);
+        entity.setThreadsAccountId(resolvedThreadsAccountId);
         entity.setVersion(version != null && version > 0 ? version : 1);
         entity.setName(name.trim());
         entity.setHandle(handle.trim());
@@ -342,6 +369,7 @@ public class BrandKitController {
             String ctaFooter,
             boolean isDefault,
             UUID instagramAccountId,
+            UUID threadsAccountId,
             String createdAt,
             String updatedAt) {
 
@@ -363,6 +391,7 @@ public class BrandKitController {
                     entity.getCtaFooter(),
                     entity.isDefault(),
                     entity.getInstagramAccountId(),
+                    entity.getThreadsAccountId(),
                     entity.getCreatedAt().toString(),
                     entity.getUpdatedAt().toString());
         }

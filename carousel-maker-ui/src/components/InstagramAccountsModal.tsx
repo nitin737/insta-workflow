@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react';
-import { ActionIcon, Button, Modal, Skeleton, Stack, TextInput } from '@mantine/core';
+import { ActionIcon, Button, Modal, SegmentedControl, Skeleton, Stack, TextInput } from '@mantine/core';
+import ThreadsAccountsSection from './ThreadsAccountsSection';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
@@ -135,6 +136,7 @@ export default function InstagramAccountsModal({
   const [editDisplayName, setEditDisplayName] = useState('');
   const [editExpiresAt, setEditExpiresAt] = useState('');
 
+  const [activePlatform, setActivePlatform] = useState<'instagram' | 'threads'>('instagram');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [rowErrors, setRowErrors] = useState<Record<string, { status: number; message: string }>>({});
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
@@ -187,6 +189,7 @@ export default function InstagramAccountsModal({
 
     if (initialRotateAccountId) {
       const target = accountsRef.current.find((acc) => acc.id === initialRotateAccountId);
+      setActivePlatform('instagram');
       setShowAddForm(false);
       clearAddTokenState();
       setRotateAccountId(initialRotateAccountId);
@@ -441,7 +444,7 @@ export default function InstagramAccountsModal({
         <div className="publish-modal-header">
           <div>
             <h2 id={titleId} className="publish-modal-title">
-              Instagram Accounts
+              Connected Accounts
             </h2>
             <p className="publish-modal-subtitle">
               Tokens are encrypted on the server and never saved in this browser.
@@ -451,13 +454,30 @@ export default function InstagramAccountsModal({
             variant="subtle"
             color="gray"
             onClick={handleClose}
-            aria-label="Close Instagram accounts dialog"
+            aria-label="Close accounts dialog"
             data-autofocus
           >
             <X size={18} aria-hidden="true" />
           </ActionIcon>
         </div>
 
+        <div style={{ padding: '0 20px 10px' }}>
+          <SegmentedControl
+            size="xs"
+            value={activePlatform}
+            onChange={(val) => setActivePlatform(val === 'threads' ? 'threads' : 'instagram')}
+            data={[
+              { label: 'Instagram', value: 'instagram' },
+              { label: 'Threads', value: 'threads' },
+            ]}
+            aria-label="Account platform"
+            data-testid="accounts-platform-switcher"
+          />
+        </div>
+
+        {activePlatform === 'threads' ? (
+          <ThreadsAccountsSection isOpen={isOpen && activePlatform === 'threads'} />
+        ) : (
         <div className="ig-accounts-body">
           <div className="ig-accounts-toolbar">
             <span className="ig-accounts-toolbar-meta">
@@ -991,6 +1011,7 @@ export default function InstagramAccountsModal({
             </span>
           </div>
         </div>
+        )}
     </Modal>
   );
 }

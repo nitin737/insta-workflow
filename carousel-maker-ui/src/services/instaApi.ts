@@ -748,6 +748,24 @@ export const validateCarouselJob = (raw: unknown): CarouselJob => {
   if (raw.reelSpecJson !== undefined) {
     job.reelSpecJson = asOptionalString(raw.reelSpecJson);
   }
+  if (typeof raw.publishToThreads === 'boolean') {
+    job.publishToThreads = raw.publishToThreads;
+  }
+  if (raw.threadsAccountId !== undefined) {
+    job.threadsAccountId = asOptionalString(raw.threadsAccountId);
+  }
+  if (raw.threadsStatus !== undefined) {
+    job.threadsStatus = asOptionalString(raw.threadsStatus);
+  }
+  if (raw.threadsText !== undefined) {
+    job.threadsText = asOptionalString(raw.threadsText);
+  }
+  if (raw.threadsMediaId !== undefined) {
+    job.threadsMediaId = asOptionalString(raw.threadsMediaId);
+  }
+  if (raw.threadsErrorMessage !== undefined) {
+    job.threadsErrorMessage = asOptionalString(raw.threadsErrorMessage);
+  }
   return job;
 };
 

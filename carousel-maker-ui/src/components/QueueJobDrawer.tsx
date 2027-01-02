@@ -49,6 +49,7 @@ import {
   type CarouselJob,
 } from '../utils/queueHelpers';
 import { useInstagramAccounts } from '../context/InstagramAccountsContext';
+import ThreadsCrossPostSection from './ThreadsCrossPostSection';
 import {
   classifyJobAccountLabel,
   getHealthStatusTone,
@@ -594,6 +595,8 @@ export default function QueueJobDrawer({
             </section>
           )}
 
+          <ThreadsCrossPostSection job={job} />
+
           {(onUnschedule || onRequestDelete) && (
             <section
               className="drawer-section drawer-danger-zone"
@@ -666,7 +669,7 @@ export default function QueueJobDrawer({
         </div>
 
         <div className="drawer-foot">
-          {job.status === 'APPROVED' && (
+          {job.status === 'APPROVED' && (job.mediaFormat || '').toUpperCase() !== 'THREADS_TEXT' && (
             <Button
               size="xs"
               variant="default"
