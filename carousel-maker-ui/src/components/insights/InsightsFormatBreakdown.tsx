@@ -9,7 +9,15 @@ interface InsightsFormatBreakdownProps {
   formatMetrics: Readonly<Record<string, GroupMetrics>> | undefined;
 }
 
-const FORMAT_ORDER = ['CAROUSEL', 'SINGLE_IMAGE', 'STORY', 'REEL', 'UNKNOWN'] as const;
+const FORMAT_ORDER = [
+  'CAROUSEL',
+  'SINGLE_IMAGE',
+  'STORY',
+  'REEL',
+  'THREADS_TEXT',
+  'THREADS',
+  'UNKNOWN',
+] as const;
 
 export default function InsightsFormatBreakdown({
   formatMetrics,

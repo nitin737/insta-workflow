@@ -11,7 +11,12 @@ import {
   RotateCcw,
   Search,
 } from 'lucide-react';
-import type { AnalyticsPostRow, InstagramAccount } from '../../services/instaApi';
+import type {
+  AnalyticsPlatform,
+  AnalyticsPostRow,
+  InstagramAccount,
+} from '../../services/instaApi';
+import type { ThreadsAccount } from '../../services/threadsApi';
 import { formatAccountHandle } from '../../utils/instagramAccountHelpers';
 import {
   ANALYTICS_MEDIA_FORMAT_OPTIONS,
@@ -27,6 +32,8 @@ import {
 interface InsightsPostExplorerProps {
   posts: readonly AnalyticsPostRow[];
   accountsById: ReadonlyMap<string, InstagramAccount>;
+  threadsAccountsById?: ReadonlyMap<string, ThreadsAccount>;
+  platformFilter?: AnalyticsPlatform;
   isLoading: boolean;
   isError: boolean;
   errorMessage?: string;
@@ -52,6 +59,8 @@ const SORT_HEADERS: ReadonlyArray<SortHeaderDef> = [
 export default function InsightsPostExplorer({
   posts,
   accountsById,
+  threadsAccountsById,
+  platformFilter = 'INSTAGRAM',
   isLoading,
   isError,
   errorMessage,
@@ -86,24 +95,36 @@ export default function InsightsPostExplorer({
   const effectiveToneFilter =
     toneFilter !== 'ALL' && toneOptions.includes(toneFilter) ? toneFilter : 'ALL';
 
+  const formatOptions = useMemo(
+    () =>
+      platformFilter === 'INSTAGRAM'
+        ? ANALYTICS_MEDIA_FORMAT_OPTIONS.filter((opt) => opt.value !== 'THREADS_TEXT')
+        : ANALYTICS_MEDIA_FORMAT_OPTIONS,
+    [platformFilter],
+  );
+  const effectiveFormatFilter =
+    formatFilter !== 'ALL' && formatOptions.some((opt) => opt.value === formatFilter)
+      ? formatFilter
+      : 'ALL';
+
   const visiblePosts = useMemo(
     () =>
       filterAndSortAnalyticsPosts(posts, {
         search,
         pillar: effectivePillarFilter,
         tone: effectiveToneFilter,
-        mediaFormat: formatFilter,
+        mediaFormat: effectiveFormatFilter,
         sortKey,
         sortDir,
       }),
-    [posts, search, effectivePillarFilter, effectiveToneFilter, formatFilter, sortKey, sortDir],
+    [posts, search, effectivePillarFilter, effectiveToneFilter, effectiveFormatFilter, sortKey, sortDir],
   );
 
   const hasActiveFilters =
     search.trim().length > 0 ||
     effectivePillarFilter !== 'ALL' ||
     effectiveToneFilter !== 'ALL' ||
-    formatFilter !== 'ALL';
+    effectiveFormatFilter !== 'ALL';
 
   const handleSort = (nextKey: AnalyticsPostSortKey) => {
     if (nextKey === sortKey) {
@@ -204,11 +225,11 @@ export default function InsightsPostExplorer({
             <NativeSelect
               id="insights-posts-format-select"
               size="xs"
-              value={formatFilter}
+              value={effectiveFormatFilter}
               onChange={(e) => setFormatFilter(e.currentTarget.value)}
               data-testid="insights-posts-filter-format"
             >
-              {ANALYTICS_MEDIA_FORMAT_OPTIONS.map((opt) => (
+              {formatOptions.map((opt) => (
                 <option key={opt.value} value={opt.value}>
                   {opt.label}
                 </option>
@@ -263,8 +284,12 @@ export default function InsightsPostExplorer({
 
         {!isLoading && !isError && posts.length === 0 && (
           <div className="insights-panel-empty" data-testid="insights-posts-empty">
-            No published post insights found for this account yet. Click <strong>Collect Now</strong>{' '}
-            after publishing to populate per-post metrics.
+            {platformFilter === 'THREADS'
+              ? 'No published Threads post insights found yet. Click '
+              : platformFilter === 'ALL'
+                ? 'No published post insights found across Instagram or Threads yet. Click '
+                : 'No published post insights found for this account yet. Click '}
+            <strong>Collect Now</strong> after publishing to populate per-post metrics.
           </div>
         )}
 
@@ -322,9 +347,16 @@ export default function InsightsPostExplorer({
               </thead>
               <tbody>
                 {visiblePosts.map((post) => {
-                  const account = post.instagramAccountId
-                    ? accountsById.get(post.instagramAccountId)
-                    : undefined;
+                  const isThreads = post.platform === 'THREADS';
+                  const account =
+                    !isThreads && post.instagramAccountId
+                      ? accountsById.get(post.instagramAccountId)
+                      : undefined;
+                  const threadsAccount =
+                    isThreads && post.threadsAccountId
+                      ? threadsAccountsById?.get(post.threadsAccountId)
+                      : undefined;
+                  const displayMediaId = isThreads ? post.threadsMediaId : post.instagramMediaId;
                   const safeThumb =
                     post.thumbnailUrl &&
                     isSafeExternalHttpUrl(post.thumbnailUrl) &&
@@ -333,10 +365,8 @@ export default function InsightsPostExplorer({
                       : null;
                   const isDeletedJobOrphan =
                     post.jobId !== null && post.topic === null && post.mediaFormat === null;
-                  const displayTitle =
-                    post.topic && post.topic.trim()
-                      ? post.topic
-                      : 'Orphaned insight';
+                  const hasTopic = Boolean(post.topic && post.topic.trim());
+                  const displayTitle = hasTopic ? post.topic!.trim() : 'Orphaned insight';
                   const formatBadge = formatMediaFormatLabel(post.mediaFormat);
                   return (
                     <tr key={post.id} data-testid={`insights-post-row-${post.id}`}>
@@ -364,12 +394,27 @@ export default function InsightsPostExplorer({
                           <div className="insights-post-meta">
                             <span
                               className={`insights-post-title${
-                                post.topic ? '' : ' is-orphan'
+                                hasTopic ? '' : ' is-orphan'
                               }`}
                             >
                               {displayTitle}
                             </span>
                             <div className="insights-post-chips">
+                              {(isThreads || platformFilter === 'ALL') && (
+                                <span
+                                  className={`insights-badge ${
+                                    isThreads ? 'insights-badge-emerald' : 'insights-badge-cyan'
+                                  } insights-count-badge`}
+                                  data-testid={`insights-post-platform-${post.id}`}
+                                >
+                                  {isThreads ? 'THREADS' : 'IG'}
+                                </span>
+                              )}
+                              {threadsAccount && (
+                                <span className="insights-badge insights-badge-neutral insights-count-badge">
+                                  {formatAccountHandle(threadsAccount.handle, threadsAccount.id)}
+                                </span>
+                              )}
                               {account && (
                                 <span className="insights-badge insights-badge-neutral insights-count-badge">
                                   {formatAccountHandle(account.handle, account.id)}
@@ -385,9 +430,17 @@ export default function InsightsPostExplorer({
                                   {post.tone}
                                 </span>
                               )}
-                              {!post.topic && post.instagramMediaId && (
+                              {!hasTopic && displayMediaId && (
                                 <span className="insights-post-sub">
-                                  ID: {post.instagramMediaId}
+                                  ID: {displayMediaId}
+                                </span>
+                              )}
+                              {hasTopic && isThreads && post.threadsMediaId && (
+                                <span
+                                  className="insights-post-sub"
+                                  data-testid={`insights-post-threads-media-id-${post.id}`}
+                                >
+                                  Threads ID: {post.threadsMediaId}
                                 </span>
                               )}
                             </div>

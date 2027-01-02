@@ -48,6 +48,7 @@ import {
   fetchDiscoveryPreview,
   getInstaApiBaseUrl,
   triggerDiscovery,
+  type AnalyticsPlatform,
   type AnalyticsPostRow,
   type AnalyticsSummary,
   type CarouselJob,
@@ -55,6 +56,11 @@ import {
   type DiscoveryCandidate,
   type TrendBucket,
 } from '../services/instaApi';
+import {
+  THREADS_ACCOUNTS_QUERY_KEY,
+  fetchThreadsAccounts,
+  type ThreadsAccount,
+} from '../services/threadsApi';
 import {
   DISCOVERY_PILLAR_SUGGESTIONS,
   DISCOVERY_QUICK_LANGS,
@@ -179,7 +185,9 @@ export default function InsightsPage() {
     status?: number;
   } | null>(null);
   const [queuedBatch, setQueuedBatch] = useState<CarouselJob[] | null>(null);
+  const [platformFilter, setPlatformFilter] = useState<AnalyticsPlatform>('INSTAGRAM');
   const [accountFilter, setAccountFilter] = useState<string>('ALL');
+  const [threadsAccountFilter, setThreadsAccountFilter] = useState<string>('ALL');
   const apiBaseUrl = getInstaApiBaseUrl();
   const {
     accounts,
@@ -188,8 +196,36 @@ export default function InsightsPage() {
     isError: isAccountsError,
     openAccountsModal,
   } = useInstagramAccounts();
-  const selectedAccountId = accountFilter !== 'ALL' ? accountFilter : null;
+  const threadsAccountsQuery = useQuery<ThreadsAccount[], Error>({
+    queryKey: THREADS_ACCOUNTS_QUERY_KEY,
+    queryFn: ({ signal }) => fetchThreadsAccounts({ signal }),
+    retry: false,
+  });
+  const threadsAccounts = useMemo(
+    () => threadsAccountsQuery.data ?? [],
+    [threadsAccountsQuery.data],
+  );
+  const threadsAccountsById = useMemo(() => {
+    const map = new Map<string, ThreadsAccount>();
+    for (const acc of threadsAccounts) {
+      map.set(acc.id, acc);
+    }
+    return map;
+  }, [threadsAccounts]);
+  const selectedAccountId =
+    platformFilter === 'INSTAGRAM' && accountFilter !== 'ALL' ? accountFilter : null;
   const selectedAccount = selectedAccountId ? accountsById.get(selectedAccountId) ?? null : null;
+  const selectedThreadsAccountId =
+    platformFilter === 'THREADS' && threadsAccountFilter !== 'ALL' ? threadsAccountFilter : null;
+  const selectedThreadsAccount = selectedThreadsAccountId
+    ? threadsAccountsById.get(selectedThreadsAccountId) ?? null
+    : null;
+  const activeScopeKey =
+    platformFilter === 'INSTAGRAM'
+      ? selectedAccountId ?? 'ALL'
+      : platformFilter === 'THREADS'
+        ? selectedThreadsAccountId ?? 'ALL'
+        : 'ALL';
   const { expired: expiredAccounts, expiringSoon: expiringSoonAccounts } = useMemo(
     () => splitAlertAccounts(accounts),
     [accounts],
@@ -207,6 +243,32 @@ export default function InsightsPage() {
     }
   }, [selectedAccountId, isAccountsLoading, isAccountsError, accountsById]);
 
+  useEffect(() => {
+    if (
+      selectedThreadsAccountId &&
+      !threadsAccountsQuery.isLoading &&
+      !threadsAccountsQuery.isError &&
+      !threadsAccountsById.has(selectedThreadsAccountId)
+    ) {
+      setThreadsAccountFilter('ALL');
+    }
+  }, [
+    selectedThreadsAccountId,
+    threadsAccountsQuery.isLoading,
+    threadsAccountsQuery.isError,
+    threadsAccountsById,
+  ]);
+
+  const handlePlatformChange = (nextPlatform: AnalyticsPlatform) => {
+    setPlatformFilter(nextPlatform);
+    if (nextPlatform !== 'INSTAGRAM') {
+      setAccountFilter('ALL');
+    }
+    if (nextPlatform !== 'THREADS') {
+      setThreadsAccountFilter('ALL');
+    }
+  };
+
   const dateWindow = useMemo(() => computeInsightsDateWindow(dateRange), [dateRange]);
   const windowQueryKey = dateWindow ? `${dateWindow.from}:${dateWindow.to}:${dateWindow.tz}` : 'ALL';
   const rangeLabel =
@@ -219,10 +281,12 @@ export default function InsightsPage() {
   };
 
   const summaryQuery = useQuery<AnalyticsSummary, Error>({
-    queryKey: [...ANALYTICS_SUMMARY_QUERY_KEY, selectedAccountId ?? 'ALL', windowQueryKey],
+    queryKey: [...ANALYTICS_SUMMARY_QUERY_KEY, platformFilter, activeScopeKey, windowQueryKey],
     queryFn: ({ signal }) =>
       fetchAnalyticsSummary({
+        platform: platformFilter,
         instagramAccountId: selectedAccountId,
+        threadsAccountId: selectedThreadsAccountId,
         from: dateWindow?.from,
         to: dateWindow?.to,
         tz: dateWindow?.tz,
@@ -232,10 +296,12 @@ export default function InsightsPage() {
   });
 
   const postsQuery = useQuery<AnalyticsPostRow[], Error>({
-    queryKey: [...ANALYTICS_POSTS_QUERY_KEY, selectedAccountId ?? 'ALL', windowQueryKey],
+    queryKey: [...ANALYTICS_POSTS_QUERY_KEY, platformFilter, activeScopeKey, windowQueryKey],
     queryFn: ({ signal }) =>
       fetchAnalyticsPosts({
+        platform: platformFilter,
         instagramAccountId: selectedAccountId,
+        threadsAccountId: selectedThreadsAccountId,
         from: dateWindow?.from,
         to: dateWindow?.to,
         tz: dateWindow?.tz,
@@ -245,10 +311,12 @@ export default function InsightsPage() {
   });
 
   const trendsQuery = useQuery<TrendBucket[], Error>({
-    queryKey: [...ANALYTICS_TRENDS_QUERY_KEY, selectedAccountId ?? 'ALL', windowQueryKey],
+    queryKey: [...ANALYTICS_TRENDS_QUERY_KEY, platformFilter, activeScopeKey, windowQueryKey],
     queryFn: ({ signal }) =>
       fetchAnalyticsTrends({
+        platform: platformFilter,
         instagramAccountId: selectedAccountId,
+        threadsAccountId: selectedThreadsAccountId,
         from: dateWindow?.from,
         to: dateWindow?.to,
         tz: dateWindow?.tz,
@@ -271,7 +339,7 @@ export default function InsightsPage() {
     onError: (err) => {
       setCollectResult(null);
       setCollectError(
-        err instanceof Error ? err.message : 'Failed to collect Instagram insights.',
+        err instanceof Error ? err.message : 'Failed to collect insights.',
       );
     },
   });
@@ -692,7 +760,26 @@ export default function InsightsPage() {
           )}
 
           <div className="insights-filter-bar">
-            {accounts.length > 0 && (
+            <div
+              className="insights-range-control"
+              role="group"
+              aria-label="Analytics platform filter"
+            >
+              <span className="ig-account-filter-label">Platform:</span>
+              <SegmentedControl
+                size="xs"
+                value={platformFilter}
+                onChange={(val) => handlePlatformChange(val as AnalyticsPlatform)}
+                data={[
+                  { value: 'INSTAGRAM', label: 'Instagram' },
+                  { value: 'THREADS', label: 'Threads' },
+                  { value: 'ALL', label: 'All' },
+                ]}
+                data-testid="insights-platform-filter"
+              />
+            </div>
+
+            {platformFilter === 'INSTAGRAM' && accounts.length > 0 && (
               <div
                 className="ig-account-filter-row"
                 role="group"
@@ -720,6 +807,45 @@ export default function InsightsPage() {
                         aria-pressed={isActive}
                         data-testid={`insights-account-filter-${acc.id}`}
                         onClick={() => setAccountFilter(acc.id)}
+                      >
+                        <span className={`ig-status-dot ig-status-dot--sm ig-status-dot--${tone}`} />
+                        <span>{formatAccountHandle(acc.handle, acc.id)}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {platformFilter === 'THREADS' && threadsAccounts.length > 0 && (
+              <div
+                className="ig-account-filter-row"
+                role="group"
+                aria-label="Filter insights by Threads account"
+                data-testid="insights-threads-account-filters"
+              >
+                <span className="ig-account-filter-label">Threads Account:</span>
+                <div className="ig-account-filter-pills">
+                  <button
+                    type="button"
+                    className={`queue-filter-pill${threadsAccountFilter === 'ALL' ? ' is-active' : ''}`}
+                    aria-pressed={threadsAccountFilter === 'ALL'}
+                    data-testid="insights-threads-account-filter-all"
+                    onClick={() => setThreadsAccountFilter('ALL')}
+                  >
+                    All
+                  </button>
+                  {threadsAccounts.map((acc) => {
+                    const isActive = threadsAccountFilter === acc.id;
+                    const tone = getHealthStatusTone(acc.status);
+                    return (
+                      <button
+                        key={acc.id}
+                        type="button"
+                        className={`queue-filter-pill${isActive ? ' is-active' : ''}`}
+                        aria-pressed={isActive}
+                        data-testid={`insights-threads-account-filter-${acc.id}`}
+                        onClick={() => setThreadsAccountFilter(acc.id)}
                       >
                         <span className={`ig-status-dot ig-status-dot--sm ig-status-dot--${tone}`} />
                         <span>{formatAccountHandle(acc.handle, acc.id)}</span>
@@ -802,7 +928,7 @@ export default function InsightsPage() {
               color="red"
               variant="light"
               icon={<AlertTriangle size={16} aria-hidden="true" />}
-              title="Could not collect Instagram insights"
+              title="Could not collect insights"
               role="alert"
               mb="md"
               data-testid="insights-collect-error"
@@ -937,13 +1063,35 @@ export default function InsightsPage() {
                   <h2 className="insights-empty-title">
                     {selectedAccount
                       ? `No post insights captured yet for ${formatAccountHandle(selectedAccount.handle, selectedAccount.id)}`
-                      : 'No post insights captured yet'}
+                      : selectedThreadsAccount
+                        ? `No Threads insights captured yet for ${formatAccountHandle(selectedThreadsAccount.handle, selectedThreadsAccount.id)}`
+                        : platformFilter === 'THREADS'
+                          ? 'No Threads post insights captured yet'
+                          : platformFilter === 'ALL'
+                            ? 'No Instagram or Threads insights captured yet'
+                            : 'No post insights captured yet'}
                   </h2>
                   <p className="insights-empty-desc">
-                    Once carousel metrics are recorded via{' '}
-                    <code>POST /api/v1/analytics/insights</code> or scheduled collection, pillar and
-                    tone engagement breakdowns will appear here. In the meantime, you can start in{' '}
-                    <strong>/auto</strong> using the default recommendation:{' '}
+                    {platformFilter === 'THREADS' ? (
+                      <>
+                        Once Threads post metrics are collected via <strong>Collect Now</strong> or
+                        scheduled collection, Threads engagement breakdowns will appear here.
+                      </>
+                    ) : platformFilter === 'ALL' ? (
+                      <>
+                        Once Instagram or Threads post metrics are collected via{' '}
+                        <strong>Collect Now</strong> or scheduled collection, combined engagement
+                        breakdowns will appear here.
+                      </>
+                    ) : (
+                      <>
+                        Once carousel metrics are recorded via{' '}
+                        <code>POST /api/v1/analytics/insights</code> or scheduled collection, pillar
+                        and tone engagement breakdowns will appear here.
+                      </>
+                    )}{' '}
+                    In the meantime, you can start in <strong>/auto</strong> using the default
+                    recommendation:{' '}
                     {hasPillarSamples
                       ? <strong>{summary.recommendedPillar}</strong>
                       : <strong>No performance-backed recommendation is available</strong>}
@@ -957,6 +1105,15 @@ export default function InsightsPage() {
                         onClick={() => setAccountFilter('ALL')}
                       >
                         Show All Accounts
+                      </Button>
+                    )}
+                    {selectedThreadsAccount && (
+                      <Button
+                        size="sm"
+                        variant="default"
+                        onClick={() => setThreadsAccountFilter('ALL')}
+                      >
+                        Show All Threads Accounts
                       </Button>
                     )}
                     <Button
@@ -1052,6 +1209,8 @@ export default function InsightsPage() {
           <InsightsPostExplorer
             posts={postsQuery.data ?? []}
             accountsById={accountsById}
+            threadsAccountsById={threadsAccountsById}
+            platformFilter={platformFilter}
             isLoading={postsQuery.isPending && !postsQuery.data}
             isError={postsQuery.isError}
             errorMessage={postsQuery.error?.message}

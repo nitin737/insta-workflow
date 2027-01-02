@@ -547,6 +547,8 @@ export interface AnalyticsPostFilterItem {
   saved: number;
   shares: number;
   engagementScore: number;
+  platform?: string | null;
+  threadsMediaId?: string | null;
 }
 
 export type AnalyticsPostSortKey =
@@ -574,6 +576,7 @@ export const ANALYTICS_MEDIA_FORMAT_OPTIONS = [
   { value: 'SINGLE_IMAGE', label: 'Single Image' },
   { value: 'STORY', label: 'Story' },
   { value: 'REEL', label: 'Reel' },
+  { value: 'THREADS_TEXT', label: 'Threads Text' },
 ] as const;
 
 export const formatMediaFormatLabel = (raw: string | null | undefined): string => {
@@ -586,6 +589,10 @@ export const formatMediaFormatLabel = (raw: string | null | undefined): string =
       return 'Story';
     case 'REEL':
       return 'Reel';
+    case 'THREADS_TEXT':
+      return 'Threads Text';
+    case 'THREADS':
+      return 'Threads';
     case 'UNKNOWN':
       return 'Unknown';
     default:
@@ -780,6 +787,8 @@ export const filterAndSortAnalyticsPosts = <T extends AnalyticsPostFilterItem>(
       const haystack = [
         post.topic ?? '',
         post.instagramMediaId ?? '',
+        post.threadsMediaId ?? '',
+        post.platform ?? '',
         post.pillar ?? '',
         post.tone ?? '',
       ]

@@ -1834,8 +1834,71 @@ export const validateCollectionResult = (raw: unknown): CollectionResult => {
   };
 };
 
+export type AnalyticsPlatform = 'INSTAGRAM' | 'THREADS' | 'ALL';
+
+const normalizeAnalyticsPlatform = (raw: string | null | undefined): AnalyticsPlatform | null => {
+  if (raw === undefined || raw === null) {
+    return null;
+  }
+  const normalized = raw.trim().toUpperCase();
+  if (!normalized) {
+    return null;
+  }
+  if (normalized === 'INSTAGRAM' || normalized === 'THREADS' || normalized === 'ALL') {
+    return normalized;
+  }
+  throw new InstaApiError(
+    `Invalid 'platform' value '${raw.trim()}'. Supported values: INSTAGRAM, THREADS, ALL.`,
+    'VALIDATION',
+  );
+};
+
+const appendAnalyticsScopeParams = (
+  params: URLSearchParams,
+  options: {
+    instagramAccountId?: string | null;
+    threadsAccountId?: string | null;
+    platform?: AnalyticsPlatform | string | null;
+  },
+): void => {
+  const instagramAccountId =
+    typeof options.instagramAccountId === 'string' ? options.instagramAccountId.trim() : '';
+  const threadsAccountId =
+    typeof options.threadsAccountId === 'string' ? options.threadsAccountId.trim() : '';
+  if (instagramAccountId && threadsAccountId) {
+    throw new InstaApiError(
+      "Cannot combine 'instagramAccountId' and 'threadsAccountId' in the same query.",
+      'VALIDATION',
+    );
+  }
+  const platform = normalizeAnalyticsPlatform(options.platform);
+  if (instagramAccountId && platform === 'THREADS') {
+    throw new InstaApiError(
+      "Cannot combine 'instagramAccountId' with platform=THREADS. Use 'threadsAccountId' instead.",
+      'VALIDATION',
+    );
+  }
+  if (threadsAccountId && platform === 'INSTAGRAM') {
+    throw new InstaApiError(
+      "Cannot combine 'threadsAccountId' with platform=INSTAGRAM. Use 'instagramAccountId' instead.",
+      'VALIDATION',
+    );
+  }
+  if (platform) {
+    params.set('platform', platform);
+  }
+  if (instagramAccountId) {
+    params.set('instagramAccountId', instagramAccountId);
+  }
+  if (threadsAccountId) {
+    params.set('threadsAccountId', threadsAccountId);
+  }
+};
+
 export interface FetchAnalyticsSummaryOptions extends QueueRequestOptions {
   instagramAccountId?: string | null;
+  threadsAccountId?: string | null;
+  platform?: AnalyticsPlatform | null;
   from?: string | null;
   to?: string | null;
   tz?: string | null;
@@ -1853,11 +1916,7 @@ export const fetchAnalyticsSummary = async (
     );
   }
   const params = new URLSearchParams();
-  const instagramAccountId =
-    typeof options.instagramAccountId === 'string' ? options.instagramAccountId.trim() : '';
-  if (instagramAccountId) {
-    params.set('instagramAccountId', instagramAccountId);
-  }
+  appendAnalyticsScopeParams(params, options);
   if (from && to) {
     params.set('from', from);
     params.set('to', to);
@@ -1910,6 +1969,9 @@ export interface AnalyticsPostRow {
   saved: number;
   shares: number;
   engagementScore: number;
+  platform?: 'INSTAGRAM' | 'THREADS';
+  threadsAccountId?: string | null;
+  threadsMediaId?: string | null;
 }
 
 export type AnalyticsPostSortField =
@@ -1924,6 +1986,8 @@ export type AnalyticsPostSortField =
 
 export interface FetchAnalyticsPostsOptions extends QueueRequestOptions {
   instagramAccountId?: string | null;
+  threadsAccountId?: string | null;
+  platform?: AnalyticsPlatform | null;
   pillar?: string | null;
   tone?: string | null;
   mediaFormat?: string | null;
@@ -1962,6 +2026,24 @@ export const validateAnalyticsPostRow = (raw: unknown): AnalyticsPostRow => {
       'INVALID_RESPONSE',
     );
   }
+  let platform: 'INSTAGRAM' | 'THREADS' | undefined;
+  if (raw.platform !== undefined && raw.platform !== null) {
+    if (typeof raw.platform !== 'string') {
+      throw new InstaApiError(
+        "API returned an unexpected analytics post row: 'platform' must be a string.",
+        'INVALID_RESPONSE',
+      );
+    }
+    const normalized = raw.platform.trim().toUpperCase();
+    if (normalized === 'INSTAGRAM' || normalized === 'THREADS') {
+      platform = normalized;
+    } else if (normalized) {
+      throw new InstaApiError(
+        `API returned an unexpected analytics post row: invalid 'platform' value '${raw.platform}'.`,
+        'INVALID_RESPONSE',
+      );
+    }
+  }
   return {
     id,
     jobId: asOptionalString(raw.jobId),
@@ -1981,6 +2063,13 @@ export const validateAnalyticsPostRow = (raw: unknown): AnalyticsPostRow => {
     saved: requireNonNegativeNumber(raw, 'saved'),
     shares: requireNonNegativeNumber(raw, 'shares'),
     engagementScore: requireNonNegativeNumber(raw, 'engagementScore'),
+    ...(platform !== undefined ? { platform } : {}),
+    ...(raw.threadsAccountId !== undefined
+      ? { threadsAccountId: asOptionalString(raw.threadsAccountId) }
+      : {}),
+    ...(raw.threadsMediaId !== undefined
+      ? { threadsMediaId: asOptionalString(raw.threadsMediaId) }
+      : {}),
   };
 };
 
@@ -2007,9 +2096,7 @@ export const fetchAnalyticsPosts = async (
   }
 
   const params = new URLSearchParams();
-  if (typeof options.instagramAccountId === 'string' && options.instagramAccountId.trim()) {
-    params.set('instagramAccountId', options.instagramAccountId.trim());
-  }
+  appendAnalyticsScopeParams(params, options);
   if (typeof options.pillar === 'string' && options.pillar.trim()) {
     params.set('pillar', options.pillar.trim());
   }
@@ -2060,6 +2147,8 @@ export interface TrendBucket {
 
 export interface FetchAnalyticsTrendsOptions extends QueueRequestOptions {
   instagramAccountId?: string | null;
+  threadsAccountId?: string | null;
+  platform?: AnalyticsPlatform | null;
   from?: string | null;
   to?: string | null;
   tz?: string | null;
@@ -2121,9 +2210,7 @@ export const fetchAnalyticsTrends = async (
     );
   }
   const params = new URLSearchParams();
-  if (typeof options.instagramAccountId === 'string' && options.instagramAccountId.trim()) {
-    params.set('instagramAccountId', options.instagramAccountId.trim());
-  }
+  appendAnalyticsScopeParams(params, options);
   if (from && to) {
     params.set('from', from);
     params.set('to', to);

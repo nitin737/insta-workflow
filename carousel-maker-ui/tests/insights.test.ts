@@ -839,3 +839,154 @@ describe('Story 3 date windows, trends client, and manual insight logging', () =
     );
   });
 });
+
+describe('Threads Insights UI API scoping & row helpers', () => {
+  const emptySummaryJson = JSON.stringify({
+    totalSamples: 0,
+    avgEngagementByPillar: {},
+    avgEngagementByTone: {},
+    recommendedPillar: 'Go Bites',
+  });
+
+  it('serializes platform and threadsAccountId on summary, posts, and trends', async () => {
+    const seenUrls: string[] = [];
+    const fetchImpl: typeof fetch = async (input) => {
+      const url = String(input);
+      seenUrls.push(url);
+      if (url.includes('/summary')) {
+        return new Response(emptySummaryJson, {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return new Response('[]', {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    };
+
+    await fetchAnalyticsSummary({
+      baseUrl: 'http://localhost:8081',
+      platform: 'THREADS',
+      threadsAccountId: 'th-acc-1',
+      fetchImpl,
+    });
+    await fetchAnalyticsPosts({
+      baseUrl: 'http://localhost:8081',
+      platform: 'THREADS',
+      threadsAccountId: 'th-acc-1',
+      mediaFormat: 'THREADS_TEXT',
+      fetchImpl,
+    });
+    await fetchAnalyticsTrends({
+      baseUrl: 'http://localhost:8081',
+      platform: 'ALL',
+      tz: 'UTC',
+      fetchImpl,
+    });
+
+    const summaryUrl = new URL(seenUrls[0]);
+    assert.equal(summaryUrl.searchParams.get('platform'), 'THREADS');
+    assert.equal(summaryUrl.searchParams.get('threadsAccountId'), 'th-acc-1');
+    assert.equal(summaryUrl.searchParams.get('instagramAccountId'), null);
+
+    const postsUrl = new URL(seenUrls[1]);
+    assert.equal(postsUrl.searchParams.get('platform'), 'THREADS');
+    assert.equal(postsUrl.searchParams.get('threadsAccountId'), 'th-acc-1');
+    assert.equal(postsUrl.searchParams.get('mediaFormat'), 'THREADS_TEXT');
+
+    const trendsUrl = new URL(seenUrls[2]);
+    assert.equal(trendsUrl.searchParams.get('platform'), 'ALL');
+    assert.equal(trendsUrl.searchParams.get('instagramAccountId'), null);
+    assert.equal(trendsUrl.searchParams.get('threadsAccountId'), null);
+  });
+
+  it('rejects conflicting account/platform combos and invalid platforms before fetching', async () => {
+    let fetchCalls = 0;
+    const fetchImpl: typeof fetch = async () => {
+      fetchCalls += 1;
+      return new Response(emptySummaryJson, { status: 200 });
+    };
+
+    const badCombos = [
+      { instagramAccountId: 'ig-1', threadsAccountId: 'th-1' },
+      { instagramAccountId: 'ig-1', platform: 'THREADS' as const },
+      { threadsAccountId: 'th-1', platform: 'INSTAGRAM' as const },
+      { platform: 'TWITTER' as unknown as 'INSTAGRAM' },
+    ];
+
+    for (const combo of badCombos) {
+      await assert.rejects(
+        () => fetchAnalyticsSummary({ baseUrl: 'http://localhost:8081', ...combo, fetchImpl }),
+        (err: unknown) => err instanceof InstaApiError && err.code === 'VALIDATION',
+      );
+      await assert.rejects(
+        () => fetchAnalyticsPosts({ baseUrl: 'http://localhost:8081', ...combo, fetchImpl }),
+        (err: unknown) => err instanceof InstaApiError && err.code === 'VALIDATION',
+      );
+      await assert.rejects(
+        () => fetchAnalyticsTrends({ baseUrl: 'http://localhost:8081', ...combo, fetchImpl }),
+        (err: unknown) => err instanceof InstaApiError && err.code === 'VALIDATION',
+      );
+    }
+
+    assert.equal(fetchCalls, 0);
+  });
+
+  it('parses Threads fields, rejects invalid platform values, and filters/labels THREADS rows', () => {
+    const baseRow = {
+      id: 'row-th-1',
+      jobId: 'job-th-1',
+      instagramAccountId: null,
+      instagramMediaId: null,
+      topic: 'Threads hot take',
+      mediaFormat: 'THREADS_TEXT',
+      thumbnailUrl: null,
+      pillar: 'Go Bites',
+      tone: 'punchy',
+      publishedAt: '2027-01-02T09:00:00Z',
+      capturedAt: '2027-01-02T12:00:00Z',
+      views: 300,
+      reach: 150,
+      likes: 12,
+      comments: 4,
+      saved: 0,
+      shares: 3,
+      engagementScore: 21.33,
+      platform: 'threads',
+      threadsAccountId: 'th-acc-1',
+      threadsMediaId: 'th-media-999',
+    };
+
+    const parsed = validateAnalyticsPostList([baseRow]);
+    assert.equal(parsed[0].platform, 'THREADS');
+    assert.equal(parsed[0].threadsAccountId, 'th-acc-1');
+    assert.equal(parsed[0].threadsMediaId, 'th-media-999');
+
+    assert.throws(
+      () => validateAnalyticsPostList([{ ...baseRow, platform: 'TWITTER' }]),
+      (err: unknown) => err instanceof InstaApiError && err.code === 'INVALID_RESPONSE',
+    );
+    assert.throws(
+      () => validateAnalyticsPostList([{ ...baseRow, platform: 123 }]),
+      (err: unknown) => err instanceof InstaApiError && err.code === 'INVALID_RESPONSE',
+    );
+
+    const byThreadsMediaId = filterAndSortAnalyticsPosts(parsed, {
+      search: 'th-media-999',
+      sortKey: 'capturedAt',
+      sortDir: 'desc',
+    });
+    assert.deepEqual(byThreadsMediaId.map((p) => p.id), ['row-th-1']);
+
+    const byPlatform = filterAndSortAnalyticsPosts(parsed, {
+      search: 'threads',
+      sortKey: 'capturedAt',
+      sortDir: 'desc',
+    });
+    assert.deepEqual(byPlatform.map((p) => p.id), ['row-th-1']);
+
+    assert.equal(formatMediaFormatLabel('THREADS'), 'Threads');
+    assert.equal(formatMediaFormatLabel('THREADS_TEXT'), 'Threads Text');
+  });
+});
