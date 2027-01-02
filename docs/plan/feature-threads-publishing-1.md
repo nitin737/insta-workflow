@@ -202,7 +202,7 @@ Mirror the existing Instagram Auto-Queue architecture (`V7__auto_queue_schedules
 - **Zero rendering overhead:** Unlike carousels, `THREADS_TEXT` jobs skip `RenderingService`, `renderer`, Playwright `browserLock`, `video-renderer`, and `StorageService` completely (`PENDING → GENERATING → COMPLETED`), so generation is **10× faster and much cheaper on RAM/CPU**.
 
 #### Data Model Choice (Additive, Low Blast Radius)
-Extend `V9__threads_publishing.sql` (or add `V10__threads_auto_queue.sql`) with **parallel lightweight tables** matching `V7` (so existing `instagram_account_id NOT NULL` FK constraints on `auto_queue_schedules` and `auto_queue_slots` stay untouched):
+Extend `V9__threads_publishing.sql` (or add `V12__threads_auto_queue.sql`) with **parallel lightweight tables** matching `V7` (so existing `instagram_account_id NOT NULL` FK constraints on `auto_queue_schedules` and `auto_queue_slots` stay untouched):
 - `threads_auto_queue_schedules` — `tenant_id`, `threads_account_id` (unique per tenant), `enabled`, `timezone` (`Asia/Kolkata`), `slot_times_json` (e.g. `["09:00","14:00","19:00"]`), `generate_at_time` (`20:00`), `style_rotation_json` (e.g. `["HOT_TAKE","TIP","MINI_STORY","QUESTION","LIST_SHORT","REPO_NOTE"]`), `rotation_cursor`.
 - `threads_auto_queue_topics` — `tenant_id`, nullable `threads_account_id`, `topic`, `pillar`, `tone`, `post_style` (`HOT_TAKE`, `TIP`, `MINI_STORY`, `QUESTION`, `LIST_SHORT`, `REPO_NOTE`), `status` (`PENDING`/`USED`), `used_job_id`, `sort_order`, `source` (`MANUAL`/`AI_INVENTED`).
 - `threads_auto_queue_slots` — `tenant_id`, `schedule_id`, `threads_account_id`, `scheduled_at`, `slot_label`, `job_id`, `slot_state` (`GENERATING`/`READY`/`ERROR`/`SKIPPED`), `post_style`, `pillar`, `tone`, `error_code`, `error_message`.
@@ -255,7 +255,7 @@ Mirror `AutoQueueController` directly so frontend hooks/patterns are nearly iden
 6. Create `docs/threads-publishing-setup.md` (per repo policy in `AGENTS.md`) and update `.env.example`.
 
 ### Phase 2: Auto-Generated Threads Text Posts (`insta-api` + `carousel-maker-ui`)
-1. Add Flyway `V10__threads_auto_queue.sql` (`threads_auto_queue_schedules`, `threads_auto_queue_topics`, `threads_auto_queue_slots`).
+1. Add Flyway `V12__threads_auto_queue.sql` (`threads_auto_queue_schedules`, `threads_auto_queue_topics`, `threads_auto_queue_slots`).
 2. Add `prompts/threads-text-post-prompt.st` + `ThreadsTextGenerationService` (reusing `ChatModel`, `GeminiErrorParser`, and `AutoQueueTopicInventionService`).
 3. Add `ThreadsAutoQueueController` (`/api/v1/threads-auto-queue/*`) and wire into `AutoQueueScheduler` (skipping Playwright `browserLock`, keeping `inter-job-delay-ms` to prevent Gemini `429`s).
 4. Add unit/integration tests for text generation bounds (`<= 500` chars), empty-backlog `NO_TOPIC` alert, and end-to-end approve → `THREADS_TEXT` dry-run publish.
@@ -266,7 +266,7 @@ Mirror `AutoQueueController` directly so frontend hooks/patterns are nearly iden
 3. Optional: add a `THREADS` caption mode in `SlideAiController` (`/caption-variants`) and optional `publishToThreads` flag on Instagram `AutoQueueSchedule` so carousel slots can auto-cross-post too.
 
 ### Phase 4: Threads Insights & Quota Visibility
-1. Add `platform` column to `post_insights` and collect Threads insights on `graph.threads.net` inside `AnalyticsService`.
+1. Add `platform` column to `post_insights` (`V13__threads_insights.sql`) and collect Threads insights on `graph.threads.net` inside `AnalyticsService`.
 2. Add `threads_publishing_limit` quota indicator in UI.
 
 ---

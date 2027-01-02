@@ -1,6 +1,7 @@
 ---
 type: epic
 title: "Threads publishing and auto-generated text posts"
+status: in-progress
 covers: []
 okrs: ["OKR-1", "OKR-2", "OKR-3", "OKR-4"]
 invariants: ["INV-1", "INV-2", "INV-3", "INV-4", "INV-5", "INV-6"]
@@ -39,7 +40,7 @@ Operators can publish existing Instagram media formats to Threads on demand and 
 
 ## Invariants
 
-- **INV-1 — Additive schema:** Flyway migrations `V9`, `V10`, and `V11` shall leave existing `instagram_accounts`, `V7` `auto_queue_*` tables, and Instagram FK constraints unaltered.
+- **INV-1 — Additive schema:** Flyway migrations `V9`, `V12`, and `V13` shall leave existing `instagram_accounts`, `V7` `auto_queue_*` tables, and Instagram FK constraints unaltered.
 - **INV-2 — Independent publish lifecycle:** `jobs.threads_status` transitions shall never modify, block, or revert `jobs.status` (Instagram publish status).
 - **INV-3 — Dedicated key isolation:** Threads access tokens shall be encrypted with `THREADS_TOKEN_ENCRYPTION_KEY` (AES-256-GCM, `{tenantId}:{accountId}` AAD) and never logged, serialized in `toString()`, or returned raw in API responses.
 - **INV-4 — Dry-run safety:** WHEN `threads.dry-run=true` (default), `ThreadsPublisherService` shall validate URLs, text bounds, and credentials without calling `threads_publish`.
@@ -75,7 +76,7 @@ Operators can publish existing Instagram media formats to Threads on demand and 
 
 ## Done when
 
-- Flyway `V9`, `V10`, and `V11` apply cleanly on PostgreSQL and H2 (`MODE=PostgreSQL`) with all existing Instagram tests passing (`OKR-1`, `INV-1`).
+- Flyway `V9`, `V12`, and `V13` apply cleanly on PostgreSQL and H2 (`MODE=PostgreSQL`) with all existing Instagram tests passing (`OKR-1`, `INV-1`).
 - `CAROUSEL`, `SINGLE_IMAGE`, `REEL`, and `THREADS_TEXT` publish cleanly in dry-run mode (and `STORY` rejects with `400`), with zero Instagram `jobs.status` mutations (`INV-2`, `INV-4`).
 - `ThreadsAutoQueueService` drafts `<= 500`-char `THREADS_TEXT` posts across all 6 styles (including `REPO_NOTE` GitHub grounding) with zero calls to `renderer` / Playwright / `StorageService` (`OKR-2`, `INV-5`).
 - `carousel-maker-ui` lint tests, typecheck, and production build pass with Threads account management, cross-post controls, and `/auto-queue` switcher (`OKR-3`).

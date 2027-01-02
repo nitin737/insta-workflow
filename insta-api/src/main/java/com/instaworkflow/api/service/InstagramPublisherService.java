@@ -92,6 +92,8 @@ public class InstagramPublisherService {
             case SINGLE_IMAGE -> publishSingleFrameInternal(job, MediaFormat.SINGLE_IMAGE);
             case STORY -> publishSingleFrameInternal(job, MediaFormat.STORY);
             case REEL -> publishReelInternal(job);
+            case THREADS_TEXT -> throw new IllegalArgumentException(
+                    "THREADS_TEXT jobs cannot be published to Instagram.");
         }
     }
 

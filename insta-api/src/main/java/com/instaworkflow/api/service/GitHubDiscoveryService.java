@@ -86,6 +86,10 @@ public class GitHubDiscoveryService {
                 .toList();
     }
 
+    public List<String> searchTrendingReposOrThrow(String language, int minStars, int limit) {
+        return gitHubMetadataService.searchTrendingReposOrThrow(language, minStars, limit);
+    }
+
     String mapPillarToLanguage(String pillar) {
         String lower = pillar != null ? pillar.toLowerCase() : "";
         if (lower.contains("rust")) return "Rust";

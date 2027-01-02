@@ -25,7 +25,7 @@ risk: low
 Adds Threads performance tracking and 24-hour API quota visibility on top of Story 1 so operators can compare Instagram vs. Threads engagement and monitor remaining daily Threads posts (`250`/24h cap).
 
 **What changes:**
-- **Database (`V11__threads_insights.sql`):** Adds `platform` (default `'INSTAGRAM'`), `threads_account_id`, and `threads_media_id` to `post_insights`.
+- **Database (`V13__threads_insights.sql`):** Adds `platform` (default `'INSTAGRAM'`), `threads_account_id`, and `threads_media_id` to `post_insights`.
 - **Insights:** Extends `AnalyticsService` to fetch Threads post metrics from `graph.threads.net` for jobs with non-blank `threadsMediaId` inside per-job error isolation.
 - **Quota API:** Adds `GET /api/v1/threads-accounts/{id}/publishing-limit` proxying `GET /{threads-user-id}/threads_publishing_limit` (and surfaces the badge in the Threads account UI when Story 3 is present).
 
@@ -36,7 +36,7 @@ Adds Threads performance tracking and 24-hour API quota visibility on top of Sto
 
 ## Invariants & Boundaries
 
-- Binding invariants: `INV-1` (additive `V11` defaulting existing rows to `'INSTAGRAM'`), `INV-6` (`SecretRedactor` on upstream errors/logs).
+- Binding invariants: `INV-1` (additive `V13` defaulting existing rows to `'INSTAGRAM'`), `INV-6` (`SecretRedactor` on upstream errors/logs).
 - Must not change: Existing Instagram Insights collection (`views,reach,saved,shares`) or `GET /api/v1/analytics/recommended-pillar` behavior.
 
 ## Verification
@@ -53,3 +53,7 @@ Verify: Run `.\gradlew.bat test --offline` in `insta-api/` covering Threads insi
 - parent — _bmad-output/epic-threads-publishing/epic-threads-publishing.md, section Requirements
 - architecture — _bmad-output/epic-threads-publishing/arch-epic-threads/arch-epic-threads.md (AD-1, AD-8)
 - contract — _bmad-output/epic-threads-publishing/arch-epic-threads/contract.yaml
+
+## Notes
+
+- Decision (2027-01-02): Renumbered from `V11__threads_insights.sql` to `V13__threads_insights.sql` because `epic-insights-metrics` shipped `V10__backfill_post_insight_metadata.sql` and `V11__add_post_insights_lookup_indexes.sql`.

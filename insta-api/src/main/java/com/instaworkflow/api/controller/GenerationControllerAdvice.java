@@ -12,7 +12,12 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 
 import java.util.Map;
 
-@RestControllerAdvice(assignableTypes = {GenerationController.class, SlideAiController.class, AutoQueueController.class})
+@RestControllerAdvice(assignableTypes = {
+        GenerationController.class,
+        SlideAiController.class,
+        AutoQueueController.class,
+        ThreadsAutoQueueController.class
+})
 public class GenerationControllerAdvice {
 
     @ExceptionHandler(AiQuotaExceededException.class)

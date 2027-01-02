@@ -146,6 +146,16 @@ public class NotificationService {
                     sanitizeInline(nullToNa(job.getVideoUrl())),
                     sanitizeInline(nullToNa(job.getCoverUrl())),
                     jobId);
+            case THREADS_TEXT -> """
+                    Threads Text Post Ready for Review: *%s* (`%s`)
+                    Job ID: `%s` | Length: %d/500
+                    Approve via: `POST /api/v1/carousels/%s/approve`
+                    """.formatted(
+                    topic,
+                    pillar,
+                    jobId,
+                    job.getThreadsText() != null ? job.getThreadsText().length() : 0,
+                    jobId);
         };
 
         Map<String, Object> payload = baseJobPayload("JOB_READY", format, job, text);
@@ -456,6 +466,7 @@ public class NotificationService {
             case SINGLE_IMAGE -> "Single Image";
             case STORY -> "Story";
             case REEL -> "Reel";
+            case THREADS_TEXT -> "Threads Text";
         };
     }
 

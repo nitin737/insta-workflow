@@ -103,6 +103,9 @@ public class GenerationService {
     private final BrandKitRepository brandKitRepository;
     private final InstagramAccountRepository instagramAccountRepository;
     private final AutoQueueSlotRepository autoQueueSlotRepository;
+
+    @Autowired(required = false)
+    private com.instaworkflow.api.repository.ThreadsAutoQueueSlotRepository threadsAutoQueueSlotRepository;
     private final ReelStoryboardService reelStoryboardService;
     private final ReelRenderingService reelRenderingService;
     private final VideoRendererClient videoRendererClient;
@@ -250,6 +253,7 @@ public class GenerationService {
                 request != null ? request.aspectRatio() : null,
                 effectiveTenantId);
         MediaFormat mediaFormat = MediaFormat.parseOrDefault(routing.mediaFormat());
+        rejectThreadsTextOnInstagramPipeline(mediaFormat);
         if (mediaFormat.isReel()) {
             ReelStoryboardService.resolveTargetDurationSeconds(
                     request != null ? request.targetDurationSeconds() : null);
@@ -290,12 +294,20 @@ public class GenerationService {
                 request != null ? request.aspectRatio() : null,
                 effectiveTenantId);
         MediaFormat mediaFormat = MediaFormat.parseOrDefault(routing.mediaFormat());
+        rejectThreadsTextOnInstagramPipeline(mediaFormat);
         if (mediaFormat.isReel()) {
             ReelStoryboardService.resolveTargetDurationSeconds(
                     request != null ? request.targetDurationSeconds() : null);
         }
         Job job = createInitialJob(request, effectiveTenantId, routing);
         return executeJobPipeline(job.getId(), request);
+    }
+
+    private static void rejectThreadsTextOnInstagramPipeline(MediaFormat mediaFormat) {
+        if (mediaFormat == MediaFormat.THREADS_TEXT) {
+            throw new IllegalArgumentException(
+                    "THREADS_TEXT jobs bypass media generation and rendering. Use /api/v1/threads-auto-queue/* instead.");
+        }
     }
 
     public Job getJob(UUID jobId) {
@@ -357,6 +369,13 @@ public class GenerationService {
         if (scheduledAt != null) {
             job.setScheduledAt(scheduledAt);
         }
+        if (job.isPublishToThreads() && job.getThreadsStatus() == null) {
+            if ("THREADS_TEXT".equalsIgnoreCase(job.getMediaFormat())) {
+                ThreadsTextHelper.validateExplicitText(job.getThreadsText(), true);
+            }
+            job.setThreadsStatus(com.instaworkflow.api.entity.ThreadsPublishStatus.PENDING);
+            job.setThreadsErrorMessage(null);
+        }
         updateJobStatus(job, JobStatus.APPROVED, "Job approved for publishing");
         return jobRepository.save(job);
     }
@@ -370,6 +389,10 @@ public class GenerationService {
     }
 
     private Job publishNow(Job job) {
+        if ("THREADS_TEXT".equalsIgnoreCase(job.getMediaFormat())) {
+            throw new IllegalArgumentException(
+                    "THREADS_TEXT jobs cannot be published to Instagram. Use POST /api/v1/carousels/{jobId}/publish-threads.");
+        }
         if (job.getStatus() != JobStatus.APPROVED) {
             throw new IllegalStateException(
                     "Job must be APPROVED before publishing now, current status: " + job.getStatus());
@@ -474,6 +497,15 @@ public class GenerationService {
                     jobId,
                     effectiveTenantId,
                     AutoQueueSlotState.SKIPPED,
+                    "JOB_DELETED",
+                    "Linked job deleted from Publish Queue",
+                    Instant.now());
+        }
+        if (threadsAutoQueueSlotRepository != null) {
+            threadsAutoQueueSlotRepository.markJobDeleted(
+                    jobId,
+                    effectiveTenantId,
+                    com.instaworkflow.api.entity.ThreadsAutoQueueSlotState.SKIPPED,
                     "JOB_DELETED",
                     "Linked job deleted from Publish Queue",
                     Instant.now());
@@ -950,6 +982,7 @@ public class GenerationService {
         // Validate format, aspect ratio, and account routing BEFORE reading/uploading files to avoid orphaned uploads on 400.
         ResolvedJobRouting routing = resolveRouting(brandKitId, instagramAccountId, mediaFormat, aspectRatio, effectiveTenantId);
         MediaFormat resolvedMediaFormat = MediaFormat.parseOrDefault(routing.mediaFormat());
+        rejectThreadsTextOnInstagramPipeline(resolvedMediaFormat);
 
         String cleanTopic = topic != null ? topic.trim() : "";
         if (cleanTopic.isEmpty()) {
@@ -1420,6 +1453,7 @@ public class GenerationService {
         }
         Job job = maybeJob.get();
         MediaFormat requestedMediaFormat = MediaFormat.parseOrDefault(job.getMediaFormat());
+        rejectThreadsTextOnInstagramPipeline(requestedMediaFormat);
         if (requestedMediaFormat.isReel()) {
             return executeFreshReelPipeline(job, request);
         }

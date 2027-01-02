@@ -6,7 +6,8 @@ public enum MediaFormat {
     CAROUSEL,
     SINGLE_IMAGE,
     STORY,
-    REEL;
+    REEL,
+    THREADS_TEXT;
 
     public static final String ASPECT_1_1 = "1:1";
     public static final String ASPECT_4_5 = "4:5";
@@ -23,7 +24,7 @@ public enum MediaFormat {
             }
         }
         throw new IllegalArgumentException(
-                "Invalid 'mediaFormat' value '" + raw.trim() + "'. Supported values: CAROUSEL, SINGLE_IMAGE, STORY, REEL.");
+                "Invalid 'mediaFormat' value '" + raw.trim() + "'. Supported values: CAROUSEL, SINGLE_IMAGE, STORY, REEL, THREADS_TEXT.");
     }
 
     public static String resolveAspectRatio(MediaFormat format, String rawAspectRatio) {
@@ -69,6 +70,14 @@ public enum MediaFormat {
                 throw new IllegalArgumentException(
                         "Invalid 'aspectRatio' value '" + trimmed + "' for REEL. Supported value: 9:16.");
             }
+            case THREADS_TEXT -> {
+                if (trimmed.isEmpty()) {
+                    yield null;
+                }
+                throw new IllegalArgumentException(
+                        "Invalid 'aspectRatio' value '" + trimmed
+                                + "' for THREADS_TEXT. Text-only Threads posts do not use an aspect ratio.");
+            }
         };
     }
 
@@ -98,6 +107,7 @@ public enum MediaFormat {
             case STORY -> "story";
             case REEL -> "reel";
             case CAROUSEL -> "carousel";
+            case THREADS_TEXT -> throw new IllegalStateException("THREADS_TEXT does not use a renderer.");
         };
     }
 

@@ -31,7 +31,7 @@ risk: medium
 Adds a night-before Auto-Queue pipeline in `insta-api` for standalone Threads text posts (`THREADS_TEXT`), mirroring the existing Instagram carousel Auto-Queue workflow without any rendering or media-hosting overhead.
 
 **What changes:**
-- **Database (`V10__threads_auto_queue.sql`):** Adds `threads_auto_queue_schedules`, `threads_auto_queue_topics`, and `threads_auto_queue_slots` (leaving `V7` tables untouched).
+- **Database (`V12__threads_auto_queue.sql`):** Adds `threads_auto_queue_schedules`, `threads_auto_queue_topics`, and `threads_auto_queue_slots` (leaving `V7` tables untouched).
 - **Generation:** Adds `MediaFormat.THREADS_TEXT`, prompt `prompts/threads-text-post-prompt.st`, and `ThreadsTextGenerationService` supporting 6 styles (`HOT_TAKE`, `TIP`, `MINI_STORY`, `QUESTION`, `LIST_SHORT`, and GitHub-grounded `REPO_NOTE`).
 - **Scheduling & API:** Adds `ThreadsAutoQueueService` + `ThreadsAutoQueueController` (`/api/v1/threads-auto-queue/*`) and hooks into `AutoQueueScheduler` without acquiring Playwright `browserLock`.
 
@@ -43,7 +43,7 @@ Adds a night-before Auto-Queue pipeline in `insta-api` for standalone Threads te
 
 ## Invariants & Boundaries
 
-- Binding invariants: `INV-1` (additive `V10`), `INV-2` (independent `threads_status`), `INV-5` (zero `renderer`/Playwright/`StorageService` calls), `INV-6` (`SecretRedactor` scrubbing).
+- Binding invariants: `INV-1` (additive `V12`), `INV-2` (independent `threads_status`), `INV-5` (zero `renderer`/Playwright/`StorageService` calls), `INV-6` (`SecretRedactor` scrubbing).
 - Must not change: Existing `V7` `auto_queue_*` tables, Instagram carousel Auto-Queue behavior, or `AutoQueueTopicInventionService` safety rule (never called automatically overnight).
 
 ## Verification
@@ -62,3 +62,7 @@ Verify: Run `.\gradlew.bat test --offline` in `insta-api/` covering `ThreadsText
 - parent — _bmad-output/epic-threads-publishing/epic-threads-publishing.md, section Requirements
 - architecture — _bmad-output/epic-threads-publishing/arch-epic-threads/arch-epic-threads.md (AD-1, AD-5, AD-7)
 - contract — _bmad-output/epic-threads-publishing/arch-epic-threads/contract.yaml
+
+## Notes
+
+- Decision (2027-01-02): Renumbered from `V10__threads_auto_queue.sql` to `V12__threads_auto_queue.sql` because `epic-insights-metrics` shipped `V10__backfill_post_insight_metadata.sql` and `V11__add_post_insights_lookup_indexes.sql`.

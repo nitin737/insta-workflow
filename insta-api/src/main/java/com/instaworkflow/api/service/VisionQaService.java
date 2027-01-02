@@ -98,6 +98,8 @@ public class VisionQaService {
                     + " for safe-zone intrusion (no text, logos, or focal content inside the top 260px header or bottom 260px chrome area),"
                     + " 4:5 center-grid legibility, text clipping, overlapping elements, or unreadable contrast."
                     + suffix;
+            case THREADS_TEXT -> throw new IllegalArgumentException(
+                    "THREADS_TEXT jobs do not support Vision QA.");
         };
     }
 

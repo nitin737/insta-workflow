@@ -42,7 +42,7 @@ companions:
 - [Context and inherited spine](#context-and-inherited-spine) — scope, reuse thesis, locked decisions
 - [Codebase grounding](#codebase-grounding) — verified live files, schema constraints, and reuse hooks
 - [Story seam contracts](#story-seam-contracts) — REST APIs, `MediaFormat`, publishing, and Auto-Queue contracts
-- [Data schema and migrations](#data-schema-and-migrations) — additive Flyway `V9` and `V10`
+- [Data schema and migrations](#data-schema-and-migrations) — additive Flyway `V9` and `V12`
 - [Component and state flows](#component-and-state-flows) — cross-post, `THREADS_TEXT` Auto-Queue, and recovery flows
 - [AI and probabilistic boundaries](#ai-and-probabilistic-boundaries) — text-post generation & `REPO_NOTE` grounding
 - [Invariants and decisions](#invariants-and-decisions) — `AD-1` through `AD-8`
@@ -92,7 +92,7 @@ Verified against live repository files on 2027-01-01:
 | `insta-api` | [JobRepository.java](../../../insta-api/src/main/java/com/instaworkflow/api/repository/JobRepository.java) | Already uses atomic `@Modifying` transitions (`transitionStatus`, `recoverStatus`) and `existsByTenantIdAndInstagramAccountIdAndTopicIgnoreCaseAndStatusNot`. Add matching Threads queries/transitions. |
 | `insta-api` | [JobRecoveryService.java](../../../insta-api/src/main/java/com/instaworkflow/api/service/JobRecoveryService.java) | Recovers `PENDING`/`GENERATING`/`RENDERING`/`PUBLISHING` on `ApplicationReadyEvent`. Must also recover rows stuck in `threads_status = 'PUBLISHING'` (even when Instagram `status` is `PUBLISHED`). |
 | `insta-api` | [AccountExpiryMonitor.java](../../../insta-api/src/main/java/com/instaworkflow/api/service/AccountExpiryMonitor.java) | 6h sweep (`21600000ms`), 24h cooldown per `{accountId}:{status}:{expiresAt}`. Extend to also check `ThreadsAccountRepository`. |
-| `insta-api` | [V7__auto_queue_schedules.sql](../../../insta-api/src/main/resources/db/migration/V7__auto_queue_schedules.sql) | `auto_queue_schedules.instagram_account_id` and `auto_queue_slots.instagram_account_id` are `NOT NULL`. Cannot hold Threads-only schedules without breaking existing IG constraints -> use parallel `threads_auto_queue_*` tables (`V10`). |
+| `insta-api` | [V7__auto_queue_schedules.sql](../../../insta-api/src/main/resources/db/migration/V7__auto_queue_schedules.sql) | `auto_queue_schedules.instagram_account_id` and `auto_queue_slots.instagram_account_id` are `NOT NULL`. Cannot hold Threads-only schedules without breaking existing IG constraints -> use parallel `threads_auto_queue_*` tables (`V12`). |
 | `insta-api` | [AutoQueueScheduler.java](../../../insta-api/src/main/java/com/instaworkflow/api/service/AutoQueueScheduler.java) | Gated by `app.auto-queue.enabled:false` (+ `SCHEDULING_ENABLED=true`). Can trigger `ThreadsAutoQueueService.processDueSchedules()` in the same tick. |
 | `insta-api` | [AutoQueueTopicInventionService.java](../../../insta-api/src/main/java/com/instaworkflow/api/service/AutoQueueTopicInventionService.java) | Button-click only (`never` overnight). Reused directly by `ThreadsAutoQueueController` with style/pillar/tone inputs. |
 | `insta-api` | [AnalyticsService.java](../../../insta-api/src/main/java/com/instaworkflow/api/service/AnalyticsService.java) | Hourly polling (`app.analytics.enabled:false`) for `PUBLISHED` jobs. Extend in Phase 4 for `platform = 'THREADS'` via `graph.threads.net`. |
@@ -199,7 +199,7 @@ CREATE INDEX IF NOT EXISTS idx_jobs_threads_account_id ON jobs (threads_account_
 CREATE INDEX IF NOT EXISTS idx_jobs_threads_status ON jobs (threads_status);
 ```
 
-### `V10__threads_auto_queue.sql` (Story 2)
+### `V12__threads_auto_queue.sql` (Story 2)
 
 ```sql
 CREATE TABLE IF NOT EXISTS threads_auto_queue_schedules (
@@ -265,7 +265,7 @@ CREATE INDEX IF NOT EXISTS idx_threads_aq_slots_tenant_sched
     ON threads_auto_queue_slots (tenant_id, scheduled_at);
 ```
 
-### `V11__threads_insights.sql` (Story 4)
+### `V13__threads_insights.sql` (Story 4)
 
 ```sql
 ALTER TABLE post_insights
@@ -337,7 +337,7 @@ sequenceDiagram
 
 | ID | Decision / Invariant | Rationale |
 | :--- | :--- | :--- |
-| **AD-1** | **Additive Threads schema (`V9`, `V10`, `V11`)** instead of modifying `instagram_accounts` or `V7` `auto_queue_*` tables | Zero risk to existing Instagram FK constraints, queries, or tests. Can generalize to `job_publications` later if a 3rd platform (X/LinkedIn) is added. |
+| **AD-1** | **Additive Threads schema (`V9`, `V12`, `V13`)** instead of modifying `instagram_accounts` or `V7` `auto_queue_*` tables | Zero risk to existing Instagram FK constraints, queries, or tests. Can generalize to `job_publications` later if a 3rd platform (X/LinkedIn) is added. |
 | **AD-2** | **Independent `threads_status` lifecycle on `jobs`** | A Threads failure/timeout/token expiry must never revert or block an Instagram `PUBLISHED` job, and vice versa. |
 | **AD-3** | **Reuse `InstagramTokenCryptoService` cipher logic with dedicated `THREADS_TOKEN_ENCRYPTION_KEY`** | Same AES-256-GCM envelope (`v1:{version}:{iv}:{ciphertext}`) and `{tenantId}:{accountId}` AAD, while isolating key rotation/blast radius from Instagram tokens (`THREADS_TOKEN_ENCRYPTION_KEY` / `THREADS_TOKEN_ENCRYPTION_KEY_VERSION`, defaulting to `"1"`). |
 | **AD-4** | **`THREADS_DRY_RUN=true` default** | Matches `INSTAGRAM_DRY_RUN=true`; validates URLs, `500`-char cap, and credentials without calling `threads_publish`. |

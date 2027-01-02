@@ -9,6 +9,8 @@ import com.instaworkflow.api.entity.ThreadsAccount;
 import com.instaworkflow.api.repository.BrandKitRepository;
 import com.instaworkflow.api.repository.JobRepository;
 import com.instaworkflow.api.repository.ThreadsAccountRepository;
+import com.instaworkflow.api.repository.ThreadsAutoQueueScheduleRepository;
+import com.instaworkflow.api.repository.ThreadsAutoQueueTopicRepository;
 import com.instaworkflow.api.util.TimestampParser;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -33,6 +35,8 @@ public class ThreadsAccountService {
     private final ThreadsAccountRepository accountRepository;
     private final BrandKitRepository brandKitRepository;
     private final JobRepository jobRepository;
+    private final ThreadsAutoQueueScheduleRepository scheduleRepository;
+    private final ThreadsAutoQueueTopicRepository topicRepository;
     private final ThreadsTokenCryptoService cryptoService;
     private final Clock clock;
 
@@ -41,8 +45,10 @@ public class ThreadsAccountService {
             ThreadsAccountRepository accountRepository,
             BrandKitRepository brandKitRepository,
             JobRepository jobRepository,
+            ThreadsAutoQueueScheduleRepository scheduleRepository,
+            ThreadsAutoQueueTopicRepository topicRepository,
             ThreadsTokenCryptoService cryptoService) {
-        this(accountRepository, brandKitRepository, jobRepository, cryptoService, Clock.systemUTC());
+        this(accountRepository, brandKitRepository, jobRepository, scheduleRepository, topicRepository, cryptoService, Clock.systemUTC());
     }
 
     public ThreadsAccountService(
@@ -51,9 +57,22 @@ public class ThreadsAccountService {
             JobRepository jobRepository,
             ThreadsTokenCryptoService cryptoService,
             Clock clock) {
+        this(accountRepository, brandKitRepository, jobRepository, null, null, cryptoService, clock);
+    }
+
+    public ThreadsAccountService(
+            ThreadsAccountRepository accountRepository,
+            BrandKitRepository brandKitRepository,
+            JobRepository jobRepository,
+            ThreadsAutoQueueScheduleRepository scheduleRepository,
+            ThreadsAutoQueueTopicRepository topicRepository,
+            ThreadsTokenCryptoService cryptoService,
+            Clock clock) {
         this.accountRepository = accountRepository;
         this.brandKitRepository = brandKitRepository;
         this.jobRepository = jobRepository;
+        this.scheduleRepository = scheduleRepository;
+        this.topicRepository = topicRepository;
         this.cryptoService = cryptoService;
         this.clock = clock != null ? clock : Clock.systemUTC();
     }
@@ -227,8 +246,11 @@ public class ThreadsAccountService {
                 .orElseThrow(() -> new NotFoundException("Threads account '" + id + "' was not found."));
 
         if (brandKitRepository.existsByThreadsAccountId(id)
-                || jobRepository.existsByThreadsAccountId(id)) {
-            throw new ConflictException("Threads account '" + id + "' cannot be deleted while referenced by a Brand Kit or Job.");
+                || jobRepository.existsByThreadsAccountId(id)
+                || (scheduleRepository != null && scheduleRepository.existsByThreadsAccountId(id))
+                || (topicRepository != null && topicRepository.existsByThreadsAccountId(id))) {
+            throw new ConflictException(
+                    "Threads account '" + id + "' cannot be deleted while referenced by a Brand Kit, Job, or Threads Auto-Queue schedule/topic.");
         }
 
         try {

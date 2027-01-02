@@ -197,16 +197,15 @@ public class GenerationController {
     public ResponseEntity<?> approveJob(
             @PathVariable UUID jobId,
             @RequestBody(required = false) ApprovalRequest request) {
-        final Instant scheduledAt;
         try {
-            scheduledAt = request != null
+            Instant scheduledAt = request != null
                     ? TimestampParser.parseOptionalInstant(request.scheduledAt(), "scheduledAt")
                     : null;
+            Job job = generationService.approveJob(jobId, scheduledAt);
+            return ResponseEntity.ok(CarouselResponse.from(job, instagramProperties.isDryRun()));
         } catch (IllegalArgumentException ex) {
             return ResponseEntity.badRequest().body(Map.of("error", SecretRedactor.redact(ex.getMessage())));
         }
-        Job job = generationService.approveJob(jobId, scheduledAt);
-        return ResponseEntity.ok(CarouselResponse.from(job, instagramProperties.isDryRun()));
     }
 
     @PostMapping("/carousels/{jobId}/publish-now")
@@ -214,6 +213,9 @@ public class GenerationController {
         try {
             Job job = generationService.publishNow(jobId);
             return ResponseEntity.ok(CarouselResponse.from(job, instagramProperties.isDryRun()));
+        } catch (IllegalArgumentException ex) {
+            return ResponseEntity.badRequest()
+                    .body(Map.of("error", SecretRedactor.redact(ex.getMessage())));
         } catch (IllegalStateException ex) {
             return ResponseEntity.status(HttpStatus.CONFLICT)
                     .body(Map.of("error", SecretRedactor.redact(ex.getMessage())));
@@ -360,7 +362,13 @@ public class GenerationController {
             Double durationSeconds,
             Long videoSizeBytes,
             String audioTrackId,
-            String reelSpecJson) {
+            String reelSpecJson,
+            boolean publishToThreads,
+            UUID threadsAccountId,
+            String threadsStatus,
+            String threadsText,
+            String threadsMediaId,
+            String threadsErrorMessage) {
 
         public static CarouselResponse from(Job job, boolean dryRun) {
             return new CarouselResponse(
@@ -391,7 +399,13 @@ public class GenerationController {
                     job.getDurationSeconds(),
                     job.getVideoSizeBytes(),
                     job.getAudioTrackId(),
-                    job.getReelSpecJson());
+                    job.getReelSpecJson(),
+                    job.isPublishToThreads(),
+                    job.getThreadsAccountId(),
+                    job.getThreadsStatus() != null ? job.getThreadsStatus().name() : null,
+                    job.getThreadsText(),
+                    job.getThreadsMediaId(),
+                    SecretRedactor.redact(job.getThreadsErrorMessage()));
         }
     }
 

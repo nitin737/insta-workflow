@@ -674,7 +674,7 @@ public class AnalyticsService {
         }
         throw new IllegalArgumentException(
                 "Invalid 'mediaFormat' value '" + raw.trim()
-                        + "'. Supported values: CAROUSEL, SINGLE_IMAGE, STORY, REEL.");
+                        + "'. Supported values: CAROUSEL, SINGLE_IMAGE, STORY, REEL, THREADS_TEXT.");
     }
 
     private static String parsePostSortKey(String raw) {

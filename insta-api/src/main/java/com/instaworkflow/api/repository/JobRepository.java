@@ -26,6 +26,9 @@ public interface JobRepository extends JpaRepository<Job, UUID> {
     boolean existsByTenantIdAndInstagramAccountIdAndTopicIgnoreCaseAndStatusNot(
             Long tenantId, UUID instagramAccountId, String topic, JobStatus excludedStatus);
 
+    boolean existsByTenantIdAndThreadsAccountIdAndTopicIgnoreCaseAndStatusNot(
+            Long tenantId, UUID threadsAccountId, String topic, JobStatus excludedStatus);
+
     boolean existsByInstagramAccountId(UUID instagramAccountId);
 
     boolean existsByThreadsAccountId(UUID threadsAccountId);
@@ -36,6 +39,8 @@ public interface JobRepository extends JpaRepository<Job, UUID> {
             SELECT j FROM Job j
             WHERE j.publishToThreads = true
               AND j.threadsStatus = :threadsStatus
+              AND (j.mediaFormat IS NULL OR UPPER(j.mediaFormat) <> 'THREADS_TEXT'
+                   OR j.status = com.instaworkflow.api.entity.JobStatus.APPROVED)
               AND (j.scheduledAt IS NULL OR j.scheduledAt <= :now)
             """)
     List<Job> findReadyToPublishToThreads(
@@ -78,7 +83,12 @@ public interface JobRepository extends JpaRepository<Job, UUID> {
 
     java.util.Optional<Job> findByIdAndTenantId(UUID id, Long tenantId);
 
-    @Query("SELECT j FROM Job j WHERE j.status = :status AND (j.scheduledAt IS NULL OR j.scheduledAt <= :now)")
+    @Query("""
+            SELECT j FROM Job j
+            WHERE j.status = :status
+              AND (j.mediaFormat IS NULL OR UPPER(j.mediaFormat) <> 'THREADS_TEXT')
+              AND (j.scheduledAt IS NULL OR j.scheduledAt <= :now)
+            """)
     List<Job> findReadyToPublish(@Param("status") JobStatus status, @Param("now") Instant now);
 
     @Query("""
@@ -151,7 +161,9 @@ public interface JobRepository extends JpaRepository<Job, UUID> {
     @Query("""
             UPDATE Job j
                SET j.status = :next,
-                   j.scheduledAt = CASE WHEN :clearSchedule = true THEN NULL ELSE j.scheduledAt END
+                   j.scheduledAt = CASE WHEN :clearSchedule = true THEN NULL ELSE j.scheduledAt END,
+                   j.threadsStatus = CASE WHEN j.threadsStatus = com.instaworkflow.api.entity.ThreadsPublishStatus.PENDING THEN NULL ELSE j.threadsStatus END,
+                   j.threadsErrorMessage = CASE WHEN j.threadsStatus = com.instaworkflow.api.entity.ThreadsPublishStatus.PENDING THEN NULL ELSE j.threadsErrorMessage END
              WHERE j.id = :id
                AND (j.tenantId = :tenantId OR (:allowNullTenant = true AND j.tenantId IS NULL))
                AND j.status = :expected
