@@ -1,6 +1,7 @@
 ---
 type: epic
 title: "Threads Insights UI and Auto-Queue cross-posting"
+status: done
 covers: []
 okrs: ["OKR-1", "OKR-2", "OKR-3"]
 invariants: ["INV-1", "INV-2", "INV-3", "INV-4", "INV-5"]

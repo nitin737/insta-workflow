@@ -1,5 +1,5 @@
 ---
-status: built
+status: done
 baseline_revision: c8a560cd448ecf939a96dd08ec19ce503eaedfad
 story_id: 2
 covers: ["REQ-04", "REQ-05", "REQ-06"]
