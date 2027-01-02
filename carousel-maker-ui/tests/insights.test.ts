@@ -3,19 +3,25 @@ import assert from 'node:assert/strict';
 
 import {
   InstaApiError,
+  collectAnalyticsInsights,
   fetchAnalyticsSummary,
   validateAnalyticsSummary,
+  validateCollectionResult,
 } from '../src/services/instaApi.ts';
 import {
   DISCOVERY_TONE_OPTIONS,
   applyAutoHandoffToFields,
   buildAutoHandoffState,
   buildBreakdownRows,
+  buildMetricBreakdownRows,
   buildToneSelectOptions,
   clampRingPercent,
   computeBreakdownMean,
   formatAutoHandoffNotice,
+  formatCapturedTimestamp,
+  formatCompactMetric,
   formatEngagementScore,
+  formatMetricDelta,
   formatScoreDelta,
   getTopBreakdownEntry,
   hasValidPillarSamples,
@@ -331,5 +337,186 @@ describe('buildToneSelectOptions', () => {
       value: 'contrarian',
       label: 'contrarian (synced)',
     });
+  });
+});
+
+describe('Story 1 additive summary metrics & collect client', () => {
+  it('validates extended summary payloads and rejects malformed additive fields', () => {
+    const extended = validateAnalyticsSummary({
+      totalSamples: 5,
+      totalPosts: 2,
+      lastCollectedAt: '2027-01-01T12:00:00Z',
+      avgEngagementByPillar: { 'Go Bites': 20.5 },
+      avgEngagementByTone: { educational: 20.5 },
+      recommendedPillar: 'Go Bites',
+      totals: {
+        views: 1500,
+        reach: 800,
+        likes: 64,
+        comments: 8,
+        saved: 24,
+        shares: 12,
+        engagementScore: 25.0,
+      },
+      averages: {
+        views: 750,
+        reach: 400,
+        likes: 32,
+        comments: 4,
+        saved: 12,
+        shares: 6,
+        engagementScore: 25.0,
+      },
+      pillarMetrics: {
+        'Go Bites': {
+          postCount: 2,
+          avgViews: 750,
+          avgReach: 400,
+          avgLikes: 32,
+          avgComments: 4,
+          avgSaved: 12,
+          avgShares: 6,
+          avgEngagementScore: 25.0,
+        },
+      },
+      toneMetrics: {},
+    });
+
+    assert.equal(extended.totalPosts, 2);
+    assert.equal(extended.totals?.views, 1500);
+    assert.equal(extended.pillarMetrics?.['Go Bites'].postCount, 2);
+
+    const badPayloads: unknown[] = [
+      {
+        totalSamples: 1,
+        totalPosts: -1,
+        avgEngagementByPillar: {},
+        avgEngagementByTone: {},
+        recommendedPillar: 'Go Bites',
+      },
+      {
+        totalSamples: 1,
+        lastCollectedAt: 'not-a-date',
+        avgEngagementByPillar: {},
+        avgEngagementByTone: {},
+        recommendedPillar: 'Go Bites',
+      },
+      {
+        totalSamples: 1,
+        avgEngagementByPillar: {},
+        avgEngagementByTone: {},
+        recommendedPillar: 'Go Bites',
+        totals: { views: '100', reach: 0, likes: 0, comments: 0, saved: 0, shares: 0, engagementScore: 0 },
+      },
+      {
+        totalSamples: 1,
+        avgEngagementByPillar: {},
+        avgEngagementByTone: {},
+        recommendedPillar: 'Go Bites',
+        pillarMetrics: { 'Go Bites': { postCount: 1.5, avgViews: 10 } },
+      },
+    ];
+
+    for (const payload of badPayloads) {
+      assert.throws(
+        () => validateAnalyticsSummary(payload),
+        (err: unknown) => err instanceof InstaApiError && err.code === 'INVALID_RESPONSE',
+      );
+    }
+  });
+
+  it('posts to /api/v1/analytics/collect and validates collection result counts', async () => {
+    let seenUrl = '';
+    let seenMethod = '';
+    const result = await collectAnalyticsInsights({
+      baseUrl: 'http://localhost:8081/',
+      fetchImpl: async (input, init) => {
+        seenUrl = String(input);
+        seenMethod = String(init?.method);
+        return new Response(
+          JSON.stringify({ collected: 2, skipped: 1, failed: 0 }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      },
+    });
+    assert.equal(seenUrl, 'http://localhost:8081/api/v1/analytics/collect');
+    assert.equal(seenMethod, 'POST');
+    assert.deepEqual(result, { collected: 2, skipped: 1, failed: 0 });
+
+    assert.throws(
+      () => validateCollectionResult({ collected: -1, skipped: 0, failed: 0 }),
+      (err: unknown) => err instanceof InstaApiError && err.code === 'INVALID_RESPONSE',
+    );
+
+    await assert.rejects(
+      () =>
+        collectAnalyticsInsights({
+          baseUrl: 'http://localhost:8081',
+          fetchImpl: async () =>
+            new Response(JSON.stringify({ error: 'Upstream failure' }), { status: 500 }),
+        }),
+      (err: unknown) =>
+        err instanceof InstaApiError &&
+        err.code === 'HTTP' &&
+        err.status === 500 &&
+        err.message.includes('Upstream failure'),
+    );
+  });
+
+  it('re-ranks breakdown rows by selected metric with post counts and falls back cleanly', () => {
+    const metrics = {
+      'Go Bites': {
+        postCount: 3,
+        avgViews: 400,
+        avgReach: 250,
+        avgLikes: 20,
+        avgComments: 2,
+        avgSaved: 5,
+        avgShares: 1,
+        avgEngagementScore: 22.0,
+      },
+      'Rust Systems': {
+        postCount: 1,
+        avgViews: 1200,
+        avgReach: 600,
+        avgLikes: 45,
+        avgComments: 8,
+        avgSaved: 9,
+        avgShares: 4,
+        avgEngagementScore: 15.0,
+      },
+    };
+
+    const byViews = buildMetricBreakdownRows(metrics, { 'Go Bites': 22, 'Rust Systems': 15 }, 'views', 'Go Bites');
+    assert.deepEqual(byViews.rows.map((r) => r.key), ['Rust Systems', 'Go Bites']);
+    assert.equal(byViews.rows[0].postCount, 1);
+    assert.equal(byViews.rows[1].postCount, 3);
+    assert.equal(byViews.rows[1].isRecommended, true);
+    assert.equal(byViews.mean, 800);
+
+    const legacyFallback = buildMetricBreakdownRows(undefined, { 'Go Bites': 12 }, 'engagementScore');
+    assert.equal(legacyFallback.rows.length, 1);
+    assert.equal(legacyFallback.rows[0].postCount, undefined);
+
+    const missingMetricFallback = buildMetricBreakdownRows(undefined, { 'Go Bites': 12 }, 'likes');
+    assert.deepEqual(missingMetricFallback.rows, []);
+  });
+
+  it('formats compact metrics, deltas, and captured timestamps cleanly', () => {
+    assert.equal(formatCompactMetric(0), '0');
+    assert.equal(formatCompactMetric(950), '950');
+    assert.equal(formatCompactMetric(1250), '1.3K');
+    assert.equal(formatCompactMetric(2_400_000), '2.4M');
+    assert.equal(formatCompactMetric(12.5), '12.5');
+    assert.equal(formatMetricDelta(200, 'views'), '+200 vs avg');
+    assert.equal(formatMetricDelta(0, 'views'), '0 vs avg');
+    assert.equal(formatMetricDelta(-0.04, 'comments'), '0 vs avg');
+    assert.equal(formatMetricDelta(0.04, 'comments'), '0 vs avg');
+    assert.equal(formatMetricDelta(-0.004, 'engagementScore'), '0.00 vs avg');
+    assert.equal(formatMetricDelta(-1.25, 'engagementScore'), '-1.25 vs avg');
+    assert.equal(formatCapturedTimestamp(null), 'Never');
+    assert.equal(formatCapturedTimestamp(''), 'Never');
+    assert.equal(formatCapturedTimestamp('invalid-timestamp'), 'Never');
+    assert.notEqual(formatCapturedTimestamp('2027-01-01T12:00:00Z'), 'Never');
   });
 });

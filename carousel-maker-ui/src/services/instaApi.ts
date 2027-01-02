@@ -1553,12 +1553,130 @@ export const repurposeCarouselJob = async (
   return validateCarouselJob(data);
 };
 
+export interface MetricTotals {
+  views: number;
+  reach: number;
+  likes: number;
+  comments: number;
+  saved: number;
+  shares: number;
+  engagementScore: number;
+}
+
+export interface MetricAverages {
+  views: number;
+  reach: number;
+  likes: number;
+  comments: number;
+  saved: number;
+  shares: number;
+  engagementScore: number;
+}
+
+export interface GroupMetrics {
+  postCount: number;
+  avgViews: number;
+  avgReach: number;
+  avgLikes: number;
+  avgComments: number;
+  avgSaved: number;
+  avgShares: number;
+  avgEngagementScore: number;
+}
+
+export interface CollectionResult {
+  collected: number;
+  skipped: number;
+  failed: number;
+}
+
 export interface AnalyticsSummary {
   totalSamples: number;
   avgEngagementByPillar: Record<string, number>;
   avgEngagementByTone: Record<string, number>;
   recommendedPillar: string;
+  totalPosts?: number;
+  lastCollectedAt?: string | null;
+  totals?: MetricTotals;
+  averages?: MetricAverages;
+  pillarMetrics?: Record<string, GroupMetrics>;
+  toneMetrics?: Record<string, GroupMetrics>;
 }
+
+const requireFiniteMetric = (
+  record: Record<string, unknown>,
+  key: string,
+  context: string,
+): number => {
+  const value = record[key];
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) {
+    throw new InstaApiError(
+      `API returned an unexpected analytics summary: '${context}.${key}' must be a non-negative finite number.`,
+      'INVALID_RESPONSE',
+    );
+  }
+  return value;
+};
+
+const validateMetricAggregate = (
+  raw: unknown,
+  fieldName: string,
+): MetricTotals => {
+  if (!isPlainObject(raw)) {
+    throw new InstaApiError(
+      `API returned an unexpected analytics summary: '${fieldName}' must be an object.`,
+      'INVALID_RESPONSE',
+    );
+  }
+  return {
+    views: requireFiniteMetric(raw, 'views', fieldName),
+    reach: requireFiniteMetric(raw, 'reach', fieldName),
+    likes: requireFiniteMetric(raw, 'likes', fieldName),
+    comments: requireFiniteMetric(raw, 'comments', fieldName),
+    saved: requireFiniteMetric(raw, 'saved', fieldName),
+    shares: requireFiniteMetric(raw, 'shares', fieldName),
+    engagementScore: requireFiniteMetric(raw, 'engagementScore', fieldName),
+  };
+};
+
+const validateGroupMetricsMap = (
+  raw: unknown,
+  fieldName: string,
+): Record<string, GroupMetrics> => {
+  if (!isPlainObject(raw)) {
+    throw new InstaApiError(
+      `API returned an unexpected analytics summary: '${fieldName}' must be an object.`,
+      'INVALID_RESPONSE',
+    );
+  }
+  const normalized: Record<string, GroupMetrics> = {};
+  for (const [key, entry] of Object.entries(raw)) {
+    if (!isPlainObject(entry)) {
+      throw new InstaApiError(
+        `API returned an unexpected analytics summary: '${fieldName}.${key}' must be an object.`,
+        'INVALID_RESPONSE',
+      );
+    }
+    const postCount = entry.postCount;
+    if (typeof postCount !== 'number' || !Number.isInteger(postCount) || postCount < 0) {
+      throw new InstaApiError(
+        `API returned an unexpected analytics summary: '${fieldName}.${key}.postCount' must be a non-negative integer.`,
+        'INVALID_RESPONSE',
+      );
+    }
+    normalized[key] = {
+      postCount,
+      avgViews: requireFiniteMetric(entry, 'avgViews', `${fieldName}.${key}`),
+      avgReach: requireFiniteMetric(entry, 'avgReach', `${fieldName}.${key}`),
+      avgLikes: requireFiniteMetric(entry, 'avgLikes', `${fieldName}.${key}`),
+      avgComments: requireFiniteMetric(entry, 'avgComments', `${fieldName}.${key}`),
+      avgSaved: requireFiniteMetric(entry, 'avgSaved', `${fieldName}.${key}`),
+      avgShares: requireFiniteMetric(entry, 'avgShares', `${fieldName}.${key}`),
+      avgEngagementScore: requireFiniteMetric(entry, 'avgEngagementScore', `${fieldName}.${key}`),
+    };
+  }
+  return normalized;
+};
 
 const validateEngagementMap = (raw: unknown, fieldName: string): Record<string, number> => {
   if (!isPlainObject(raw)) {
@@ -1616,11 +1734,81 @@ export const validateAnalyticsSummary = (raw: unknown): AnalyticsSummary => {
     );
   }
 
-  return {
+  const summary: AnalyticsSummary = {
     totalSamples: raw.totalSamples,
     avgEngagementByPillar,
     avgEngagementByTone,
     recommendedPillar: raw.recommendedPillar,
+  };
+
+  if (raw.totalPosts !== undefined) {
+    if (
+      typeof raw.totalPosts !== 'number' ||
+      !Number.isInteger(raw.totalPosts) ||
+      raw.totalPosts < 0
+    ) {
+      throw new InstaApiError(
+        "API returned an unexpected analytics summary: 'totalPosts' must be a non-negative integer.",
+        'INVALID_RESPONSE',
+      );
+    }
+    summary.totalPosts = raw.totalPosts;
+  }
+
+  if (raw.lastCollectedAt !== undefined) {
+    if (raw.lastCollectedAt === null) {
+      summary.lastCollectedAt = null;
+    } else if (
+      typeof raw.lastCollectedAt === 'string' &&
+      raw.lastCollectedAt.trim().length > 0 &&
+      !Number.isNaN(Date.parse(raw.lastCollectedAt))
+    ) {
+      summary.lastCollectedAt = raw.lastCollectedAt;
+    } else {
+      throw new InstaApiError(
+        "API returned an unexpected analytics summary: 'lastCollectedAt' must be an ISO-8601 timestamp string or null.",
+        'INVALID_RESPONSE',
+      );
+    }
+  }
+
+  if (raw.totals !== undefined) {
+    summary.totals = validateMetricAggregate(raw.totals, 'totals');
+  }
+  if (raw.averages !== undefined) {
+    summary.averages = validateMetricAggregate(raw.averages, 'averages');
+  }
+  if (raw.pillarMetrics !== undefined) {
+    summary.pillarMetrics = validateGroupMetricsMap(raw.pillarMetrics, 'pillarMetrics');
+  }
+  if (raw.toneMetrics !== undefined) {
+    summary.toneMetrics = validateGroupMetricsMap(raw.toneMetrics, 'toneMetrics');
+  }
+
+  return summary;
+};
+
+export const validateCollectionResult = (raw: unknown): CollectionResult => {
+  if (!isPlainObject(raw)) {
+    throw new InstaApiError(
+      'API returned an unexpected collection result: root JSON value must be an object.',
+      'INVALID_RESPONSE',
+    );
+  }
+  const fields = ['collected', 'skipped', 'failed'] as const;
+  for (const field of fields) {
+    const val = raw[field];
+    if (typeof val !== 'number' || !Number.isInteger(val) || val < 0) {
+      throw new InstaApiError(
+        `API returned an unexpected collection result: '${field}' must be a non-negative integer.`,
+        'INVALID_RESPONSE',
+      );
+    }
+  }
+  return {
+    collected: raw.collected as number,
+    skipped: raw.skipped as number,
+    failed: raw.failed as number,
   };
 };
 
@@ -1644,6 +1832,19 @@ export const fetchAnalyticsSummary = async (
     DEFAULT_QUEUE_TIMEOUT_MS,
   );
   return validateAnalyticsSummary(data);
+};
+
+export const collectAnalyticsInsights = async (
+  options: QueueRequestOptions = {},
+): Promise<CollectionResult> => {
+  const baseUrl = getInstaApiBaseUrl(options.baseUrl);
+  const { data } = await requestInstaApiJson(
+    `${baseUrl}/api/v1/analytics/collect`,
+    { method: 'POST' },
+    options,
+    DEFAULT_PUBLISH_TIMEOUT_MS,
+  );
+  return validateCollectionResult(data);
 };
 
 export const DEFAULT_DISCOVERY_LIMIT = 5;

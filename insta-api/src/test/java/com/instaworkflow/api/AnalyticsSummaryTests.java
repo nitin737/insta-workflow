@@ -12,13 +12,17 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.context.WebApplicationContext;
 
+import java.sql.Timestamp;
+import java.time.Instant;
 import java.util.List;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.is;
@@ -75,6 +79,9 @@ class AnalyticsSummaryTests {
 
     @Autowired
     private WebApplicationContext webApplicationContext;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
 
     private MockMvc mockMvc;
 
@@ -154,6 +161,20 @@ class AnalyticsSummaryTests {
         mockMvc.perform(get("/api/v1/analytics/summary"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalSamples", is(0)))
+                .andExpect(jsonPath("$.totalPosts", is(0)))
+                .andExpect(jsonPath("$.lastCollectedAt").isEmpty())
+                .andExpect(jsonPath("$.totals.views", is(0)))
+                .andExpect(jsonPath("$.totals.reach", is(0)))
+                .andExpect(jsonPath("$.totals.likes", is(0)))
+                .andExpect(jsonPath("$.totals.comments", is(0)))
+                .andExpect(jsonPath("$.totals.saved", is(0)))
+                .andExpect(jsonPath("$.totals.shares", is(0)))
+                .andExpect(jsonPath("$.totals.engagementScore", is(0.0)))
+                .andExpect(jsonPath("$.averages.views", is(0.0)))
+                .andExpect(jsonPath("$.pillarMetrics").isMap())
+                .andExpect(jsonPath("$.pillarMetrics").isEmpty())
+                .andExpect(jsonPath("$.toneMetrics").isMap())
+                .andExpect(jsonPath("$.toneMetrics").isEmpty())
                 .andExpect(jsonPath("$.avgEngagementByPillar").isMap())
                 .andExpect(jsonPath("$.avgEngagementByPillar").isEmpty())
                 .andExpect(jsonPath("$.avgEngagementByTone").isMap())
@@ -162,9 +183,155 @@ class AnalyticsSummaryTests {
 
         AnalyticsService.AnalyticsSummary summary = analyticsService.getSummary();
         assertThat(summary.totalSamples()).isZero();
+        assertThat(summary.totalPosts()).isZero();
+        assertThat(summary.lastCollectedAt()).isNull();
+        assertThat(summary.totals()).isEqualTo(AnalyticsService.MetricTotals.empty());
+        assertThat(summary.averages()).isEqualTo(AnalyticsService.MetricAverages.empty());
+        assertThat(summary.pillarMetrics()).isEmpty();
+        assertThat(summary.toneMetrics()).isEmpty();
         assertThat(summary.avgEngagementByPillar()).isEmpty();
         assertThat(summary.avgEngagementByTone()).isEmpty();
         assertThat(DEFAULT_PILLARS).contains(summary.recommendedPillar());
+    }
+
+    private PostInsight saveSnapshot(
+            UUID jobId,
+            UUID accountId,
+            String mediaId,
+            String pillar,
+            String tone,
+            int views,
+            int reach,
+            int likes,
+            int comments,
+            int saved,
+            int shares,
+            Instant capturedAt) {
+        PostInsight insight = new PostInsight();
+        insight.setJobId(jobId);
+        insight.setInstagramAccountId(accountId);
+        insight.setInstagramMediaId(mediaId);
+        insight.setPillar(pillar);
+        insight.setTone(tone);
+        insight.setImpressions(views);
+        insight.setReach(reach);
+        insight.setLikes(likes);
+        insight.setComments(comments);
+        insight.setSaved(saved);
+        insight.setShares(shares);
+        insight.setEngagementScore(
+                AnalyticsService.computeEngagementScore(reach, saved, shares, likes, comments));
+        PostInsight savedRow = postInsightRepository.saveAndFlush(insight);
+        jdbcTemplate.update(
+                "UPDATE post_insights SET captured_at = ? WHERE id = ?",
+                Timestamp.from(capturedAt),
+                savedRow.getId());
+        return savedRow;
+    }
+
+    @Test
+    void summaryDeduplicatesLatestSnapshotPerPostWhilePreservingTotalSamples() throws Exception {
+        UUID jobId = UUID.randomUUID();
+        UUID otherJobId = UUID.randomUUID();
+        Instant t1 = Instant.parse("2027-01-01T10:00:00Z");
+        Instant t2 = Instant.parse("2027-01-01T12:00:00Z");
+        Instant t3 = Instant.parse("2027-01-01T11:00:00Z");
+
+        // Older snapshot for jobId (must NOT double-count in totals/averages/pillarMetrics)
+        saveSnapshot(jobId, null, "m1", "Go Bites", "educational", 100, 50, 5, 1, 2, 1, t1);
+        // Newer snapshot for jobId (must WIN)
+        saveSnapshot(jobId, null, "m1", "Go Bites", "educational", 240, 100, 10, 4, 3, 2, t2);
+        // Distinct post
+        saveSnapshot(otherJobId, null, "m2", "Rust Systems", "deep-dive", 60, 100, 4, 0, 1, 1, t3);
+
+        mockMvc.perform(get("/api/v1/analytics/summary"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalSamples", is(3)))
+                .andExpect(jsonPath("$.totalPosts", is(2)))
+                .andExpect(jsonPath("$.lastCollectedAt", is("2027-01-01T12:00:00Z")))
+                .andExpect(jsonPath("$.totals.views", is(300)))
+                .andExpect(jsonPath("$.totals.reach", is(200)))
+                .andExpect(jsonPath("$.totals.likes", is(14)))
+                .andExpect(jsonPath("$.totals.comments", is(4)))
+                .andExpect(jsonPath("$.totals.saved", is(4)))
+                .andExpect(jsonPath("$.totals.shares", is(3)))
+                // Independent portfolio weighted score: (4*3 + 3*4 + 14 + 4*2) / 200 * 100 = 46/200*100 = 23.0
+                .andExpect(jsonPath("$.totals.engagementScore", is(23.0)))
+                .andExpect(jsonPath("$.averages.views", is(150.0)))
+                .andExpect(jsonPath("$.averages.reach", is(100.0)))
+                .andExpect(jsonPath("$.pillarMetrics['Go Bites'].postCount", is(1)))
+                .andExpect(jsonPath("$.pillarMetrics['Go Bites'].avgViews", is(240.0)))
+                .andExpect(jsonPath("$.pillarMetrics['Rust Systems'].postCount", is(1)))
+                .andExpect(jsonPath("$.pillarMetrics['Rust Systems'].avgViews", is(60.0)))
+                .andExpect(jsonPath("$.toneMetrics['educational'].postCount", is(1)))
+                .andExpect(jsonPath("$.toneMetrics['educational'].avgLikes", is(10.0)))
+                .andExpect(jsonPath("$.toneMetrics['deep-dive'].postCount", is(1)));
+    }
+
+    @Test
+    void summaryKeepsOrphanManualRowsDistinctAndDeduplicatesByMediaIdFallback() {
+        Instant t1 = Instant.parse("2027-01-01T08:00:00Z");
+        Instant t2 = Instant.parse("2027-01-01T09:00:00Z");
+
+        // Two manual rows with neither jobId nor instagramMediaId must remain 2 distinct posts
+        saveSnapshot(null, null, null, "Go Bites", "educational", 50, 40, 2, 0, 1, 0, t1);
+        saveSnapshot(null, null, "   ", "Go Bites", "educational", 70, 60, 3, 1, 0, 1, t2);
+        // Two snapshots sharing instagramMediaId (jobId == null) must collapse to latest
+        saveSnapshot(null, null, "media-fallback", "AI Systems", "punchy", 100, 80, 5, 1, 2, 0, t1);
+        saveSnapshot(null, null, "media-fallback", "AI Systems", "punchy", 200, 120, 8, 2, 3, 1, t2);
+
+        AnalyticsService.AnalyticsSummary summary = analyticsService.getSummary();
+
+        assertThat(summary.totalSamples()).isEqualTo(4);
+        assertThat(summary.totalPosts()).isEqualTo(3);
+        assertThat(summary.totals().views()).isEqualTo(320L); // 50 + 70 + 200
+        assertThat(summary.pillarMetrics().get("Go Bites").postCount()).isEqualTo(2);
+        assertThat(summary.pillarMetrics().get("AI Systems").postCount()).isEqualTo(1);
+        assertThat(summary.pillarMetrics().get("AI Systems").avgViews()).isEqualTo(200.0);
+    }
+
+    @Test
+    void summaryScopesMetricsToAccountAndRejectsMalformedAccountUuid() throws Exception {
+        UUID accountA = UUID.randomUUID();
+        UUID accountB = UUID.randomUUID();
+        Instant t1 = Instant.parse("2027-01-01T10:00:00Z");
+
+        saveSnapshot(UUID.randomUUID(), accountA, "ma", "Go Bites", "educational", 400, 200, 20, 2, 5, 3, t1);
+        saveSnapshot(UUID.randomUUID(), accountB, "mb", "Rust Systems", "deep-dive", 900, 500, 50, 5, 10, 8, t1);
+
+        mockMvc.perform(get("/api/v1/analytics/summary")
+                        .param("instagramAccountId", accountA.toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalSamples", is(1)))
+                .andExpect(jsonPath("$.totalPosts", is(1)))
+                .andExpect(jsonPath("$.totals.views", is(400)))
+                .andExpect(jsonPath("$.pillarMetrics['Go Bites'].postCount", is(1)))
+                .andExpect(jsonPath("$.pillarMetrics['Rust Systems']").doesNotExist());
+
+        mockMvc.perform(get("/api/v1/analytics/summary")
+                        .param("instagramAccountId", "not-a-uuid"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").isNotEmpty());
+    }
+
+    @Test
+    void selectLatestSnapshotsBreaksEqualTimestampTiesByLargestId() {
+        UUID jobId = UUID.randomUUID();
+        Instant sameTime = Instant.parse("2027-01-01T12:00:00Z");
+
+        PostInsight first = saveSnapshot(jobId, null, "m-tie", "Go Bites", "educational", 100, 50, 1, 0, 0, 0, sameTime);
+        PostInsight second = saveSnapshot(jobId, null, "m-tie", "Go Bites", "educational", 350, 100, 9, 1, 2, 1, sameTime);
+
+        PostInsight expectedWinner =
+                first.getId().toString().compareTo(second.getId().toString()) > 0 ? first : second;
+        first.setCapturedAt(sameTime);
+        second.setCapturedAt(sameTime);
+
+        List<PostInsight> deduped = analyticsService.selectLatestSnapshotsPerPost(List.of(first, second));
+
+        assertThat(deduped).hasSize(1);
+        assertThat(deduped.get(0).getId()).isEqualTo(expectedWinner.getId());
+        assertThat(deduped.get(0).getImpressions()).isEqualTo(expectedWinner.getImpressions());
     }
 
     @Test

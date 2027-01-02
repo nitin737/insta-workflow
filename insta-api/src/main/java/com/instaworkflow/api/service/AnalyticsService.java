@@ -15,10 +15,14 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.DoubleSummaryStatistics;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Random;
 import java.util.UUID;
 import java.util.function.Function;
@@ -231,8 +235,12 @@ public class AnalyticsService {
     }
 
     public static double computeEngagementScore(int reach, int saved, int shares, int likes, int comments) {
+        return computeEngagementScore((long) reach, saved, shares, likes, comments);
+    }
+
+    public static double computeEngagementScore(long reach, long saved, long shares, long likes, long comments) {
         double weighted = saved * 3.0 + shares * 4.0 + likes + comments * 2.0;
-        return Math.round((weighted / Math.max(reach, 1)) * 10000.0) / 100.0;
+        return Math.round((weighted / Math.max(reach, 1L)) * 10000.0) / 100.0;
     }
 
     /**
@@ -267,19 +275,180 @@ public class AnalyticsService {
                 .orElse(pool.get(0));
     }
 
+    /**
+     * Selects the single latest snapshot per unique post while preserving caller
+     * order of first appearance. Dedupe key precedence: {@code jobId}, then
+     * trimmed {@code instagramMediaId}, then row {@code id} (so orphan manual
+     * rows with neither job nor media ID remain distinct).
+     */
+    public List<PostInsight> selectLatestSnapshotsPerPost(List<PostInsight> rows) {
+        if (rows == null || rows.isEmpty()) {
+            return List.of();
+        }
+        Map<String, PostInsight> latestByKey = new LinkedHashMap<>();
+        for (PostInsight row : rows) {
+            String key = postDedupeKey(row);
+            PostInsight existing = latestByKey.get(key);
+            if (existing == null || isNewerSnapshot(row, existing)) {
+                latestByKey.put(key, row);
+            }
+        }
+        return new ArrayList<>(latestByKey.values());
+    }
+
+    private static String postDedupeKey(PostInsight insight) {
+        if (insight.getJobId() != null) {
+            return "job:" + insight.getJobId();
+        }
+        if (!isBlank(insight.getInstagramMediaId())) {
+            return "media:" + insight.getInstagramMediaId().trim();
+        }
+        if (insight.getId() != null) {
+            return "row:" + insight.getId();
+        }
+        return "obj:" + System.identityHashCode(insight);
+    }
+
+    private static boolean isNewerSnapshot(PostInsight candidate, PostInsight current) {
+        Instant candidateTime = candidate.getCapturedAt() != null ? candidate.getCapturedAt() : Instant.MIN;
+        Instant currentTime = current.getCapturedAt() != null ? current.getCapturedAt() : Instant.MIN;
+        int timeCompare = candidateTime.compareTo(currentTime);
+        if (timeCompare != 0) {
+            return timeCompare > 0;
+        }
+        UUID candidateId = candidate.getId();
+        UUID currentId = current.getId();
+        if (candidateId == null && currentId == null) {
+            return false;
+        }
+        if (candidateId == null) {
+            return false;
+        }
+        if (currentId == null) {
+            return true;
+        }
+        return candidateId.toString().compareTo(currentId.toString()) > 0;
+    }
+
     public AnalyticsSummary getSummary() {
         return getSummary(null);
     }
 
     public AnalyticsSummary getSummary(UUID instagramAccountId) {
         List<PostInsight> rows = findInsights(instagramAccountId);
+        List<PostInsight> latestRows = selectLatestSnapshotsPerPost(rows);
+
+        // Preserve legacy all-row averages and totalSamples for backward compatibility (INV-2).
         Map<String, Double> avgByPillar = averageEngagementBy(rows, PostInsight::getPillar);
         Map<String, Double> avgByTone = averageEngagementBy(rows, PostInsight::getTone);
+
+        Instant lastCollectedAt = rows.stream()
+                .map(PostInsight::getCapturedAt)
+                .filter(Objects::nonNull)
+                .max(Comparator.naturalOrder())
+                .orElse(null);
+
+        MetricTotals totals = computeTotals(latestRows);
+        MetricAverages averages = computeAverages(latestRows);
+        Map<String, GroupMetrics> pillarMetrics = computeGroupMetrics(latestRows, PostInsight::getPillar);
+        Map<String, GroupMetrics> toneMetrics = computeGroupMetrics(latestRows, PostInsight::getTone);
+
         return new AnalyticsSummary(
                 rows.size(),
                 avgByPillar,
                 avgByTone,
-                recommendFromInsights(DEFAULT_PILLARS, rows));
+                recommendFromInsights(DEFAULT_PILLARS, rows),
+                latestRows.size(),
+                lastCollectedAt,
+                totals,
+                averages,
+                pillarMetrics,
+                toneMetrics);
+    }
+
+    private MetricTotals computeTotals(List<PostInsight> latestRows) {
+        if (latestRows.isEmpty()) {
+            return MetricTotals.empty();
+        }
+        long views = 0L;
+        long reach = 0L;
+        long likes = 0L;
+        long comments = 0L;
+        long saved = 0L;
+        long shares = 0L;
+        for (PostInsight row : latestRows) {
+            views += Math.max(row.getImpressions(), 0);
+            reach += Math.max(row.getReach(), 0);
+            likes += Math.max(row.getLikes(), 0);
+            comments += Math.max(row.getComments(), 0);
+            saved += Math.max(row.getSaved(), 0);
+            shares += Math.max(row.getShares(), 0);
+        }
+        return new MetricTotals(
+                views,
+                reach,
+                likes,
+                comments,
+                saved,
+                shares,
+                computeEngagementScore(reach, saved, shares, likes, comments));
+    }
+
+    private MetricAverages computeAverages(List<PostInsight> latestRows) {
+        if (latestRows.isEmpty()) {
+            return MetricAverages.empty();
+        }
+        double count = latestRows.size();
+        double views = 0.0;
+        double reach = 0.0;
+        double likes = 0.0;
+        double comments = 0.0;
+        double saved = 0.0;
+        double shares = 0.0;
+        double engagementScore = 0.0;
+        for (PostInsight row : latestRows) {
+            views += Math.max(row.getImpressions(), 0);
+            reach += Math.max(row.getReach(), 0);
+            likes += Math.max(row.getLikes(), 0);
+            comments += Math.max(row.getComments(), 0);
+            saved += Math.max(row.getSaved(), 0);
+            shares += Math.max(row.getShares(), 0);
+            engagementScore += row.getEngagementScore();
+        }
+        return new MetricAverages(
+                roundTwoDecimals(views / count),
+                roundTwoDecimals(reach / count),
+                roundTwoDecimals(likes / count),
+                roundTwoDecimals(comments / count),
+                roundTwoDecimals(saved / count),
+                roundTwoDecimals(shares / count),
+                roundTwoDecimals(engagementScore / count));
+    }
+
+    private Map<String, GroupMetrics> computeGroupMetrics(
+            List<PostInsight> latestRows,
+            Function<PostInsight, String> keyExtractor) {
+        Map<String, List<PostInsight>> grouped = latestRows.stream()
+                .filter(insight -> !isBlank(keyExtractor.apply(insight)))
+                .collect(Collectors.groupingBy(
+                        keyExtractor,
+                        LinkedHashMap::new,
+                        Collectors.toList()));
+
+        Map<String, GroupMetrics> result = new LinkedHashMap<>();
+        grouped.forEach((key, groupRows) -> {
+            MetricAverages avg = computeAverages(groupRows);
+            result.put(key, new GroupMetrics(
+                    groupRows.size(),
+                    avg.views(),
+                    avg.reach(),
+                    avg.likes(),
+                    avg.comments(),
+                    avg.saved(),
+                    avg.shares(),
+                    avg.engagementScore()));
+        });
+        return result;
     }
 
     private List<PostInsight> findInsights(UUID instagramAccountId) {
@@ -404,11 +573,54 @@ public class AnalyticsService {
         return 0;
     }
 
+    public record MetricTotals(
+            long views,
+            long reach,
+            long likes,
+            long comments,
+            long saved,
+            long shares,
+            double engagementScore) {
+        public static MetricTotals empty() {
+            return new MetricTotals(0L, 0L, 0L, 0L, 0L, 0L, 0.0);
+        }
+    }
+
+    public record MetricAverages(
+            double views,
+            double reach,
+            double likes,
+            double comments,
+            double saved,
+            double shares,
+            double engagementScore) {
+        public static MetricAverages empty() {
+            return new MetricAverages(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
+        }
+    }
+
+    public record GroupMetrics(
+            int postCount,
+            double avgViews,
+            double avgReach,
+            double avgLikes,
+            double avgComments,
+            double avgSaved,
+            double avgShares,
+            double avgEngagementScore) {
+    }
+
     public record AnalyticsSummary(
             int totalSamples,
             Map<String, Double> avgEngagementByPillar,
             Map<String, Double> avgEngagementByTone,
-            String recommendedPillar) {
+            String recommendedPillar,
+            int totalPosts,
+            Instant lastCollectedAt,
+            MetricTotals totals,
+            MetricAverages averages,
+            Map<String, GroupMetrics> pillarMetrics,
+            Map<String, GroupMetrics> toneMetrics) {
     }
 
     public record CollectionResult(int collected, int skipped, int failed) {

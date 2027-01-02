@@ -16,6 +16,42 @@ export interface AppliedAutoHandoffResult extends AutoGeneratorFieldState {
   appliedFields: AutoHandoffFieldKey[];
 }
 
+export type InsightsMetricKey =
+  | 'engagementScore'
+  | 'views'
+  | 'reach'
+  | 'likes'
+  | 'comments'
+  | 'saved'
+  | 'shares';
+
+export interface InsightsMetricOption {
+  key: InsightsMetricKey;
+  label: string;
+  shortLabel: string;
+}
+
+export const INSIGHTS_METRIC_OPTIONS: ReadonlyArray<InsightsMetricOption> = [
+  { key: 'engagementScore', label: 'Engagement Score', shortLabel: 'Score' },
+  { key: 'views', label: 'Views', shortLabel: 'Views' },
+  { key: 'reach', label: 'Reach', shortLabel: 'Reach' },
+  { key: 'likes', label: 'Likes', shortLabel: 'Likes' },
+  { key: 'comments', label: 'Comments', shortLabel: 'Comments' },
+  { key: 'saved', label: 'Saves', shortLabel: 'Saves' },
+  { key: 'shares', label: 'Shares', shortLabel: 'Shares' },
+];
+
+export interface GroupMetricsLike {
+  postCount: number;
+  avgViews: number;
+  avgReach: number;
+  avgLikes: number;
+  avgComments: number;
+  avgSaved: number;
+  avgShares: number;
+  avgEngagementScore: number;
+}
+
 export interface BreakdownRow {
   key: string;
   score: number;
@@ -23,6 +59,7 @@ export interface BreakdownRow {
   deltaFromMean: number;
   isTop: boolean;
   isRecommended: boolean;
+  postCount?: number;
 }
 
 const isPlainRecord = (value: unknown): value is Record<string, unknown> =>
@@ -208,6 +245,116 @@ export const buildBreakdownRows = (
 
 export const formatEngagementScore = (score: number): string =>
   Number.isFinite(score) ? score.toFixed(2) : '0.00';
+
+export const formatCompactMetric = (value: number): string => {
+  if (!Number.isFinite(value)) return '0';
+  const abs = Math.abs(value);
+  if (abs >= 1_000_000) {
+    return `${(value / 1_000_000).toFixed(abs >= 10_000_000 ? 0 : 1)}M`;
+  }
+  if (abs >= 1_000) {
+    return `${(value / 1_000).toFixed(abs >= 10_000 ? 0 : 1)}K`;
+  }
+  if (Number.isInteger(value)) {
+    return value.toLocaleString('en-US');
+  }
+  return value.toFixed(1).replace(/\.0$/, '');
+};
+
+export const formatMetricValue = (value: number, metric: InsightsMetricKey): string =>
+  metric === 'engagementScore' ? formatEngagementScore(value) : formatCompactMetric(value);
+
+export const formatMetricDelta = (delta: number, metric: InsightsMetricKey): string => {
+  if (!Number.isFinite(delta) || delta === 0) {
+    return metric === 'engagementScore' ? '0.00 vs avg' : '0 vs avg';
+  }
+  if (metric === 'engagementScore') {
+    const rounded = delta.toFixed(2);
+    if (rounded === '0.00' || rounded === '-0.00') {
+      return '0.00 vs avg';
+    }
+    return `${delta > 0 ? '+' : ''}${rounded} vs avg`;
+  }
+  const formatted = formatCompactMetric(delta);
+  if (formatted === '0' || formatted === '-0') {
+    return '0 vs avg';
+  }
+  return `${delta > 0 ? '+' : ''}${formatted} vs avg`;
+};
+
+export const formatCapturedTimestamp = (iso: string | null | undefined): string => {
+  if (typeof iso !== 'string' || !iso.trim()) {
+    return 'Never';
+  }
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) {
+    return 'Never';
+  }
+  return new Intl.DateTimeFormat(undefined, {
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(date);
+};
+
+export const pickGroupMetricValue = (
+  entry: GroupMetricsLike,
+  metric: InsightsMetricKey,
+): number => {
+  switch (metric) {
+    case 'views':
+      return entry.avgViews;
+    case 'reach':
+      return entry.avgReach;
+    case 'likes':
+      return entry.avgLikes;
+    case 'comments':
+      return entry.avgComments;
+    case 'saved':
+      return entry.avgSaved;
+    case 'shares':
+      return entry.avgShares;
+    case 'engagementScore':
+    default:
+      return entry.avgEngagementScore;
+  }
+};
+
+/**
+ * Builds sorted breakdown rows for any selected metric using deduplicated
+ * `GroupMetrics` when available, falling back to legacy score maps otherwise.
+ */
+export const buildMetricBreakdownRows = (
+  metricsMap: Readonly<Record<string, GroupMetricsLike>> | null | undefined,
+  legacyScores: Readonly<Record<string, number>> | null | undefined,
+  metric: InsightsMetricKey,
+  recommendedKey?: string,
+): { rows: BreakdownRow[]; mean: number | null } => {
+  if (metricsMap && typeof metricsMap === 'object' && Object.keys(metricsMap).length > 0) {
+    const scoreMap: Record<string, number> = {};
+    const countsByKey: Record<string, number> = {};
+    for (const [key, entry] of Object.entries(metricsMap)) {
+      const value = pickGroupMetricValue(entry, metric);
+      if (Number.isFinite(value)) {
+        scoreMap[key] = value;
+        countsByKey[key] = entry.postCount;
+      }
+    }
+    const rows = buildBreakdownRows(scoreMap, recommendedKey).map((row) => ({
+      ...row,
+      postCount: countsByKey[row.key],
+    }));
+    return { rows, mean: computeBreakdownMean(scoreMap) };
+  }
+  if (metric !== 'engagementScore') {
+    return { rows: [], mean: null };
+  }
+  return {
+    rows: buildBreakdownRows(legacyScores, recommendedKey),
+    mean: computeBreakdownMean(legacyScores),
+  };
+};
 
 export const formatScoreDelta = (delta: number): string => {
   if (!Number.isFinite(delta) || delta === 0) {

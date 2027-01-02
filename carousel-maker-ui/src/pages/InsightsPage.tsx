@@ -8,6 +8,7 @@ import {
   BarChart3,
   CheckCircle2,
   Compass,
+  DownloadCloud,
   ExternalLink,
   KeyRound,
   Loader2,
@@ -20,6 +21,10 @@ import {
 } from 'lucide-react';
 import { useInstagramAccounts } from '../context/InstagramAccountsContext';
 import PillarCombobox from '../components/PillarCombobox';
+import InsightsBreakdownPanel, {
+  type BreakdownChartMode,
+} from '../components/insights/InsightsBreakdownPanel';
+import InsightsMetricsStrip from '../components/insights/InsightsMetricsStrip';
 import {
   formatAccountHandle,
   formatExpiryCountdown,
@@ -31,25 +36,25 @@ import {
   DEFAULT_PILLAR,
   DEFAULT_TONE,
   InstaApiError,
+  collectAnalyticsInsights,
   fetchAnalyticsSummary,
   fetchDiscoveryPreview,
   getInstaApiBaseUrl,
   triggerDiscovery,
   type AnalyticsSummary,
   type CarouselJob,
+  type CollectionResult,
   type DiscoveryCandidate,
 } from '../services/instaApi';
 import {
   DISCOVERY_PILLAR_SUGGESTIONS,
   DISCOVERY_QUICK_LANGS,
   buildAutoHandoffState,
-  buildBreakdownRows,
   buildCandidateAutoHandoff,
+  buildMetricBreakdownRows,
   buildToneSelectOptions,
-  computeBreakdownMean,
   formatDiscoveryLangCode,
   formatEngagementScore,
-  formatScoreDelta,
   getTopBreakdownEntry,
   hasValidPillarSamples,
   isSafeExternalHttpUrl,
@@ -57,59 +62,13 @@ import {
   parseDiscoveryLimitInput,
   summarizeDiscoveryCoverage,
   type AutoGeneratorHandoff,
-  type BreakdownRow,
+  type InsightsMetricKey,
 } from '../utils/insightsHelpers';
 
 const ANALYTICS_SUMMARY_QUERY_KEY = ['analytics-summary'] as const;
 const QUEUE_QUERY_KEY_PREFIX = ['carousel-jobs'] as const;
 
-type ChartMode = 'bars' | 'radial';
-
-interface BreakdownPanelProps {
-  title: string;
-  subtitle: string;
-  accent: 'cyan' | 'violet';
-  rows: readonly BreakdownRow[];
-  meanScore: number | null;
-  chartMode: ChartMode;
-  totalSamples: number;
-  emptyFieldLabel: string;
-  footnote: string;
-  selectedKey: string;
-  onSelectRow: (key: string) => void;
-}
-
-function MiniProgressRing({ percent, accent }: { percent: number; accent: 'cyan' | 'violet' }) {
-  const radius = 22;
-  const circumference = 2 * Math.PI * radius;
-  const offset = circumference - (Math.min(100, Math.max(0, percent)) / 100) * circumference;
-  const strokeColor = accent === 'cyan' ? '#00ADD8' : '#8B5CF6';
-
-  return (
-    <svg width="54" height="54" viewBox="0 0 54 54" aria-hidden="true">
-      <circle
-        cx="27"
-        cy="27"
-        r={radius}
-        fill="none"
-        stroke="rgba(148, 163, 184, 0.16)"
-        strokeWidth="5"
-      />
-      <circle
-        cx="27"
-        cy="27"
-        r={radius}
-        fill="none"
-        stroke={strokeColor}
-        strokeWidth="5"
-        strokeLinecap="round"
-        strokeDasharray={circumference}
-        strokeDashoffset={offset}
-        transform="rotate(-90 27 27)"
-      />
-    </svg>
-  );
-}
+type ChartMode = BreakdownChartMode;
 
 function BanditSplitRing() {
   const radius = 34;
@@ -158,139 +117,6 @@ function BanditSplitRing() {
   );
 }
 
-function BreakdownPanel({
-  title,
-  subtitle,
-  accent,
-  rows,
-  meanScore,
-  chartMode,
-  totalSamples,
-  emptyFieldLabel,
-  footnote,
-  selectedKey,
-  onSelectRow,
-}: BreakdownPanelProps) {
-  const accentClass = accent === 'cyan' ? 'cyan-accent' : 'violet-accent';
-  const normalizedSelected = selectedKey.trim();
-
-  return (
-    <article className={`insights-panel-card ${accentClass}`}>
-      <div className="insights-panel-head">
-        <div>
-          <h3 className="insights-panel-title">{title}</h3>
-          <p className="insights-panel-sub">{subtitle}</p>
-        </div>
-        {meanScore !== null && (
-          <span
-            className={`insights-badge ${
-              accent === 'cyan' ? 'insights-badge-cyan' : 'insights-badge-violet'
-            }`}
-          >
-            Avg {formatEngagementScore(meanScore)}
-          </span>
-        )}
-      </div>
-
-      {rows.length === 0 ? (
-        <div className="insights-panel-empty">
-          {totalSamples > 0
-            ? `All ${totalSamples} recorded sample${totalSamples === 1 ? '' : 's'} have a null or blank ${emptyFieldLabel}, so no grouped averages are shown here.`
-            : `No ${emptyFieldLabel} averages yet. Capture PostInsight samples to populate this breakdown.`}
-        </div>
-      ) : chartMode === 'bars' ? (
-        <div className="insights-bar-list">
-          {rows.map((row, index) => {
-            const isSelected = normalizedSelected.length > 0 && row.key === normalizedSelected;
-            return (
-              <button
-                key={row.key}
-                type="button"
-                className={`insights-bar-row ${row.isRecommended ? 'is-recommended' : ''} ${
-                  isSelected ? `is-selected-${accent}` : ''
-                }`}
-                aria-pressed={isSelected}
-                onClick={() => onSelectRow(row.key)}
-                aria-label={`Sync ${row.key} to Discovery controls (${formatEngagementScore(row.score)})`}
-              >
-                <div className="insights-bar-row-top">
-                  <span className="insights-bar-name">
-                    <span className="insights-bar-rank">#{index + 1}</span>
-                    <span>{row.key}</span>
-                    {row.isRecommended && (
-                      <span className="insights-badge insights-badge-cyan">Recommended</span>
-                    )}
-                    {isSelected && (
-                      <span
-                        className={`insights-badge ${
-                          accent === 'cyan' ? 'insights-badge-cyan' : 'insights-badge-violet'
-                        }`}
-                      >
-                        Selected
-                      </span>
-                    )}
-                  </span>
-                  <span className="insights-bar-score-wrap">
-                    <span className="insights-bar-score">{formatEngagementScore(row.score)}</span>
-                    <span className="insights-bar-delta">{formatScoreDelta(row.deltaFromMean)}</span>
-                  </span>
-                </div>
-                <div className="insights-bar-track" aria-hidden="true">
-                  <div
-                    className={`insights-bar-fill ${accent}`}
-                    style={{ width: `${row.percentOfMax}%` }}
-                  />
-                </div>
-              </button>
-            );
-          })}
-        </div>
-      ) : (
-        <div className="insights-radial-grid">
-          {rows.map((row) => {
-            const isSelected = normalizedSelected.length > 0 && row.key === normalizedSelected;
-            return (
-              <button
-                key={row.key}
-                type="button"
-                className={`insights-radial-tile ${row.isRecommended ? 'is-recommended' : ''} ${
-                  isSelected ? `is-selected-${accent}` : ''
-                }`}
-                aria-pressed={isSelected}
-                onClick={() => onSelectRow(row.key)}
-                aria-label={`Sync ${row.key} to Discovery controls (${formatEngagementScore(row.score)})`}
-              >
-                <div className="insights-mini-ring">
-                  <MiniProgressRing percent={row.percentOfMax} accent={accent} />
-                  <span className="insights-mini-ring-val">{formatEngagementScore(row.score)}</span>
-                </div>
-                <div className="insights-radial-meta">
-                  <span className="insights-radial-key">{row.key}</span>
-                  <span className="insights-radial-sub">{formatScoreDelta(row.deltaFromMean)}</span>
-                  {row.isRecommended && (
-                    <span className="insights-badge insights-badge-cyan">Recommended</span>
-                  )}
-                  {isSelected && (
-                    <span
-                      className={`insights-badge ${
-                        accent === 'cyan' ? 'insights-badge-cyan' : 'insights-badge-violet'
-                      }`}
-                    >
-                      Selected
-                    </span>
-                  )}
-                </div>
-              </button>
-            );
-          })}
-        </div>
-      )}
-
-      <p className="insights-panel-footnote">{footnote}</p>
-    </article>
-  );
-}
-
 function InsightsLoadingSkeleton() {
   return (
     <div aria-busy="true" aria-label="Loading analytics summary">
@@ -313,6 +139,10 @@ export default function InsightsPage() {
   const queryClient = useQueryClient();
   const triggerInFlightRef = useRef(false);
   const [chartMode, setChartMode] = useState<ChartMode>('bars');
+  const [pillarMetric, setPillarMetric] = useState<InsightsMetricKey>('engagementScore');
+  const [toneMetric, setToneMetric] = useState<InsightsMetricKey>('engagementScore');
+  const [collectResult, setCollectResult] = useState<CollectionResult | null>(null);
+  const [collectError, setCollectError] = useState<string | null>(null);
   const [discoveryPillar, setDiscoveryPillar] = useState<string>(DEFAULT_PILLAR);
   const [discoveryTone, setDiscoveryTone] = useState<string>(DEFAULT_TONE);
   const [discoveryLimitInput, setDiscoveryLimitInput] = useState<string>(
@@ -365,6 +195,25 @@ export default function InsightsPage() {
     queryFn: ({ signal }) =>
       fetchAnalyticsSummary({ instagramAccountId: selectedAccountId, signal }),
     retry: false,
+  });
+
+  const collectMutation = useMutation<CollectionResult, Error>({
+    mutationFn: () => collectAnalyticsInsights(),
+    onMutate: () => {
+      setCollectResult(null);
+      setCollectError(null);
+    },
+    onSuccess: (result) => {
+      setCollectResult(result);
+      setCollectError(null);
+      void queryClient.invalidateQueries({ queryKey: ANALYTICS_SUMMARY_QUERY_KEY });
+    },
+    onError: (err) => {
+      setCollectResult(null);
+      setCollectError(
+        err instanceof Error ? err.message : 'Failed to collect Instagram insights.',
+      );
+    },
   });
 
   const classifyDiscoveryError = (
@@ -550,33 +399,57 @@ export default function InsightsPage() {
   const isRefreshing = summaryQuery.isFetching;
   const hasPillarSamples = hasValidPillarSamples(summary?.avgEngagementByPillar);
 
-  const pillarRows = useMemo(
+  const pillarBreakdown = useMemo(
     () =>
       summary
-        ? buildBreakdownRows(summary.avgEngagementByPillar, summary.recommendedPillar)
-        : [],
-    [summary],
+        ? buildMetricBreakdownRows(
+            summary.pillarMetrics,
+            summary.avgEngagementByPillar,
+            pillarMetric,
+            summary.recommendedPillar,
+          )
+        : { rows: [], mean: null },
+    [summary, pillarMetric],
   );
-  const toneRows = useMemo(
-    () => (summary ? buildBreakdownRows(summary.avgEngagementByTone) : []),
-    [summary],
+  const toneBreakdown = useMemo(
+    () =>
+      summary
+        ? buildMetricBreakdownRows(
+            summary.toneMetrics,
+            summary.avgEngagementByTone,
+            toneMetric,
+          )
+        : { rows: [], mean: null },
+    [summary, toneMetric],
   );
-  const pillarMean = useMemo(
-    () => (summary ? computeBreakdownMean(summary.avgEngagementByPillar) : null),
-    [summary],
-  );
-  const toneMean = useMemo(
-    () => (summary ? computeBreakdownMean(summary.avgEngagementByTone) : null),
-    [summary],
-  );
-  const topPillar = useMemo(
-    () => (summary ? getTopBreakdownEntry(summary.avgEngagementByPillar) : null),
-    [summary],
-  );
-  const topTone = useMemo(
-    () => (summary ? getTopBreakdownEntry(summary.avgEngagementByTone) : null),
-    [summary],
-  );
+  const pillarRows = pillarBreakdown.rows;
+  const toneRows = toneBreakdown.rows;
+  const pillarMean = pillarBreakdown.mean;
+  const toneMean = toneBreakdown.mean;
+  const topPillar = useMemo(() => {
+    if (!summary) return null;
+    if (summary.pillarMetrics !== undefined) {
+      const top = buildMetricBreakdownRows(
+        summary.pillarMetrics,
+        summary.avgEngagementByPillar,
+        'engagementScore',
+      ).rows[0];
+      return top ? { key: top.key, score: top.score } : null;
+    }
+    return getTopBreakdownEntry(summary.avgEngagementByPillar);
+  }, [summary]);
+  const topTone = useMemo(() => {
+    if (!summary) return null;
+    if (summary.toneMetrics !== undefined) {
+      const top = buildMetricBreakdownRows(
+        summary.toneMetrics,
+        summary.avgEngagementByTone,
+        'engagementScore',
+      ).rows[0];
+      return top ? { key: top.key, score: top.score } : null;
+    }
+    return getTopBreakdownEntry(summary.avgEngagementByTone);
+  }, [summary]);
 
   const openInAuto = (handoff: AutoGeneratorHandoff) => {
     const state = buildAutoHandoffState(handoff);
@@ -621,6 +494,23 @@ export default function InsightsPage() {
             leftSection={<Users size={15} aria-hidden="true" />}
           >
             Accounts
+          </Button>
+          <Button
+            size="sm"
+            variant="default"
+            onClick={() => collectMutation.mutate()}
+            disabled={collectMutation.isPending}
+            aria-busy={collectMutation.isPending}
+            data-testid="btn-insights-collect-now"
+            leftSection={
+              collectMutation.isPending ? (
+                <Loader2 size={15} className="auto-icon-spin" aria-hidden="true" />
+              ) : (
+                <DownloadCloud size={15} aria-hidden="true" />
+              )
+            }
+          >
+            {collectMutation.isPending ? 'Collecting…' : 'Collect Now'}
           </Button>
           <Button
             size="sm"
@@ -764,6 +654,60 @@ export default function InsightsPage() {
             </div>
           )}
 
+          {collectResult && (
+            <div
+              role="status"
+              aria-live="polite"
+              className="insights-success-banner"
+              data-testid="insights-collect-result"
+            >
+              <div className="insights-success-copy">
+                <div className="insights-success-title">
+                  <CheckCircle2 size={16} aria-hidden="true" />
+                  <span>
+                    Insights collection finished: {collectResult.collected} collected ·{' '}
+                    {collectResult.skipped} skipped · {collectResult.failed} failed
+                  </span>
+                </div>
+                <p className="insights-success-detail">
+                  Latest snapshots were saved and KPI totals refreshed automatically.
+                </p>
+              </div>
+              <Button
+                size="xs"
+                variant="default"
+                onClick={() => setCollectResult(null)}
+              >
+                Dismiss
+              </Button>
+            </div>
+          )}
+
+          {collectError && (
+            <Alert
+              color="red"
+              variant="light"
+              icon={<AlertTriangle size={16} aria-hidden="true" />}
+              title="Could not collect Instagram insights"
+              role="alert"
+              mb="md"
+              data-testid="insights-collect-error"
+            >
+              <Group justify="space-between" align="flex-start" wrap="wrap" gap="sm">
+                <Text size="sm">{collectError}</Text>
+                <Button
+                  size="xs"
+                  variant="default"
+                  onClick={() => collectMutation.mutate()}
+                  disabled={collectMutation.isPending}
+                  leftSection={<RotateCcw size={14} aria-hidden="true" />}
+                >
+                  Retry
+                </Button>
+              </Group>
+            </Alert>
+          )}
+
           {summaryQuery.isError && (
             <Alert
               color="red"
@@ -832,12 +776,16 @@ export default function InsightsPage() {
 
                 <article className="insights-stat-card">
                   <div className="insights-stat-top">
-                    <span className="insights-stat-label">Total Samples</span>
+                    <span className="insights-stat-label">Unique Posts</span>
                     <BarChart3 size={14} aria-hidden="true" />
                   </div>
-                  <div className="insights-stat-value">{summary.totalSamples}</div>
+                  <div className="insights-stat-value">
+                    {summary.totalPosts ?? summary.totalSamples}
+                  </div>
                   <p className="insights-stat-sub">
-                    Total posts analyzed across all pillars and tones.
+                    {summary.totalPosts !== undefined && summary.totalSamples > summary.totalPosts
+                      ? `${summary.totalSamples} total snapshots collected.`
+                      : 'Deduplicated latest snapshot per post.'}
                   </p>
                 </article>
 
@@ -867,6 +815,8 @@ export default function InsightsPage() {
                   </p>
                 </article>
               </section>
+
+              {summary.totalSamples > 0 && <InsightsMetricsStrip summary={summary} />}
 
               {summary.totalSamples === 0 ? (
                 <section className="insights-empty-card" aria-label="No analytics samples yet">
@@ -929,30 +879,40 @@ export default function InsightsPage() {
                   </div>
 
                   <div className="insights-breakdown-grid">
-                    <BreakdownPanel
+                    <InsightsBreakdownPanel
                       title="Engagement by Pillar"
                       subtitle="Click any row to filter Discovery by pillar"
                       accent="cyan"
                       rows={pillarRows}
                       meanScore={pillarMean}
                       chartMode={chartMode}
+                      activeMetric={pillarMetric}
+                      onMetricChange={setPillarMetric}
+                      metricDataAvailable={
+                        pillarMetric === 'engagementScore' || summary.pillarMetrics !== undefined
+                      }
                       totalSamples={summary.totalSamples}
                       emptyFieldLabel="pillar"
-                      footnote="Posts without a pillar tag are excluded from this breakdown."
+                      footnote="Ranked using the latest snapshot per unique post. Posts without a pillar tag are excluded."
                       selectedKey={discoveryPillar}
                       onSelectRow={handleSyncPillar}
                     />
 
-                    <BreakdownPanel
+                    <InsightsBreakdownPanel
                       title="Engagement by Tone"
                       subtitle="Click any row to filter Discovery by tone"
                       accent="violet"
                       rows={toneRows}
                       meanScore={toneMean}
                       chartMode={chartMode}
+                      activeMetric={toneMetric}
+                      onMetricChange={setToneMetric}
+                      metricDataAvailable={
+                        toneMetric === 'engagementScore' || summary.toneMetrics !== undefined
+                      }
                       totalSamples={summary.totalSamples}
                       emptyFieldLabel="tone"
-                      footnote="Posts without a tone tag are excluded from this breakdown."
+                      footnote="Ranked using the latest snapshot per unique post. Posts without a tone tag are excluded."
                       selectedKey={discoveryTone}
                       onSelectRow={handleSyncTone}
                     />
