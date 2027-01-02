@@ -1,11 +1,13 @@
 package com.instaworkflow.api.service;
 
 import com.instaworkflow.api.config.InstagramProperties;
+import com.instaworkflow.api.config.ThreadsProperties;
 import com.instaworkflow.api.dto.CreatePostInsightRequest;
 import com.instaworkflow.api.dto.MediaFormat;
 import com.instaworkflow.api.entity.Job;
 import com.instaworkflow.api.entity.JobStatus;
 import com.instaworkflow.api.entity.PostInsight;
+import com.instaworkflow.api.entity.ThreadsPublishStatus;
 import com.instaworkflow.api.repository.JobRepository;
 import com.instaworkflow.api.repository.PostInsightRepository;
 import com.instaworkflow.api.util.TimestampParser;
@@ -73,7 +75,9 @@ public class AnalyticsService {
     private final JobRepository jobRepository;
     private final PostInsightRepository insightRepository;
     private final InstagramCredentialResolver credentialResolver;
+    private final ThreadsCredentialResolver threadsCredentialResolver;
     private final RestClient restClient;
+    private final RestClient threadsRestClient;
     private final boolean enabled;
     private final Random random = new Random();
 
@@ -83,6 +87,8 @@ public class AnalyticsService {
             PostInsightRepository insightRepository,
             InstagramProperties instagramProperties,
             InstagramCredentialResolver credentialResolver,
+            ThreadsProperties threadsProperties,
+            ThreadsCredentialResolver threadsCredentialResolver,
             @Value("${app.analytics.enabled:false}") boolean enabled) {
         this(
                 jobRepository,
@@ -93,6 +99,14 @@ public class AnalyticsService {
                                 ? instagramProperties.getApiUrl().trim()
                                 : InstagramProperties.DEFAULT_API_URL)
                         .build(),
+                threadsCredentialResolver,
+                RestClient.builder()
+                        .baseUrl(threadsProperties != null
+                                && threadsProperties.getApiUrl() != null
+                                && !threadsProperties.getApiUrl().isBlank()
+                                ? threadsProperties.getApiUrl().trim()
+                                : ThreadsProperties.DEFAULT_API_URL)
+                        .build(),
                 enabled);
     }
 
@@ -102,10 +116,23 @@ public class AnalyticsService {
             InstagramCredentialResolver credentialResolver,
             RestClient restClient,
             boolean enabled) {
+        this(jobRepository, insightRepository, credentialResolver, restClient, null, null, enabled);
+    }
+
+    public AnalyticsService(
+            JobRepository jobRepository,
+            PostInsightRepository insightRepository,
+            InstagramCredentialResolver credentialResolver,
+            RestClient restClient,
+            ThreadsCredentialResolver threadsCredentialResolver,
+            RestClient threadsRestClient,
+            boolean enabled) {
         this.jobRepository = jobRepository;
         this.insightRepository = insightRepository;
         this.credentialResolver = credentialResolver;
         this.restClient = restClient;
+        this.threadsCredentialResolver = threadsCredentialResolver;
+        this.threadsRestClient = threadsRestClient;
         this.enabled = enabled;
     }
 
@@ -161,6 +188,58 @@ public class AnalyticsService {
                 failed++;
             }
         }
+
+        if (threadsCredentialResolver != null && threadsRestClient != null) {
+            CollectionResult threadsResult = collectThreadsInsights();
+            collected += threadsResult.collected();
+            skipped += threadsResult.skipped();
+            failed += threadsResult.failed();
+        }
+        return new CollectionResult(collected, skipped, failed);
+    }
+
+    public CollectionResult collectThreadsInsights() {
+        if (threadsCredentialResolver == null || threadsRestClient == null) {
+            return new CollectionResult(0, 0, 0);
+        }
+        List<Job> publishedThreads = jobRepository.findByThreadsStatus(ThreadsPublishStatus.PUBLISHED);
+        int collected = 0;
+        int skipped = 0;
+        int failed = 0;
+        for (Job job : publishedThreads) {
+            if (isBlank(job.getThreadsMediaId())) {
+                skipped++;
+                continue;
+            }
+            if (isBlank(job.getPillar())) {
+                log.warn("Skipping Threads insights collection for job {} (threadsMedia {}): missing pillar metadata",
+                        job.getId(), job.getThreadsMediaId());
+                skipped++;
+                continue;
+            }
+            try {
+                ThreadsCredentialResolver.ResolvedCredentials credentials =
+                        threadsCredentialResolver.resolveForJob(job, false);
+                if (credentials.accessToken() == null || credentials.accessToken().isBlank()) {
+                    String label = credentials.isGlobalFallback()
+                            ? ThreadsCredentialResolver.GLOBAL_CREDENTIAL_LABEL
+                            : "account " + credentials.handleOrLabel();
+                    log.warn("Skipping Threads insights collection for job {} (threadsMedia {}): missing token for {}",
+                            job.getId(), job.getThreadsMediaId(), label);
+                    skipped++;
+                    continue;
+                }
+                if (fetchAndRecordThreadsInsights(job, credentials)) {
+                    collected++;
+                } else {
+                    failed++;
+                }
+            } catch (Exception e) {
+                log.warn("Failed to resolve Threads credentials or collect insights for job {} (threadsMedia {}): {}",
+                        job.getId(), job.getThreadsMediaId(), SecretRedactor.redact(e.getMessage()));
+                failed++;
+            }
+        }
         return new CollectionResult(collected, skipped, failed);
     }
 
@@ -177,9 +256,15 @@ public class AnalyticsService {
             if (isBlank(insight.getTone())) {
                 insight.setTone(job.getTone());
             }
-            if (insight.getInstagramAccountId() == null) {
+            if (!"THREADS".equalsIgnoreCase(insight.getPlatform()) && insight.getInstagramAccountId() == null) {
                 insight.setInstagramAccountId(job.getInstagramAccountId());
             }
+            if ("THREADS".equalsIgnoreCase(insight.getPlatform()) && insight.getThreadsAccountId() == null) {
+                insight.setThreadsAccountId(job.getThreadsAccountId());
+            }
+        }
+        if (isBlank(insight.getPlatform())) {
+            insight.setPlatform("INSTAGRAM");
         }
         if (isBlank(insight.getPillar())) {
             throw new IllegalArgumentException("A pillar is required for analytics insights.");
@@ -264,7 +349,7 @@ public class AnalyticsService {
     }
 
     public String recommendNextPillar(List<String> candidates, UUID instagramAccountId) {
-        List<PostInsight> rows = findInsights(instagramAccountId);
+        List<PostInsight> rows = findInsights(instagramAccountId, null, "INSTAGRAM");
         return recommendFromInsights(candidates, rows);
     }
 
@@ -309,8 +394,16 @@ public class AnalyticsService {
     }
 
     private static String postDedupeKey(PostInsight insight) {
+        String platform = isBlank(insight.getPlatform())
+                ? "INSTAGRAM"
+                : insight.getPlatform().trim().toUpperCase(Locale.ROOT);
         if (insight.getJobId() != null) {
-            return "job:" + insight.getJobId();
+            return "INSTAGRAM".equals(platform)
+                    ? "job:" + insight.getJobId()
+                    : "job:" + insight.getJobId() + ":" + platform;
+        }
+        if ("THREADS".equals(platform) && !isBlank(insight.getThreadsMediaId())) {
+            return "threads_media:" + insight.getThreadsMediaId().trim();
         }
         if (!isBlank(insight.getInstagramMediaId())) {
             return "media:" + insight.getInstagramMediaId().trim();
@@ -355,8 +448,29 @@ public class AnalyticsService {
             String from,
             String to,
             String tz) {
+        return getSummary(instagramAccountId, from, to, tz, null);
+    }
+
+    public AnalyticsSummary getSummary(
+            UUID instagramAccountId,
+            String from,
+            String to,
+            String tz,
+            String platform) {
+        return getSummary(instagramAccountId, null, from, to, tz, platform);
+    }
+
+    public AnalyticsSummary getSummary(
+            UUID instagramAccountId,
+            UUID threadsAccountId,
+            String from,
+            String to,
+            String tz,
+            String platform) {
         DateWindow window = parseDateWindow(from, to, tz);
-        List<PostInsight> rows = filterByDateWindow(findInsights(instagramAccountId), window);
+        String platformFilter = resolvePlatformFilter(instagramAccountId, threadsAccountId, platform);
+        List<PostInsight> rows = filterByDateWindow(
+                findInsights(instagramAccountId, threadsAccountId, platformFilter), window);
         List<PostInsight> latestRows = selectLatestSnapshotsPerPost(rows);
 
         // Preserve legacy all-row averages and totalSamples for backward compatibility (INV-2).
@@ -377,6 +491,9 @@ public class AnalyticsService {
         Map<String, GroupMetrics> formatMetrics = computeGroupMetrics(
                 latestRows,
                 insight -> {
+                    if ("THREADS".equalsIgnoreCase(insight.getPlatform())) {
+                        return "THREADS";
+                    }
                     Job job = insight.getJobId() != null ? jobsById.get(insight.getJobId()) : null;
                     if (job == null) {
                         return "UNKNOWN";
@@ -408,7 +525,27 @@ public class AnalyticsService {
             String from,
             String to,
             String tz) {
+        return getTrends(instagramAccountId, from, to, tz, null);
+    }
+
+    public List<TrendBucket> getTrends(
+            UUID instagramAccountId,
+            String from,
+            String to,
+            String tz,
+            String platform) {
+        return getTrends(instagramAccountId, null, from, to, tz, platform);
+    }
+
+    public List<TrendBucket> getTrends(
+            UUID instagramAccountId,
+            UUID threadsAccountId,
+            String from,
+            String to,
+            String tz,
+            String platform) {
         DateWindow explicitWindow = parseDateWindow(from, to, tz);
+        String platformFilter = resolvePlatformFilter(instagramAccountId, threadsAccountId, platform);
         ZoneId zone = explicitWindow != null ? explicitWindow.zone() : TimestampParser.parseZoneIdOrUtc(tz);
 
         LocalDate startDate;
@@ -435,7 +572,7 @@ public class AnalyticsService {
         }
 
         Instant finalBucketEnd = endExclusive.atStartOfDay(zone).toInstant();
-        List<PostInsight> candidates = findInsights(instagramAccountId).stream()
+        List<PostInsight> candidates = findInsights(instagramAccountId, threadsAccountId, platformFilter).stream()
                 .filter(row -> row.getCapturedAt() != null && row.getCapturedAt().isBefore(finalBucketEnd))
                 .sorted(Comparator
                         .comparing(PostInsight::getCapturedAt)
@@ -573,14 +710,45 @@ public class AnalyticsService {
             String from,
             String to,
             String tz) {
+        return getPostMetrics(instagramAccountId, pillar, tone, mediaFormat, sort, dir, from, to, tz, null);
+    }
+
+    public List<AnalyticsPostRow> getPostMetrics(
+            UUID instagramAccountId,
+            String pillar,
+            String tone,
+            String mediaFormat,
+            String sort,
+            String dir,
+            String from,
+            String to,
+            String tz,
+            String platform) {
+        return getPostMetrics(instagramAccountId, null, pillar, tone, mediaFormat, sort, dir, from, to, tz, platform);
+    }
+
+    public List<AnalyticsPostRow> getPostMetrics(
+            UUID instagramAccountId,
+            UUID threadsAccountId,
+            String pillar,
+            String tone,
+            String mediaFormat,
+            String sort,
+            String dir,
+            String from,
+            String to,
+            String tz,
+            String platform) {
         DateWindow window = parseDateWindow(from, to, tz);
         String formatFilter = parseOptionalMediaFormatFilter(mediaFormat);
+        String platformFilter = resolvePlatformFilter(instagramAccountId, threadsAccountId, platform);
         String sortKey = parsePostSortKey(sort);
         boolean ascending = parseSortDirectionAscending(dir);
         String pillarFilter = isBlank(pillar) ? null : pillar.trim();
         String toneFilter = isBlank(tone) ? null : tone.trim();
 
-        List<PostInsight> rows = filterByDateWindow(findInsights(instagramAccountId), window);
+        List<PostInsight> rows = filterByDateWindow(
+                findInsights(instagramAccountId, threadsAccountId, platformFilter), window);
         List<PostInsight> latestRows = selectLatestSnapshotsPerPost(rows);
         if (latestRows.isEmpty()) {
             return List.of();
@@ -619,7 +787,10 @@ public class AnalyticsService {
                     Math.max(row.getComments(), 0),
                     Math.max(row.getSaved(), 0),
                     Math.max(row.getShares(), 0),
-                    row.getEngagementScore()));
+                    row.getEngagementScore(),
+                    isBlank(row.getPlatform()) ? "INSTAGRAM" : row.getPlatform().trim().toUpperCase(Locale.ROOT),
+                    row.getThreadsAccountId(),
+                    row.getThreadsMediaId()));
         }
 
         Comparator<AnalyticsPostRow> comparator = buildPostComparator(sortKey, ascending);
@@ -660,6 +831,34 @@ public class AnalyticsService {
                     return captured != null && !captured.isBefore(window.from()) && captured.isBefore(window.to());
                 })
                 .toList();
+    }
+
+    private static String resolvePlatformFilter(UUID instagramAccountId, UUID threadsAccountId, String rawPlatform) {
+        if (instagramAccountId != null && threadsAccountId != null) {
+            throw new IllegalArgumentException(
+                    "Cannot combine 'instagramAccountId' and 'threadsAccountId' in the same query.");
+        }
+        String normalized;
+        if (isBlank(rawPlatform)) {
+            // Default unscoped analytics queries to INSTAGRAM to preserve backward compatibility (REQ-14).
+            normalized = threadsAccountId != null ? "THREADS" : "INSTAGRAM";
+        } else {
+            normalized = rawPlatform.trim().toUpperCase(Locale.ROOT);
+            if (!"INSTAGRAM".equals(normalized) && !"THREADS".equals(normalized) && !"ALL".equals(normalized)) {
+                throw new IllegalArgumentException(
+                        "Invalid 'platform' value '" + rawPlatform.trim()
+                                + "'. Supported values: INSTAGRAM, THREADS, ALL.");
+            }
+        }
+        if (instagramAccountId != null && "THREADS".equals(normalized)) {
+            throw new IllegalArgumentException(
+                    "Cannot combine 'instagramAccountId' with platform=THREADS. Use 'threadsAccountId' instead.");
+        }
+        if (threadsAccountId != null && "INSTAGRAM".equals(normalized)) {
+            throw new IllegalArgumentException(
+                    "Cannot combine 'threadsAccountId' with platform=INSTAGRAM. Use 'instagramAccountId' instead.");
+        }
+        return "ALL".equals(normalized) ? null : normalized;
     }
 
     private static String parseOptionalMediaFormatFilter(String raw) {
@@ -766,10 +965,26 @@ public class AnalyticsService {
         return jobsById;
     }
 
-    private List<PostInsight> findInsights(UUID instagramAccountId) {
-        return instagramAccountId == null
-                ? insightRepository.findAll()
-                : insightRepository.findByInstagramAccountId(instagramAccountId);
+    private List<PostInsight> findInsights(UUID instagramAccountId, UUID threadsAccountId, String platformFilter) {
+        List<PostInsight> rows;
+        if (threadsAccountId != null) {
+            rows = insightRepository.findByThreadsAccountId(threadsAccountId);
+        } else if (instagramAccountId != null) {
+            rows = insightRepository.findByInstagramAccountId(instagramAccountId);
+        } else {
+            rows = insightRepository.findAll();
+        }
+        if (platformFilter == null) {
+            return rows;
+        }
+        return rows.stream()
+                .filter(row -> {
+                    String effective = isBlank(row.getPlatform())
+                            ? "INSTAGRAM"
+                            : row.getPlatform().trim().toUpperCase(Locale.ROOT);
+                    return platformFilter.equals(effective);
+                })
+                .toList();
     }
 
     private Map<String, Double> averageEngagementBy(
@@ -880,6 +1095,87 @@ public class AnalyticsService {
         }
     }
 
+    private boolean fetchAndRecordThreadsInsights(
+            Job job,
+            ThreadsCredentialResolver.ResolvedCredentials credentials) {
+        try {
+            @SuppressWarnings("unchecked")
+            Map<String, Object> resp = threadsRestClient.get()
+                    .uri(uriBuilder -> uriBuilder
+                            .path("/{threadsMediaId}/insights")
+                            .queryParam("metric", "views,likes,replies,reposts,quotes,shares")
+                            .queryParam("access_token", "{accessToken}")
+                            .build(Map.of(
+                                    "threadsMediaId", job.getThreadsMediaId(),
+                                    "accessToken", credentials.accessToken())))
+                    .retrieve()
+                    .body(Map.class);
+
+            if (resp == null || !(resp.get("data") instanceof List<?> dataList)) {
+                return false;
+            }
+            PostInsight insight = new PostInsight();
+            insight.setPlatform("THREADS");
+            insight.setJobId(job.getId());
+            insight.setThreadsAccountId(
+                    job.getThreadsAccountId() != null ? job.getThreadsAccountId() : credentials.accountIdOrNull());
+            insight.setThreadsMediaId(job.getThreadsMediaId());
+            insight.setPillar(job.getPillar());
+            insight.setTone(job.getTone());
+
+            int views = 0;
+            int likes = 0;
+            int replies = 0;
+            int reposts = 0;
+            int quotes = 0;
+            int shares = 0;
+
+            for (Object item : dataList) {
+                if (item instanceof Map<?, ?> metric) {
+                    String name = String.valueOf(metric.get("name"));
+                    int val = extractThreadsMetricValue(metric);
+                    switch (name) {
+                        case "views" -> views = Math.max(val, 0);
+                        case "likes" -> likes = Math.max(val, 0);
+                        case "replies" -> replies = Math.max(val, 0);
+                        case "reposts" -> reposts = Math.max(val, 0);
+                        case "quotes" -> quotes = Math.max(val, 0);
+                        case "shares" -> shares = Math.max(val, 0);
+                        default -> {}
+                    }
+                }
+            }
+
+            insight.setImpressions(views);
+            insight.setReach(views);
+            insight.setLikes(likes);
+            insight.setComments(replies);
+            insight.setShares(reposts + quotes + shares);
+            insight.setSaved(0);
+            recordManualInsight(insight);
+            return true;
+        } catch (Exception e) {
+            String accountLabel = credentials.isGlobalFallback()
+                    ? ThreadsCredentialResolver.GLOBAL_CREDENTIAL_LABEL
+                    : credentials.handleOrLabel();
+            log.warn("Failed to fetch Threads insights for media {} (account={}): {}",
+                    job.getThreadsMediaId(), accountLabel, SecretRedactor.redact(e.getMessage()));
+            return false;
+        }
+    }
+
+    private int extractThreadsMetricValue(Map<?, ?> metric) {
+        if (metric.get("values") instanceof List<?> list && !list.isEmpty() && list.get(0) instanceof Map<?, ?> first) {
+            Object val = first.get("value");
+            if (val instanceof Number n) return n.intValue();
+        }
+        if (metric.get("total_value") instanceof Map<?, ?> totalMap) {
+            Object val = totalMap.get("value");
+            if (val instanceof Number n) return n.intValue();
+        }
+        return 0;
+    }
+
     private int extractMetricValue(Object valuesObj) {
         if (valuesObj instanceof List<?> list && !list.isEmpty() && list.get(0) instanceof Map<?, ?> first) {
             Object val = first.get("value");
@@ -972,7 +1268,10 @@ public class AnalyticsService {
             int comments,
             int saved,
             int shares,
-            double engagementScore) {
+            double engagementScore,
+            String platform,
+            UUID threadsAccountId,
+            String threadsMediaId) {
     }
 
     public record CollectionResult(int collected, int skipped, int failed) {

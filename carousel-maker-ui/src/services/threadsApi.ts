@@ -223,10 +223,23 @@ export const updateThreadsAccount = (
     options,
   );
 
+export interface ThreadsPublishingLimit {
+  quotaUsage: number;
+  quotaTotal: number;
+  durationSeconds: number;
+}
+
 export const deleteThreadsAccount = (id: string, options?: QueueRequestOptions) =>
   requestJson<void>(
     `/api/v1/threads-accounts/${encodeURIComponent(id)}`,
     { method: 'DELETE' },
+    options,
+  );
+
+export const fetchThreadsPublishingLimit = (id: string, options?: QueueRequestOptions) =>
+  requestJson<ThreadsPublishingLimit>(
+    `/api/v1/threads-accounts/${encodeURIComponent(id)}/publishing-limit`,
+    { method: 'GET' },
     options,
   );
 

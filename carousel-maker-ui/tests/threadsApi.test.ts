@@ -5,6 +5,7 @@ import {
   formatThreadsStatusTone,
   updateJobThreadsText,
   createThreadsAccount,
+  fetchThreadsPublishingLimit,
 } from '../src/services/threadsApi.ts';
 import {
   buildNewBrandKitRecord,
@@ -82,5 +83,23 @@ describe('threadsApi & brandKit threadsAccountId', () => {
       () => validateBrandKitRecord({ ...kit, threadsAccountId: 42 }),
       /threadsAccountId/,
     );
+  });
+
+  it('fetches Threads publishing limit quota payload', async () => {
+    let seenUrl = '';
+    const fakeFetch: typeof fetch = async (input) => {
+      seenUrl = String(input);
+      return new Response(
+        JSON.stringify({ quotaUsage: 12, quotaTotal: 250, durationSeconds: 86400 }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      );
+    };
+
+    const quota = await fetchThreadsPublishingLimit('acc-1', {
+      baseUrl: 'http://localhost:8081',
+      fetchImpl: fakeFetch,
+    });
+    assert.equal(seenUrl, 'http://localhost:8081/api/v1/threads-accounts/acc-1/publishing-limit');
+    assert.deepEqual(quota, { quotaUsage: 12, quotaTotal: 250, durationSeconds: 86400 });
   });
 });

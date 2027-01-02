@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useState, type FormEvent } from 'react';
-import { Button, Skeleton, Stack, TextInput } from '@mantine/core';
+import { Badge, Button, Skeleton, Stack, TextInput } from '@mantine/core';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
@@ -20,6 +20,7 @@ import {
   createThreadsAccount,
   deleteThreadsAccount,
   fetchThreadsAccounts,
+  fetchThreadsPublishingLimit,
   updateThreadsAccount,
   type ThreadsAccount,
 } from '../services/threadsApi';
@@ -51,6 +52,50 @@ const classifyThreadsError = (err: unknown, context: 'create' | 'patch' | 'delet
   }
   return err instanceof Error ? err.message : 'Unexpected Threads account error.';
 };
+
+function ThreadsQuotaBadge({ accountId, enabled }: { accountId: string; enabled: boolean }) {
+  const quotaQuery = useQuery({
+    queryKey: ['threads-publishing-limit', accountId],
+    queryFn: () => fetchThreadsPublishingLimit(accountId),
+    enabled,
+    staleTime: 60_000,
+    retry: false,
+  });
+
+  if (!enabled) {
+    return null;
+  }
+  if (quotaQuery.isLoading) {
+    return (
+      <Badge size="xs" variant="light" color="gray" data-testid={`threads-quota-${accountId}`}>
+        Quota…
+      </Badge>
+    );
+  }
+  if (quotaQuery.isError || !quotaQuery.data) {
+    return (
+      <Badge size="xs" variant="light" color="gray" data-testid={`threads-quota-${accountId}`}>
+        Quota unavailable
+      </Badge>
+    );
+  }
+  const { quotaUsage, quotaTotal, durationSeconds } = quotaQuery.data;
+  const remaining = Math.max(quotaTotal - quotaUsage, 0);
+  const windowHours = Math.max(1, Math.round(durationSeconds / 3600));
+  const warnThreshold = Math.min(25, Math.ceil(quotaTotal * 0.1));
+  const color = remaining === 0 ? 'red' : remaining <= warnThreshold ? 'yellow' : 'teal';
+  return (
+    <Badge
+      size="xs"
+      variant="light"
+      color={color}
+      data-testid={`threads-quota-${accountId}`}
+      title={`${quotaUsage} used of ${quotaTotal} in ${windowHours}h`}
+    >
+      {remaining}/{quotaTotal} left ({windowHours}h)
+    </Badge>
+  );
+}
 
 export interface ThreadsAccountsSectionProps {
   isOpen: boolean;
@@ -174,6 +219,7 @@ export default function ThreadsAccountsSection({ isOpen }: ThreadsAccountsSectio
         setStatusNotice(`${formatAccountHandle(updated.handle)} disconnected.`);
       }
       await invalidate();
+      await queryClient.invalidateQueries({ queryKey: ['threads-publishing-limit', vars.id] });
     },
     onError: (err, vars) => {
       setRowErrors((prev) => ({
@@ -194,6 +240,7 @@ export default function ThreadsAccountsSection({ isOpen }: ThreadsAccountsSectio
       });
       setStatusNotice('Threads account deleted.');
       await invalidate();
+      await queryClient.invalidateQueries({ queryKey: ['threads-publishing-limit', id] });
     },
     onError: (err, id) => {
       setConfirmDeleteId(null);
@@ -483,6 +530,14 @@ export default function ThreadsAccountsSection({ isOpen }: ThreadsAccountsSectio
                         <span className={`ig-status-dot ig-status-dot--sm ig-status-dot--${tone}`} />
                         {account.status.replace('_', ' ')}
                       </span>
+                      <ThreadsQuotaBadge
+                        accountId={account.id}
+                        enabled={
+                          isOpen &&
+                          account.status !== 'DISCONNECTED' &&
+                          account.status !== 'EXPIRED'
+                        }
+                      />
                     </div>
                     {account.displayName && (
                       <span className="ig-account-display-name">{account.displayName}</span>

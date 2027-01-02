@@ -12,4 +12,6 @@ public interface PostInsightRepository extends JpaRepository<PostInsight, UUID> 
     List<PostInsight> findByJobId(UUID jobId);
 
     List<PostInsight> findByInstagramAccountId(UUID instagramAccountId);
+
+    List<PostInsight> findByThreadsAccountId(UUID threadsAccountId);
 }

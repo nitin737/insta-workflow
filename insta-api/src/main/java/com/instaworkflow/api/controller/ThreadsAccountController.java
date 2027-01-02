@@ -8,6 +8,7 @@ import com.instaworkflow.api.dto.ThreadsAccountResponse;
 import com.instaworkflow.api.service.EncryptionKeyUnavailableException;
 import com.instaworkflow.api.service.SecretRedactor;
 import com.instaworkflow.api.service.ThreadsAccountService;
+import com.instaworkflow.api.service.ThreadsPublishingLimitService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -33,11 +34,15 @@ import java.util.UUID;
 public class ThreadsAccountController {
 
     private final ThreadsAccountService accountService;
+    private final ThreadsPublishingLimitService publishingLimitService;
     private final ObjectMapper objectMapper = new ObjectMapper()
             .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
 
-    public ThreadsAccountController(ThreadsAccountService accountService) {
+    public ThreadsAccountController(
+            ThreadsAccountService accountService,
+            ThreadsPublishingLimitService publishingLimitService) {
         this.accountService = accountService;
+        this.publishingLimitService = publishingLimitService;
     }
 
     @GetMapping
@@ -81,6 +86,12 @@ public class ThreadsAccountController {
         return ResponseEntity.noContent().build();
     }
 
+    @GetMapping("/{id}/publishing-limit")
+    public ResponseEntity<ThreadsPublishingLimitService.PublishingLimitResponse> getPublishingLimit(
+            @PathVariable UUID id) {
+        return ResponseEntity.ok(publishingLimitService.getPublishingLimit(id));
+    }
+
     @ExceptionHandler(ThreadsAccountService.BadRequestException.class)
     public ResponseEntity<Map<String, String>> handleBadRequest(ThreadsAccountService.BadRequestException ex) {
         return errorResponse(HttpStatus.BAD_REQUEST, ex.getMessage());
@@ -94,6 +105,12 @@ public class ThreadsAccountController {
     @ExceptionHandler(ThreadsAccountService.ConflictException.class)
     public ResponseEntity<Map<String, String>> handleConflict(ThreadsAccountService.ConflictException ex) {
         return errorResponse(HttpStatus.CONFLICT, ex.getMessage());
+    }
+
+    @ExceptionHandler(ThreadsPublishingLimitService.UpstreamThreadsException.class)
+    public ResponseEntity<Map<String, String>> handleUpstreamThreads(
+            ThreadsPublishingLimitService.UpstreamThreadsException ex) {
+        return errorResponse(HttpStatus.BAD_GATEWAY, ex.getMessage());
     }
 
     @ExceptionHandler(EncryptionKeyUnavailableException.class)

@@ -27,24 +27,29 @@ public class AnalyticsController {
     @GetMapping("/summary")
     public ResponseEntity<AnalyticsService.AnalyticsSummary> getSummary(
             @RequestParam(value = "instagramAccountId", required = false) UUID instagramAccountId,
+            @RequestParam(value = "threadsAccountId", required = false) UUID threadsAccountId,
             @RequestParam(value = "from", required = false) String from,
             @RequestParam(value = "to", required = false) String to,
-            @RequestParam(value = "tz", required = false) String tz) {
-        return ResponseEntity.ok(analyticsService.getSummary(instagramAccountId, from, to, tz));
+            @RequestParam(value = "tz", required = false) String tz,
+            @RequestParam(value = "platform", required = false) String platform) {
+        return ResponseEntity.ok(analyticsService.getSummary(instagramAccountId, threadsAccountId, from, to, tz, platform));
     }
 
     @GetMapping("/trends")
     public ResponseEntity<List<AnalyticsService.TrendBucket>> getTrends(
             @RequestParam(value = "instagramAccountId", required = false) UUID instagramAccountId,
+            @RequestParam(value = "threadsAccountId", required = false) UUID threadsAccountId,
             @RequestParam(value = "from", required = false) String from,
             @RequestParam(value = "to", required = false) String to,
-            @RequestParam(value = "tz", required = false) String tz) {
-        return ResponseEntity.ok(analyticsService.getTrends(instagramAccountId, from, to, tz));
+            @RequestParam(value = "tz", required = false) String tz,
+            @RequestParam(value = "platform", required = false) String platform) {
+        return ResponseEntity.ok(analyticsService.getTrends(instagramAccountId, threadsAccountId, from, to, tz, platform));
     }
 
     @GetMapping("/posts")
     public ResponseEntity<List<AnalyticsService.AnalyticsPostRow>> getPosts(
             @RequestParam(value = "instagramAccountId", required = false) UUID instagramAccountId,
+            @RequestParam(value = "threadsAccountId", required = false) UUID threadsAccountId,
             @RequestParam(value = "pillar", required = false) String pillar,
             @RequestParam(value = "tone", required = false) String tone,
             @RequestParam(value = "mediaFormat", required = false) String mediaFormat,
@@ -52,9 +57,10 @@ public class AnalyticsController {
             @RequestParam(value = "dir", required = false) String dir,
             @RequestParam(value = "from", required = false) String from,
             @RequestParam(value = "to", required = false) String to,
-            @RequestParam(value = "tz", required = false) String tz) {
+            @RequestParam(value = "tz", required = false) String tz,
+            @RequestParam(value = "platform", required = false) String platform) {
         return ResponseEntity.ok(analyticsService.getPostMetrics(
-                instagramAccountId, pillar, tone, mediaFormat, sort, dir, from, to, tz));
+                instagramAccountId, threadsAccountId, pillar, tone, mediaFormat, sort, dir, from, to, tz, platform));
     }
 
     @GetMapping("/recommended-pillar")
