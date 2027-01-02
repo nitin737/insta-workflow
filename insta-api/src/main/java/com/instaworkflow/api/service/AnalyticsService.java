@@ -2,11 +2,13 @@ package com.instaworkflow.api.service;
 
 import com.instaworkflow.api.config.InstagramProperties;
 import com.instaworkflow.api.dto.CreatePostInsightRequest;
+import com.instaworkflow.api.dto.MediaFormat;
 import com.instaworkflow.api.entity.Job;
 import com.instaworkflow.api.entity.JobStatus;
 import com.instaworkflow.api.entity.PostInsight;
 import com.instaworkflow.api.repository.JobRepository;
 import com.instaworkflow.api.repository.PostInsightRepository;
+import com.instaworkflow.api.util.TimestampParser;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -16,14 +18,18 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 
 import java.time.Instant;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.DoubleSummaryStatistics;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Random;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -451,6 +457,209 @@ public class AnalyticsService {
         return result;
     }
 
+    /**
+     * Returns latest deduplicated snapshots joined with {@link Job} metadata.
+     * Orphaned insights (null or deleted {@code jobId}) remain in the result
+     * with nullable job fields instead of being dropped or failing.
+     */
+    public List<AnalyticsPostRow> getPostMetrics(
+            UUID instagramAccountId,
+            String pillar,
+            String tone,
+            String mediaFormat,
+            String sort,
+            String dir,
+            String from,
+            String to,
+            String tz) {
+        DateWindow window = parseDateWindow(from, to, tz);
+        String formatFilter = parseOptionalMediaFormatFilter(mediaFormat);
+        String sortKey = parsePostSortKey(sort);
+        boolean ascending = parseSortDirectionAscending(dir);
+        String pillarFilter = isBlank(pillar) ? null : pillar.trim();
+        String toneFilter = isBlank(tone) ? null : tone.trim();
+
+        List<PostInsight> rows = filterByDateWindow(findInsights(instagramAccountId), window);
+        List<PostInsight> latestRows = selectLatestSnapshotsPerPost(rows);
+        if (latestRows.isEmpty()) {
+            return List.of();
+        }
+
+        Set<UUID> jobIds = latestRows.stream()
+                .map(PostInsight::getJobId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        Map<UUID, Job> jobsById = new HashMap<>();
+        if (!jobIds.isEmpty()) {
+            for (Job job : jobRepository.findAllById(jobIds)) {
+                jobsById.put(job.getId(), job);
+            }
+        }
+
+        List<AnalyticsPostRow> mapped = new ArrayList<>(latestRows.size());
+        for (PostInsight row : latestRows) {
+            Job job = row.getJobId() != null ? jobsById.get(row.getJobId()) : null;
+            String resolvedFormat = job != null ? MediaFormat.defaultIfNull(job.getMediaFormat()) : null;
+            if (pillarFilter != null && !pillarFilter.equals(row.getPillar())) {
+                continue;
+            }
+            if (toneFilter != null && !toneFilter.equals(row.getTone())) {
+                continue;
+            }
+            if (formatFilter != null && !formatFilter.equals(resolvedFormat)) {
+                continue;
+            }
+            mapped.add(new AnalyticsPostRow(
+                    row.getId(),
+                    row.getJobId(),
+                    row.getInstagramAccountId(),
+                    row.getInstagramMediaId(),
+                    job != null ? job.getTopic() : null,
+                    resolvedFormat,
+                    resolveThumbnailUrl(job),
+                    row.getPillar(),
+                    row.getTone(),
+                    resolvePublishedAt(job),
+                    row.getCapturedAt(),
+                    Math.max(row.getImpressions(), 0),
+                    Math.max(row.getReach(), 0),
+                    Math.max(row.getLikes(), 0),
+                    Math.max(row.getComments(), 0),
+                    Math.max(row.getSaved(), 0),
+                    Math.max(row.getShares(), 0),
+                    row.getEngagementScore()));
+        }
+
+        Comparator<AnalyticsPostRow> comparator = buildPostComparator(sortKey, ascending);
+        mapped.sort(comparator);
+        return mapped;
+    }
+
+    public DateWindow parseDateWindow(String from, String to, String tz) {
+        boolean hasFrom = !isBlank(from);
+        boolean hasTo = !isBlank(to);
+        if (!hasFrom && !hasTo) {
+            // Still validate explicit tz when provided so bad callers fail loudly.
+            if (!isBlank(tz)) {
+                TimestampParser.parseZoneIdOrUtc(tz);
+            }
+            return null;
+        }
+        if (hasFrom != hasTo) {
+            throw new IllegalArgumentException(
+                    "Both 'from' and 'to' query parameters are required when filtering by date range.");
+        }
+        ZoneId zone = TimestampParser.parseZoneIdOrUtc(tz);
+        Instant start = TimestampParser.parseRangeBound(from, "from", zone);
+        Instant end = TimestampParser.parseRangeBound(to, "to", zone);
+        if (!start.isBefore(end)) {
+            throw new IllegalArgumentException("'from' must be strictly before 'to'.");
+        }
+        return new DateWindow(start, end, zone);
+    }
+
+    public List<PostInsight> filterByDateWindow(List<PostInsight> rows, DateWindow window) {
+        if (window == null || rows.isEmpty()) {
+            return rows;
+        }
+        return rows.stream()
+                .filter(row -> {
+                    Instant captured = row.getCapturedAt();
+                    return captured != null && !captured.isBefore(window.from()) && captured.isBefore(window.to());
+                })
+                .toList();
+    }
+
+    private static String parseOptionalMediaFormatFilter(String raw) {
+        if (isBlank(raw)) {
+            return null;
+        }
+        String normalized = raw.trim().toUpperCase(Locale.ROOT);
+        for (MediaFormat format : MediaFormat.values()) {
+            if (format.name().equals(normalized)) {
+                return format.name();
+            }
+        }
+        throw new IllegalArgumentException(
+                "Invalid 'mediaFormat' value '" + raw.trim()
+                        + "'. Supported values: CAROUSEL, SINGLE_IMAGE, STORY, REEL.");
+    }
+
+    private static String parsePostSortKey(String raw) {
+        if (isBlank(raw)) {
+            return "capturedAt";
+        }
+        return switch (raw.trim()) {
+            case "capturedAt", "views", "reach", "likes", "comments", "saved", "shares", "engagementScore" -> raw.trim();
+            default -> throw new IllegalArgumentException(
+                    "Invalid 'sort' value '" + raw.trim()
+                            + "'. Supported values: capturedAt, views, reach, likes, comments, saved, shares, engagementScore.");
+        };
+    }
+
+    private static boolean parseSortDirectionAscending(String raw) {
+        if (isBlank(raw)) {
+            return false;
+        }
+        String normalized = raw.trim().toLowerCase(Locale.ROOT);
+        if ("asc".equals(normalized)) {
+            return true;
+        }
+        if ("desc".equals(normalized)) {
+            return false;
+        }
+        throw new IllegalArgumentException(
+                "Invalid 'dir' value '" + raw.trim() + "'. Supported values: asc, desc.");
+    }
+
+    private static Comparator<AnalyticsPostRow> buildPostComparator(String sortKey, boolean ascending) {
+        Comparator<AnalyticsPostRow> primary = switch (sortKey) {
+            case "views" -> Comparator.comparingInt(AnalyticsPostRow::views);
+            case "reach" -> Comparator.comparingInt(AnalyticsPostRow::reach);
+            case "likes" -> Comparator.comparingInt(AnalyticsPostRow::likes);
+            case "comments" -> Comparator.comparingInt(AnalyticsPostRow::comments);
+            case "saved" -> Comparator.comparingInt(AnalyticsPostRow::saved);
+            case "shares" -> Comparator.comparingInt(AnalyticsPostRow::shares);
+            case "engagementScore" -> Comparator.comparingDouble(AnalyticsPostRow::engagementScore);
+            case "capturedAt" -> Comparator.comparing(
+                    row -> row.capturedAt() != null ? row.capturedAt() : Instant.MIN);
+            default -> Comparator.comparing(
+                    row -> row.capturedAt() != null ? row.capturedAt() : Instant.MIN);
+        };
+        Comparator<AnalyticsPostRow> ordered = ascending ? primary : primary.reversed();
+        return ordered
+                .thenComparing(
+                        row -> row.capturedAt() != null ? row.capturedAt() : Instant.MIN,
+                        Comparator.reverseOrder())
+                .thenComparing(
+                        row -> row.id() != null ? row.id().toString() : "",
+                        Comparator.reverseOrder());
+    }
+
+    private static String resolveThumbnailUrl(Job job) {
+        if (job == null) {
+            return null;
+        }
+        if (job.getImageUrls() != null) {
+            for (String url : job.getImageUrls()) {
+                if (!isBlank(url)) {
+                    return url.trim();
+                }
+            }
+        }
+        if (!isBlank(job.getCoverUrl())) {
+            return job.getCoverUrl().trim();
+        }
+        return null;
+    }
+
+    private static Instant resolvePublishedAt(Job job) {
+        if (job == null) {
+            return null;
+        }
+        return job.getScheduledAt() != null ? job.getScheduledAt() : job.getCreatedAt();
+    }
+
     private List<PostInsight> findInsights(UUID instagramAccountId) {
         return instagramAccountId == null
                 ? insightRepository.findAll()
@@ -621,6 +830,30 @@ public class AnalyticsService {
             MetricAverages averages,
             Map<String, GroupMetrics> pillarMetrics,
             Map<String, GroupMetrics> toneMetrics) {
+    }
+
+    public record DateWindow(Instant from, Instant to, ZoneId zone) {
+    }
+
+    public record AnalyticsPostRow(
+            UUID id,
+            UUID jobId,
+            UUID instagramAccountId,
+            String instagramMediaId,
+            String topic,
+            String mediaFormat,
+            String thumbnailUrl,
+            String pillar,
+            String tone,
+            Instant publishedAt,
+            Instant capturedAt,
+            int views,
+            int reach,
+            int likes,
+            int comments,
+            int saved,
+            int shares,
+            double engagementScore) {
     }
 
     public record CollectionResult(int collected, int skipped, int failed) {

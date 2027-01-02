@@ -530,3 +530,125 @@ export const parseDiscoveryLimitInput = (raw: string): number => {
   }
   return Number(trimmed);
 };
+
+export interface AnalyticsPostFilterItem {
+  id: string;
+  jobId: string | null;
+  instagramMediaId: string | null;
+  topic: string | null;
+  mediaFormat: string | null;
+  pillar: string | null;
+  tone: string | null;
+  capturedAt: string | null;
+  views: number;
+  reach: number;
+  likes: number;
+  comments: number;
+  saved: number;
+  shares: number;
+  engagementScore: number;
+}
+
+export type AnalyticsPostSortKey =
+  | 'capturedAt'
+  | 'views'
+  | 'reach'
+  | 'likes'
+  | 'comments'
+  | 'saved'
+  | 'shares'
+  | 'engagementScore';
+
+export interface AnalyticsPostFilterState {
+  search?: string;
+  pillar?: string;
+  tone?: string;
+  mediaFormat?: string;
+  sortKey: AnalyticsPostSortKey;
+  sortDir: 'asc' | 'desc';
+}
+
+export const ANALYTICS_MEDIA_FORMAT_OPTIONS = [
+  { value: 'ALL', label: 'All formats' },
+  { value: 'CAROUSEL', label: 'Carousel' },
+  { value: 'SINGLE_IMAGE', label: 'Single Image' },
+  { value: 'STORY', label: 'Story' },
+  { value: 'REEL', label: 'Reel' },
+] as const;
+
+export const formatMediaFormatLabel = (raw: string | null | undefined): string => {
+  switch ((raw ?? '').trim().toUpperCase()) {
+    case 'CAROUSEL':
+      return 'Carousel';
+    case 'SINGLE_IMAGE':
+      return 'Single Image';
+    case 'STORY':
+      return 'Story';
+    case 'REEL':
+      return 'Reel';
+    default:
+      return '—';
+  }
+};
+
+const toEpochMs = (iso: string | null | undefined): number => {
+  if (!iso) return 0;
+  const ms = Date.parse(iso);
+  return Number.isNaN(ms) ? 0 : ms;
+};
+
+export const filterAndSortAnalyticsPosts = <T extends AnalyticsPostFilterItem>(
+  posts: readonly T[],
+  state: AnalyticsPostFilterState,
+): T[] => {
+  const query = (state.search ?? '').trim().toLowerCase();
+  const pillarFilter = (state.pillar ?? '').trim();
+  const toneFilter = (state.tone ?? '').trim();
+  const formatFilter = (state.mediaFormat ?? '').trim().toUpperCase();
+
+  const filtered = posts.filter((post) => {
+    if (pillarFilter && pillarFilter !== 'ALL' && post.pillar !== pillarFilter) {
+      return false;
+    }
+    if (toneFilter && toneFilter !== 'ALL' && post.tone !== toneFilter) {
+      return false;
+    }
+    if (
+      formatFilter &&
+      formatFilter !== 'ALL' &&
+      (post.mediaFormat ?? '').toUpperCase() !== formatFilter
+    ) {
+      return false;
+    }
+    if (query) {
+      const haystack = [
+        post.topic ?? '',
+        post.instagramMediaId ?? '',
+        post.pillar ?? '',
+        post.tone ?? '',
+      ]
+        .join(' ')
+        .toLowerCase();
+      if (!haystack.includes(query)) {
+        return false;
+      }
+    }
+    return true;
+  });
+
+  const factor = state.sortDir === 'asc' ? 1 : -1;
+  return [...filtered].sort((a, b) => {
+    let diff = 0;
+    if (state.sortKey === 'capturedAt') {
+      diff = toEpochMs(a.capturedAt) - toEpochMs(b.capturedAt);
+    } else {
+      diff = a[state.sortKey] - b[state.sortKey];
+    }
+    if (diff !== 0) {
+      return diff * factor;
+    }
+    const timeTie = toEpochMs(b.capturedAt) - toEpochMs(a.capturedAt);
+    if (timeTie !== 0) return timeTie;
+    return b.id.localeCompare(a.id);
+  });
+};

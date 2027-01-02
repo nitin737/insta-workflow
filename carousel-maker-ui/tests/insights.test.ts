@@ -4,7 +4,9 @@ import assert from 'node:assert/strict';
 import {
   InstaApiError,
   collectAnalyticsInsights,
+  fetchAnalyticsPosts,
   fetchAnalyticsSummary,
+  validateAnalyticsPostList,
   validateAnalyticsSummary,
   validateCollectionResult,
 } from '../src/services/instaApi.ts';
@@ -17,10 +19,12 @@ import {
   buildToneSelectOptions,
   clampRingPercent,
   computeBreakdownMean,
+  filterAndSortAnalyticsPosts,
   formatAutoHandoffNotice,
   formatCapturedTimestamp,
   formatCompactMetric,
   formatEngagementScore,
+  formatMediaFormatLabel,
   formatMetricDelta,
   formatScoreDelta,
   getTopBreakdownEntry,
@@ -518,5 +522,166 @@ describe('Story 1 additive summary metrics & collect client', () => {
     assert.equal(formatCapturedTimestamp(''), 'Never');
     assert.equal(formatCapturedTimestamp('invalid-timestamp'), 'Never');
     assert.notEqual(formatCapturedTimestamp('2027-01-01T12:00:00Z'), 'Never');
+  });
+});
+
+describe('Story 2 per-post analytics explorer helpers & API client', () => {
+  const samplePosts = [
+    {
+      id: 'p1',
+      jobId: 'job-1',
+      instagramAccountId: 'acc-1',
+      instagramMediaId: 'm1',
+      topic: 'spf13/cobra',
+      mediaFormat: 'CAROUSEL',
+      thumbnailUrl: 'https://cdn.example.com/1.png',
+      pillar: 'Go Bites',
+      tone: 'educational',
+      publishedAt: '2027-01-01T09:00:00Z',
+      capturedAt: '2027-01-01T12:00:00Z',
+      views: 500,
+      reach: 250,
+      likes: 20,
+      comments: 3,
+      saved: 5,
+      shares: 2,
+      engagementScore: 19.6,
+    },
+    {
+      id: 'p2',
+      jobId: 'job-2',
+      instagramAccountId: 'acc-1',
+      instagramMediaId: 'm2',
+      topic: 'go-channels-reel',
+      mediaFormat: 'REEL',
+      thumbnailUrl: null,
+      pillar: 'Go Concurrency',
+      tone: 'punchy',
+      publishedAt: null,
+      capturedAt: '2027-01-02T12:00:00Z',
+      views: 900,
+      reach: 400,
+      likes: 40,
+      comments: 6,
+      saved: 8,
+      shares: 5,
+      engagementScore: 24.0,
+    },
+    {
+      id: 'p3',
+      jobId: null,
+      instagramAccountId: null,
+      instagramMediaId: 'm-orphan',
+      topic: null,
+      mediaFormat: null,
+      thumbnailUrl: null,
+      pillar: 'Go Bites',
+      tone: null,
+      publishedAt: null,
+      capturedAt: '2027-01-02T10:00:00Z',
+      views: 120,
+      reach: 90,
+      likes: 5,
+      comments: 1,
+      saved: 2,
+      shares: 0,
+      engagementScore: 14.44,
+    },
+  ];
+
+  it('validates post rows including nullable orphan fields and rejects malformed payloads', () => {
+    const parsed = validateAnalyticsPostList(samplePosts);
+    assert.equal(parsed.length, 3);
+    assert.equal(parsed[2].jobId, null);
+    assert.equal(parsed[2].topic, null);
+    assert.equal(parsed[2].mediaFormat, null);
+
+    assert.throws(
+      () => validateAnalyticsPostList({}),
+      (err: unknown) => err instanceof InstaApiError && err.code === 'INVALID_RESPONSE',
+    );
+    assert.throws(
+      () => validateAnalyticsPostList([{ ...samplePosts[0], id: '  ' }]),
+      (err: unknown) => err instanceof InstaApiError && err.code === 'INVALID_RESPONSE',
+    );
+    assert.throws(
+      () => validateAnalyticsPostList([{ ...samplePosts[0], views: -5 }]),
+      (err: unknown) => err instanceof InstaApiError && err.code === 'INVALID_RESPONSE',
+    );
+  });
+
+  it('builds /api/v1/analytics/posts query params and rejects single date bounds', async () => {
+    let seenUrl = '';
+    const rows = await fetchAnalyticsPosts({
+      baseUrl: 'http://localhost:8081/',
+      instagramAccountId: 'acc-1',
+      mediaFormat: 'REEL',
+      sort: 'views',
+      dir: 'desc',
+      from: '2027-01-01',
+      to: '2027-01-05',
+      tz: 'Asia/Kolkata',
+      fetchImpl: async (input) => {
+        seenUrl = String(input);
+        return new Response(JSON.stringify([samplePosts[1]]), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      },
+    });
+    assert.equal(rows.length, 1);
+    const parsedUrl = new URL(seenUrl);
+    assert.equal(parsedUrl.pathname, '/api/v1/analytics/posts');
+    assert.equal(parsedUrl.searchParams.get('instagramAccountId'), 'acc-1');
+    assert.equal(parsedUrl.searchParams.get('mediaFormat'), 'REEL');
+    assert.equal(parsedUrl.searchParams.get('sort'), 'views');
+    assert.equal(parsedUrl.searchParams.get('dir'), 'desc');
+    assert.equal(parsedUrl.searchParams.get('from'), '2027-01-01');
+    assert.equal(parsedUrl.searchParams.get('to'), '2027-01-05');
+    assert.equal(parsedUrl.searchParams.get('tz'), 'Asia/Kolkata');
+
+    await assert.rejects(
+      () => fetchAnalyticsPosts({ from: '2027-01-01' }),
+      (err: unknown) => err instanceof InstaApiError && err.code === 'VALIDATION',
+    );
+  });
+
+  it('filters and sorts analytics posts cleanly including orphaned rows', () => {
+    assert.deepEqual(
+      filterAndSortAnalyticsPosts(samplePosts, {
+        sortKey: 'views',
+        sortDir: 'desc',
+      }).map((p) => p.id),
+      ['p2', 'p1', 'p3'],
+    );
+    assert.deepEqual(
+      filterAndSortAnalyticsPosts(samplePosts, {
+        sortKey: 'likes',
+        sortDir: 'asc',
+      }).map((p) => p.id),
+      ['p3', 'p1', 'p2'],
+    );
+    assert.deepEqual(
+      filterAndSortAnalyticsPosts(samplePosts, {
+        mediaFormat: 'REEL',
+        sortKey: 'capturedAt',
+        sortDir: 'desc',
+      }).map((p) => p.id),
+      ['p2'],
+    );
+    assert.deepEqual(
+      filterAndSortAnalyticsPosts(samplePosts, {
+        pillar: 'Go Bites',
+        search: 'm-orphan',
+        sortKey: 'capturedAt',
+        sortDir: 'desc',
+      }).map((p) => p.id),
+      ['p3'],
+    );
+    assert.equal(formatMediaFormatLabel('CAROUSEL'), 'Carousel');
+    assert.equal(formatMediaFormatLabel('SINGLE_IMAGE'), 'Single Image');
+    assert.equal(formatMediaFormatLabel('STORY'), 'Story');
+    assert.equal(formatMediaFormatLabel('REEL'), 'Reel');
+    assert.equal(formatMediaFormatLabel(null), '—');
   });
 });

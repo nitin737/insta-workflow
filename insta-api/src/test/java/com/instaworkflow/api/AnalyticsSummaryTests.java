@@ -335,6 +335,112 @@ class AnalyticsSummaryTests {
     }
 
     @Test
+    void postsEndpointDeduplicatesJoinsJobMetadataFiltersAndSorts() throws Exception {
+        Job carouselJob = new Job("spf13/cobra", JobStatus.PUBLISHED);
+        carouselJob.setMediaFormat("CAROUSEL");
+        carouselJob.setPillar("Go Bites");
+        carouselJob.setTone("educational");
+        carouselJob.setImageUrls(List.of("https://cdn.example.com/slide1.png"));
+        carouselJob.setScheduledAt(Instant.parse("2027-01-01T09:00:00Z"));
+        carouselJob = jobRepository.saveAndFlush(carouselJob);
+
+        Job reelJob = new Job("go-channels-reel", JobStatus.PUBLISHED);
+        reelJob.setMediaFormat("REEL");
+        reelJob.setPillar("Go Concurrency");
+        reelJob.setTone("punchy");
+        reelJob.setCoverUrl("https://cdn.example.com/cover.jpg");
+        reelJob = jobRepository.saveAndFlush(reelJob);
+
+        Instant t1 = Instant.parse("2027-01-01T10:00:00Z");
+        Instant t2 = Instant.parse("2027-01-02T10:00:00Z");
+        Instant t3 = Instant.parse("2027-01-02T12:00:00Z");
+
+        // Older snapshot for carouselJob (must be excluded)
+        saveSnapshot(carouselJob.getId(), null, "m-car", "Go Bites", "educational", 100, 80, 4, 0, 1, 0, t1);
+        // Latest snapshot for carouselJob
+        saveSnapshot(carouselJob.getId(), null, "m-car", "Go Bites", "educational", 500, 250, 20, 3, 5, 2, t2);
+        // Reel snapshot
+        saveSnapshot(reelJob.getId(), null, "m-reel", "Go Concurrency", "punchy", 900, 400, 40, 6, 8, 5, t3);
+
+        mockMvc.perform(get("/api/v1/analytics/posts")
+                        .param("sort", "views")
+                        .param("dir", "desc"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()", is(2)))
+                .andExpect(jsonPath("$[0].jobId", is(reelJob.getId().toString())))
+                .andExpect(jsonPath("$[0].topic", is("go-channels-reel")))
+                .andExpect(jsonPath("$[0].mediaFormat", is("REEL")))
+                .andExpect(jsonPath("$[0].thumbnailUrl", is("https://cdn.example.com/cover.jpg")))
+                .andExpect(jsonPath("$[0].views", is(900)))
+                .andExpect(jsonPath("$[1].jobId", is(carouselJob.getId().toString())))
+                .andExpect(jsonPath("$[1].topic", is("spf13/cobra")))
+                .andExpect(jsonPath("$[1].mediaFormat", is("CAROUSEL")))
+                .andExpect(jsonPath("$[1].thumbnailUrl", is("https://cdn.example.com/slide1.png")))
+                .andExpect(jsonPath("$[1].publishedAt", is("2027-01-01T09:00:00Z")))
+                .andExpect(jsonPath("$[1].views", is(500)));
+
+        mockMvc.perform(get("/api/v1/analytics/posts")
+                        .param("mediaFormat", "reel")
+                        .param("pillar", "Go Concurrency"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()", is(1)))
+                .andExpect(jsonPath("$[0].topic", is("go-channels-reel")));
+    }
+
+    @Test
+    void postsEndpointKeepsOrphanedInsightsAndRejectsInvalidParameters() throws Exception {
+        UUID deletedJobId = UUID.randomUUID();
+        Instant t1 = Instant.parse("2027-01-01T10:00:00Z");
+        Instant t2 = Instant.parse("2027-01-03T10:00:00Z");
+
+        saveSnapshot(deletedJobId, null, "m-orphan-1", "Go Bites", "educational", 120, 90, 5, 1, 2, 0, t1);
+        saveSnapshot(null, null, "m-orphan-2", "Rust Systems", "deep-dive", 80, 60, 2, 0, 1, 0, t2);
+
+        mockMvc.perform(get("/api/v1/analytics/posts"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()", is(2)))
+                .andExpect(jsonPath("$[0].instagramMediaId", is("m-orphan-2")))
+                .andExpect(jsonPath("$[0].jobId").isEmpty())
+                .andExpect(jsonPath("$[0].topic").isEmpty())
+                .andExpect(jsonPath("$[0].mediaFormat").isEmpty())
+                .andExpect(jsonPath("$[1].jobId", is(deletedJobId.toString())))
+                .andExpect(jsonPath("$[1].topic").isEmpty());
+
+        mockMvc.perform(get("/api/v1/analytics/posts")
+                        .param("from", "2027-01-01")
+                        .param("to", "2027-01-02")
+                        .param("tz", "UTC"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()", is(1)))
+                .andExpect(jsonPath("$[0].instagramMediaId", is("m-orphan-1")));
+
+        // Invalid parameters -> 400 with error message
+        mockMvc.perform(get("/api/v1/analytics/posts").param("sort", "bogus"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").isNotEmpty());
+        mockMvc.perform(get("/api/v1/analytics/posts").param("dir", "sideways"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").isNotEmpty());
+        mockMvc.perform(get("/api/v1/analytics/posts").param("mediaFormat", "TIKTOK"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").isNotEmpty());
+        mockMvc.perform(get("/api/v1/analytics/posts").param("from", "2027-01-01"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").isNotEmpty());
+        mockMvc.perform(get("/api/v1/analytics/posts")
+                        .param("from", "2027-01-05")
+                        .param("to", "2027-01-02"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").isNotEmpty());
+        mockMvc.perform(get("/api/v1/analytics/posts").param("tz", "Mars/Olympus"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").isNotEmpty());
+        mockMvc.perform(get("/api/v1/analytics/posts").param("instagramAccountId", "not-a-uuid"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").isNotEmpty());
+    }
+
+    @Test
     void manualInsightWithJobResolvesMissingPillarAndToneFromJob() {
         Job job = new Job("metadata-source", JobStatus.PUBLISHED);
         job.setPillar("Go Bites");

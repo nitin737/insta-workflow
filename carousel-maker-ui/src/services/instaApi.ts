@@ -1847,6 +1847,161 @@ export const collectAnalyticsInsights = async (
   return validateCollectionResult(data);
 };
 
+export interface AnalyticsPostRow {
+  id: string;
+  jobId: string | null;
+  instagramAccountId: string | null;
+  instagramMediaId: string | null;
+  topic: string | null;
+  mediaFormat: string | null;
+  thumbnailUrl: string | null;
+  pillar: string | null;
+  tone: string | null;
+  publishedAt: string | null;
+  capturedAt: string | null;
+  views: number;
+  reach: number;
+  likes: number;
+  comments: number;
+  saved: number;
+  shares: number;
+  engagementScore: number;
+}
+
+export type AnalyticsPostSortField =
+  | 'capturedAt'
+  | 'views'
+  | 'reach'
+  | 'likes'
+  | 'comments'
+  | 'saved'
+  | 'shares'
+  | 'engagementScore';
+
+export interface FetchAnalyticsPostsOptions extends QueueRequestOptions {
+  instagramAccountId?: string | null;
+  pillar?: string | null;
+  tone?: string | null;
+  mediaFormat?: string | null;
+  sort?: AnalyticsPostSortField;
+  dir?: 'asc' | 'desc';
+  from?: string | null;
+  to?: string | null;
+  tz?: string | null;
+}
+
+const requireNonNegativeNumber = (
+  record: Record<string, unknown>,
+  field: string,
+): number => {
+  const value = record[field];
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) {
+    throw new InstaApiError(
+      `API returned an unexpected analytics post row: '${field}' must be a non-negative finite number.`,
+      'INVALID_RESPONSE',
+    );
+  }
+  return value;
+};
+
+export const validateAnalyticsPostRow = (raw: unknown): AnalyticsPostRow => {
+  if (!isPlainObject(raw)) {
+    throw new InstaApiError(
+      'API returned an unexpected analytics post row: expected an object.',
+      'INVALID_RESPONSE',
+    );
+  }
+  const id = typeof raw.id === 'string' ? raw.id.trim() : '';
+  if (!id) {
+    throw new InstaApiError(
+      "API returned an unexpected analytics post row: 'id' must be a non-blank string.",
+      'INVALID_RESPONSE',
+    );
+  }
+  return {
+    id,
+    jobId: asOptionalString(raw.jobId),
+    instagramAccountId: asOptionalString(raw.instagramAccountId),
+    instagramMediaId: asOptionalString(raw.instagramMediaId),
+    topic: asOptionalString(raw.topic),
+    mediaFormat: asOptionalString(raw.mediaFormat),
+    thumbnailUrl: asOptionalString(raw.thumbnailUrl),
+    pillar: asOptionalString(raw.pillar),
+    tone: asOptionalString(raw.tone),
+    publishedAt: asOptionalString(raw.publishedAt),
+    capturedAt: asOptionalString(raw.capturedAt),
+    views: requireNonNegativeNumber(raw, 'views'),
+    reach: requireNonNegativeNumber(raw, 'reach'),
+    likes: requireNonNegativeNumber(raw, 'likes'),
+    comments: requireNonNegativeNumber(raw, 'comments'),
+    saved: requireNonNegativeNumber(raw, 'saved'),
+    shares: requireNonNegativeNumber(raw, 'shares'),
+    engagementScore: requireNonNegativeNumber(raw, 'engagementScore'),
+  };
+};
+
+export const validateAnalyticsPostList = (raw: unknown): AnalyticsPostRow[] => {
+  if (!Array.isArray(raw)) {
+    throw new InstaApiError(
+      'API returned an unexpected analytics posts response: expected a JSON array.',
+      'INVALID_RESPONSE',
+    );
+  }
+  return raw.map((item) => validateAnalyticsPostRow(item));
+};
+
+export const fetchAnalyticsPosts = async (
+  options: FetchAnalyticsPostsOptions = {},
+): Promise<AnalyticsPostRow[]> => {
+  const from = typeof options.from === 'string' ? options.from.trim() : '';
+  const to = typeof options.to === 'string' ? options.to.trim() : '';
+  if ((from && !to) || (!from && to)) {
+    throw new InstaApiError(
+      "Both 'from' and 'to' query parameters are required when filtering analytics posts by date range.",
+      'VALIDATION',
+    );
+  }
+
+  const params = new URLSearchParams();
+  if (typeof options.instagramAccountId === 'string' && options.instagramAccountId.trim()) {
+    params.set('instagramAccountId', options.instagramAccountId.trim());
+  }
+  if (typeof options.pillar === 'string' && options.pillar.trim()) {
+    params.set('pillar', options.pillar.trim());
+  }
+  if (typeof options.tone === 'string' && options.tone.trim()) {
+    params.set('tone', options.tone.trim());
+  }
+  if (typeof options.mediaFormat === 'string' && options.mediaFormat.trim()) {
+    params.set('mediaFormat', options.mediaFormat.trim());
+  }
+  if (options.sort) {
+    params.set('sort', options.sort);
+  }
+  if (options.dir) {
+    params.set('dir', options.dir);
+  }
+  if (from && to) {
+    params.set('from', from);
+    params.set('to', to);
+    const tz = options.tz?.trim() || getBrowserTimeZone();
+    if (tz) {
+      params.set('tz', tz);
+    }
+  }
+
+  const baseUrl = getInstaApiBaseUrl(options.baseUrl);
+  const query = params.toString();
+  const url = query ? `${baseUrl}/api/v1/analytics/posts?${query}` : `${baseUrl}/api/v1/analytics/posts`;
+  const { data } = await requestInstaApiJson(
+    url,
+    { method: 'GET' },
+    options,
+    DEFAULT_QUEUE_TIMEOUT_MS,
+  );
+  return validateAnalyticsPostList(data);
+};
+
 export const DEFAULT_DISCOVERY_LIMIT = 5;
 export const MIN_DISCOVERY_LIMIT = 1;
 export const MAX_DISCOVERY_LIMIT = 10;

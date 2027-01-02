@@ -30,6 +30,21 @@ public class AnalyticsController {
         return ResponseEntity.ok(analyticsService.getSummary(instagramAccountId));
     }
 
+    @GetMapping("/posts")
+    public ResponseEntity<List<AnalyticsService.AnalyticsPostRow>> getPosts(
+            @RequestParam(value = "instagramAccountId", required = false) UUID instagramAccountId,
+            @RequestParam(value = "pillar", required = false) String pillar,
+            @RequestParam(value = "tone", required = false) String tone,
+            @RequestParam(value = "mediaFormat", required = false) String mediaFormat,
+            @RequestParam(value = "sort", required = false) String sort,
+            @RequestParam(value = "dir", required = false) String dir,
+            @RequestParam(value = "from", required = false) String from,
+            @RequestParam(value = "to", required = false) String to,
+            @RequestParam(value = "tz", required = false) String tz) {
+        return ResponseEntity.ok(analyticsService.getPostMetrics(
+                instagramAccountId, pillar, tone, mediaFormat, sort, dir, from, to, tz));
+    }
+
     @GetMapping("/recommended-pillar")
     public ResponseEntity<Map<String, String>> getRecommendedPillar(
             @RequestParam(required = false) List<String> candidates) {

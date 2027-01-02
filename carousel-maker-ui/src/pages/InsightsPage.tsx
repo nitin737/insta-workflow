@@ -25,6 +25,7 @@ import InsightsBreakdownPanel, {
   type BreakdownChartMode,
 } from '../components/insights/InsightsBreakdownPanel';
 import InsightsMetricsStrip from '../components/insights/InsightsMetricsStrip';
+import InsightsPostExplorer from '../components/insights/InsightsPostExplorer';
 import {
   formatAccountHandle,
   formatExpiryCountdown,
@@ -37,10 +38,12 @@ import {
   DEFAULT_TONE,
   InstaApiError,
   collectAnalyticsInsights,
+  fetchAnalyticsPosts,
   fetchAnalyticsSummary,
   fetchDiscoveryPreview,
   getInstaApiBaseUrl,
   triggerDiscovery,
+  type AnalyticsPostRow,
   type AnalyticsSummary,
   type CarouselJob,
   type CollectionResult,
@@ -66,6 +69,7 @@ import {
 } from '../utils/insightsHelpers';
 
 const ANALYTICS_SUMMARY_QUERY_KEY = ['analytics-summary'] as const;
+const ANALYTICS_POSTS_QUERY_KEY = ['analytics-posts'] as const;
 const QUEUE_QUERY_KEY_PREFIX = ['carousel-jobs'] as const;
 
 type ChartMode = BreakdownChartMode;
@@ -197,6 +201,13 @@ export default function InsightsPage() {
     retry: false,
   });
 
+  const postsQuery = useQuery<AnalyticsPostRow[], Error>({
+    queryKey: [...ANALYTICS_POSTS_QUERY_KEY, selectedAccountId ?? 'ALL'],
+    queryFn: ({ signal }) =>
+      fetchAnalyticsPosts({ instagramAccountId: selectedAccountId, signal }),
+    retry: false,
+  });
+
   const collectMutation = useMutation<CollectionResult, Error>({
     mutationFn: () => collectAnalyticsInsights(),
     onMutate: () => {
@@ -207,6 +218,7 @@ export default function InsightsPage() {
       setCollectResult(result);
       setCollectError(null);
       void queryClient.invalidateQueries({ queryKey: ANALYTICS_SUMMARY_QUERY_KEY });
+      void queryClient.invalidateQueries({ queryKey: ANALYTICS_POSTS_QUERY_KEY });
     },
     onError: (err) => {
       setCollectResult(null);
@@ -515,11 +527,14 @@ export default function InsightsPage() {
           <Button
             size="sm"
             variant="default"
-            onClick={() => void summaryQuery.refetch()}
-            disabled={isRefreshing}
+            onClick={() => {
+              void summaryQuery.refetch();
+              void postsQuery.refetch();
+            }}
+            disabled={isRefreshing || postsQuery.isFetching}
             aria-label="Refresh analytics summary"
             leftSection={
-              isRefreshing ? (
+              isRefreshing || postsQuery.isFetching ? (
                 <Loader2 size={15} className="auto-icon-spin" aria-hidden="true" />
               ) : (
                 <RefreshCw size={15} aria-hidden="true" />
@@ -921,6 +936,15 @@ export default function InsightsPage() {
               )}
             </>
           )}
+
+          <InsightsPostExplorer
+            posts={postsQuery.data ?? []}
+            accountsById={accountsById}
+            isLoading={postsQuery.isPending && !postsQuery.data}
+            isError={postsQuery.isError}
+            errorMessage={postsQuery.error?.message}
+            onRetry={() => void postsQuery.refetch()}
+          />
 
           {/* Story 6.2 mount slot: GitHub Discovery Radar card renders directly below Breakdowns */}
           <section
